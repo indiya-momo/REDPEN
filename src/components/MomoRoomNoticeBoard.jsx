@@ -240,6 +240,15 @@ export default function MomoRoomNoticeBoard({
   const composerOpen = composer === 'create';
   const editingOpen = Boolean(openNotice && composer === openNotice.id);
 
+  useEffect(() => {
+    if (!composerOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [composerOpen]);
+
   const composerFields = (
     <form
       className="momo-room__notice-form"
@@ -441,16 +450,42 @@ export default function MomoRoomNoticeBoard({
         )
       : null;
 
+  const writeModal =
+    composerOpen && typeof document !== 'undefined'
+      ? createPortal(
+          <div className="momo-room__notice-modal-backdrop">
+            <div
+              className="momo-room__notice-modal momo-room__notice-modal--write"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="momo-room-notice-write-title"
+            >
+              <header className="momo-room__notice-modal-head">
+                <h2
+                  id="momo-room-notice-write-title"
+                  className="momo-room__notice-modal-heading"
+                >
+                  공지 글쓰기
+                </h2>
+                <button
+                  type="button"
+                  className="momo-room__notice-modal-close"
+                  onClick={closeComposer}
+                  aria-label="닫기"
+                >
+                  <X size={18} strokeWidth={2} />
+                </button>
+              </header>
+              <div className="momo-room__notice-modal-main">{composerFields}</div>
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
+
   return (
     <>
-      <section
-        className={
-          composerOpen
-            ? 'momo-room__notice momo-room__notice--composer'
-            : 'momo-room__notice'
-        }
-        aria-label="공지"
-      >
+      <section className="momo-room__notice" aria-label="공지">
         <div className="momo-room__notice-head">
           <p className="momo-room__notice-label">공지</p>
           {isAdmin ? (
@@ -464,8 +499,6 @@ export default function MomoRoomNoticeBoard({
             </button>
           ) : null}
         </div>
-
-        {composerOpen ? composerFields : null}
 
         {status === 'loading' ? (
           <p className="momo-room__notice-empty">불러오는 중…</p>
@@ -501,6 +534,7 @@ export default function MomoRoomNoticeBoard({
         )}
       </section>
       {readingModal}
+      {writeModal}
     </>
   );
 }
