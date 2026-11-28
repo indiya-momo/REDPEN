@@ -77,17 +77,15 @@ describe('getLatestNotice', () => {
 });
 
 describe('formatNoticeDate', () => {
-  it('YYYY-MM-DD를 한글 날짜로 바꾼다', () => {
-    expect(formatNoticeDate('2026-12-01')).toBe('2026년 12월 1일');
-    expect(formatNoticeDate('2026-01-09')).toBe('2026년 1월 9일');
+  it('YYYY-MM-DD를 YY/MM/DD로 바꾼다', () => {
+    expect(formatNoticeDate('2026-12-01')).toBe('26/12/01');
+    expect(formatNoticeDate('2026-11-21')).toBe('26/11/21');
   });
 
-  it('밀리초와 Timestamp를 한국 시간 날짜로 바꾼다', () => {
+  it('밀리초와 Timestamp를 한국 시간 YY/MM/DD로 바꾼다', () => {
     const ms = Date.parse('2026-12-01T00:00:00+09:00');
-    expect(formatNoticeDate(ms)).toBe('2026년 12월 1일');
-    expect(formatNoticeDate({ seconds: ms / 1000, nanoseconds: 0 })).toBe(
-      '2026년 12월 1일',
-    );
+    expect(formatNoticeDate(ms)).toBe('26/12/01');
+    expect(formatNoticeDate({ seconds: ms / 1000, nanoseconds: 0 })).toBe('26/12/01');
   });
 
   it('형식이 아니면 그대로 둔다', () => {
@@ -139,6 +137,32 @@ describe('parseNoticeBodyLinks', () => {
       { type: 'text', value: '첫 줄' },
       { type: 'break' },
       { type: 'text', value: '둘째 줄' },
+    ]);
+  });
+
+  it('![대체글](/notices/...) 는 그림으로 바꾼다', () => {
+    expect(parseNoticeBodyLinks('앞\n![안내도](/notices/map.png)')).toEqual([
+      { type: 'text', value: '앞' },
+      { type: 'break' },
+      { type: 'image', src: '/notices/map.png', alt: '안내도' },
+    ]);
+  });
+
+  it('https 그림 주소도 그림으로 바꾼다', () => {
+    expect(parseNoticeBodyLinks('![로고](https://example.com/logo.png)')).toEqual([
+      { type: 'image', src: 'https://example.com/logo.png', alt: '로고' },
+    ]);
+  });
+
+  it('안전하지 않은 그림 주소는 그림으로 만들지 않는다', () => {
+    expect(parseNoticeBodyLinks('![악](javascript:alert(1))')).toEqual([
+      { type: 'text', value: '![악](javascript:alert(1))' },
+    ]);
+    expect(parseNoticeBodyLinks('![외부](//evil.example/x.png)')).toEqual([
+      { type: 'text', value: '![외부](//evil.example/x.png)' },
+    ]);
+    expect(parseNoticeBodyLinks('![상위](/notices/../secret.png)')).toEqual([
+      { type: 'text', value: '![상위](/notices/../secret.png)' },
     ]);
   });
 });

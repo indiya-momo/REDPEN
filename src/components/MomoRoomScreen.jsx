@@ -306,7 +306,7 @@ export default function MomoRoomScreen({
           <p className="momo-room__lead">
             모모와 집사의 공간입니다
             <br />
-            찾아오신 분에게는 가끔 선물이 있을지도?
+            무언가 숨겨져 있는 것 같네요...
           </p>
 
           <section className="momo-room__guestbook" aria-label="방명록">

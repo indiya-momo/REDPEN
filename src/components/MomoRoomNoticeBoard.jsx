@@ -33,6 +33,17 @@ function NoticeBodyText({ body, signedIn, className }) {
         if (part.type === 'break') {
           return <br key={index} />;
         }
+        if (part.type === 'image') {
+          return (
+            <img
+              key={index}
+              className="momo-room__notice-image"
+              src={part.src}
+              alt={part.alt}
+              loading="lazy"
+            />
+          );
+        }
         if (part.type === 'link') {
           if (!signedIn) {
             return (
@@ -329,7 +340,7 @@ export default function MomoRoomNoticeBoard({
                   id="momo-room-notice-modal-title"
                   className="momo-room__notice-modal-heading"
                 >
-                  알립니다
+                  공지
                 </h2>
                 <button
                   type="button"
@@ -345,14 +356,14 @@ export default function MomoRoomNoticeBoard({
                 <div className="momo-room__notice-modal-meta-row">
                   <span className="momo-room__notice-modal-meta-label">제목</span>
                   <span className="momo-room__notice-modal-meta-value">
-                    {openNotice.pinned ? (
+                    {isAdmin && openNotice.pinned ? (
                       <span className="momo-room__notice-pin">고정</span>
                     ) : null}
                     {openNotice.title}
                   </span>
                 </div>
                 <div className="momo-room__notice-modal-meta-row">
-                  <span className="momo-room__notice-modal-meta-label">올린날짜</span>
+                  <span className="momo-room__notice-modal-meta-label">일자</span>
                   <span className="momo-room__notice-modal-meta-value">
                     {openNotice.createdAt ? (
                       <time dateTime={new Date(openNotice.createdAt).toISOString()}>
@@ -515,9 +526,6 @@ export default function MomoRoomNoticeBoard({
                   className="momo-room__notice-item-toggle"
                   onClick={() => openNoticeRow(notice)}
                 >
-                  {notice.pinned ? (
-                    <span className="momo-room__notice-pin">고정</span>
-                  ) : null}
                   <span className="momo-room__notice-item-title">{notice.title}</span>
                   {notice.createdAt ? (
                     <time

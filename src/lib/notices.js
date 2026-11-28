@@ -128,10 +128,7 @@ export function getLatestNotice(raw) {
 export function formatNoticeDate(value) {
   const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? '').trim());
   if (ymd) {
-    const year = ymd[1];
-    const month = String(Number(ymd[2]));
-    const day = String(Number(ymd[3]));
-    return `${year}년 ${month}월 ${day}일`;
+    return `${ymd[1].slice(-2)}/${ymd[2]}/${ymd[3]}`;
   }
   const ms = toNoticeTimeMs(value);
   if (!ms) return String(value ?? '').trim();
@@ -139,15 +136,15 @@ export function formatNoticeDate(value) {
     const parts = new Intl.DateTimeFormat('en-US', {
       timeZone: 'Asia/Seoul',
       year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
     }).formatToParts(new Date(ms));
     const pick = (type) => parts.find((part) => part.type === type)?.value ?? '';
     const year = pick('year');
     const month = pick('month');
     const day = pick('day');
     if (!year || !month || !day) return String(value ?? '').trim();
-    return `${year}년 ${month}월 ${day}일`;
+    return `${year.slice(-2)}/${month}/${day}`;
   } catch {
     return String(value ?? '').trim();
   }
@@ -161,6 +158,7 @@ export function formatNoticeDate(value) {
  * @returns {Array<
  *   | { type: 'text', value: string }
  *   | { type: 'link', href: string, text: string }
+ *   | { type: 'image', src: string, alt: string }
  *   | { type: 'break' }
  * >}
  */
@@ -194,6 +192,19 @@ export function parseNoticeBodyLinks(raw) {
       continue;
     }
 
+    if (ch === '!') {
+      const img = /^!\[([^\]]*)\]\(([^)\s]+)\)/.exec(text.slice(index));
+      if (img) {
+        const src = toSafeImageSrc(img[2]);
+        if (src) {
+          flush();
+          parts.push({ type: 'image', src, alt: img[1] });
+          index += img[0].length;
+          continue;
+        }
+      }
+    }
+
     if (ch === '[') {
       const md = /^\[([^\]]+)\]\(([^)]+)\)/.exec(text.slice(index));
       if (md) {
@@ -221,6 +232,19 @@ export function parseNoticeBodyLinks(raw) {
 
   flush();
   return parts;
+}
+
+/**
+ * 본문 그림 주소. 앱 공개 폴더의 `/notices/...` 같은 사이트 안 경로와 https 주소만 허용한다.
+ *
+ * @param {unknown} raw
+ * @returns {string | null}
+ */
+function toSafeImageSrc(raw) {
+  const src = typeof raw === 'string' ? raw.trim() : '';
+  if (!src || /\s/.test(src)) return null;
+  if (src.startsWith('/') && !src.startsWith('//') && !src.includes('..')) return src;
+  return toSafeHttpUrl(src);
 }
 
 /**
