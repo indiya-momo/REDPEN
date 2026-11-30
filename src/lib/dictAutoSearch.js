@@ -2,16 +2,16 @@
  * 맞춤법 규칙 탭 — 사전 자동 검색.
  * 띄어 쓴 어절 둘 이상을 붙인 키가 표준국어대사전 색인에 해당 품사로 있으면 붙인다.
  * 명사만: 조각이 정확히 두 개이고 둘 다 한 글자면 맞춤법 붙여 쓰기에서는 뺀다.
- * 그다음, 앞 조각이 관형사·수사이고 붙인 꼴이 명사 등재면 편집자 검토로 보낸다.
- * 1·2번에 걸려 버리던 후보(한 글자+한 글자, 앞 조각 색인 없음)는 붙인 꼴이 명사 등재면
- * 앞 조각을 Kiwi로 보고, MM·NR이거나 용언+ETM이면 뜻 갈림 검토로 보낸다. 이 항목은 기본 켜짐.
+ * 편집자 검토(뜻 갈림) 카드는 문 하나다. 붙인 꼴이 명사 등재이고, 앞 조각이 관형사·수사로
+ * 색인에 있거나(한 걸음), 1·2번에 걸려 버리던 후보(한 글자+한 글자, 앞 조각 색인 없음)면
+ * 후보가 된다. 후보는 앞 조각을 Kiwi로 보고, MM·NR이거나 용언+ETM이면 카드로 남긴다.
+ * 이 항목은 기본 켜짐. 폴더는 「띄어쓰기로 뜻이 달라지는 경우(명사)」 하나다.
  * 수 관형사·수사 앞 조각과, 관형형 뒤 의존 명사·때 명사(후·때·전·뒤·동안·다음)는 내지 않는다.
  * 이·그·저·첫은 그대로 둔다.
  * 앞 조각이 색인에 없고 뜻 갈림에도 안 맞으면 건너뛴다. 바로 앞이 숫자여도 건너뛴다.
  * 붙여 쓰기 후보만, 마지막 조각이 명사이고 조각 끝에서 끝날 때 제안한다(Kiwi, 없으면 바른).
  * 뜻 갈림 검토에도 마지막 조각 형태소 조건을 건다. 분석이 없으면 지금처럼 버린다.
  * 마지막 조각이 줄 끝이면 다음 줄 첫 조각을 붙여 다시 보고, 한 말로 이어지면 내지 않는다.
- * 관형사·수사 검토 카드(한 걸음)에는 형태소 조건을 걸지 않는다.
  * 대명사(그 편) 맞춤법 분기는 이 분기를 쓰지 않는다.
  * 예외는 listedNounJoinExcept.js, 시트 「띄어쓰기로 뜻이 달라지는 경우」 띄어 쓴 줄기,
  * 뜻풀이 「→」키 목록. 색인이 없으면 내지 않는다.
@@ -52,12 +52,10 @@ const NOUN_TIP =
   '「한글 맞춤법」 제2항: 사전에 한 단어로 등재된 명사는 붙여 씀';
 const PRONOUN_TIP =
   '「한글 맞춤법」 제2항: 사전에 한 단어로 등재된 대명사는 붙여 씀';
-const DET_NUM_CAUTION_TIP =
-  '띄어 쓴 꼴과 붙인 꼴의 뜻이 다를 수 있으니, 문맥에 맞게 고르십시오';
-const DET_NUM_CAUTION_FOLDER = '띄어쓰기로 뜻이 달라지는 경우(명사)';
-const DET_NUM_CAUTION_GROUP = 'noun-noun';
+/** 편집자 검토 카드는 이 문 하나로 나온다(dest 'split'). 폴더도 하나다. */
+const MEANING_SPLIT_GROUP = 'noun-noun';
 const MEANING_SPLIT_TIP = '뜻에 따라 붙이거나 띄우세요';
-const MEANING_SPLIT_FOLDER = '띄어쓰기로 뜻이 달라지는 경우';
+const MEANING_SPLIT_FOLDER = '띄어쓰기로 뜻이 달라지는 경우(명사)';
 
 /** @type {import('./ruleTypes.js').Rule} */
 export const DICT_AUTO_SEARCH_NOUN_RULE = {
@@ -253,7 +251,7 @@ function posMatches(kind, joined) {
 /**
  * @param {string} text
  * @param {{ text: string, index: number, end: number }[]} slice
- * @param {'spelling' | 'caution' | 'split'} dest
+ * @param {'spelling' | 'split'} dest
  */
 function makeHit(text, slice, dest) {
   const start = slice[0].index;
@@ -289,7 +287,7 @@ function tryPushMeaningSplit(hits, text, slice, tokenTexts) {
 /**
  * @param {string} text
  * @param {'noun' | 'pronoun'} kind
- * @returns {{ index: number, matchedText: string, suggestedText: string, dest: 'spelling' | 'caution' | 'split', firstPieceStart: number, firstPieceEnd: number, lastPieceStart: number, lastPieceEnd: number }[]}
+ * @returns {{ index: number, matchedText: string, suggestedText: string, dest: 'spelling' | 'split', firstPieceStart: number, firstPieceEnd: number, lastPieceStart: number, lastPieceEnd: number }[]}
  */
 export function findDictAutoSearchHits(text, kind) {
   if (!text || stdictPosIndexBareKeyCount() === 0) return [];
@@ -311,7 +309,7 @@ export function findDictAutoSearchHits(text, kind) {
           tryPushMeaningSplit(hits, text, slice, tokenTexts);
           continue;
         }
-        /** @type {'spelling' | 'caution'} */
+        /** @type {'spelling' | 'split'} */
         let dest = 'spelling';
         if (kind === 'noun') {
           const piece = nonLastNounPieceKind(tokenTexts);
@@ -319,7 +317,7 @@ export function findDictAutoSearchHits(text, kind) {
             tryPushMeaningSplit(hits, text, slice, tokenTexts);
             continue;
           }
-          if (piece === 'det-num') dest = 'caution';
+          if (piece === 'det-num') dest = 'split';
         }
         const joined = tokenTexts.join('');
         if (isStdictArrowRedirectKey(joined)) continue;
@@ -355,7 +353,6 @@ export function collectDictAutoSearchNounWindows(pages, sheetGroups, opts = {}) 
     for (const found of findDictAutoSearchHits(text, 'noun')) {
       if (found.dest === 'spelling' && !wantSpelling) continue;
       if (found.dest === 'split' && !wantSplit) continue;
-      if (found.dest !== 'spelling' && found.dest !== 'split') continue;
       const start = found.index;
       const end = start + found.matchedText.length;
       if (
@@ -398,7 +395,7 @@ export function buildDictAutoSearchGroups(pages, sheetGroups, enabled, opts = {}
   if (enabled?.meaningSplit) {
     specs.push({
       id: DICT_AUTO_SEARCH_SPLIT_ID,
-      dividerGroup: DET_NUM_CAUTION_GROUP,
+      dividerGroup: MEANING_SPLIT_GROUP,
       dividerLabel: MEANING_SPLIT_FOLDER,
       tip: MEANING_SPLIT_TIP,
       kind: 'split',
@@ -426,7 +423,6 @@ export function buildDictAutoSearchGroups(pages, sheetGroups, enabled, opts = {}
       for (const found of findDictAutoSearchHits(text, findKind)) {
         if (spec.kind === 'split' && found.dest !== 'split') continue;
         if (spec.kind === 'noun' && found.dest === 'split') continue;
-        if (found.dest === 'caution' && spec.kind !== 'noun') continue;
         const start = found.index;
         const end = start + found.matchedText.length;
         const blocked = ranges.some(
@@ -469,8 +465,7 @@ export function buildDictAutoSearchGroups(pages, sheetGroups, enabled, opts = {}
         }
         const surface = hit.matchedText.replace(/[ \t\u00A0\u3000]+/g, ' ').trim();
         const pairKey = `${hit.dest}\0${surface}\0${hit.suggestedText}`;
-        const asCaution = hit.dest === 'caution' || hit.dest === 'split';
-        const instance = asCaution
+        const instance = hit.dest === 'split'
           ? {
               dest: 'caution',
               find: surface,
@@ -502,22 +497,18 @@ export function buildDictAutoSearchGroups(pages, sheetGroups, enabled, opts = {}
     }
     for (const instances of byPair.values()) {
       const first = instances[0];
-      const split = spec.kind === 'split';
-      const caution = first.dest === 'caution' || split;
       groups.push(
-        caution
+        first.dest === 'caution'
           ? {
               find: first.find,
               replace: '(검토)',
               label: `${first.find}, ${first.pairReplace}`,
               category: 'caution',
-              cautionId: split
-                ? `dict-auto-split:${first.find}\0${first.pairReplace}`
-                : `dict-auto-det:${first.find}\0${first.pairReplace}`,
+              cautionId: `dict-auto-split:${first.find}\0${first.pairReplace}`,
               cautionStems: [first.find],
-              dividerGroup: DET_NUM_CAUTION_GROUP,
-              dividerLabel: split ? MEANING_SPLIT_FOLDER : DET_NUM_CAUTION_FOLDER,
-              tip: split ? MEANING_SPLIT_TIP : DET_NUM_CAUTION_TIP,
+              dividerGroup: MEANING_SPLIT_GROUP,
+              dividerLabel: MEANING_SPLIT_FOLDER,
+              tip: MEANING_SPLIT_TIP,
               dictAutoSearch: true,
               instances,
             }

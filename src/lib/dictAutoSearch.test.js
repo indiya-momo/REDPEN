@@ -153,7 +153,7 @@ describe('dictAutoSearch', () => {
       expect.objectContaining({
         label: '각 국, 각국',
         category: 'caution',
-        dividerLabel: '띄어쓰기로 뜻이 달라지는 경우',
+        dividerLabel: '띄어쓰기로 뜻이 달라지는 경우(명사)',
         tip: '뜻에 따라 붙이거나 띄우세요',
       }),
     ]);
@@ -297,26 +297,26 @@ describe('dictAutoSearch', () => {
     );
   });
 
-  it('앞 조각이 관형사·수사이고 붙인 꼴이 명사면 검토로 보낸다', () => {
+  it('앞 조각이 관형사·수사이고 붙인 꼴이 명사면 뜻 갈림 후보로 보낸다', () => {
     const hits = findDictAutoSearchHits('한 걸음, 이 불감, 존 재 감', 'noun');
     expect(hits.map((hit) => ({ suggested: hit.suggestedText, dest: hit.dest }))).toEqual([
-      { suggested: '한걸음', dest: 'caution' },
-      { suggested: '이불감', dest: 'caution' },
-      { suggested: '존재감', dest: 'caution' },
+      { suggested: '한걸음', dest: 'split' },
+      { suggested: '이불감', dest: 'split' },
+      { suggested: '존재감', dest: 'split' },
     ]);
   });
 
-  it('대명사 그 편은 맞춤법으로 붙인다', () => {
-    const hits = findDictAutoSearchHits('그 편', 'pronoun');
+  it('대명사 그 쪽은 맞춤법으로 붙인다', () => {
+    const hits = findDictAutoSearchHits('그 쪽', 'pronoun');
     expect(hits.map((hit) => ({ suggested: hit.suggestedText, dest: hit.dest }))).toEqual([
-      { suggested: '그편', dest: 'spelling' },
+      { suggested: '그쪽', dest: 'spelling' },
     ]);
   });
 
   it('같은 쌍은 한 카드에 쪽만 모으고, 대명사 쌍은 따로 둔다', () => {
     const pages = [
       { pageNum: 42, text: '전통 문화, 마음 속' },
-      { pageNum: 43, text: '전통 문화, 그 편' },
+      { pageNum: 43, text: '전통 문화, 그 쪽' },
     ];
     const { analyze } = analyzeByNeedle([]);
     const groups = buildDictAutoSearchGroups(
@@ -330,15 +330,15 @@ describe('dictAutoSearch', () => {
       42, 43,
     ]);
     expect(byLabel['마음 속 → 마음속'].instances.map((inst) => inst.pageNum)).toEqual([42]);
-    expect(byLabel['그 편 → 그편'].spellingRuleId).toBe(DICT_AUTO_SEARCH_PRONOUN_ID);
-    expect(byLabel['그 편 → 그편'].tip).toContain('제2항');
-    expect(byLabel['그 편 → 그편'].instances.map((inst) => inst.pageNum)).toEqual([43]);
+    expect(byLabel['그 쪽 → 그쪽'].spellingRuleId).toBe(DICT_AUTO_SEARCH_PRONOUN_ID);
+    expect(byLabel['그 쪽 → 그쪽'].tip).toContain('제2항');
+    expect(byLabel['그 쪽 → 그쪽'].instances.map((inst) => inst.pageNum)).toEqual([43]);
   });
 
   it('대명사는 형태소 분석을 쓰지 않는다', () => {
     const calls = [];
     const groups = buildDictAutoSearchGroups(
-      [{ pageNum: 1, text: '그 편' }],
+      [{ pageNum: 1, text: '그 쪽' }],
       [],
       { noun: false, pronoun: true },
       {
@@ -348,24 +348,72 @@ describe('dictAutoSearch', () => {
         },
       },
     );
-    expect(groups.map((group) => group.label)).toEqual(['그 편 → 그편']);
+    expect(groups.map((group) => group.label)).toEqual(['그 쪽 → 그쪽']);
     expect(calls).toEqual([]);
   });
 
-  it('관형사·수사 검토는 뜻갈림 명사 폴더 카드로 낸다', () => {
+  it('관형사·수사 후보도 뜻 갈림 한 문으로 판정해, 수량은 빼고 이·그·저·첫은 남긴다', () => {
+    const analyze = (window) => {
+      const front = (str) => {
+        const i = window.indexOf(str);
+        return { str, tag: 'MM', position: i, length: 1 };
+      };
+      if (window.includes('한 걸음')) {
+        const i = window.indexOf('걸음');
+        return { tokens: [front('한'), { str: '걸음', tag: 'NNG', position: i, length: 2 }] };
+      }
+      if (window.includes('이 불감')) {
+        const i = window.indexOf('불감');
+        return { tokens: [front('이'), { str: '불감', tag: 'NNG', position: i, length: 2 }] };
+      }
+      return nngRuns(window);
+    };
     const pages = [
       { pageNum: 52, text: '한 걸음 가까이' },
       { pageNum: 68, text: '이 불감 벽면에' },
     ];
-    const groups = buildDictAutoSearchGroups(pages, [], { noun: true });
-    const byLabel = Object.fromEntries(groups.map((group) => [group.label, group]));
-    expect(byLabel['한 걸음, 한걸음']?.category).toBe('caution');
-    expect(byLabel['한 걸음, 한걸음']?.dividerLabel).toBe(
-      '띄어쓰기로 뜻이 달라지는 경우(명사)',
+    const groups = buildDictAutoSearchGroups(pages, [], { meaningSplit: true }, { analyze });
+    expect(groups.map((group) => group.label)).toEqual(['이 불감, 이불감']);
+    expect(groups[0].category).toBe('caution');
+    expect(groups[0].dividerLabel).toBe('띄어쓰기로 뜻이 달라지는 경우(명사)');
+    expect(cautionSuggested(groups)).toEqual(['이불감']);
+  });
+
+  it('조사가 붙은 잘린 꼴과 수사 앞 조각은 관형사·수사 후보에서도 뺀다', () => {
+    const analyze = (window) => {
+      if (window.includes('이 장의')) {
+        const i = window.indexOf('이');
+        const j = window.indexOf('장의');
+        return {
+          tokens: [
+            { str: '이', tag: 'MM', position: i, length: 1 },
+            { str: '장', tag: 'NNG', position: j, length: 1 },
+            { str: '의', tag: 'JKG', position: j + 1, length: 1 },
+          ],
+        };
+      }
+      if (window.includes('십 대가')) {
+        const i = window.indexOf('십');
+        const j = window.indexOf('대가');
+        return {
+          tokens: [
+            { str: '십', tag: 'NR', position: i, length: 1 },
+            { str: '대가', tag: 'NNG', position: j, length: 2 },
+          ],
+        };
+      }
+      return nngRuns(window);
+    };
+    const groups = buildDictAutoSearchGroups(
+      [
+        { pageNum: 1, text: '이 장의 내용' },
+        { pageNum: 2, text: '십 대가 되면' },
+      ],
+      [],
+      { meaningSplit: true },
+      { analyze },
     );
-    expect(byLabel['한 걸음, 한걸음']?.instances.map((inst) => inst.pageNum)).toEqual([52]);
-    expect(byLabel['이 불감, 이불감']?.category).toBe('caution');
-    expect(cautionSuggested(groups)).toEqual(['한걸음', '이불감']);
+    expect(groups).toEqual([]);
   });
 
   it('시트에 이미 잡힌 구간은 자동 검색에서 뺀다', () => {
@@ -548,27 +596,26 @@ describe('dictAutoSearch', () => {
     expect(byLabel['하루 이틀 → 하루이틀']?.category).toBe('spelling');
   });
 
-  it('분석이 없으면 붙여 쓰기 제안을 내지 않고, 검토 카드는 싼 조건으로 남긴다', () => {
+  it('분석이 없으면 붙여 쓰기 제안도 검토 카드도 내지 않는다', () => {
     const pages = [
       { pageNum: 1, text: '전통 문화' },
       { pageNum: 2, text: '한 걸음' },
     ];
-    const groups = buildDictAutoSearchGroups(pages, [], { noun: true });
-    expect(groups.map((group) => group.label)).toEqual(['한 걸음, 한걸음']);
-    expect(groups[0].category).toBe('caution');
+    expect(buildDictAutoSearchGroups(pages, [], { noun: true, meaningSplit: true })).toEqual([]);
   });
 
-  it('붙여 쓰기 후보 창만 모으고 검토·대명사는 빼 둔다', () => {
-    const windows = collectDictAutoSearchNounWindows(
-      [
-        { pageNum: 1, text: '전통 문화' },
-        { pageNum: 2, text: '한 걸음' },
-        { pageNum: 3, text: '그 편' },
-      ],
-      [],
-    );
-    expect(windows.some((window) => window.includes('전통 문화'))).toBe(true);
-    expect(windows.some((window) => window.includes('한 걸음'))).toBe(false);
+  it('붙여 쓰기 후보 창만 모으고 뜻 갈림은 켰을 때만, 대명사는 빼 둔다', () => {
+    const pages = [
+      { pageNum: 1, text: '전통 문화' },
+      { pageNum: 2, text: '한 걸음' },
+      { pageNum: 3, text: '그 쪽' },
+    ];
+    const spellingOnly = collectDictAutoSearchNounWindows(pages, []);
+    expect(spellingOnly.some((window) => window.includes('전통 문화'))).toBe(true);
+    expect(spellingOnly.some((window) => window.includes('한 걸음'))).toBe(false);
+    expect(spellingOnly.some((window) => window.includes('그 쪽'))).toBe(false);
+    const withSplit = collectDictAutoSearchNounWindows(pages, [], { split: true });
+    expect(withSplit.some((window) => window.includes('한 걸음'))).toBe(true);
   });
 
   it('색인이 없으면 내지 않는다', () => {
