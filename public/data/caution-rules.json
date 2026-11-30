@@ -772,20 +772,16 @@
           "matchMode": "spaced-before",
           "inventoryOnly": false,
           "stems": [
-            "므로",
-            "으로",
-            "므로서",
             "으로서",
             "으로써",
-            "므로써",
             "로서",
             "로써"
           ],
-          "displayLabel": "-으로, -로서, -로써",
+          "displayLabel": "-로서, -로써",
           "except": [
             "홀로서기"
           ],
-          "tip": "'(-으)므로'는 이유(때문에), '(-으)로서'는 자격, '(-으)로써'는 재료, 방법",
+          "tip": "'(-으)로서'는 자격, '(-으)로써'는 재료, 방법",
           "groupLabel": "헷갈리기 쉬운 경우"
         },
         {
@@ -962,6 +958,20 @@
           "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
         },
         {
+          "id": "noun-noun-kunbang",
+          "label": "큰 방, 큰방",
+          "enabled": true,
+          "matchMode": "spaced-before",
+          "inventoryOnly": false,
+          "stems": [
+            "큰 방",
+            "큰방"
+          ],
+          "displayLabel": "큰 방, 큰방",
+          "tip": "큰 방: 크기가 큰 방(관형사+명사) \n큰방: 안방이나 집 안에서 제일 넓은 방",
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
+        },
+        {
           "id": "noun-noun-kunjip",
           "label": "큰 집, 큰집",
           "enabled": true,
@@ -976,34 +986,6 @@
           "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
         },
         {
-          "id": "noun-noun-jageunjip",
-          "label": "작은 집, 작은집",
-          "enabled": true,
-          "matchMode": "spaced-before",
-          "inventoryOnly": false,
-          "stems": [
-            "작은 집",
-            "작은집"
-          ],
-          "displayLabel": "작은 집, 작은집",
-          "tip": "작은 집: 크기가 작은 집(관형사+명사)\n작은집: 따로 살림하는 아들이나 아우, 작은아버지의 집, 또는 분가한 집 (합성어)",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
-        },
-        {
-          "id": "noun-noun-kunbang",
-          "label": "큰 방, 큰방",
-          "enabled": true,
-          "matchMode": "spaced-before",
-          "inventoryOnly": false,
-          "stems": [
-            "큰 방",
-            "큰방"
-          ],
-          "displayLabel": "큰 방, 큰방",
-          "tip": "큰 방: 크기가 큰 방(관형사+명사)\n큰방: 안방이나 집 안에서 제일 넓은 방 (합성어)",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
-        },
-        {
           "id": "noun-noun-jageunbang",
           "label": "작은 방, 작은방",
           "enabled": true,
@@ -1014,7 +996,21 @@
             "작은방"
           ],
           "displayLabel": "작은 방, 작은방",
-          "tip": "작은 방: 크기가 작은 방(관형사+명사)\n작은방: 집 안의 큰방과 나란히 있는 방 (합성어)",
+          "tip": "작은 방: 크기가 작은 방 \n작은방: 집 안의 큰방과 나란히 있는 방 (합성어)\"",
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
+        },
+        {
+          "id": "noun-noun-jageunjip",
+          "label": "작은 집, 작은집",
+          "enabled": true,
+          "matchMode": "spaced-before",
+          "inventoryOnly": false,
+          "stems": [
+            "작은 집",
+            "작은집"
+          ],
+          "displayLabel": "작은 집, 작은집",
+          "tip": "작은 집: 크기가 작은 집(관형형+명사)\n작은집: 따로 살림하는 아들이나 아우의 집, 또는 작은아버지의 집(합성어)",
           "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
         },
         {
@@ -1029,6 +1025,181 @@
           ],
           "displayLabel": "큰 소리, 큰소리",
           "tip": "큰 소리: 물리적으로 음량이 큰 소리\n큰소리: 남에게 뽐내거나 다짐하는 말, 또는 화내어 지르는 소리(합성어)",
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
+        },
+        {
+          "id": "noun-noun-jinan",
+          "label": "지난 봄, 지난봄",
+          "enabled": true,
+          "matchMode": "spaced-before",
+          "inventoryOnly": false,
+          "stems": [
+            "지난 봄",
+            "지난봄",
+            "지난 여름",
+            "지난여름",
+            "지난 가을",
+            "지난가을",
+            "지난 겨울",
+            "지난겨울",
+            "지난 밤",
+            "지난밤"
+          ],
+          "displayLabel": "지난^(계절·밤)",
+          "tip": "지난봄·지난여름·지난가을·지난겨울: 바로 전에 지나간 계절\n지난밤: 바로 어젯밤\n지난 봄(띄움): 동사 '지나다'의 관형형+명사(예: 삼 년이 지난 봄)",
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
+        },
+        {
+          "id": "noun-noun-uri",
+          "label": "우리 나라, 우리나라",
+          "enabled": true,
+          "matchMode": "spaced-before",
+          "inventoryOnly": false,
+          "stems": [
+            "우리 나라",
+            "우리나라",
+            "우리 말",
+            "우리말",
+            "우리 글",
+            "우리글"
+          ],
+          "displayLabel": "우리^",
+          "except": [
+            "우리 말씀",
+            "우리 말고",
+            "우리 글자"
+          ],
+          "tip": "우리나라: 우리 한민족이 세운 나라를 스스로 이르는 말\n우리말: 우리나라 사람의 말\n우리글: 우리나라의 글자, 한글\n우리 말·우리 글(띄움): 대명사 '우리'+명사(예: 우리 말을 믿어 주세요)",
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
+        },
+        {
+          "id": "noun-noun-jisisa-pyeon",
+          "label": "이 편, 이편",
+          "enabled": true,
+          "matchMode": "spaced-before",
+          "inventoryOnly": false,
+          "stems": [
+            "이 편",
+            "이편",
+            "저 편",
+            "저편",
+            "그 편",
+            "그편"
+          ],
+          "displayLabel": "지시사^편",
+          "except": [
+            "이 편지",
+            "저 편지",
+            "그 편지",
+            "이 편의",
+            "그 편의",
+            "이 편집",
+            "그 편집",
+            "이 편안",
+            "그 편안",
+            "이 편리",
+            "그 편리",
+            "이 편견",
+            "그 편견"
+          ],
+          "tip": "이편·저편·그편: 곳이나 방향을 가리키는 지시 대명사(이편은 '편하고 이로움'이라는 뜻의 명사도 있음)\n이 편·저 편·그 편(띄움): 관형사+명사 '편'(무리, 쪽)",
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
+        },
+        {
+          "id": "noun-noun-eorin-geot",
+          "label": "어린 것, 어린것",
+          "enabled": true,
+          "matchMode": "spaced-before",
+          "inventoryOnly": false,
+          "stems": [
+            "어린 것",
+            "어린것",
+            "젊은 것",
+            "젊은것",
+            "늙은 것",
+            "늙은것"
+          ],
+          "displayLabel": "(관형형)^것",
+          "tip": "어린것: 어린아이나 어린 자식을 귀엽게 이르는 말\n젊은것·늙은것: '젊은이'·'늙은이'를 낮잡아 이르는 말\n어린 것(띄움): 관형형+의존 명사 '것'(예: 어린 것부터 고른다)",
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
+        },
+        {
+          "id": "noun-noun-hanttae",
+          "label": "한 때, 한때",
+          "enabled": true,
+          "matchMode": "spaced-before",
+          "inventoryOnly": false,
+          "stems": [
+            "한 때",
+            "한때"
+          ],
+          "displayLabel": "한 때, 한때",
+          "tip": "한때: 어느 한 시기\n한 때(띄움): 관형사 '한'+명사 '때'",
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
+        },
+        {
+          "id": "noun-noun-meonbit",
+          "label": "먼 빛, 먼빛",
+          "enabled": true,
+          "matchMode": "spaced-before",
+          "inventoryOnly": false,
+          "stems": [
+            "먼 빛",
+            "먼빛"
+          ],
+          "displayLabel": "먼 빛, 먼빛",
+          "except": [
+            "먼 빛깔"
+          ],
+          "tip": "먼빛: 멀리서 언뜻 보이는 정도나 모양\n먼 빛(띄움): 멀리 있는 빛",
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
+        },
+        {
+          "id": "noun-noun-sori",
+          "label": "딴 소리, 딴소리",
+          "enabled": true,
+          "matchMode": "spaced-before",
+          "inventoryOnly": false,
+          "stems": [
+            "딴 소리",
+            "딴소리",
+            "긴 소리",
+            "긴소리",
+            "짧은 소리",
+            "짧은소리",
+            "센 소리",
+            "센소리",
+            "거센 소리",
+            "거센소리",
+            "된 소리",
+            "된소리",
+            "맑은 소리",
+            "맑은소리",
+            "흐린 소리",
+            "흐린소리",
+            "쓴 소리",
+            "쓴소리",
+            "우는 소리",
+            "우는소리",
+            "죽는 소리",
+            "죽는소리"
+          ],
+          "displayLabel": "관형형^소리",
+          "tip": "딴소리: 주어진 상황과 관련이 없는 말 / 긴소리: '긴말'의 낮춤말 / 쓴소리: 듣기에는 거슬리나 도움이 되는 말 / 우는소리·죽는소리: 엄살을 부리는 말\n짧은소리·센소리·거센소리·된소리·맑은소리·흐린소리: 말소리(음운)를 가리키는 용어\n띄움: 관형형+명사 '소리'(글자 그대로의 소리, 예: 짧은 소리가 들렸다)",
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
+        },
+        {
+          "id": "noun-noun-cheotnalbam",
+          "label": "첫날 밤, 첫날밤",
+          "enabled": true,
+          "matchMode": "spaced-before",
+          "inventoryOnly": false,
+          "stems": [
+            "첫날 밤",
+            "첫날밤"
+          ],
+          "displayLabel": "첫날 밤, 첫날밤",
+          "tip": "첫날 밤: 어떤 일의 첫날의 밤(명사+명사)\n첫날밤: 혼인한 신랑과 신부가 처음으로 함께 자는 밤(합성어)",
           "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
         },
         {
@@ -1212,7 +1383,9 @@
             "좋은데요",
             "같은데요",
             "아닌데요",
-            "건데요"
+            "건데요",
+            "싫은데요",
+            "맞는데요"
           ],
           "tip": "대요: 남의 말을 옮김, '다고 해요'의 줄임말\n데요: 자신의 말 '~더군요' 의 줄임말",
           "groupLabel": "헷갈리기 쉬운 경우"
@@ -1262,6 +1435,23 @@
           ],
           "displayLabel": "늘이다, 늘리다",
           "tip": "늘이다:길이\n늘리다: 너비, 부피",
+          "groupLabel": "헷갈리기 쉬운 경우"
+        },
+        {
+          "id": "verb-verbi-de",
+          "label": "덥히, 데우",
+          "enabled": true,
+          "matchMode": "spaced-before",
+          "inventoryOnly": false,
+          "stems": [
+            "덥히",
+            "덥힌",
+            "덥혔",
+            "데우 데운",
+            "데웠"
+          ],
+          "displayLabel": "덥히다, 데우다",
+          "tip": "덥히다: '덥다'의 사동사, 온도를 높히다 \n데우다: 식었거나 찬 것을 덥게 하다.",
           "groupLabel": "헷갈리기 쉬운 경우"
         },
         {
