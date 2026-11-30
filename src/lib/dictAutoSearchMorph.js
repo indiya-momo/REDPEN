@@ -320,3 +320,59 @@ export function judgeFrontPieceMeaningSplit(window, relStart, relEnd, analyzed) 
   }
   return 'drop';
 }
+
+/** 지시 관형사·첫. 수 관형사 거르기에서 빼 둔다. */
+const MEANING_SPLIT_KEEP_MM = new Set(['이', '그', '저', '첫']);
+
+/** 수 관형사·한글 수량. 한·두·세…·몇·여러·천·만 */
+const QUANTITY_MM = new Set([
+  '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열',
+  '한두', '두세', '서너', '네댓', '너댓', '대여섯', '예닐곱',
+  '스무', '스물', '서른', '마흔', '쉰', '예순', '일흔', '여든', '아흔',
+  '석', '넉', '몇', '여러',
+  '일', '이', '삼', '사', '오', '육', '칠', '팔', '구', '십', '백', '천', '만', '억',
+]);
+
+const TIME_LAST_NOUNS = new Set(['후', '때', '전', '뒤', '동안', '다음']);
+
+/** @param {{ tag: string, first: number, last: number }[]} covered */
+function lastCovered(covered) {
+  let last = covered[0];
+  for (const token of covered) {
+    if (token.last > last.last || (token.last === last.last && token.first >= last.first)) {
+      last = token;
+    }
+  }
+  return last;
+}
+
+/**
+ * 뜻 갈림 소음. 앞이 수사·수 관형사이거나, 관형형 뒤 의존 명사·때 명사면 카드를 내지 않는다.
+ * 이·그·저·첫은 그대로 둔다.
+ * @param {string} window
+ * @param {number} frontStart
+ * @param {number} frontEnd
+ * @param {number} lastStart
+ * @param {number} lastEnd
+ * @param {{ tokens?: { str?: string, tag?: string, position?: number, length?: number }[] } | null | undefined} analyzed
+ */
+export function isMeaningSplitNoise(window, frontStart, frontEnd, lastStart, lastEnd, analyzed) {
+  const front = coveringForRange(window, frontStart, frontEnd, analyzed);
+  if (!front) return false;
+  const frontSurface = String(window ?? '').slice(frontStart, frontEnd);
+  if (!MEANING_SPLIT_KEEP_MM.has(frontSurface)) {
+    if (front.covered.some((t) => tagBase(t.tag) === 'NR')) return true;
+    if (
+      front.covered.some((t) => tagBase(t.tag) === 'MM') &&
+      QUANTITY_MM.has(frontSurface)
+    ) {
+      return true;
+    }
+  }
+  if (!isEtmTag(lastCovered(front.covered).tag)) return false;
+  const lastSurface = String(window ?? '').slice(lastStart, lastEnd);
+  if (TIME_LAST_NOUNS.has(lastSurface)) return true;
+  const last = coveringForRange(window, lastStart, lastEnd, analyzed);
+  if (!last) return false;
+  return last.covered.some((t) => tagBase(t.tag) === 'NNB');
+}

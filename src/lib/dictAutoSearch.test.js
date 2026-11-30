@@ -199,6 +199,90 @@ describe('dictAutoSearch', () => {
     ).toEqual([]);
   });
 
+  it('수 관형사 앞 조각과 관형형 뒤 때 명사는 뜻 갈림에서 뺀다', () => {
+    const analyze = (window) => {
+      if (window.includes('두 개')) {
+        const i = window.indexOf('두');
+        return {
+          tokens: [
+            { str: '두', tag: 'MM', position: i, length: 1 },
+            { str: '개', tag: 'NNB', position: i + 2, length: 1 },
+          ],
+        };
+      }
+      if (window.includes('난 후')) {
+        const i = window.indexOf('난');
+        return {
+          tokens: [
+            { str: '나', tag: 'VV', position: i, length: 1 },
+            { str: 'ᆫ', tag: 'ETM', position: i, length: 1 },
+            { str: '후', tag: 'NNG', position: i + 2, length: 1 },
+          ],
+        };
+      }
+      return nngRuns(window);
+    };
+    expect(
+      buildDictAutoSearchGroups(
+        [
+          { pageNum: 1, text: '구멍이 두 개 있습니다' },
+          { pageNum: 2, text: '물리고 난 후' },
+        ],
+        [],
+        { meaningSplit: true },
+        { analyze },
+      ),
+    ).toEqual([]);
+  });
+
+  it('이·그·첫 관형사는 뜻 갈림으로 남긴다', () => {
+    const analyze = (window) => {
+      if (window.includes('이 집')) {
+        const i = window.indexOf('이');
+        return {
+          tokens: [
+            { str: '이', tag: 'MM', position: i, length: 1 },
+            { str: '집', tag: 'NNG', position: i + 2, length: 1 },
+          ],
+        };
+      }
+      if (window.includes('그 중')) {
+        const i = window.indexOf('그');
+        return {
+          tokens: [
+            { str: '그', tag: 'MM', position: i, length: 1 },
+            { str: '중', tag: 'NNG', position: i + 2, length: 1 },
+          ],
+        };
+      }
+      if (window.includes('첫 돌')) {
+        const i = window.indexOf('첫');
+        return {
+          tokens: [
+            { str: '첫', tag: 'MM', position: i, length: 1 },
+            { str: '돌', tag: 'NNG', position: i + 2, length: 1 },
+          ],
+        };
+      }
+      return nngRuns(window);
+    };
+    const groups = buildDictAutoSearchGroups(
+      [
+        { pageNum: 90, text: '이 집' },
+        { pageNum: 65, text: '그 중' },
+        { pageNum: 1, text: '첫 돌' },
+      ],
+      [],
+      { meaningSplit: true },
+      { analyze },
+    );
+    expect(groups.map((group) => group.label).sort()).toEqual([
+      '그 중, 그중',
+      '이 집, 이집',
+      '첫 돌, 첫돌',
+    ]);
+  });
+
   it('뜻 갈림을 켜도 기존 맞춤법 지적은 그대로다', () => {
     const pages = [{ pageNum: 1, text: '전통 문화' }];
     const spellingOnly = buildDictAutoSearchGroups(pages, [], { noun: true }, { analyze: nngRuns });

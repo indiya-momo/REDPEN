@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   dictAutoSearchContextWindow,
   dictAutoSearchMorphWindow,
+  isMeaningSplitNoise,
   judgeFrontPieceMeaningSplit,
   judgeNounJoinByMorph,
   nextLineFirstHangulPiece,
@@ -136,6 +137,78 @@ describe('judgeFrontPieceMeaningSplit', () => {
 
   it('분석이 없으면 버린다', () => {
     expect(judgeFrontPieceMeaningSplit('각 국', 0, 1, null)).toBe('drop');
+  });
+});
+
+describe('isMeaningSplitNoise', () => {
+  it('수 관형사·수사 앞 조각은 소음이다', () => {
+    expect(
+      isMeaningSplitNoise('두 개', 0, 1, 2, 3, {
+        tokens: [
+          { str: '두', tag: 'MM', position: 0, length: 1 },
+          { str: '개', tag: 'NNB', position: 2, length: 1 },
+        ],
+      }),
+    ).toBe(true);
+    expect(
+      isMeaningSplitNoise('천 년', 0, 1, 2, 3, {
+        tokens: [
+          { str: '천', tag: 'NR', position: 0, length: 1 },
+          { str: '년', tag: 'NNB', position: 2, length: 1 },
+        ],
+      }),
+    ).toBe(true);
+  });
+
+  it('이·그·저·첫은 소음이 아니다', () => {
+    expect(
+      isMeaningSplitNoise('이 집', 0, 1, 2, 3, {
+        tokens: [
+          { str: '이', tag: 'MM', position: 0, length: 1 },
+          { str: '집', tag: 'NNG', position: 2, length: 1 },
+        ],
+      }),
+    ).toBe(false);
+    expect(
+      isMeaningSplitNoise('첫 돌', 0, 1, 2, 3, {
+        tokens: [
+          { str: '첫', tag: 'MM', position: 0, length: 1 },
+          { str: '돌', tag: 'NNG', position: 2, length: 1 },
+        ],
+      }),
+    ).toBe(false);
+  });
+
+  it('관형형 뒤 의존 명사·때 명사는 소음이다', () => {
+    expect(
+      isMeaningSplitNoise('날 것', 0, 1, 2, 3, {
+        tokens: [
+          { str: '나', tag: 'VV', position: 0, length: 1 },
+          { str: 'ᆯ', tag: 'ETM', position: 0, length: 1 },
+          { str: '것', tag: 'NNB', position: 2, length: 1 },
+        ],
+      }),
+    ).toBe(true);
+    expect(
+      isMeaningSplitNoise('난 후', 0, 1, 2, 3, {
+        tokens: [
+          { str: '나', tag: 'VV', position: 0, length: 1 },
+          { str: 'ᆫ', tag: 'ETM', position: 0, length: 1 },
+          { str: '후', tag: 'NNG', position: 2, length: 1 },
+        ],
+      }),
+    ).toBe(true);
+  });
+
+  it('긴·각은 소음이 아니다', () => {
+    expect(
+      isMeaningSplitNoise('긴 목', 0, 1, 2, 3, {
+        tokens: [
+          { str: '긴', tag: 'MM', position: 0, length: 1 },
+          { str: '목', tag: 'NNG', position: 2, length: 1 },
+        ],
+      }),
+    ).toBe(false);
   });
 });
 

@@ -5,6 +5,8 @@
  * 그다음, 앞 조각이 관형사·수사이고 붙인 꼴이 명사 등재면 편집자 검토로 보낸다.
  * 1·2번에 걸려 버리던 후보(한 글자+한 글자, 앞 조각 색인 없음)는 붙인 꼴이 명사 등재면
  * 앞 조각을 Kiwi로 보고, MM·NR이거나 용언+ETM이면 뜻 갈림 검토로 보낸다. 이 항목은 기본 켜짐.
+ * 수 관형사·수사 앞 조각과, 관형형 뒤 의존 명사·때 명사(후·때·전·뒤·동안·다음)는 내지 않는다.
+ * 이·그·저·첫은 그대로 둔다.
  * 앞 조각이 색인에 없고 뜻 갈림에도 안 맞으면 건너뛴다. 바로 앞이 숫자여도 건너뛴다.
  * 붙여 쓰기 후보만, 마지막 조각이 명사이고 조각 끝에서 끝날 때 제안한다(Kiwi, 없으면 바른).
  * 뜻 갈림 검토에도 마지막 조각 형태소 조건을 건다. 분석이 없으면 지금처럼 버린다.
@@ -24,6 +26,7 @@ import { collectSheetLoanwordRanges, charRangesOverlap } from './spacingFolderCh
 import { isStdictArrowRedirectKey } from './stdictArrowKeys.js';
 import {
   dictAutoSearchMorphWindow,
+  isMeaningSplitNoise,
   judgeFrontPieceMeaningSplit,
   judgeNounJoinByMorph,
 } from './dictAutoSearchMorph.js';
@@ -452,19 +455,14 @@ export function buildDictAutoSearchGroups(pages, sheetGroups, enabled, opts = {}
           const ctx = dictAutoSearchMorphWindow(text, start, end, hit.lastPieceEnd);
           const windowFrom = start - ctx.relStart;
           const analyzed = opts.analyze ? opts.analyze(ctx.window) : null;
+          const frontStart = hit.firstPieceStart - windowFrom;
+          const frontEnd = hit.firstPieceEnd - windowFrom;
+          const lastStart = hit.lastPieceStart - windowFrom;
+          const lastEnd = hit.lastPieceEnd - windowFrom;
           if (
-            judgeFrontPieceMeaningSplit(
-              ctx.window,
-              hit.firstPieceStart - windowFrom,
-              hit.firstPieceEnd - windowFrom,
-              analyzed,
-            ) !== 'join' ||
-            judgeNounJoinByMorph(
-              ctx.window,
-              hit.lastPieceStart - windowFrom,
-              hit.lastPieceEnd - windowFrom,
-              analyzed,
-            ) !== 'join'
+            judgeFrontPieceMeaningSplit(ctx.window, frontStart, frontEnd, analyzed) !== 'join' ||
+            judgeNounJoinByMorph(ctx.window, lastStart, lastEnd, analyzed) !== 'join' ||
+            isMeaningSplitNoise(ctx.window, frontStart, frontEnd, lastStart, lastEnd, analyzed)
           ) {
             continue;
           }
