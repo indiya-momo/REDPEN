@@ -83,6 +83,7 @@ import {
   normalizeSpacingFolderEnabled,
 } from '../lib/spacingFolderBundles.js';
 import { mergeSpacingFolderIntoSpellingResults } from '../lib/spacingFolderCheck.js';
+import { mergePageBoundaryJoinsIntoSpellingResults } from '../lib/pageBoundaryJoinCheck.js';
 import { prepareNonAeoAuxSpacing } from '../lib/nonAeoAuxSpacing.js';
 import { ensureDeHeadwordsLoaded } from '../lib/stdictDeHeadwords.js';
 import { ensureStdictPosIndexLoaded } from '../lib/stdictPosIndex.js';
@@ -436,6 +437,12 @@ export function useRuleCheck({
         }
         merged = await enrichCautionYaldaGaneMorph(merged, pageTexts);
         merged = await enrichSpellingDaboInsideCompoundKeep(merged, pageTexts);
+        merged = await mergePageBoundaryJoinsIntoSpellingResults(
+          pageTexts,
+          merged,
+          spellingActiveRules,
+          { globalExcludePhrases },
+        );
         scopeResults = sortSpellingResultsForDisplay(merged, pageTexts);
         setSpellingResults(scopeResults);
         setSpellingCheckDone(true);

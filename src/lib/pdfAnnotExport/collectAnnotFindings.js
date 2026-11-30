@@ -101,18 +101,24 @@ export function collectAnnotFindings({
       const range = rangeForInstance(page, group, inst, isCaution);
       if (!range || range.end <= range.start) continue;
       const found = page.text.slice(range.start, range.end);
-      const replacement =
-        group.category === 'manual'
+      const join = inst.pageBoundaryJoin;
+      const isTailJoin = join?.role === 'tail';
+      const replacement = isTailJoin
+        ? ''
+        : group.category === 'manual'
           ? String(inst.suggestedText ?? inst.replace ?? '')
           : String(inst.suggestedText ?? '').trim();
       // 분류는 맞춤법과 동일(띄움만→기호, 검토→review). AnnotFinding.source는 스키마상 spelling|unify.
-      const style = classifyAnnotStyle({
-        source: 'spelling',
-        group,
-        inst,
-        found,
-        replacement,
-      });
+      // 쪽 넘김 뒤쪽은 삭제 StrikeOut만 — 고침 칸은 비운다.
+      const style = isTailJoin
+        ? 'strike'
+        : classifyAnnotStyle({
+            source: 'spelling',
+            group,
+            inst,
+            found,
+            replacement,
+          });
       const tip =
         group.category === 'manual'
           ? manualUserMemo(inst.tip) || manualUserMemo(group.tip)
@@ -172,6 +178,12 @@ export function collectAnnotFindings({
                 : '표기 통일'
               : categoryName(group.category),
         fromManual: group.category === 'manual',
+        ...(join
+          ? {
+              pageBoundaryJoin: join,
+              deleteOnly: isTailJoin,
+            }
+          : {}),
       });
     }
   }
