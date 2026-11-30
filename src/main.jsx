@@ -15,6 +15,14 @@ if (import.meta.env.PROD) {
 
 void waitForAnalyticsReady();
 
+if (import.meta.env.DEV) {
+  void import('./components/DevBuildBadge.jsx').then(({ default: DevBuildBadge }) => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    createRoot(host).render(<DevBuildBadge />);
+  });
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <AppErrorBoundary>

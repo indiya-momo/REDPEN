@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { stdictDevProxyPlugin } from './scripts/stdictDevProxyPlugin.js';
@@ -38,6 +39,17 @@ if (fs.existsSync(pdfjsCmapsSrc)) {
   fs.cpSync(pdfjsCmapsSrc, pdfjsCmapsDest, { recursive: true });
 }
 
+function readGit(args) {
+  try {
+    return execFileSync('git', args, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return '';
+  }
+}
+
 /** Vercel Marketplace · .env.local PostHog 변수 → 빌드 시 클라이언트에 고정 */
 function pickPostHogBuildEnv(raw = {}) {
   const key = String(
@@ -55,7 +67,10 @@ function pickPostHogBuildEnv(raw = {}) {
   return { key, host };
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
+  const isDevServer = command === 'serve' && mode !== 'test';
+  const gitBranch = isDevServer ? readGit(['rev-parse', '--abbrev-ref', 'HEAD']) : '';
+  const gitCommit = isDevServer ? readGit(['rev-parse', '--short', 'HEAD']) : '';
   const fileEnv = loadEnv(mode, process.cwd(), '');
   const buildEnv = { ...fileEnv, ...process.env };
   const devPort = Number(buildEnv.DEV_PORT) || 5173;
@@ -70,6 +85,8 @@ export default defineConfig(({ mode }) => {
   base: process.env.VITE_BASE || '/',
   envPrefix: ['VITE_', 'NEXT_PUBLIC_POSTHOG'],
   define: {
+    __INDIYA_GIT_BRANCH__: JSON.stringify(gitBranch),
+    __INDIYA_GIT_COMMIT__: JSON.stringify(gitCommit),
     'import.meta.env.VITE_DEPLOY_TARGET': JSON.stringify(deployTarget),
     'import.meta.env.VITE_PUBLIC_POSTHOG_KEY': JSON.stringify(posthog.key),
     'import.meta.env.VITE_PUBLIC_POSTHOG_HOST': JSON.stringify(posthog.host),

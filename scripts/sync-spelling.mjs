@@ -12,6 +12,7 @@
  *   SPREADSHEET_ID=xxx npm run sync-spelling
  */
 
+import './assertMainBranch.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
