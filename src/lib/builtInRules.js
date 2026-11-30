@@ -118,8 +118,11 @@ export const SPELLING_RULES_FP = spellingRulesFingerprint();
 export { builtInEnabledKey, buildSpellingCheckRuleFromBuiltIn, hasSpellingFindVariants };
 
 export function builtInEnabledFromSheet() {
-  return Object.fromEntries(
-    BUILT_IN_RULES.map((r) => [builtInEnabledKey(r), r.enabled === true]),
+  return applyDictAutoSearchEnabled(
+    Object.fromEntries(
+      BUILT_IN_RULES.map((r) => [builtInEnabledKey(r), r.enabled === true]),
+    ),
+    null,
   );
 }
 

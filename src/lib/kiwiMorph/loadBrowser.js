@@ -100,8 +100,13 @@ export async function loadKiwiBrowser(opts = {}) {
   }
 
   loadPromise = (async () => {
-    const wasmUrl = opts.wasmUrl || '/@kiwi/wasm';
-    const modelBase = (opts.modelBaseUrl || '/@kiwi/models').replace(/\/$/, '');
+    const wasmUrl =
+      opts.wasmUrl || import.meta.env?.VITE_KIWI_WASM_URL || '/@kiwi/wasm';
+    const modelBase = (
+      opts.modelBaseUrl ||
+      import.meta.env?.VITE_KIWI_MODEL_BASE_URL ||
+      '/@kiwi/models'
+    ).replace(/\/$/, '');
 
     /** @type {Record<string, Uint8Array>} */
     const modelFiles = {};
