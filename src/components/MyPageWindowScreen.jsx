@@ -45,6 +45,7 @@ import {
 } from '../lib/ruleSetsStorage.js';
 import BadgeCollectionGrid from './BadgeCollectionGrid.jsx';
 import StdictDataDownloadCard from './StdictDataDownloadCard.jsx';
+import TrialCouponCard from './TrialCouponCard.jsx';
 import ProjectHubEditorPage from './projectHub/ProjectHubEditorPage.jsx';
 import ProjectHubEditorShell from './projectHub/ProjectHubEditorShell.jsx';
 import ProjectHubLibraryPanel from './projectHub/ProjectHubLibraryPanel.jsx';
@@ -498,6 +499,7 @@ function ProfileSection({
   badges,
   earnedCount,
   totalLabel,
+  uid,
 }) {
   const recentUsage = useMemo(
     () => getRecentUsageEntries(loginAtMs),
@@ -552,6 +554,8 @@ function ProfileSection({
         </div>
         <RecentUsageTable entries={recentUsage} />
       </section>
+
+      <TrialCouponCard uid={uid} />
 
       <BadgeCollectionCard
         badges={badges}
@@ -854,6 +858,7 @@ export default function MyPageWindowScreen({ authSession, authReady }) {
             badges={badges}
             earnedCount={badgeStats.earnedCount}
             totalLabel={badgeStats.totalLabel}
+            uid={authSession.uid}
           />
         ) : resolvedNav === 'paid-admin' && isAdmin ? (
           <PaidPlanAdminSection

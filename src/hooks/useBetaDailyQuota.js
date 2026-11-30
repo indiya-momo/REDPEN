@@ -10,6 +10,7 @@ import {
   isBetaDailyQuotaEnforcedForUser,
   isLocalDevQuotaRelaxed,
 } from '../lib/betaDailyQuota.js';
+import { subscribeTrialStateChange } from '../lib/trialCouponLocal.js';
 
 /** @param {string} uid @param {string} [email] @param {unknown} [plan] */
 export function useBetaDailyQuota(uid, email = '', plan) {
@@ -88,6 +89,29 @@ export function useBetaDailyQuota(uid, email = '', plan) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // 무료권·쿠폰 상태가 바뀌거나(다른 창 포함) 창으로 돌아오면 한도 상태를 다시 읽는다
+  const [, setTrialTick] = useState(0);
+  useEffect(() => {
+    const onTrialChange = () => {
+      setTrialTick((n) => n + 1);
+      void refresh();
+    };
+    let lastEnforced = isBetaDailyQuotaEnforcedForUser(uid, email, plan);
+    const onFocus = () => {
+      if (document.visibilityState !== 'visible') return;
+      const nowEnforced = isBetaDailyQuotaEnforcedForUser(uid, email, plan);
+      if (nowEnforced === lastEnforced) return;
+      lastEnforced = nowEnforced;
+      onTrialChange();
+    };
+    const unsubscribe = subscribeTrialStateChange(onTrialChange);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [refresh, uid, email, plan]);
 
   const enforced = isBetaDailyQuotaEnforcedForUser(uid, email, plan);
   const canRunSpellingCheck = !enforced || (!loading && !spellingConsumed);

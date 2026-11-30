@@ -1,0 +1,46 @@
+.trial-coupon__free-pass {
+  margin: 0 0 0.6rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--accent-spelling);
+}
+
+.trial-coupon__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 10px;
+}
+
+.trial-coupon__status {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.trial-coupon__row--used .trial-coupon__status,
+.trial-coupon__row--expired .trial-coupon__status {
+  opacity: 0.55;
+}
+
+.trial-coupon__btn {
+  flex-shrink: 0;
+  padding: 0.4rem 0.9rem;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent-spelling);
+  color: #fff;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.trial-coupon__btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

@@ -27,6 +27,8 @@ import {
 } from './firebaseAuth.js';
 import { isPaidPlan } from './userPlan.js';
 import { ensureLocalPlanFromCloud } from './userProfileCloud.js';
+import { isTrialUnlimitedNowLocal } from './trialCouponLocal.js';
+import { ensureTrialGrantedIfMissing } from './trialCouponStore.js';
 import { getLocalUserPlan } from './userProfileStorage.js';
 
 const LOCAL_QUOTA_PREFIX = 'indiya-beta-quota-v4--';
@@ -241,7 +243,7 @@ export function isBetaQuotaAdminExempt(uid, email = '') {
  * @param {string} [email]
  * @param {unknown} [plan]
  */
-export function isBetaDailyQuotaEnforcedForUser(uid, email = '', plan) {
+export function isBetaQuotaBaseEnforcedForUser(uid, email = '', plan) {
   if (isLocalDevQuotaRelaxed()) return false;
   const resolvedPlan =
     plan === undefined ? getLocalUserPlan(uid) : plan;
@@ -251,6 +253,18 @@ export function isBetaDailyQuotaEnforcedForUser(uid, email = '', plan) {
     Boolean(uid.trim()) &&
     !isBetaQuotaAdminExempt(uid, email)
   );
+}
+
+/**
+ * 검수 일일 한도를 적용하는가. 24시간 무료권·7일 쿠폰 사용 중이면 적용하지 않는다.
+ * 내보내기·피드백 보너스는 무료권과 무관하므로 isBetaQuotaBaseEnforcedForUser 를 쓴다.
+ * @param {string} uid
+ * @param {string} [email]
+ * @param {unknown} [plan]
+ */
+export function isBetaDailyQuotaEnforcedForUser(uid, email = '', plan) {
+  if (!isBetaQuotaBaseEnforcedForUser(uid, email, plan)) return false;
+  return !isTrialUnlimitedNowLocal(uid);
 }
 
 /**
@@ -1141,7 +1155,7 @@ export async function grantFeedbackDailyQuotaBonus(uid, email = '') {
   if (!uid.trim()) {
     return { ok: false, dayId, granted: false, alreadyHadBonus: false };
   }
-  if (!isBetaDailyQuotaEnforcedForUser(uid, email)) {
+  if (!isBetaQuotaBaseEnforcedForUser(uid, email)) {
     if (!isLocalDevQuotaRelaxed()) {
       return { ok: true, dayId, granted: false, alreadyHadBonus: false };
     }
@@ -1457,6 +1471,9 @@ export async function assertBetaDailyCheckOrAlert(uid, options = {}) {
   const email = options.authEmail ?? '';
   const tab = normalizeBetaQuotaTab(options.checkTab ?? 'spelling');
   const userPlan = await ensureLocalPlanFromCloud(uid);
+  if (isBetaQuotaBaseEnforcedForUser(uid, email, userPlan)) {
+    await ensureTrialGrantedIfMissing(uid);
+  }
   if (!isBetaDailyQuotaEnforcedForUser(uid, email, userPlan)) {
     return true;
   }
@@ -1495,7 +1512,7 @@ export async function consumeBetaDailyExport(uid, email = '', exportTab = 'spell
     exportTab === 'consistency' ? 'consistencyExportCount' : 'spellingExportCount';
   const exportLimit = 1;
 
-  if (!isBetaDailyQuotaEnforcedForUser(uid, email)) {
+  if (!isBetaQuotaBaseEnforcedForUser(uid, email)) {
     if (isLocalDevQuotaRelaxed() && uid.trim()) {
       return { ok: true, dayId, exportCount: 1, exportLimit };
     }
@@ -1552,7 +1569,7 @@ export async function assertBetaDailyExportOrAlert(uid, options = {}) {
   }
   const email = options.authEmail ?? '';
   const userPlan = await ensureLocalPlanFromCloud(uid);
-  if (!isBetaDailyQuotaEnforcedForUser(uid, email, userPlan)) {
+  if (!isBetaQuotaBaseEnforcedForUser(uid, email, userPlan)) {
     return true;
   }
   const result = await consumeBetaDailyExport(uid, email, exportTab);

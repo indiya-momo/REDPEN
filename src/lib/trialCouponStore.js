@@ -1,0 +1,167 @@
+/**
+ * 24시간 무료권·7일 쿠폰 저장(Firestore betaDailyUsage/{uid} 세 칸 + 이 기기 캐시).
+ * 날짜 계산은 trialCoupon.js, 동기 판단용 캐시는 trialCouponLocal.js.
+ *
+ * Firestore 칸(문서 betaDailyUsage/{uid}):
+ *   trialFreePassStartedAtMs  무료권 시작 시각(ms)
+ *   trialCouponGrantedDayId   쿠폰 받은 날(한국 날짜)
+ *   trialCouponActivatedDayId 쿠폰 실행한 날(한국 날짜)
+ */
+import { doc, getFirestore, runTransaction } from 'firebase/firestore';
+import { firebaseApp, isFirebaseAuthConfigured } from './firebaseAuth.js';
+import {
+  canActivateCoupon,
+  kstDayIdFromMs,
+  normalizeTrialState,
+  planTrialGrant,
+} from './trialCoupon.js';
+import { readLocalTrialState, writeLocalTrialState } from './trialCouponLocal.js';
+
+export const TRIAL_FIELD_FREE_PASS_STARTED_AT = 'trialFreePassStartedAtMs';
+export const TRIAL_FIELD_COUPON_GRANTED_DAY = 'trialCouponGrantedDayId';
+export const TRIAL_FIELD_COUPON_ACTIVATED_DAY = 'trialCouponActivatedDayId';
+
+/** 같은 로드 안에서 로그인 동기화가 겹쳐 돌지 않게 */
+const inflightEnsure = new Map();
+
+/** @param {string} uid */
+function userDocRef(uid) {
+  return doc(getFirestore(firebaseApp), 'betaDailyUsage', uid.trim());
+}
+
+/**
+ * @param {Record<string, unknown> | undefined} data
+ */
+function stateFromDoc(data) {
+  return normalizeTrialState({
+    freePassStartedAtMs: data?.[TRIAL_FIELD_FREE_PASS_STARTED_AT],
+    couponGrantedDayId: data?.[TRIAL_FIELD_COUPON_GRANTED_DAY],
+    couponActivatedDayId: data?.[TRIAL_FIELD_COUPON_ACTIVATED_DAY],
+  });
+}
+
+/**
+ * Firestore에서 칸을 읽고, 비어 있는 칸(무료권 시작 시각·쿠폰 받은 날)만 채운다.
+ * 이미 있는 칸은 바꾸지 않는다 — 로그인할 때마다 불러도 재시작되지 않는다.
+ * Firestore가 안 되면 이 기기 캐시로만 같은 규칙을 적용한다.
+ * @param {string} uid
+ * @param {number} [nowMs]
+ * @returns {Promise<import('./trialCoupon.js').TrialState>}
+ */
+export async function ensureTrialGranted(uid, nowMs = Date.now()) {
+  const id = String(uid ?? '').trim();
+  if (!id) return readLocalTrialState('');
+  const running = inflightEnsure.get(id);
+  if (running) return running;
+
+  const job = (async () => {
+    if (!isFirebaseAuthConfigured()) {
+      return grantLocalOnly(id, nowMs);
+    }
+    try {
+      const ref = userDocRef(id);
+      const next = await runTransaction(getFirestore(firebaseApp), async (tx) => {
+        const snap = await tx.get(ref);
+        const cloud = stateFromDoc(snap.exists() ? snap.data() : undefined);
+        const patch = planTrialGrant(cloud, nowMs);
+        if (Object.keys(patch).length === 0) return cloud;
+        /** @type {Record<string, unknown>} */
+        const fields = {};
+        if (patch.freePassStartedAtMs != null) {
+          fields[TRIAL_FIELD_FREE_PASS_STARTED_AT] = patch.freePassStartedAtMs;
+        }
+        if (patch.couponGrantedDayId) {
+          fields[TRIAL_FIELD_COUPON_GRANTED_DAY] = patch.couponGrantedDayId;
+        }
+        tx.set(ref, fields, { merge: true });
+        return normalizeTrialState({ ...cloud, ...patch });
+      });
+      writeLocalTrialState(id, next);
+      return next;
+    } catch {
+      return grantLocalOnly(id, nowMs);
+    }
+  })();
+
+  inflightEnsure.set(id, job);
+  try {
+    return await job;
+  } finally {
+    inflightEnsure.delete(id);
+  }
+}
+
+/**
+ * 이 기기 캐시에 두 칸이 이미 있으면 네트워크 없이 반환, 비어 있을 때만 ensureTrialGranted.
+ * 로그인 직후 첫 검수가 지급보다 먼저 일어나지 않게 검수 직전에 부른다.
+ * @param {string} uid
+ */
+export async function ensureTrialGrantedIfMissing(uid) {
+  const local = readLocalTrialState(uid);
+  if (local.freePassStartedAtMs != null && local.couponGrantedDayId) return local;
+  return ensureTrialGranted(uid);
+}
+
+/**
+ * @param {string} uid
+ * @param {number} nowMs
+ */
+function grantLocalOnly(uid, nowMs) {
+  const local = readLocalTrialState(uid);
+  const patch = planTrialGrant(local, nowMs);
+  if (Object.keys(patch).length === 0) return local;
+  const next = normalizeTrialState({ ...local, ...patch });
+  writeLocalTrialState(uid, next);
+  return next;
+}
+
+/**
+ * 쿠폰 [실행하기] — 실행한 날(한국 날짜)을 한 번 기록한다.
+ * @param {string} uid
+ * @param {number} [nowMs]
+ * @returns {Promise<{ ok: true, state: import('./trialCoupon.js').TrialState } | { ok: false, reason: 'not_claimable' | 'error', state: import('./trialCoupon.js').TrialState }>}
+ */
+export async function activateTrialCoupon(uid, nowMs = Date.now()) {
+  const id = String(uid ?? '').trim();
+  const local = readLocalTrialState(id);
+  if (!id) return { ok: false, reason: 'error', state: local };
+
+  if (!isFirebaseAuthConfigured()) {
+    if (!canActivateCoupon(local, nowMs)) {
+      return { ok: false, reason: 'not_claimable', state: local };
+    }
+    const next = { ...local, couponActivatedDayId: kstDayIdFromMs(nowMs) };
+    writeLocalTrialState(id, next);
+    return { ok: true, state: next };
+  }
+
+  try {
+    const ref = userDocRef(id);
+    /** @type {import('./trialCoupon.js').TrialState | null} */
+    let blocked = null;
+    const next = await runTransaction(getFirestore(firebaseApp), async (tx) => {
+      const snap = await tx.get(ref);
+      const cloud = stateFromDoc(snap.exists() ? snap.data() : undefined);
+      if (!canActivateCoupon(cloud, nowMs)) {
+        blocked = cloud;
+        return cloud;
+      }
+      const dayId = kstDayIdFromMs(nowMs);
+      tx.set(ref, { [TRIAL_FIELD_COUPON_ACTIVATED_DAY]: dayId }, { merge: true });
+      return { ...cloud, couponActivatedDayId: dayId };
+    });
+    writeLocalTrialState(id, next);
+    if (blocked) return { ok: false, reason: 'not_claimable', state: blocked };
+    return { ok: true, state: next };
+  } catch {
+    return { ok: false, reason: 'error', state: local };
+  }
+}
+
+/**
+ * 마이페이지용 — 서버 값을 읽어 캐시에 맞춘다(비어 있으면 채움).
+ * @param {string} uid
+ */
+export async function refreshTrialState(uid) {
+  return ensureTrialGranted(uid);
+}

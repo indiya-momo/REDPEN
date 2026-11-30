@@ -37,6 +37,17 @@ service cloud.firestore {
         && after.get('paidEmail', '') == before.get('paidEmail', '');
     }
 
+    /** 24시간 무료권·7일 쿠폰 — 날짜 문자열 */
+    function isTrialDayId(v) {
+      return v is string && v.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    /** 무료권 시작 시각(ms) — 한 번 찍으면 바꾸지 못한다 */
+    function trialFreePassStartValid() {
+      return request.resource.data.trialFreePassStartedAtMs is int
+        && request.resource.data.trialFreePassStartedAtMs > 0;
+    }
+
     match /betaDailyUsage/{userId} {
       allow read: if isOwner(userId);
       allow create: if isOwner(userId)
@@ -45,8 +56,24 @@ service cloud.firestore {
           'signupBonusGranted',
           'signupBonusSpellingRemaining',
           'signupBonusConsistencyRemaining',
-          'signupBonusPolicyVersion'
+          'signupBonusPolicyVersion',
+          'trialFreePassStartedAtMs',
+          'trialCouponGrantedDayId',
+          'trialCouponActivatedDayId'
         ])
+        && (
+          !('trialFreePassStartedAtMs' in request.resource.data)
+          || trialFreePassStartValid()
+        )
+        && (
+          !('trialCouponGrantedDayId' in request.resource.data)
+          || isTrialDayId(request.resource.data.trialCouponGrantedDayId)
+        )
+        && (
+          !('trialCouponActivatedDayId' in request.resource.data)
+          || (isTrialDayId(request.resource.data.trialCouponActivatedDayId)
+            && 'trialCouponGrantedDayId' in request.resource.data)
+        )
         && (
           !('feedbackBonusDayId' in request.resource.data)
           || (request.resource.data.feedbackBonusDayId is string
@@ -58,21 +85,17 @@ service cloud.firestore {
         )
         && (
           !('signupBonusSpellingRemaining' in request.resource.data)
-          || (request.resource.data.signupBonusSpellingRemaining is int
-            && request.resource.data.signupBonusSpellingRemaining >= 0
-            && request.resource.data.signupBonusSpellingRemaining <= 5)
+          || request.resource.data.signupBonusSpellingRemaining == 0
         )
         && (
           !('signupBonusConsistencyRemaining' in request.resource.data)
-          || (request.resource.data.signupBonusConsistencyRemaining is int
-            && request.resource.data.signupBonusConsistencyRemaining >= 0
-            && request.resource.data.signupBonusConsistencyRemaining <= 5)
+          || request.resource.data.signupBonusConsistencyRemaining == 0
         )
         && (
           !('signupBonusPolicyVersion' in request.resource.data)
           || (request.resource.data.signupBonusPolicyVersion is int
             && request.resource.data.signupBonusPolicyVersion >= 1
-            && request.resource.data.signupBonusPolicyVersion <= 2)
+            && request.resource.data.signupBonusPolicyVersion <= 3)
         );
       allow update: if isOwner(userId)
         && request.resource.data.diff(resource.data).affectedKeys()
@@ -81,8 +104,27 @@ service cloud.firestore {
               'signupBonusGranted',
               'signupBonusSpellingRemaining',
               'signupBonusConsistencyRemaining',
-              'signupBonusPolicyVersion'
+              'signupBonusPolicyVersion',
+              'trialFreePassStartedAtMs',
+              'trialCouponGrantedDayId',
+              'trialCouponActivatedDayId'
             ])
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['trialFreePassStartedAtMs'])
+          || (!('trialFreePassStartedAtMs' in resource.data)
+            && trialFreePassStartValid())
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['trialCouponGrantedDayId'])
+          || (!('trialCouponGrantedDayId' in resource.data)
+            && isTrialDayId(request.resource.data.trialCouponGrantedDayId))
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['trialCouponActivatedDayId'])
+          || (!('trialCouponActivatedDayId' in resource.data)
+            && isTrialDayId(request.resource.data.trialCouponActivatedDayId)
+            && 'trialCouponGrantedDayId' in request.resource.data)
+        )
         && (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['feedbackBonusDayId'])
           || (request.resource.data.feedbackBonusDayId is string
@@ -96,48 +138,25 @@ service cloud.firestore {
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['signupBonusPolicyVersion'])
           || (request.resource.data.signupBonusPolicyVersion is int
             && request.resource.data.signupBonusPolicyVersion >= 1
-            && request.resource.data.signupBonusPolicyVersion <= 2
+            && request.resource.data.signupBonusPolicyVersion <= 3
             && request.resource.data.signupBonusPolicyVersion
               >= resource.data.get('signupBonusPolicyVersion', 0))
         )
         && (
+          // 가입 보너스 지급 중단(SIGNUP_BONUS_TAB_CHECKS = 0) — 잔여는 항상 0
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['signupBonusSpellingRemaining'])
-          || (request.resource.data.signupBonusSpellingRemaining is int
-            && request.resource.data.signupBonusSpellingRemaining >= 0
-            && request.resource.data.signupBonusSpellingRemaining <= 5
-            && (
-              // 검수 소비 — 잔여만 감소
-              request.resource.data.signupBonusSpellingRemaining
-                <= resource.data.get('signupBonusSpellingRemaining', 5)
-              // 정책 재정렬 — 버전과 함께 각 5회로 맞춤
-              || (
-                request.resource.data.diff(resource.data).affectedKeys()
-                  .hasAny(['signupBonusPolicyVersion'])
-                && request.resource.data.signupBonusSpellingRemaining == 5
-              )
-            ))
+          || request.resource.data.signupBonusSpellingRemaining == 0
         )
         && (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['signupBonusConsistencyRemaining'])
-          || (request.resource.data.signupBonusConsistencyRemaining is int
-            && request.resource.data.signupBonusConsistencyRemaining >= 0
-            && request.resource.data.signupBonusConsistencyRemaining <= 5
-            && (
-              request.resource.data.signupBonusConsistencyRemaining
-                <= resource.data.get('signupBonusConsistencyRemaining', 5)
-              || (
-                request.resource.data.diff(resource.data).affectedKeys()
-                  .hasAny(['signupBonusPolicyVersion'])
-                && request.resource.data.signupBonusConsistencyRemaining == 5
-              )
-            ))
+          || request.resource.data.signupBonusConsistencyRemaining == 0
         );
       allow delete: if false;
     }
 
     match /betaDailyUsage/{userId}/days/{dayId} {
       allow read: if isOwner(userId);
-      // 일일 최대 2 + 가입 보너스 5 = 7 (여유 상한 12)
+      // 일일 최대 2 + 가입 보너스 0 = 2 (여유 상한 12)
       allow create: if isOwner(userId)
         && request.resource.data.usedAt is timestamp
         && request.resource.data.get('spellingCount', 0) is int

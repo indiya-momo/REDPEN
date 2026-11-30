@@ -61,6 +61,7 @@ import {
   consumeSignupBonusLoginNotice,
   peekSignupBonusLoginPending,
 } from './lib/signupBonusNotice.js';
+import { ensureTrialGranted } from './lib/trialCouponStore.js';
 import {
   hasValidFeedbackFormSubmitPending,
   resolveFeedbackThankYouOnLoad,
@@ -245,6 +246,14 @@ export default function App() {
     if (!authReady || auxWindow) return;
     syncPostHogIdentity(authSession);
   }, [authReady, auxWindow, authSession, syncPostHogIdentity]);
+
+  // 24시간 무료권·7일 쿠폰 — 로그인 세션이 확인되면 비어 있는 칸만 채움(재시작 없음)
+  useEffect(() => {
+    if (!authReady || auxWindow) return;
+    const uid = authSession?.uid?.trim();
+    if (!uid) return;
+    void ensureTrialGranted(uid);
+  }, [authReady, auxWindow, authSession?.uid]);
 
   useEffect(() => {
     let cancelled = false;
