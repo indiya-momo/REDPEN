@@ -74,11 +74,6 @@ import {
   UNLISTED_POS_NOUN_TIP,
   findUnlistedPosNounSpacingHits,
 } from './unlistedPosNounSpacing.js';
-import {
-  LISTED_NOUN_JOIN_LABEL,
-  LISTED_NOUN_JOIN_TIP,
-  findListedNounJoinHits,
-} from './listedNounJoinSpacing.js';
 
 /**
  * @typedef {{
@@ -174,12 +169,6 @@ export const SPACING_CATEGORY_DEFS = [
     label: UNLISTED_POS_NOUN_LABEL,
     tip: UNLISTED_POS_NOUN_TIP,
     findHits: findUnlistedPosNounSpacingHits,
-  },
-  {
-    id: 'listed-noun-join',
-    label: LISTED_NOUN_JOIN_LABEL,
-    tip: LISTED_NOUN_JOIN_TIP,
-    findHits: findListedNounJoinHits,
   },
 ];
 

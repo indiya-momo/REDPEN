@@ -3,6 +3,7 @@ import {
   clearStdictPosIndexCache,
   ensureStdictPosIndexLoaded,
   isStdictCommonNoun,
+  isStdictPronoun,
   lookupStdictPosHits,
   setStdictPosIndexForTests,
   stdictPosIndexBareKeyCount,
@@ -45,6 +46,8 @@ describe('stdictPosIndex', () => {
     expect(isStdictCommonNoun('그편')).toBe(false);
     expect(isStdictCommonNoun('것')).toBe(false);
     expect(isStdictCommonNoun('없는말')).toBe(false);
+    expect(isStdictPronoun('그편')).toBe(true);
+    expect(isStdictCommonNoun('그편')).toBe(false);
   });
 
   it('빈 색인은 STDICT_INDEX_EMPTY', () => {

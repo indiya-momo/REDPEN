@@ -23,7 +23,6 @@ describe('spacingCategoryRegistry', () => {
       'punct',
       'non-aeo-aux',
       'unlisted-noun-noun',
-      'listed-noun-join',
     ]);
     for (const def of SPACING_CATEGORY_DEFS) {
       expect(typeof def.label).toBe('string');

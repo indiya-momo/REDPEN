@@ -38,6 +38,8 @@ import {
 } from '../lib/manuscriptWorkbench/types.js';
 import { manualResultCardTip } from '../lib/manuscriptWorkbench/textPartDiff.js';
 import CautionDictTip from './CautionDictTip.jsx';
+import StdictCorrectionLink from './StdictCorrectionLink.jsx';
+import { isDictAutoSearchGroup } from '../lib/dictAutoSearch.js';
 import { useStdictLinkIndex } from '../hooks/useStdictLinkIndex.js';
 import {
   defaultOpenConsistencyCategory,
@@ -323,6 +325,39 @@ function AuxiliarySpacingPageRows(props) {
  *   onRemoveManualInstance?: (inst: import('../lib/ruleEngine.js').MatchInstance) => void,
  * }} props
  */
+/**
+ * 사전 자동 검색 카드. 고칠 말은 표준국어대사전 검색 화면으로 보낸다.
+ * `StdictCorrectionLink`의 `search`가 `stdictSearchUrl`(searchResult.do)을 연다.
+ * @param {{ label?: string }} props
+ */
+function DictAutoSearchChipLabel({ label }) {
+  const parts = String(label ?? '').split(', ');
+  if (!parts.length || (parts.length === 1 && !parts[0])) return null;
+  return parts.map((part, index) => {
+    const sep = ' → ';
+    const at = part.indexOf(sep);
+    const comma = index > 0 ? ', ' : null;
+    if (at < 0) {
+      return (
+        <span key={`${part}-${index}`}>
+          {comma}
+          {part}
+        </span>
+      );
+    }
+    const find = part.slice(0, at);
+    const replace = part.slice(at + sep.length);
+    return (
+      <span key={`${find}-${replace}-${index}`}>
+        {comma}
+        {find}
+        {sep}
+        <StdictCorrectionLink word={replace} search />
+      </span>
+    );
+  });
+}
+
 export default function CheckResultsPanel({
   entries,
   currentPage,
@@ -511,6 +546,10 @@ export default function CheckResultsPanel({
                       (first
                         ? `${first.matchedText} → ${first.suggestedText}`
                         : '')}
+                  </span>
+                ) : isDictAutoSearchGroup(group) ? (
+                  <span className="spelling-result-chip">
+                    <DictAutoSearchChipLabel label={group.label} />
                   </span>
                 ) : (
                   <span className="spelling-result-chip">

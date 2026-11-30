@@ -139,3 +139,13 @@ export function isStdictCommonNounPos(pos) {
 export function isStdictCommonNoun(bareKey) {
   return lookupStdictPosHits(bareKey).some((hit) => isStdictCommonNounPos(hit?.pos));
 }
+
+/**
+ * @param {string} bareKey hangulOnlyKey 결과
+ * @returns {boolean}
+ */
+export function isStdictPronoun(bareKey) {
+  return lookupStdictPosHits(bareKey).some((hit) =>
+    String(hit?.pos ?? '').includes('대명사'),
+  );
+}

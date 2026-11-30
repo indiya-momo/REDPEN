@@ -87,6 +87,11 @@ import { prepareNonAeoAuxSpacing } from '../lib/nonAeoAuxSpacing.js';
 import { ensureDeHeadwordsLoaded } from '../lib/stdictDeHeadwords.js';
 import { ensureStdictPosIndexLoaded } from '../lib/stdictPosIndex.js';
 import {
+  DICT_AUTO_SEARCH_NOUN_ID,
+  DICT_AUTO_SEARCH_PRONOUN_ID,
+  buildDictAutoSearchGroups,
+} from '../lib/dictAutoSearch.js';
+import {
   finalizeVerbBoidaSpacingGroups,
   isVerbBoidaItem,
   verbBoidaRulesForSpacingCheck,
@@ -396,11 +401,10 @@ export function useRuleCheck({
               bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: 12_000 }),
             ]);
           }
-          // 명사+위치 명사·등재 합성 명사 붙임·무렵/녘/때문/동안 표제어 게이트.
+          // 명사+위치 명사·무렵/녘/때문/동안 표제어 게이트.
           // 색인이 없으면 해당 묶음은 내지 않는다.
           if (
             spacingEnabledMap.unlistedNounNoun ||
-            spacingEnabledMap.listedNounJoin ||
             spacingEnabledMap.dependentRieulKka
           ) {
             await ensureStdictPosIndexLoaded();
@@ -412,6 +416,18 @@ export function useRuleCheck({
           );
           if (spacingGroups.length) {
             merged = [...grouped, ...spacingGroups];
+          }
+        }
+        const dictNounOn = builtInEnabled[DICT_AUTO_SEARCH_NOUN_ID] === true;
+        const dictPronounOn = builtInEnabled[DICT_AUTO_SEARCH_PRONOUN_ID] === true;
+        if (dictNounOn || dictPronounOn) {
+          await ensureStdictPosIndexLoaded();
+          const autoGroups = buildDictAutoSearchGroups(pageTexts, grouped, {
+            noun: dictNounOn,
+            pronoun: dictPronounOn,
+          });
+          if (autoGroups.length) {
+            merged = [...merged, ...autoGroups];
           }
         }
         const boidaRules = verbBoidaRulesForSpacingCheck(

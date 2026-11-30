@@ -1,0 +1,259 @@
+/**
+ * 맞춤법 규칙 탭 — 사전 자동 검색.
+ * 띄어 쓴 어절 둘 이상을 붙인 키가 표준국어대사전 색인에 해당 품사로 있으면 붙인다.
+ * 각 조각이 명사이거나 색인에 있을 것은 요구하지 않는다.
+ * 예외는 listedNounJoinExcept.js 한 곳. 색인이 없으면 내지 않는다.
+ * ruleEngine 핫패스에 넣지 않는다. 켠 항목만, 시트 결과 뒤에 붙인다.
+ */
+
+import { LISTED_NOUN_JOIN_EXCEPT } from './listedNounJoinExcept.js';
+import { formatVariantPairsLabel } from './spellingFindReplaces.js';
+import { collectSheetLoanwordRanges, charRangesOverlap } from './spacingFolderCheck.js';
+import {
+  isStdictCommonNoun,
+  isStdictPronoun,
+  stdictPosIndexBareKeyCount,
+} from './stdictPosIndex.js';
+
+export const DICT_AUTO_SEARCH_NOUN_ID = 'dict-auto-search-noun';
+export const DICT_AUTO_SEARCH_PRONOUN_ID = 'dict-auto-search-pronoun';
+
+export const DICT_AUTO_SEARCH_NOUN_LABEL = '사전 자동 검색(명사)';
+export const DICT_AUTO_SEARCH_PRONOUN_LABEL = '사전 자동 검색(대명사)';
+
+export const DICT_AUTO_NOUN_DIVIDER = '표준국어대사전 등재(명사)';
+export const DICT_AUTO_PRONOUN_DIVIDER = '표준국어대사전 등재(대명사)';
+
+const NOUN_TIP =
+  '「한글 맞춤법」 제2항: 사전에 한 단어로 등재된 명사는 붙여 씀';
+const PRONOUN_TIP =
+  '「한글 맞춤법」 제2항: 사전에 한 단어로 등재된 대명사는 붙여 씀';
+
+/** @type {import('./ruleTypes.js').Rule} */
+export const DICT_AUTO_SEARCH_NOUN_RULE = {
+  ruleId: DICT_AUTO_SEARCH_NOUN_ID,
+  find: DICT_AUTO_SEARCH_NOUN_ID,
+  replace: '',
+  displayLabel: DICT_AUTO_SEARCH_NOUN_LABEL,
+  dividerGroup: 'A1',
+  dividerLabel: DICT_AUTO_NOUN_DIVIDER,
+  enabled: false,
+  builtIn: true,
+  visible: true,
+  countsInQuota: true,
+  tip: NOUN_TIP,
+};
+
+/** @type {import('./ruleTypes.js').Rule} */
+export const DICT_AUTO_SEARCH_PRONOUN_RULE = {
+  ruleId: DICT_AUTO_SEARCH_PRONOUN_ID,
+  find: DICT_AUTO_SEARCH_PRONOUN_ID,
+  replace: '',
+  displayLabel: DICT_AUTO_SEARCH_PRONOUN_LABEL,
+  dividerGroup: 'A2',
+  dividerLabel: DICT_AUTO_PRONOUN_DIVIDER,
+  enabled: false,
+  builtIn: true,
+  visible: true,
+  countsInQuota: true,
+  tip: PRONOUN_TIP,
+};
+
+const HANGUL_RUN = /[\uAC00-\uD7A3]+/g;
+const HORIZONTAL_GAP = /^[ \t\u00A0\u3000]+$/;
+
+/**
+ * @param {import('./ruleTypes.js').Rule[]} rules
+ */
+export function insertDictAutoSearchRules(rules) {
+  /** @type {import('./ruleTypes.js').Rule[]} */
+  const out = [];
+  for (let i = 0; i < rules.length; i += 1) {
+    const rule = rules[i];
+    out.push(rule);
+    const group = String(rule.dividerGroup ?? '').trim();
+    const next = String(rules[i + 1]?.dividerGroup ?? '').trim();
+    if (group === 'A1' && next !== 'A1') out.push(DICT_AUTO_SEARCH_NOUN_RULE);
+    if (group === 'A2' && next !== 'A2') out.push(DICT_AUTO_SEARCH_PRONOUN_RULE);
+  }
+  return out;
+}
+
+/**
+ * @param {Record<string, boolean>} map
+ * @param {Record<string, boolean> | null | undefined} saved
+ */
+export function applyDictAutoSearchEnabled(map, saved) {
+  const next = { ...map };
+  for (const id of [DICT_AUTO_SEARCH_NOUN_ID, DICT_AUTO_SEARCH_PRONOUN_ID]) {
+    next[id] = saved?.[id] === true;
+  }
+  return next;
+}
+
+/**
+ * @param {{ spellingRuleId?: string } | null | undefined} group
+ */
+export function isDictAutoSearchGroup(group) {
+  const id = String(group?.spellingRuleId ?? '');
+  return id === DICT_AUTO_SEARCH_NOUN_ID || id === DICT_AUTO_SEARCH_PRONOUN_ID;
+}
+
+/**
+ * @param {string} text
+ * @returns {{ text: string, index: number, end: number }[][]}
+ */
+function spacedSequences(text) {
+  /** @type {{ text: string, index: number, end: number }[]} */
+  const tokens = [];
+  HANGUL_RUN.lastIndex = 0;
+  let match;
+  while ((match = HANGUL_RUN.exec(text)) !== null) {
+    tokens.push({
+      text: match[0].normalize('NFC'),
+      index: match.index,
+      end: match.index + match[0].length,
+    });
+  }
+  /** @type {{ text: string, index: number, end: number }[][]} */
+  const sequences = [];
+  /** @type {{ text: string, index: number, end: number }[]} */
+  let current = [];
+  for (const token of tokens) {
+    if (current.length === 0) {
+      current = [token];
+      continue;
+    }
+    const prev = current[current.length - 1];
+    const between = text.slice(prev.end, token.index);
+    if (HORIZONTAL_GAP.test(between)) {
+      current.push(token);
+      continue;
+    }
+    if (current.length >= 2) sequences.push(current);
+    current = [token];
+  }
+  if (current.length >= 2) sequences.push(current);
+  return sequences;
+}
+
+/**
+ * @param {'noun' | 'pronoun'} kind
+ * @param {string} joined
+ */
+function posMatches(kind, joined) {
+  if (kind === 'pronoun') return isStdictPronoun(joined);
+  return isStdictCommonNoun(joined);
+}
+
+/**
+ * @param {string} text
+ * @param {'noun' | 'pronoun'} kind
+ * @returns {{ index: number, matchedText: string, suggestedText: string }[]}
+ */
+export function findDictAutoSearchHits(text, kind) {
+  if (!text || stdictPosIndexBareKeyCount() === 0) return [];
+  /** @type {{ index: number, matchedText: string, suggestedText: string }[]} */
+  const hits = [];
+  for (const sequence of spacedSequences(text)) {
+    let i = 0;
+    while (i < sequence.length - 1) {
+      let taken = 0;
+      for (let len = sequence.length - i; len >= 2; len -= 1) {
+        const slice = sequence.slice(i, i + len);
+        const surface = slice.map((token) => token.text).join(' ');
+        if (LISTED_NOUN_JOIN_EXCEPT.has(surface)) continue;
+        const joined = slice.map((token) => token.text).join('');
+        if (!posMatches(kind, joined)) continue;
+        const start = slice[0].index;
+        const end = slice[slice.length - 1].end;
+        hits.push({
+          index: start,
+          matchedText: text.slice(start, end),
+          suggestedText: joined,
+        });
+        taken = len;
+        break;
+      }
+      i += taken || 1;
+    }
+  }
+  return hits;
+}
+
+/**
+ * @param {import('./pdfService.js').PageData[]} pages
+ * @param {import('./ruleEngine.js').GroupedResult[]} sheetGroups
+ * @param {{ noun?: boolean, pronoun?: boolean }} enabled
+ */
+export function buildDictAutoSearchGroups(pages, sheetGroups, enabled) {
+  if (stdictPosIndexBareKeyCount() === 0) return [];
+  const ranges = collectSheetLoanwordRanges(sheetGroups);
+  /** @type {{ id: string, label: string, dividerGroup: string, dividerLabel: string, tip: string, kind: 'noun' | 'pronoun' }[]} */
+  const specs = [];
+  if (enabled?.noun) {
+    specs.push({
+      id: DICT_AUTO_SEARCH_NOUN_ID,
+      label: DICT_AUTO_SEARCH_NOUN_LABEL,
+      dividerGroup: 'A1',
+      dividerLabel: DICT_AUTO_NOUN_DIVIDER,
+      tip: NOUN_TIP,
+      kind: 'noun',
+    });
+  }
+  if (enabled?.pronoun) {
+    specs.push({
+      id: DICT_AUTO_SEARCH_PRONOUN_ID,
+      label: DICT_AUTO_SEARCH_PRONOUN_LABEL,
+      dividerGroup: 'A2',
+      dividerLabel: DICT_AUTO_PRONOUN_DIVIDER,
+      tip: PRONOUN_TIP,
+      kind: 'pronoun',
+    });
+  }
+  /** @type {import('./ruleEngine.js').GroupedResult[]} */
+  const groups = [];
+  for (const spec of specs) {
+    /** @type {object[]} */
+    const instances = [];
+    for (const page of pages ?? []) {
+      const text = String(page?.text ?? '');
+      const pageNum = Number(page?.pageNum);
+      if (!text || !Number.isFinite(pageNum)) continue;
+      for (const hit of findDictAutoSearchHits(text, spec.kind)) {
+        const start = hit.index;
+        const end = start + hit.matchedText.length;
+        const blocked = ranges.some(
+          (range) =>
+            range.pageNum === pageNum &&
+            charRangesOverlap(start, end, range.start, range.end),
+        );
+        if (blocked) continue;
+        instances.push({
+          find: spec.label,
+          replace: hit.suggestedText,
+          matchedText: hit.matchedText,
+          suggestedText: hit.suggestedText,
+          pageNum,
+          index: start,
+          pairFind: hit.matchedText,
+          pairReplace: hit.suggestedText,
+        });
+      }
+    }
+    if (!instances.length) continue;
+    groups.push({
+      find: spec.label,
+      replace: instances[0].suggestedText,
+      label: formatVariantPairsLabel(instances),
+      category: 'spelling',
+      spellingRuleId: spec.id,
+      dividerGroup: spec.dividerGroup,
+      dividerLabel: spec.dividerLabel,
+      tip: spec.tip,
+      dictAutoSearch: true,
+      instances,
+    });
+  }
+  return groups;
+}

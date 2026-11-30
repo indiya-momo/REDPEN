@@ -1,0 +1,115 @@
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SPELLING_QUOTA_RULES_UI, migrateBuiltInEnabled } from './builtInRules.js';
+import {
+  DICT_AUTO_SEARCH_NOUN_ID,
+  DICT_AUTO_SEARCH_NOUN_LABEL,
+  DICT_AUTO_SEARCH_PRONOUN_ID,
+  DICT_AUTO_SEARCH_PRONOUN_LABEL,
+  DICT_AUTO_NOUN_DIVIDER,
+  DICT_AUTO_PRONOUN_DIVIDER,
+  buildDictAutoSearchGroups,
+  findDictAutoSearchHits,
+} from './dictAutoSearch.js';
+import { LISTED_NOUN_JOIN_EXCEPT } from './listedNounJoinExcept.js';
+import { buildSpellingRuleBundles } from './spellingRuleBundles.js';
+import {
+  clearStdictPosIndexCache,
+  isStdictCommonNoun,
+  isStdictPronoun,
+  setStdictPosIndexForTests,
+  stdictPosIndexBareKeyCount,
+} from './stdictPosIndex.js';
+
+function suggested(text, kind) {
+  return Object.fromEntries(
+    findDictAutoSearchHits(text, kind).map((hit) => [hit.matchedText, hit.suggestedText]),
+  );
+}
+
+describe('사전 자동 검색', () => {
+  beforeAll(() => {
+    const data = JSON.parse(
+      readFileSync(new URL('../../public/data/stdict-pos-index.json', import.meta.url), 'utf8'),
+    );
+    setStdictPosIndexForTests(data);
+    expect(stdictPosIndexBareKeyCount()).toBeGreaterThan(1000);
+  });
+
+  afterAll(() => {
+    clearStdictPosIndexCache();
+  });
+
+  it('명사 폴더·대명사 폴더 안에 항목이 있고 기본은 꺼져 있다', () => {
+    const bundles = buildSpellingRuleBundles(SPELLING_QUOTA_RULES_UI);
+    const noun = bundles.find((bundle) => bundle.label === DICT_AUTO_NOUN_DIVIDER);
+    const pronoun = bundles.find((bundle) => bundle.label === DICT_AUTO_PRONOUN_DIVIDER);
+    expect(noun?.rules.some((rule) => rule.displayLabel === DICT_AUTO_SEARCH_NOUN_LABEL)).toBe(
+      true,
+    );
+    expect(
+      pronoun?.rules.some((rule) => rule.displayLabel === DICT_AUTO_SEARCH_PRONOUN_LABEL),
+    ).toBe(true);
+    expect(migrateBuiltInEnabled({}, null)[DICT_AUTO_SEARCH_NOUN_ID]).toBe(false);
+    expect(migrateBuiltInEnabled({}, null)[DICT_AUTO_SEARCH_PRONOUN_ID]).toBe(false);
+  });
+
+  it('두 칸 이상이면 붙여 쓴 품사로 제안한다', () => {
+    expect(suggested('긴 긴 밤, 살아 생전, 마음 속', 'noun')).toEqual({
+      '긴 긴 밤': '긴긴밤',
+      '살아 생전': '살아생전',
+      '마음 속': '마음속',
+    });
+    expect(isStdictPronoun('그편')).toBe(true);
+    expect(isStdictCommonNoun('그편')).toBe(false);
+    expect(suggested('그 편', 'pronoun')).toEqual({ '그 편': '그편' });
+    expect(suggested('그 편', 'noun')).toEqual({});
+  });
+
+  it('예외는 명사·대명사 모두 침묵한다', () => {
+    for (const pair of LISTED_NOUN_JOIN_EXCEPT) {
+      expect(findDictAutoSearchHits(pair, 'noun'), pair).toEqual([]);
+      expect(findDictAutoSearchHits(pair, 'pronoun'), pair).toEqual([]);
+    }
+  });
+
+  it('항목이 꺼지면 내지 않고, 시트와 같은 구간은 시트만 남긴다', () => {
+    const pages = [{ pageNum: 1, text: '마음 속 그리고 봄 날' }];
+    expect(buildDictAutoSearchGroups(pages, [], { noun: false, pronoun: false })).toEqual([]);
+    const open = buildDictAutoSearchGroups(pages, [], { noun: true, pronoun: false });
+    expect(open).toHaveLength(1);
+    expect(open[0].category).toBe('spelling');
+    expect(open[0].dividerLabel).toBe(DICT_AUTO_NOUN_DIVIDER);
+    expect(open[0].spellingRuleId).toBe(DICT_AUTO_SEARCH_NOUN_ID);
+    expect(open[0].label).toContain('마음 속 → 마음속');
+    expect(open[0].label).toContain('봄 날 → 봄날');
+    const sheet = [
+      {
+        category: 'spelling',
+        instances: [{ pageNum: 1, index: 0, matchedText: '마음 속' }],
+      },
+    ];
+    const filtered = buildDictAutoSearchGroups(pages, sheet, { noun: true });
+    expect(filtered[0].instances.map((inst) => inst.suggestedText)).toEqual(['봄날']);
+  });
+
+  it('색인이 없으면 내지 않는다', () => {
+    clearStdictPosIndexCache();
+    expect(findDictAutoSearchHits('마음 속', 'noun')).toEqual([]);
+    const data = JSON.parse(
+      readFileSync(new URL('../../public/data/stdict-pos-index.json', import.meta.url), 'utf8'),
+    );
+    setStdictPosIndexForTests(data);
+  });
+
+  it('시트 행 긴 긴 밤·무염 식사·살아 생전·생 과일은 남아 있다', () => {
+    const rows = JSON.parse(
+      readFileSync(new URL('../data/spelling-rules.json', import.meta.url), 'utf8'),
+    );
+    const finds = new Set(rows.map((row) => row.find));
+    expect(finds.has('긴 긴 밤')).toBe(true);
+    expect(finds.has('무염 식사')).toBe(true);
+    expect(finds.has('살아 생전')).toBe(true);
+    expect(finds.has('생 과일')).toBe(true);
+  });
+});

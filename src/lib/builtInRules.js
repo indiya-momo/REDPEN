@@ -11,6 +11,10 @@ import {
   normalizeFindReplaces,
 } from './spellingFindReplaces.js';
 import { computeSpellingRulesFingerprint } from './spellingRulesFingerprint.js';
+import {
+  applyDictAutoSearchEnabled,
+  insertDictAutoSearchRules,
+} from './dictAutoSearch.js';
 
 /** @param {typeof spellingRulesJson} rows */
 export function spellingRulesFingerprint(rows = spellingRulesJson) {
@@ -105,8 +109,8 @@ export const LOANWORD_QUOTA_RULES_UI = LOANWORD_QUOTA_RULES.filter(
   isBuiltInRuleVisible,
 );
 
-export const SPELLING_QUOTA_RULES_UI = SPELLING_QUOTA_RULES.filter(
-  isBuiltInRuleVisible,
+export const SPELLING_QUOTA_RULES_UI = insertDictAutoSearchRules(
+  SPELLING_QUOTA_RULES.filter(isBuiltInRuleVisible),
 );
 
 export const SPELLING_RULES_FP = spellingRulesFingerprint();
@@ -126,7 +130,7 @@ export function builtInEnabledFromSheet() {
 export function migrateBuiltInEnabled(saved = {}, savedFingerprint = null) {
   const defaults = builtInEnabledFromSheet();
   if (savedFingerprint !== SPELLING_RULES_FP) {
-    return defaults;
+    return applyDictAutoSearchEnabled(defaults, saved);
   }
   const merged = { ...defaults };
   for (const r of BUILT_IN_RULES) {
@@ -151,7 +155,7 @@ export function migrateBuiltInEnabled(saved = {}, savedFingerprint = null) {
       merged[r.find] = saved[r.find] === true;
     }
   }
-  return merged;
+  return applyDictAutoSearchEnabled(merged, saved);
 }
 
 /**

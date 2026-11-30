@@ -17,7 +17,6 @@ describe('normalizeRuleSet project meta', () => {
       punct: false,
       nonAeoAux: true,
       unlistedNounNoun: false,
-      listedNounJoin: false,
     });
   });
 
