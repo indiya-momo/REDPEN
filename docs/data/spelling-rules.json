@@ -2277,6 +2277,21 @@
       "열심이": "열심히",
       "특별이": "특별히"
     },
+    "excludeWords": [
+      "열심이다",
+      "열심이었",
+      "열심이고",
+      "열심이라",
+      "열심이지",
+      "열심이어",
+      "열심이야",
+      "열심이니",
+      "열심이면",
+      "열심이던",
+      "열심이기",
+      "열심이죠",
+      "열심이에요"
+    ],
     "enabled": true,
     "tip": "-이'와 '-히' 중 /히/로 발음",
     "dividerGroup": "B2",
@@ -3613,6 +3628,9 @@
   {
     "find": "바하",
     "replace": "바흐",
+    "excludeWords": [
+      "바하마"
+    ],
     "enabled": true,
     "tip": "독일어 Bach. 어말 'ch'는 [흐]라 '바흐'; '바하'는 영어식",
     "dividerGroup": "C1",
@@ -3622,9 +3640,6 @@
   {
     "find": "베르사이유",
     "replace": "베르사유",
-    "excludeWords": [
-      "바하마"
-    ],
     "enabled": true,
     "tip": "프랑스어 Versailles [vɛʁsaj]. -ai-와 -ll-가 결합해 [aj] 한 음절로 발음 → '사유'",
     "dividerGroup": "C1",
