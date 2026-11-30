@@ -1,0 +1,179 @@
+/**
+ * 사전 자동 검색(명사) — 마지막 조각 형태소 판정.
+ * 싼 3조건으로 나온 붙여 쓰기 후보만 본다. 마지막 조각이 명사이고
+ * 그 명사가 조각 끝에서 끝날 때만 붙이라고 한다.
+ * 관형사·용언·관형형이거나, 뒤 글자와 이어져 한 명사가 되면 뺀다.
+ * 분석이 없거나 이어 맞지 않으면 붙여 쓰기 제안을 내지 않는다.
+ * 분석 결과는 Kiwi(브라우저) → 바른(api/) 순으로 채운 것을 쓴다(dictAutoSearchMorphPrepare.js).
+ */
+
+/** 문맥 창: 지적 앞뒤로 이 글자 수 안쪽에서 어절 경계로 자른다. */
+const CONTEXT_CHARS = 16;
+
+const UNCERTAIN_TAGS = new Set(['UNK', 'NA', 'NF', 'NV', 'XR']);
+
+/** 호환 자모 받침(Kiwi가 큰 → 크+ᆫ처럼 자른 조각) → 종성 자모 */
+const COMPAT_TO_FINAL = {
+  'ㄱ': 'ᆨ', 'ㄲ': 'ᆩ', 'ㄳ': 'ᆪ', 'ㄴ': 'ᆫ', 'ㄵ': 'ᆬ', 'ㄶ': 'ᆭ',
+  'ㄷ': 'ᆮ', 'ㄹ': 'ᆯ', 'ㄺ': 'ᆰ', 'ㄻ': 'ᆱ', 'ㄼ': 'ᆲ', 'ㄽ': 'ᆳ',
+  'ㄾ': 'ᆴ', 'ㄿ': 'ᆵ', 'ㅀ': 'ᆶ', 'ㅁ': 'ᆷ', 'ㅂ': 'ᆸ', 'ㅄ': 'ᆹ',
+  'ㅅ': 'ᆺ', 'ㅆ': 'ᆻ', 'ㅇ': 'ᆼ', 'ㅈ': 'ᆽ', 'ㅊ': 'ᆾ', 'ㅋ': 'ᆿ',
+  'ㅌ': 'ᇀ', 'ㅍ': 'ᇁ', 'ㅎ': 'ᇂ',
+};
+
+/** @param {string | undefined} tag */
+function tagBase(tag) {
+  return String(tag ?? '').split('-')[0].replace(/_+$/, '');
+}
+
+/**
+ * 명사 조각으로 인정하는 태그. 수사(NR)는 제외.
+ * @param {string | undefined} tag
+ */
+export function isNominalMorphTag(tag) {
+  const base = tagBase(tag);
+  if (base === 'NR') return false;
+  return base.startsWith('N') && !UNCERTAIN_TAGS.has(base);
+}
+
+/** @param {string | undefined} tag */
+function isNominalAffixTag(tag) {
+  const base = tagBase(tag);
+  return base === 'XSN' || base === 'XPN';
+}
+
+/** @param {string | undefined} tag */
+function isUncertainTag(tag) {
+  return UNCERTAIN_TAGS.has(tagBase(tag));
+}
+
+/**
+ * 지적 앞뒤 문맥을 어절 경계까지 잘라 분석 입력으로 쓴다.
+ * @param {string} text
+ * @param {number} start
+ * @param {number} end
+ * @returns {{ window: string, relStart: number, relEnd: number }}
+ */
+export function dictAutoSearchContextWindow(text, start, end) {
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+  const nextBreak = text.indexOf('\n', end);
+  const lineEnd = nextBreak === -1 ? text.length : nextBreak;
+
+  let from = Math.max(lineStart, start - CONTEXT_CHARS);
+  while (from > lineStart && !/\s/.test(text[from - 1])) from -= 1;
+  let to = Math.min(lineEnd, end + CONTEXT_CHARS);
+  while (to < lineEnd && !/\s/.test(text[to])) to += 1;
+
+  return {
+    window: text.slice(from, to),
+    relStart: start - from,
+    relEnd: end - from,
+  };
+}
+
+/**
+ * 토큰 표면을 자모 열로 푼다. 호환 자모 한 글자는 종성으로 본다.
+ * @param {string} str
+ * @returns {string[]}
+ */
+function tokenJamo(str) {
+  const plain = str.replace(/\s+/g, '');
+  if ([...plain].length === 1 && COMPAT_TO_FINAL[plain]) {
+    return [COMPAT_TO_FINAL[plain]];
+  }
+  return [...plain.normalize('NFD')];
+}
+
+/**
+ * 공백을 뺀 분석 입력을 자모 열로 풀고 토큰을 차례로 얹어, 지적 구간과 겹치는 토큰을 찾는다.
+ * 분석기마다 position 기준이 달라(바른은 UTF-8 바이트) 글자 이어 맞추기로 구한다.
+ * 지적 구간 끝까지 이어 맞추지 못하면 null.
+ * @param {string} window
+ * @param {{ str?: string, tag?: string }[]} tokens
+ * @param {number} relStart
+ * @param {number} relEnd
+ * @returns {{ covered: { tag: string, first: number, last: number }[], rangeFrom: number, rangeTo: number } | null}
+ */
+function isAlignChar(ch) {
+  if (!ch || /\s/.test(ch)) return false;
+  const code = ch.charCodeAt(0);
+  if (code >= 0xac00 && code <= 0xd7a3) return true;
+  if (COMPAT_TO_FINAL[ch]) return true;
+  if (code >= 0x1100 && code <= 0x11ff) return true;
+  if (code >= 0x3131 && code <= 0x318e) return true;
+  return false;
+}
+
+function tokensCoveringRange(window, tokens, relStart, relEnd) {
+  /** @type {number[]} */
+  const stripped = [];
+  for (let i = 0; i < window.length; i += 1) {
+    if (isAlignChar(window[i])) stripped.push(i);
+  }
+  const rangeFrom = stripped.findIndex((i) => i >= relStart);
+  if (rangeFrom === -1) return null;
+  let rangeTo = stripped.findIndex((i) => i >= relEnd);
+  if (rangeTo === -1) rangeTo = stripped.length;
+
+  /** @type {string[]} */
+  const stream = [];
+  /** @type {number[]} */
+  const syl = [];
+  stripped.forEach((winIndex, s) => {
+    for (const j of window[winIndex].normalize('NFD')) {
+      stream.push(j);
+      syl.push(s);
+    }
+  });
+
+  /** @type {{ tag: string, first: number, last: number }[]} */
+  const covered = [];
+  let q = 0;
+  for (const token of tokens ?? []) {
+    if (q >= stream.length || syl[q] >= rangeTo) break;
+    const jamo = tokenJamo(String(token?.str ?? '')).filter((ch) => isAlignChar(ch) || COMPAT_TO_FINAL[ch]);
+    if (jamo.length === 0) continue;
+    for (let k = 0; k < jamo.length; k += 1) {
+      if (stream[q + k] !== jamo[k]) return null;
+    }
+    const first = syl[q];
+    const last = syl[q + jamo.length - 1];
+    q += jamo.length;
+    if (last >= rangeFrom && first < rangeTo) {
+      covered.push({ tag: String(token?.tag ?? ''), first, last });
+    }
+  }
+  const reached = q >= stream.length || syl[q] >= rangeTo;
+  if (!reached || covered.length === 0) return null;
+  return { covered, rangeFrom, rangeTo };
+}
+
+/**
+ * @typedef {'join' | 'drop'} MorphVerdict
+ */
+
+/**
+ * 마지막 조각만 보고 붙임 제안을 남길지 판정한다.
+ * relStart·relEnd는 창 안에서 마지막 조각의 시작·끝이다.
+ * - join: 마지막 조각을 덮는 형태소가 명사(접사 포함)이고 조각 끝에서 끝난다.
+ * - drop: 분석이 없거나, 관형사·수사·용언·관형형이거나, 명사가 조각 끝을 넘어간다.
+ * @param {string} window
+ * @param {number} relStart
+ * @param {number} relEnd
+ * @param {{ tokens?: { str?: string, tag?: string }[] } | null | undefined} analyzed
+ * @returns {MorphVerdict}
+ */
+export function judgeNounJoinByMorph(window, relStart, relEnd, analyzed) {
+  const tokens = analyzed?.tokens;
+  if (!Array.isArray(tokens) || tokens.length === 0) return 'drop';
+  const found = tokensCoveringRange(window, tokens, relStart, relEnd);
+  if (!found) return 'drop';
+
+  const { covered, rangeFrom, rangeTo } = found;
+  if (covered.some((t) => isUncertainTag(t.tag))) return 'drop';
+  for (const t of covered) {
+    if (t.first < rangeFrom || t.last >= rangeTo) return 'drop';
+    if (!isNominalMorphTag(t.tag) && !isNominalAffixTag(t.tag)) return 'drop';
+  }
+  return 'join';
+}

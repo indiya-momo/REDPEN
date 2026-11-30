@@ -1,0 +1,94 @@
+/**
+ * 사전 자동 검색(명사) 형태소 분석 채우기 — Kiwi(브라우저) → Kiwi 서버 → 바른(api/bareun) 순.
+ * 반환한 analyze를 buildDictAutoSearchGroups에 넘긴다. 채우지 못한 창은 붙여 쓰기 제안을 내지 않는다.
+ */
+import { prefetchBareunAnalyze } from './bareunMorph/prefetch.js';
+import { collectDictAutoSearchNounWindows } from './dictAutoSearch.js';
+import { analyzeLine } from './kiwiMorph/analyze.js';
+import { bootKiwiIfNeeded } from './kiwiMorph/bootLocal.js';
+import { getKiwiInstance } from './kiwiMorph/runtime.js';
+import { prefetchKiwiAnalyze } from './kiwiMorph/serverRunner.js';
+
+/** 원고 전체 후보 창 수를 감안한 상한. 바른은 배치 순차 호출이라 시간이 든다. */
+const PREFETCH_MAX_MS = 60_000;
+const CHUNK = 1_500;
+
+/**
+ * @typedef {{ tokens: { str?: string, tag?: string }[], surface1to1?: boolean }} MorphResult
+ */
+
+/**
+ * @param {import('./pdfService.js').PageData[]} pages
+ * @param {import('./ruleEngine.js').GroupedResult[]} sheetGroups
+ * @param {{
+ *   boot?: typeof bootKiwiIfNeeded,
+ *   prefetchKiwi?: typeof prefetchKiwiAnalyze,
+ *   prefetchBareun?: typeof prefetchBareunAnalyze,
+ *   analyze?: (window: string) => MorphResult | null,
+ *   maxMs?: number,
+ * }} [opts]
+ * @returns {Promise<{
+ *   analyze: (window: string) => MorphResult | null,
+ *   stats: { windows: number, analyzed: number, engine: 'kiwi-local' | 'kiwi-server' | 'bareun' | 'none' },
+ * }>}
+ */
+export async function prepareDictAutoSearchMorph(pages, sheetGroups, opts = {}) {
+  const windows = collectDictAutoSearchNounWindows(pages, sheetGroups);
+  /** @type {Map<string, MorphResult>} */
+  const resolved = new Map();
+  const probe = opts.analyze ?? ((w) => analyzeLine(w));
+  const stats = {
+    windows: windows.length,
+    analyzed: 0,
+    engine: /** @type {'kiwi-local' | 'kiwi-server' | 'bareun' | 'none'} */ ('none'),
+  };
+  const analyze = (/** @type {string} */ window) =>
+    resolved.get(window) ?? probe(window);
+  if (windows.length === 0) return { analyze, stats };
+
+  const boot = opts.boot ?? bootKiwiIfNeeded;
+  await boot({ auxMorph: true, maxWaitMs: 12_000 }).catch(() => false);
+
+  /** @param {string} w */
+  const take = (w) => {
+    const r = probe(w);
+    if (r && Array.isArray(r.tokens) && r.tokens.length > 0) {
+      resolved.set(w, r);
+      return true;
+    }
+    return false;
+  };
+
+  let localReady = false;
+  try {
+    localReady = Boolean(getKiwiInstance()?.ready?.());
+  } catch {
+    localReady = false;
+  }
+
+  const maxMs = opts.maxMs ?? PREFETCH_MAX_MS;
+  const prefetchKiwi = opts.prefetchKiwi ?? prefetchKiwiAnalyze;
+  const prefetchBareun = opts.prefetchBareun ?? prefetchBareunAnalyze;
+
+  for (let i = 0; i < windows.length; i += CHUNK) {
+    const chunk = windows.slice(i, i + CHUNK);
+    let missing = chunk.filter((w) => !take(w));
+    if (localReady) {
+      if (missing.length < chunk.length) stats.engine = 'kiwi-local';
+    } else if (missing.length) {
+      await prefetchKiwi(missing, { maxMs }).catch(() => 0);
+      missing = missing.filter((w) => !take(w));
+      if (missing.length < chunk.length) stats.engine = 'kiwi-server';
+    }
+    if (missing.length) {
+      await prefetchBareun(missing, { maxMs }).catch(() => 0);
+      const before = missing.length;
+      missing = missing.filter((w) => !take(w));
+      if (missing.length < before && stats.engine === 'none') {
+        stats.engine = 'bareun';
+      }
+    }
+  }
+  stats.analyzed = resolved.size;
+  return { analyze, stats };
+}

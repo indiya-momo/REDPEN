@@ -94,6 +94,7 @@ import {
   DICT_AUTO_SEARCH_PRONOUN_ID,
   buildDictAutoSearchGroups,
 } from '../lib/dictAutoSearch.js';
+import { prepareDictAutoSearchMorph } from '../lib/dictAutoSearchMorphPrepare.js';
 import {
   finalizeVerbBoidaSpacingGroups,
   isVerbBoidaItem,
@@ -425,10 +426,15 @@ export function useRuleCheck({
         const dictPronounOn = builtInEnabled[DICT_AUTO_SEARCH_PRONOUN_ID] === true;
         if (dictNounOn || dictPronounOn) {
           await ensureStdictPosIndexLoaded();
-          const autoGroups = buildDictAutoSearchGroups(pageTexts, grouped, {
-            noun: dictNounOn,
-            pronoun: dictPronounOn,
-          });
+          const morph = dictNounOn
+            ? await prepareDictAutoSearchMorph(pageTexts, grouped)
+            : null;
+          const autoGroups = buildDictAutoSearchGroups(
+            pageTexts,
+            grouped,
+            { noun: dictNounOn, pronoun: dictPronounOn },
+            morph ? { analyze: morph.analyze } : {},
+          );
           if (autoGroups.length) {
             merged = [...merged, ...autoGroups];
           }

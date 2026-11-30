@@ -5,10 +5,28 @@ import { DICT_AUTO_SEARCH_NOUN_ID, DICT_AUTO_SEARCH_PRONOUN_ID } from './dictAut
 import {
   applyDictAutoSearchEnabled,
   buildDictAutoSearchGroups,
+  collectDictAutoSearchNounWindows,
   findDictAutoSearchHits,
   insertDictAutoSearchRules,
 } from './dictAutoSearch.js';
 import { clearStdictPosIndexCache, setStdictPosIndexForTests } from './stdictPosIndex.js';
+
+function nngRuns(window) {
+  const runs = window.match(/[\uAC00-\uD7A3]+/g) ?? [];
+  return { tokens: runs.map((str) => ({ str, tag: 'NNG' })) };
+}
+
+function analyzeByNeedle(table) {
+  const calls = [];
+  const analyze = (window) => {
+    calls.push(window);
+    for (const [needle, tokens] of table) {
+      if (window.includes(needle)) return { tokens };
+    }
+    return nngRuns(window);
+  };
+  return { analyze, calls };
+}
 
 const posIndexData = JSON.parse(
   readFileSync(new URL('../../public/data/stdict-pos-index.json', import.meta.url), 'utf8'),
@@ -61,6 +79,27 @@ describe('dictAutoSearch', () => {
     ]);
   });
 
+  it('인계 남는 오탐 한 글자+한 글자는 싼 조건에서 이미 없다', () => {
+    const pairs = [
+      '차 례',
+      '여 운',
+      '긴 목',
+      '집 안',
+      '내 보',
+      '반 속',
+      '마 다',
+      '후 한',
+      '중 한',
+      '방 한',
+      '다 이',
+      '은 약',
+      '봄 날',
+    ];
+    for (const pair of pairs) {
+      expect(findDictAutoSearchHits(pair, 'noun'), pair).toEqual([]);
+    }
+  });
+
   it('명사 자동 검색은 한 글자+한 글자를 빼고, 세 조각은 남긴다', () => {
     const hits = findDictAutoSearchHits(
       '봄 날, 집 안, 후 한, 마음 속, 전통 문화, 발 행 일',
@@ -95,7 +134,13 @@ describe('dictAutoSearch', () => {
       { pageNum: 42, text: '전통 문화, 마음 속' },
       { pageNum: 43, text: '전통 문화, 그 편' },
     ];
-    const groups = buildDictAutoSearchGroups(pages, [], { noun: true, pronoun: true });
+    const { analyze } = analyzeByNeedle([]);
+    const groups = buildDictAutoSearchGroups(
+      pages,
+      [],
+      { noun: true, pronoun: true },
+      { analyze },
+    );
     const byLabel = Object.fromEntries(groups.map((group) => [group.label, group]));
     expect(byLabel['전통 문화 → 전통문화'].instances.map((inst) => inst.pageNum)).toEqual([
       42, 43,
@@ -104,6 +149,23 @@ describe('dictAutoSearch', () => {
     expect(byLabel['그 편 → 그편'].spellingRuleId).toBe(DICT_AUTO_SEARCH_PRONOUN_ID);
     expect(byLabel['그 편 → 그편'].tip).toContain('제2항');
     expect(byLabel['그 편 → 그편'].instances.map((inst) => inst.pageNum)).toEqual([43]);
+  });
+
+  it('대명사는 형태소 분석을 쓰지 않는다', () => {
+    const calls = [];
+    const groups = buildDictAutoSearchGroups(
+      [{ pageNum: 1, text: '그 편' }],
+      [],
+      { noun: false, pronoun: true },
+      {
+        analyze: (window) => {
+          calls.push(window);
+          return nngRuns(window);
+        },
+      },
+    );
+    expect(groups.map((group) => group.label)).toEqual(['그 편 → 그편']);
+    expect(calls).toEqual([]);
   });
 
   it('관형사·수사 검토는 뜻갈림 명사 폴더 카드로 낸다', () => {
@@ -130,8 +192,118 @@ describe('dictAutoSearch', () => {
         instances: [{ pageNum: 1, index: 0, matchedText: '전통 문화' }],
       },
     ];
-    const groups = buildDictAutoSearchGroups(pages, sheet, { noun: true });
+    const groups = buildDictAutoSearchGroups(pages, sheet, { noun: true }, { analyze: nngRuns });
     expect(groups.map((group) => group.label)).toEqual(['마음 속 → 마음속']);
+  });
+
+  it('마지막 조각이 관형사·용언이거나 뒤 명사와 이어지면 붙여 쓰기를 내지 않는다', () => {
+    const { analyze } = analyzeByNeedle([
+      [
+        '보통 세',
+        [
+          { str: '보통', tag: 'NNG' },
+          { str: '세', tag: 'MM' },
+          { str: '살', tag: 'NNB' },
+        ],
+      ],
+      [
+        '가지 문',
+        [
+          { str: '가지', tag: 'NNG' },
+          { str: '문제', tag: 'NNG' },
+        ],
+      ],
+      [
+        '가지 방',
+        [
+          { str: '가지', tag: 'NNG' },
+          { str: '방향', tag: 'NNG' },
+        ],
+      ],
+      [
+        '이상 계',
+        [
+          { str: '이상', tag: 'NNG' },
+          { str: '계열', tag: 'NNG' },
+        ],
+      ],
+      [
+        '이상 자',
+        [
+          { str: '이상', tag: 'NNG' },
+          { str: '자세', tag: 'NNG' },
+        ],
+      ],
+      [
+        '금방 울',
+        [
+          { str: '금방', tag: 'MAG' },
+          { str: '울', tag: 'VV' },
+          { str: '었', tag: 'EP' },
+          { str: '다', tag: 'EF' },
+        ],
+      ],
+      [
+        '이상 한',
+        [
+          { str: '이상', tag: 'NNG' },
+          { str: '한', tag: 'MM' },
+        ],
+      ],
+    ]);
+    const pages = [
+      { pageNum: 1, text: '보통 세 살' },
+      { pageNum: 2, text: '가지 문 제' },
+      { pageNum: 3, text: '가지 방 향' },
+      { pageNum: 4, text: '이상 계 열' },
+      { pageNum: 5, text: '이상 자 세' },
+      { pageNum: 6, text: '금방 울 었다' },
+      { pageNum: 7, text: '이상 한 일' },
+    ];
+    expect(findDictAutoSearchHits('보통 세 살', 'noun').map((hit) => hit.suggestedText)).toContain(
+      '보통세',
+    );
+    expect(findDictAutoSearchHits('가지 문 제', 'noun').map((hit) => hit.suggestedText)).toContain(
+      '가지문',
+    );
+    expect(buildDictAutoSearchGroups(pages, [], { noun: true }, { analyze })).toEqual([]);
+  });
+
+  it('놀이 기구·아기 방·하루 이틀은 남긴다', () => {
+    const pages = [
+      { pageNum: 10, text: '놀이 기구' },
+      { pageNum: 11, text: '아기 방' },
+      { pageNum: 12, text: '아기 방' },
+      { pageNum: 13, text: '하루 이틀' },
+    ];
+    const groups = buildDictAutoSearchGroups(pages, [], { noun: true }, { analyze: nngRuns });
+    const byLabel = Object.fromEntries(groups.map((group) => [group.label, group]));
+    expect(byLabel['놀이 기구 → 놀이기구']?.category).toBe('spelling');
+    expect(byLabel['아기 방 → 아기방']?.instances.map((inst) => inst.pageNum)).toEqual([11, 12]);
+    expect(byLabel['하루 이틀 → 하루이틀']?.category).toBe('spelling');
+  });
+
+  it('분석이 없으면 붙여 쓰기 제안을 내지 않고, 검토 카드는 싼 조건으로 남긴다', () => {
+    const pages = [
+      { pageNum: 1, text: '전통 문화' },
+      { pageNum: 2, text: '한 걸음' },
+    ];
+    const groups = buildDictAutoSearchGroups(pages, [], { noun: true });
+    expect(groups.map((group) => group.label)).toEqual(['한 걸음, 한걸음']);
+    expect(groups[0].category).toBe('caution');
+  });
+
+  it('붙여 쓰기 후보 창만 모으고 검토·대명사는 빼 둔다', () => {
+    const windows = collectDictAutoSearchNounWindows(
+      [
+        { pageNum: 1, text: '전통 문화' },
+        { pageNum: 2, text: '한 걸음' },
+        { pageNum: 3, text: '그 편' },
+      ],
+      [],
+    );
+    expect(windows.some((window) => window.includes('전통 문화'))).toBe(true);
+    expect(windows.some((window) => window.includes('한 걸음'))).toBe(false);
   });
 
   it('색인이 없으면 내지 않는다', () => {

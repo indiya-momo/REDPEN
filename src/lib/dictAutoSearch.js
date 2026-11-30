@@ -4,6 +4,8 @@
  * 명사만: 조각이 정확히 두 개이고 둘 다 한 글자면 뺀다.
  * 그다음, 앞 조각이 관형사·수사이고 붙인 꼴이 명사 등재면 편집자 검토로 보낸다.
  * 앞 조각이 색인에 없으면 건너뛴다. 바로 앞이 숫자여도 건너뛴다.
+ * 붙여 쓰기 후보만, 마지막 조각이 명사이고 조각 끝에서 끝날 때 제안한다(Kiwi, 없으면 바른).
+ * 분석이 없으면 붙여 쓰기 제안을 내지 않는다. 검토 카드에는 이 조건을 걸지 않는다.
  * 대명사(그 편)는 이 분기를 쓰지 않는다.
  * 예외는 listedNounJoinExcept.js, 시트 「띄어쓰기로 뜻이 달라지는 경우」 띄어 쓴 줄기,
  * 뜻풀이 「→」키 목록. 색인이 없으면 내지 않는다.
@@ -16,6 +18,10 @@ import { LISTED_NOUN_JOIN_EXCEPT } from './listedNounJoinExcept.js';
 import { formatVariantPairsLabel } from './spellingFindReplaces.js';
 import { collectSheetLoanwordRanges, charRangesOverlap } from './spacingFolderCheck.js';
 import { isStdictArrowRedirectKey } from './stdictArrowKeys.js';
+import {
+  dictAutoSearchContextWindow,
+  judgeNounJoinByMorph,
+} from './dictAutoSearchMorph.js';
 import {
   isStdictCommonNoun,
   isStdictPronoun,
@@ -217,11 +223,11 @@ function posMatches(kind, joined) {
 /**
  * @param {string} text
  * @param {'noun' | 'pronoun'} kind
- * @returns {{ index: number, matchedText: string, suggestedText: string, dest: 'spelling' | 'caution' }[]}
+ * @returns {{ index: number, matchedText: string, suggestedText: string, dest: 'spelling' | 'caution', lastPieceStart: number, lastPieceEnd: number }[]}
  */
 export function findDictAutoSearchHits(text, kind) {
   if (!text || stdictPosIndexBareKeyCount() === 0) return [];
-  /** @type {{ index: number, matchedText: string, suggestedText: string, dest: 'spelling' | 'caution' }[]} */
+  /** @type {{ index: number, matchedText: string, suggestedText: string, dest: 'spelling' | 'caution', lastPieceStart: number, lastPieceEnd: number }[]} */
   const hits = [];
   for (const sequence of spacedSequences(text)) {
     let i = 0;
@@ -248,11 +254,14 @@ export function findDictAutoSearchHits(text, kind) {
         if (!posMatches(kind, joined)) continue;
         const start = slice[0].index;
         const end = slice[slice.length - 1].end;
+        const last = slice[slice.length - 1];
         hits.push({
           index: start,
           matchedText: text.slice(start, end),
           suggestedText: joined,
           dest,
+          lastPieceStart: last.index,
+          lastPieceEnd: last.end,
         });
         taken = len;
         break;
@@ -264,11 +273,48 @@ export function findDictAutoSearchHits(text, kind) {
 }
 
 /**
+ * 명사 붙여 쓰기 후보의 문맥 창만 모은다. 검토 카드·대명사는 넣지 않는다.
+ * @param {import('./pdfService.js').PageData[]} pages
+ * @param {import('./ruleEngine.js').GroupedResult[]} sheetGroups
+ * @returns {string[]}
+ */
+export function collectDictAutoSearchNounWindows(pages, sheetGroups) {
+  if (stdictPosIndexBareKeyCount() === 0) return [];
+  const ranges = collectSheetLoanwordRanges(sheetGroups);
+  /** @type {Set<string>} */
+  const windows = new Set();
+  for (const page of pages ?? []) {
+    const text = String(page?.text ?? '');
+    const pageNum = Number(page?.pageNum);
+    if (!text) continue;
+    for (const found of findDictAutoSearchHits(text, 'noun')) {
+      if (found.dest !== 'spelling') continue;
+      const start = found.index;
+      const end = start + found.matchedText.length;
+      if (
+        Number.isFinite(pageNum) &&
+        ranges.some(
+          (range) =>
+            range.pageNum === pageNum &&
+            charRangesOverlap(start, end, range.start, range.end),
+        )
+      ) {
+        continue;
+      }
+      const ctx = dictAutoSearchContextWindow(text, start, end);
+      if (ctx.window) windows.add(ctx.window);
+    }
+  }
+  return [...windows];
+}
+
+/**
  * @param {import('./pdfService.js').PageData[]} pages
  * @param {import('./ruleEngine.js').GroupedResult[]} sheetGroups
  * @param {{ noun?: boolean, pronoun?: boolean }} enabled
+ * @param {{ analyze?: (window: string) => { tokens?: { str?: string, tag?: string }[] } | null }} [opts]
  */
-export function buildDictAutoSearchGroups(pages, sheetGroups, enabled) {
+export function buildDictAutoSearchGroups(pages, sheetGroups, enabled, opts = {}) {
   if (stdictPosIndexBareKeyCount() === 0) return [];
   const ranges = collectSheetLoanwordRanges(sheetGroups);
   /** @type {{ id: string, label: string, dividerGroup: string, dividerLabel: string, tip: string, kind: 'noun' | 'pronoun' }[]} */
@@ -313,6 +359,16 @@ export function buildDictAutoSearchGroups(pages, sheetGroups, enabled) {
         );
         if (blocked) continue;
         const hit = { ...found, dest: found.dest ?? 'spelling' };
+        if (spec.kind === 'noun' && hit.dest === 'spelling') {
+          const ctx = dictAutoSearchContextWindow(text, start, end);
+          const windowFrom = start - ctx.relStart;
+          const lastRelStart = hit.lastPieceStart - windowFrom;
+          const lastRelEnd = hit.lastPieceEnd - windowFrom;
+          const analyzed = opts.analyze ? opts.analyze(ctx.window) : null;
+          if (judgeNounJoinByMorph(ctx.window, lastRelStart, lastRelEnd, analyzed) !== 'join') {
+            continue;
+          }
+        }
         const surface = hit.matchedText.replace(/[ \t\u00A0\u3000]+/g, ' ').trim();
         const pairKey = `${hit.dest}\0${surface}\0${hit.suggestedText}`;
         const instance =
