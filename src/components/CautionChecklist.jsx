@@ -69,7 +69,7 @@ export default function CautionChecklist({
    * @param {boolean} tipOpen
    * @param {() => void} onToggleTip
    */
-  function renderCautionChip(item, group, tipOpen, onToggleTip) {
+  function renderCautionChipRow(item, group, tipOpen, onToggleTip) {
     const label = cautionDisplayLabel(item);
     const explanation = itemExplanation(item, group);
     const canShowTip = Boolean(explanation);
@@ -79,49 +79,47 @@ export default function CautionChecklist({
     if (markGuideCheck) guideCheckMarked = true;
 
     return (
-      <div className="caution-chip-entry-wrap">
-        <div className="caution-chip-entry">
-          <div className="caution-chip">
-            <input
-              type="checkbox"
-              checked={isCautionToggleOn(cautionEnabled, item.id)}
-              onChange={() => onCautionToggle(item.id)}
-              data-work-guide={markGuideCheck ? 'criteria-checkbox' : undefined}
-            />
-            {canShowTip ? (
-              <span
-                className={`caution-chip-label caution-inline-tip-trigger${tipOpen ? ' caution-inline-tip-trigger--open' : ''}`}
-                data-work-guide={markGuideTip ? 'criteria-tip' : undefined}
-                role="button"
-                tabIndex={0}
-                onClick={onToggleTip}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onToggleTip();
-                  }
-                }}
-                aria-expanded={tipOpen}
-              >
-                {label}
-              </span>
-            ) : (
-              <span className="caution-chip-label">
-                {label}
-              </span>
-            )}
-          </div>
-        </div>
+      <div className="caution-chip" key={item.id}>
+        <input
+          type="checkbox"
+          checked={isCautionToggleOn(cautionEnabled, item.id)}
+          onChange={() => onCautionToggle(item.id)}
+          data-work-guide={markGuideCheck ? 'criteria-checkbox' : undefined}
+        />
+        {canShowTip ? (
+          <span
+            className={`caution-chip-label caution-inline-tip-trigger${tipOpen ? ' caution-inline-tip-trigger--open' : ''}`}
+            data-work-guide={markGuideTip ? 'criteria-tip' : undefined}
+            role="button"
+            tabIndex={0}
+            onClick={onToggleTip}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onToggleTip();
+              }
+            }}
+            aria-expanded={tipOpen}
+          >
+            {label}
+          </span>
+        ) : (
+          <span className="caution-chip-label">
+            {label}
+          </span>
+        )}
       </div>
     );
   }
 
   /**
-   * @param {{ item: import('../lib/cautionRules.js').CautionItem, group: import('../lib/cautionRules.js').CautionGroup }[]} entries
+   * 한 칸(cell)은 같은 낱말 항목 묶음이거나 단독 항목이다. 칸 안 항목은 체크박스 줄로 쌓는다.
+   * @param {{ item: import('../lib/cautionRules.js').CautionItem, group: import('../lib/cautionRules.js').CautionGroup }[][]} cells
    * @param {string} bundleStateKey
    */
-  function renderBundleItems(entries, bundleStateKey) {
+  function renderBundleItems(cells, bundleStateKey) {
     const cols = 3;
+    const entries = cells.flat();
     const activeId = activeTipByBundle[bundleStateKey] ?? null;
     const activeEntry =
       activeId && entries.some(({ item }) => item.id === activeId)
@@ -130,49 +128,50 @@ export default function CautionChecklist({
     const activeTip = activeEntry
       ? itemExplanation(activeEntry.item, activeEntry.group)
       : '';
-    const activeIndex = activeId
-      ? entries.findIndex(({ item }) => item.id === activeId)
+    const activeCellIndex = activeId
+      ? cells.findIndex((cell) => cell.some(({ item }) => item.id === activeId))
       : -1;
     const rowEndIndex =
-      activeIndex >= 0
+      activeCellIndex >= 0
         ? Math.min(
-            entries.length - 1,
-            Math.floor(activeIndex / cols) * cols + (cols - 1),
+            cells.length - 1,
+            Math.floor(activeCellIndex / cols) * cols + (cols - 1),
           )
         : -1;
-    const afterId =
-      rowEndIndex >= 0 ? entries[rowEndIndex]?.item.id : null;
+    const afterCell = rowEndIndex >= 0 ? cells[rowEndIndex] : null;
 
     return (
       <div className={`caution-group-items caution-group-items--cols-${cols}`}>
-        {entries.map(({ item, group }) => {
-          const tipOpen = activeId === item.id;
-          return (
-            <Fragment key={item.id}>
-              {renderCautionChip(item, group, tipOpen, () =>
-                setActiveTipByBundle((prev) => ({
-                  ...prev,
-                  [bundleStateKey]:
-                    prev[bundleStateKey] === item.id ? null : item.id,
-                })),
-              )}
-              {activeTip && afterId === item.id ? (
-                <div className="caution-tip-inline">
-                  <CautionDictTip
-                    text={activeTip}
-                    chipLabel={cautionDisplayLabel(activeEntry.item)}
-                    itemId={activeEntry.item.id}
-                    index={stdictLinkIndex}
-                  />
-                </div>
-              ) : null}
-            </Fragment>
-          );
-        })}
+        {cells.map((cell) => (
+          <Fragment key={cell[0].item.id}>
+            <div className="caution-chip-entry-wrap">
+              <div className="caution-chip-entry">
+                {cell.map(({ item, group }) =>
+                  renderCautionChipRow(item, group, activeId === item.id, () =>
+                    setActiveTipByBundle((prev) => ({
+                      ...prev,
+                      [bundleStateKey]:
+                        prev[bundleStateKey] === item.id ? null : item.id,
+                    })),
+                  ),
+                )}
+              </div>
+            </div>
+            {activeTip && afterCell === cell ? (
+              <div className="caution-tip-inline">
+                <CautionDictTip
+                  text={activeTip}
+                  chipLabel={cautionDisplayLabel(activeEntry.item)}
+                  itemId={activeEntry.item.id}
+                  index={stdictLinkIndex}
+                />
+              </div>
+            ) : null}
+          </Fragment>
+        ))}
       </div>
     );
   }
-
   return (
     <details className="caution-checklist-details" open>
       <summary
@@ -235,45 +234,8 @@ export default function CautionChecklist({
                   </span>
                 </summary>
                 <div className="caution-rule-bundle-body">
-                  {renderBundleItems(bundle.looseEntries, bundleStateKey)}
-                  {bundle.wordGroups.map((wordGroup) => {
-                    const wordGroupStateKey = `${bundleStateKey}:${wordGroup.id}`;
-                    const wordGroupActive = wordGroup.entries.filter(
-                      ({ item }) => isCautionToggleOn(cautionEnabled, item.id),
-                    ).length;
-                    return (
-                      <div
-                        key={wordGroup.id}
-                        className="caution-rule-bundle-item"
-                      >
-                        <details className="caution-rule-bundle">
-                          <summary className="caution-rule-bundle-summary">
-                            <DetailsChevron />
-                            <span
-                              className="caution-rule-bundle-icon"
-                              aria-hidden="true"
-                            >
-                              📁
-                            </span>
-                            <span className="caution-rule-bundle-title">
-                              {wordGroup.label}
-                            </span>
-                            <span className="caution-rule-bundle-meta">
-                              {`${wordGroupActive}/${wordGroup.entries.length}`}
-                            </span>
-                          </summary>
-                          <div className="caution-rule-bundle-body">
-                            {renderBundleItems(
-                              wordGroup.entries,
-                              wordGroupStateKey,
-                            )}
-                          </div>
-                        </details>
-                      </div>
-                    );
-                  })}
-                </div>
-              </details>
+                  {renderBundleItems(bundle.cells, bundleStateKey)}
+                </div>              </details>
             </li>
           );
         })}

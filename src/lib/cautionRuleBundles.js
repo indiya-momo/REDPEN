@@ -199,7 +199,7 @@ export function groupEntriesByCommonWord(entries) {
 
 /**
  * 편집자 검토 화면용 폴더. 뜻 갈림 체크박스를 「띄어쓰기로 뜻이 달라지는 경우(명사)」 맨 앞에 둔다.
- * 이 폴더만 공통 낱말별 묶음(wordGroups)과 묶이지 않은 항목(looseEntries)을 따로 준다.
+ * 화면 칸(cells)은 항목 하나이거나, 이 폴더만 같은 낱말 항목 묶음(wordGroups)이 한 칸이다.
  * @param {import('./cautionRules.js').CautionGroup[]} groups
  */
 export function buildCautionChecklistBundles(groups) {
@@ -207,6 +207,7 @@ export function buildCautionChecklistBundles(groups) {
     ...bundle,
     looseEntries: bundle.entries,
     wordGroups: [],
+    cells: bundle.entries.map((entry) => [entry]),
   }));
   const index = bundles.findIndex(
     (bundle) => bundle.label === MEANING_SPLIT_TOGGLE_FOLDER,
@@ -222,6 +223,7 @@ export function buildCautionChecklistBundles(groups) {
         ruleCount: 1,
         looseEntries: [MEANING_SPLIT_TOGGLE_ENTRY],
         wordGroups: [],
+        cells: [[MEANING_SPLIT_TOGGLE_ENTRY]],
       },
     ];
   }
@@ -236,6 +238,11 @@ export function buildCautionChecklistBundles(groups) {
       ruleCount: bundle.ruleCount + 1,
       looseEntries: [MEANING_SPLIT_TOGGLE_ENTRY, ...loose],
       wordGroups,
+      cells: [
+        [MEANING_SPLIT_TOGGLE_ENTRY],
+        ...loose.map((entry) => [entry]),
+        ...wordGroups.map((wordGroup) => wordGroup.entries),
+      ],
     };
   });
 }

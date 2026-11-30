@@ -125,6 +125,10 @@ describe('groupEntriesByCommonWord', () => {
     expect(bundle.looseEntries[0].item.id).toBe(MEANING_SPLIT_TOGGLE_ID);
     const ids = [...grouped, ...bundle.looseEntries].map((e) => e.item.id);
     expect(new Set(ids).size).toBe(ids.length);
+    expect(bundle.cells.flat()).toHaveLength(bundle.ruleCount);
+    expect(bundle.cells.length).toBe(
+      bundle.looseEntries.length + bundle.wordGroups.length,
+    );
     expect(bundle.wordGroups.map((g) => g.label)).toEqual(
       expect.arrayContaining(['속', '큰·작은 ~']),
     );
