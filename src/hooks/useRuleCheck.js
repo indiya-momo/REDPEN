@@ -85,6 +85,7 @@ import {
 import { mergeSpacingFolderIntoSpellingResults } from '../lib/spacingFolderCheck.js';
 import { mergePageBoundaryJoinsIntoSpellingResults } from '../lib/pageBoundaryJoinCheck.js';
 import { pruneSpellingHitsOnNonBodyLines } from '../lib/spellingNonBodyLineFilter.js';
+import { pruneSpellingHitsCutMidEojeol } from '../lib/spellingMidEojeolFilter.js';
 import { prepareNonAeoAuxSpacing } from '../lib/nonAeoAuxSpacing.js';
 import { ensureDeHeadwordsLoaded } from '../lib/stdictDeHeadwords.js';
 import { ensureStdictPosIndexLoaded } from '../lib/stdictPosIndex.js';
@@ -457,6 +458,7 @@ export function useRuleCheck({
         merged = await enrichCautionYaldaGaneMorph(merged, pageTexts);
         merged = await enrichSpellingDaboInsideCompoundKeep(merged, pageTexts);
         merged = pruneSpellingHitsOnNonBodyLines(merged, pageTexts);
+        merged = pruneSpellingHitsCutMidEojeol(merged, pageTexts);
         merged = await mergePageBoundaryJoinsIntoSpellingResults(
           pageTexts,
           merged,
