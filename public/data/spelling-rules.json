@@ -1160,24 +1160,6 @@
     "displayLabel": "^끝"
   },
   {
-    "find": "긴 긴 밤",
-    "replace": "긴긴밤",
-    "enabled": true,
-    "tip": "표준국어대사전 '긴긴밤' 등재\n 주의: '긴밤' 미등재",
-    "dividerGroup": "A1",
-    "dividerLabel": "표준국어대사전 등재(명사)",
-    "overlayReplace": "→긴^긴^밤"
-  },
-  {
-    "find": "무염 식사",
-    "replace": "무염식사",
-    "enabled": true,
-    "tip": "표준국어대사전 '무염식사' 등재",
-    "dividerGroup": "A1",
-    "dividerLabel": "표준국어대사전 등재(명사)",
-    "overlayReplace": "→무염^식사"
-  },
-  {
     "find": "살아 생전",
     "replace": "살아생전",
     "enabled": true,
@@ -1185,15 +1167,6 @@
     "dividerGroup": "A1",
     "dividerLabel": "표준국어대사전 등재(명사)",
     "overlayReplace": "→살아^생전"
-  },
-  {
-    "find": "생 과일",
-    "replace": "생과일",
-    "enabled": true,
-    "tip": "표준국어대사전 '생과일', '생과일주스' 등재",
-    "dividerGroup": "A1",
-    "dividerLabel": "표준국어대사전 등재(명사)",
-    "overlayReplace": "→생^과일"
   },
   {
     "find": "이 것",

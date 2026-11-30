@@ -259,6 +259,28 @@ export const CAUTION_RULES = CAUTION_GROUPS.flatMap((group) =>
 /** 검사 체크박스 대상만 */
 export const CAUTION_SEARCH_RULES = CAUTION_RULES.filter(isCautionSearchItem);
 
+const MEANING_CHANGE_FOLDER = '띄어쓰기로 뜻이 달라지는 경우';
+
+/**
+ * 사전 자동 검색이 건너뛸, 뜻이 달라지는 폴더의 띄어 쓴 줄기.
+ * 칸이 꺼져 있어도 폴더에 있으면 건너뛴다.
+ * @returns {ReadonlySet<string>}
+ */
+export function dictAutoSearchSkipSpacedSurfaces() {
+  const out = new Set();
+  for (const rule of CAUTION_RULES) {
+    if (String(rule.groupLabel ?? '').trim() !== MEANING_CHANGE_FOLDER) continue;
+    for (const stem of rule.stems ?? []) {
+      const surface = String(stem)
+        .normalize('NFC')
+        .replace(/[ \t\u00A0\u3000]+/g, ' ')
+        .trim();
+      if (surface && /\s/.test(surface)) out.add(surface);
+    }
+  }
+  return out;
+}
+
 /** @param {string} s */
 function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

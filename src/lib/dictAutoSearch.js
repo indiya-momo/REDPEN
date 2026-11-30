@@ -1,18 +1,26 @@
 /**
  * 맞춤법 규칙 탭 — 사전 자동 검색.
  * 띄어 쓴 어절 둘 이상을 붙인 키가 표준국어대사전 색인에 해당 품사로 있으면 붙인다.
- * 각 조각이 명사이거나 색인에 있을 것은 요구하지 않는다.
- * 예외는 listedNounJoinExcept.js 한 곳. 색인이 없으면 내지 않는다.
+ * 명사는 마지막이 아닌 조각이 색인에 없거나 관형사·수사면 건너뛴다.
+ * 바로 앞이 숫자여도 건너뛴다.
+ * 한계: 마지막 조각이 다음 말을 꾸미는 경우
+ * (차 례, 여 운, 긴 목, 집 안, 내 보, 반 속, 마 다, 후 한, 중 한, 방 한, 다 이, 은 약).
+ * 예외는 listedNounJoinExcept.js, 편집자 검토
+ * 「띄어쓰기로 뜻이 달라지는 경우」의 띄어 쓴 줄기, 뜻풀이 「→」키 목록.
+ * 색인이 없으면 내지 않는다.
  * ruleEngine 핫패스에 넣지 않는다. 켠 항목만, 시트 결과 뒤에 붙인다.
  */
 
 import { UNITS as DIGIT_UNITS } from './digitUnitSpacing.js';
+import { dictAutoSearchSkipSpacedSurfaces } from './cautionRules.js';
 import { LISTED_NOUN_JOIN_EXCEPT } from './listedNounJoinExcept.js';
 import { formatVariantPairsLabel } from './spellingFindReplaces.js';
 import { collectSheetLoanwordRanges, charRangesOverlap } from './spacingFolderCheck.js';
+import { isStdictArrowRedirectKey } from './stdictArrowKeys.js';
 import {
   isStdictCommonNoun,
   isStdictPronoun,
+  lookupStdictPosHits,
   stdictPosIndexBareKeyCount,
 } from './stdictPosIndex.js';
 
@@ -62,14 +70,11 @@ export const DICT_AUTO_SEARCH_PRONOUN_RULE = {
 
 const HANGUL_RUN = /[\uAC00-\uD7A3]+/g;
 const HORIZONTAL_GAP = /^[ \t\u00A0\u3000]+$/;
-/**
- * 한글 맞춤법 제43항 — 숫자 바로 뒤의 수 단위(만·억·조 등)와 다음 단위 명사는 띄어 씀.
- * 자리 수사는 digitUnitSpacing과 같은 십·백·천·만·억·조에, 그 위 자리 경·해를 더한다.
- */
-const NUMBER_UNIT_PIECE = /^(?:십|백|천|만|억|조|경|해)+$/;
 const ASCII_DIGIT = /[0-9]/;
 /** digitUnitSpacing의 단위 명사. 개수·시각·화폐처럼 세는 말. */
 const UNIT_COUNTERS = new Set(DIGIT_UNITS);
+const MEANING_CHANGE_SPACED = dictAutoSearchSkipSpacedSurfaces();
+const DETERMINER_NUMERAL_POS = /관형사|수사/;
 
 /**
  * 세는 「수」가 조각이거나, 단위 명사끼리 맞닿으면 붙이지 않는다.
@@ -87,12 +92,29 @@ function numberJoinBlocked(tokens) {
 }
 
 /**
+ * 바로 앞이 숫자면 건너뛴다. 단위 글자(만·억)에 한정하지 않는다.
  * @param {string} text
  * @param {number} index
  */
-function numberUnitAfterDigit(text, index) {
+function digitImmediatelyBefore(text, index) {
   if (index <= 0) return false;
   return ASCII_DIGIT.test(text[index - 1]);
+}
+
+/**
+ * 명사만. 마지막이 아닌 조각이 색인에 없거나 관형사·수사면 건너뛴다.
+ * 대명사는 「그 편」처럼 관형사+체언이 등재 대명사인 경우가 대상이라 여기 두지 않는다.
+ * @param {string[]} tokens
+ */
+function nonLastPiecesBlockNounJoin(tokens) {
+  for (let i = 0; i < tokens.length - 1; i += 1) {
+    const hits = lookupStdictPosHits(tokens[i]);
+    if (hits.length === 0) return true;
+    if (hits.some((hit) => DETERMINER_NUMERAL_POS.test(String(hit?.pos ?? '')))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -196,14 +218,13 @@ export function findDictAutoSearchHits(text, kind) {
         const slice = sequence.slice(i, i + len);
         const surface = slice.map((token) => token.text).join(' ');
         if (LISTED_NOUN_JOIN_EXCEPT.has(surface)) continue;
+        if (MEANING_CHANGE_SPACED.has(surface)) continue;
         if (numberJoinBlocked(slice.map((token) => token.text))) continue;
-        if (
-          NUMBER_UNIT_PIECE.test(slice[0].text) &&
-          numberUnitAfterDigit(text, slice[0].index)
-        ) {
-          continue;
-        }
-        const joined = slice.map((token) => token.text).join('');
+        if (digitImmediatelyBefore(text, slice[0].index)) continue;
+        const tokenTexts = slice.map((token) => token.text);
+        if (kind === 'noun' && nonLastPiecesBlockNounJoin(tokenTexts)) continue;
+        const joined = tokenTexts.join('');
+        if (isStdictArrowRedirectKey(joined)) continue;
         if (!posMatches(kind, joined)) continue;
         const start = slice[0].index;
         const end = slice[slice.length - 1].end;

@@ -9,6 +9,7 @@
   python scripts/build-stdict-pos-index.py --measure "<JSON폴더>"
   python scripts/build-stdict-pos-index.py --sample "<JSON폴더>" --out-dir "<미리보기폴더>"
   python scripts/build-stdict-pos-index.py --full "<JSON폴더>"
+  python scripts/build-stdict-pos-index.py --arrow-keys "<JSON폴더>"
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT_JSON = ROOT / "public" / "data" / "stdict-pos-index.json"
 DEFAULT_OUT_MD = ROOT / "public" / "data" / "stdict-pos-index.md"
+DEFAULT_ARROW_JSON = ROOT / "public" / "data" / "stdict-arrow-keys.json"
 LICENSE_URL = "https://creativecommons.org/licenses/by-sa/2.0/kr/"
 SAMPLE_KEYS = ("모르다", "가교", "깨트리다", "사")
 
@@ -65,6 +67,59 @@ def poses_of(word_info: dict) -> list[str]:
         if pos:
             out.append(pos)
     return list(dict.fromkeys(out))
+
+
+def sense_definitions(word_info: dict) -> list[str]:
+    out: list[str] = []
+    for pe in word_info.get("pos_info") or []:
+        if not isinstance(pe, dict):
+            continue
+        for pattern in pe.get("comm_pattern_info") or []:
+            if not isinstance(pattern, dict):
+                continue
+            for sense in pattern.get("sense_info") or []:
+                if not isinstance(sense, dict):
+                    continue
+                definition = str(sense.get("definition") or "").strip()
+                if definition:
+                    out.append(definition)
+    return out
+
+
+def is_arrow_redirect_only(word_info: dict) -> bool:
+    """뜻풀이가 모두 「→ 표준형」인 비표준 표제어."""
+    defs = sense_definitions(word_info)
+    return bool(defs) and all(item.startswith("→") for item in defs)
+
+
+def collect_arrow_skip_keys(raw_dir: Path) -> tuple[list[str], dict]:
+    """뜻풀이가 모두 →인 항목의 키. 같은 키에 일반 표제어가 있으면 빼지 않는다."""
+    arrow: set[str] = set()
+    real: set[str] = set()
+    item_count = 0
+    arrow_item_count = 0
+    for it in iter_items(raw_dir):
+        item_count += 1
+        wi = it.get("word_info")
+        if not isinstance(wi, dict):
+            continue
+        bare = hangul_only_key(str(wi.get("word") or ""))
+        if not bare:
+            continue
+        if is_arrow_redirect_only(wi):
+            arrow.add(bare)
+            arrow_item_count += 1
+        else:
+            real.add(bare)
+    keys = sorted(arrow - real)
+    stats = {
+        "itemCount": item_count,
+        "arrowItemCount": arrow_item_count,
+        "arrowKeyCount": len(arrow),
+        "sharedWithReal": len(arrow & real),
+        "skipKeyCount": len(keys),
+    }
+    return keys, stats
 
 
 def build_index(raw_dir: Path) -> tuple[dict[str, list[dict[str, str]]], dict]:
@@ -205,6 +260,7 @@ def main() -> int:
     mode.add_argument("--measure", action="store_true")
     mode.add_argument("--sample", action="store_true")
     mode.add_argument("--full", action="store_true")
+    mode.add_argument("--arrow-keys", action="store_true")
     ap.add_argument("raw_dir", type=Path)
     ap.add_argument("--out-dir", type=Path, default=None)
     ap.add_argument("--out-json", type=Path, default=DEFAULT_OUT_JSON)
@@ -215,6 +271,39 @@ def main() -> int:
         return 1
 
     t0 = time.time()
+    if args.arrow_keys:
+        keys, stats = collect_arrow_skip_keys(raw_dir)
+        downloaded = infer_downloaded(raw_dir)
+        payload = {
+            "meta": {
+                "source": "국립국어원 표준국어대사전",
+                "downloaded": downloaded,
+                "license": "CC BY-SA 2.0 KR",
+                "licenseUrl": LICENSE_URL,
+                "generatedAt": date.today().isoformat(),
+                "keyCount": len(keys),
+                "keyRule": "hangulOnlyKey (NFC, Hangul syllables only)",
+                "note": "뜻풀이가 모두 →인 표제어. 같은 키에 일반 표제어가 있으면 넣지 않음. 사전 자동 검색만 건너뛴다.",
+            },
+            "keys": keys,
+        }
+        out_json = (
+            DEFAULT_ARROW_JSON
+            if args.out_json == DEFAULT_OUT_JSON
+            else args.out_json.resolve()
+        )
+        out_json.parent.mkdir(parents=True, exist_ok=True)
+        out_json.write_text(
+            json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+        )
+        elapsed = round(time.time() - t0, 1)
+        report = {"elapsed_s": elapsed, **stats, "downloaded": downloaded, "wrote": str(out_json)}
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        print(f"wrote={out_json}", file=sys.stderr)
+        print(f"bytes={out_json.stat().st_size}", file=sys.stderr)
+        return 0
+
     index, stats = build_index(raw_dir)
     downloaded = infer_downloaded(raw_dir)
     payload = make_payload(index, downloaded)

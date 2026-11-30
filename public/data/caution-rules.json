@@ -976,6 +976,48 @@
           "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
         },
         {
+          "id": "noun-noun-jageunjip",
+          "label": "작은 집, 작은집",
+          "enabled": true,
+          "matchMode": "spaced-before",
+          "inventoryOnly": false,
+          "stems": [
+            "작은 집",
+            "작은집"
+          ],
+          "displayLabel": "작은 집, 작은집",
+          "tip": "작은 집: 크기가 작은 집(관형사+명사)\n작은집: 따로 살림하는 아들이나 아우, 작은아버지의 집, 또는 분가한 집 (합성어)",
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+        },
+        {
+          "id": "noun-noun-kunbang",
+          "label": "큰 방, 큰방",
+          "enabled": true,
+          "matchMode": "spaced-before",
+          "inventoryOnly": false,
+          "stems": [
+            "큰 방",
+            "큰방"
+          ],
+          "displayLabel": "큰 방, 큰방",
+          "tip": "큰 방: 크기가 큰 방(관형사+명사)\n큰방: 안방이나 집 안에서 제일 넓은 방 (합성어)",
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+        },
+        {
+          "id": "noun-noun-jageunbang",
+          "label": "작은 방, 작은방",
+          "enabled": true,
+          "matchMode": "spaced-before",
+          "inventoryOnly": false,
+          "stems": [
+            "작은 방",
+            "작은방"
+          ],
+          "displayLabel": "작은 방, 작은방",
+          "tip": "작은 방: 크기가 작은 방(관형사+명사)\n작은방: 집 안의 큰방과 나란히 있는 방 (합성어)",
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+        },
+        {
           "id": "noun-noun-kunso",
           "label": "큰 소리, 큰소리",
           "enabled": true,
