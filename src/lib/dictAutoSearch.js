@@ -1,13 +1,16 @@
 /**
  * 맞춤법 규칙 탭 — 사전 자동 검색.
  * 띄어 쓴 어절 둘 이상을 붙인 키가 표준국어대사전 색인에 해당 품사로 있으면 붙인다.
- * 명사만: 조각이 정확히 두 개이고 둘 다 한 글자면 뺀다.
+ * 명사만: 조각이 정확히 두 개이고 둘 다 한 글자면 맞춤법 붙여 쓰기에서는 뺀다.
  * 그다음, 앞 조각이 관형사·수사이고 붙인 꼴이 명사 등재면 편집자 검토로 보낸다.
- * 앞 조각이 색인에 없으면 건너뛴다. 바로 앞이 숫자여도 건너뛴다.
+ * 1·2번에 걸려 버리던 후보(한 글자+한 글자, 앞 조각 색인 없음)는 붙인 꼴이 명사 등재면
+ * 앞 조각을 Kiwi로 보고, MM·NR이거나 용언+ETM이면 뜻 갈림 검토로 보낸다. 이 항목은 기본 켜짐.
+ * 앞 조각이 색인에 없고 뜻 갈림에도 안 맞으면 건너뛴다. 바로 앞이 숫자여도 건너뛴다.
  * 붙여 쓰기 후보만, 마지막 조각이 명사이고 조각 끝에서 끝날 때 제안한다(Kiwi, 없으면 바른).
+ * 뜻 갈림 검토에도 마지막 조각 형태소 조건을 건다. 분석이 없으면 지금처럼 버린다.
  * 마지막 조각이 줄 끝이면 다음 줄 첫 조각을 붙여 다시 보고, 한 말로 이어지면 내지 않는다.
- * 분석이 없으면 붙여 쓰기 제안을 내지 않는다. 검토 카드에는 이 조건을 걸지 않는다.
- * 대명사(그 편)는 이 분기를 쓰지 않는다.
+ * 관형사·수사 검토 카드(한 걸음)에는 형태소 조건을 걸지 않는다.
+ * 대명사(그 편) 맞춤법 분기는 이 분기를 쓰지 않는다.
  * 예외는 listedNounJoinExcept.js, 시트 「띄어쓰기로 뜻이 달라지는 경우」 띄어 쓴 줄기,
  * 뜻풀이 「→」키 목록. 색인이 없으면 내지 않는다.
  * ruleEngine 핫패스에 넣지 않는다. 켠 항목만, 시트 결과 뒤에 붙인다.
@@ -21,6 +24,7 @@ import { collectSheetLoanwordRanges, charRangesOverlap } from './spacingFolderCh
 import { isStdictArrowRedirectKey } from './stdictArrowKeys.js';
 import {
   dictAutoSearchMorphWindow,
+  judgeFrontPieceMeaningSplit,
   judgeNounJoinByMorph,
 } from './dictAutoSearchMorph.js';
 import {
@@ -32,9 +36,11 @@ import {
 
 export const DICT_AUTO_SEARCH_NOUN_ID = 'dict-auto-search-noun';
 export const DICT_AUTO_SEARCH_PRONOUN_ID = 'dict-auto-search-pronoun';
+export const DICT_AUTO_SEARCH_SPLIT_ID = 'dict-auto-search-meaning-split';
 
 export const DICT_AUTO_SEARCH_NOUN_LABEL = '사전 자동 검색(명사)';
 export const DICT_AUTO_SEARCH_PRONOUN_LABEL = '사전 자동 검색(대명사)';
+export const DICT_AUTO_SEARCH_SPLIT_LABEL = '사전 자동 검색(뜻 갈림)';
 
 export const DICT_AUTO_NOUN_DIVIDER = '표준국어대사전 등재(명사)';
 export const DICT_AUTO_PRONOUN_DIVIDER = '표준국어대사전 등재(대명사)';
@@ -47,6 +53,8 @@ const DET_NUM_CAUTION_TIP =
   '띄어 쓴 꼴과 붙인 꼴의 뜻이 다를 수 있으니, 문맥에 맞게 고르십시오';
 const DET_NUM_CAUTION_FOLDER = '띄어쓰기로 뜻이 달라지는 경우(명사)';
 const DET_NUM_CAUTION_GROUP = 'noun-noun';
+const MEANING_SPLIT_TIP = '뜻에 따라 붙이거나 띄우세요';
+const MEANING_SPLIT_FOLDER = '띄어쓰기로 뜻이 달라지는 경우';
 
 /** @type {import('./ruleTypes.js').Rule} */
 export const DICT_AUTO_SEARCH_NOUN_RULE = {
@@ -76,6 +84,21 @@ export const DICT_AUTO_SEARCH_PRONOUN_RULE = {
   visible: true,
   countsInQuota: true,
   tip: PRONOUN_TIP,
+};
+
+/** @type {import('./ruleTypes.js').Rule} */
+export const DICT_AUTO_SEARCH_SPLIT_RULE = {
+  ruleId: DICT_AUTO_SEARCH_SPLIT_ID,
+  find: DICT_AUTO_SEARCH_SPLIT_ID,
+  replace: '',
+  displayLabel: DICT_AUTO_SEARCH_SPLIT_LABEL,
+  dividerGroup: 'A1',
+  dividerLabel: DICT_AUTO_NOUN_DIVIDER,
+  enabled: true,
+  builtIn: true,
+  visible: true,
+  countsInQuota: true,
+  tip: MEANING_SPLIT_TIP,
 };
 
 const HANGUL_RUN = /[\uAC00-\uD7A3]+/g;
@@ -148,7 +171,10 @@ export function insertDictAutoSearchRules(rules) {
     out.push(rule);
     const group = String(rule.dividerGroup ?? '').trim();
     const next = String(rules[i + 1]?.dividerGroup ?? '').trim();
-    if (group === 'A1' && next !== 'A1') out.push(DICT_AUTO_SEARCH_NOUN_RULE);
+    if (group === 'A1' && next !== 'A1') {
+      out.push(DICT_AUTO_SEARCH_NOUN_RULE);
+      out.push(DICT_AUTO_SEARCH_SPLIT_RULE);
+    }
     if (group === 'A2' && next !== 'A2') out.push(DICT_AUTO_SEARCH_PRONOUN_RULE);
   }
   return out;
@@ -160,9 +186,9 @@ export function insertDictAutoSearchRules(rules) {
  */
 export function applyDictAutoSearchEnabled(map, saved) {
   const next = { ...map };
-  for (const id of [DICT_AUTO_SEARCH_NOUN_ID, DICT_AUTO_SEARCH_PRONOUN_ID]) {
-    next[id] = saved?.[id] === true;
-  }
+  next[DICT_AUTO_SEARCH_NOUN_ID] = saved?.[DICT_AUTO_SEARCH_NOUN_ID] === true;
+  next[DICT_AUTO_SEARCH_PRONOUN_ID] = saved?.[DICT_AUTO_SEARCH_PRONOUN_ID] === true;
+  next[DICT_AUTO_SEARCH_SPLIT_ID] = saved?.[DICT_AUTO_SEARCH_SPLIT_ID] !== false;
   return next;
 }
 
@@ -223,12 +249,48 @@ function posMatches(kind, joined) {
 
 /**
  * @param {string} text
+ * @param {{ text: string, index: number, end: number }[]} slice
+ * @param {'spelling' | 'caution' | 'split'} dest
+ */
+function makeHit(text, slice, dest) {
+  const start = slice[0].index;
+  const end = slice[slice.length - 1].end;
+  const last = slice[slice.length - 1];
+  return {
+    index: start,
+    matchedText: text.slice(start, end),
+    suggestedText: slice.map((token) => token.text).join(''),
+    dest,
+    firstPieceStart: slice[0].index,
+    firstPieceEnd: slice[0].end,
+    lastPieceStart: last.index,
+    lastPieceEnd: last.end,
+  };
+}
+
+/**
+ * 1·2번에 걸려 맞춤법으로는 버리는 후보. 붙인 꼴이 명사 등재일 때만 뜻 갈림 후보로 남긴다.
+ * 맞춤법 탐지 칸을 소비하지 않는다.
+ * @param {ReturnType<typeof makeHit>[]} hits
+ * @param {string} text
+ * @param {{ text: string, index: number, end: number }[]} slice
+ * @param {string[]} tokenTexts
+ */
+function tryPushMeaningSplit(hits, text, slice, tokenTexts) {
+  const joined = tokenTexts.join('');
+  if (isStdictArrowRedirectKey(joined)) return;
+  if (!isStdictCommonNoun(joined)) return;
+  hits.push(makeHit(text, slice, 'split'));
+}
+
+/**
+ * @param {string} text
  * @param {'noun' | 'pronoun'} kind
- * @returns {{ index: number, matchedText: string, suggestedText: string, dest: 'spelling' | 'caution', lastPieceStart: number, lastPieceEnd: number }[]}
+ * @returns {{ index: number, matchedText: string, suggestedText: string, dest: 'spelling' | 'caution' | 'split', firstPieceStart: number, firstPieceEnd: number, lastPieceStart: number, lastPieceEnd: number }[]}
  */
 export function findDictAutoSearchHits(text, kind) {
   if (!text || stdictPosIndexBareKeyCount() === 0) return [];
-  /** @type {{ index: number, matchedText: string, suggestedText: string, dest: 'spelling' | 'caution', lastPieceStart: number, lastPieceEnd: number }[]} */
+  /** @type {ReturnType<typeof makeHit>[]} */
   const hits = [];
   for (const sequence of spacedSequences(text)) {
     let i = 0;
@@ -240,30 +302,26 @@ export function findDictAutoSearchHits(text, kind) {
         const surface = tokenTexts.join(' ');
         if (LISTED_NOUN_JOIN_EXCEPT.has(surface)) continue;
         if (MEANING_CHANGE_SPACED.has(surface)) continue;
-        if (kind === 'noun' && isTwoSingleHangulTokens(tokenTexts)) continue;
         if (numberJoinBlocked(tokenTexts)) continue;
         if (digitImmediatelyBefore(text, slice[0].index)) continue;
+        if (kind === 'noun' && isTwoSingleHangulTokens(tokenTexts)) {
+          tryPushMeaningSplit(hits, text, slice, tokenTexts);
+          continue;
+        }
         /** @type {'spelling' | 'caution'} */
         let dest = 'spelling';
         if (kind === 'noun') {
           const piece = nonLastNounPieceKind(tokenTexts);
-          if (piece === 'missing') continue;
+          if (piece === 'missing') {
+            tryPushMeaningSplit(hits, text, slice, tokenTexts);
+            continue;
+          }
           if (piece === 'det-num') dest = 'caution';
         }
         const joined = tokenTexts.join('');
         if (isStdictArrowRedirectKey(joined)) continue;
         if (!posMatches(kind, joined)) continue;
-        const start = slice[0].index;
-        const end = slice[slice.length - 1].end;
-        const last = slice[slice.length - 1];
-        hits.push({
-          index: start,
-          matchedText: text.slice(start, end),
-          suggestedText: joined,
-          dest,
-          lastPieceStart: last.index,
-          lastPieceEnd: last.end,
-        });
+        hits.push(makeHit(text, slice, dest));
         taken = len;
         break;
       }
@@ -274,13 +332,16 @@ export function findDictAutoSearchHits(text, kind) {
 }
 
 /**
- * 명사 붙여 쓰기 후보의 문맥 창만 모은다. 검토 카드·대명사는 넣지 않는다.
+ * 형태소가 필요한 문맥 창만 모은다. 관형사·수사 검토·대명사는 넣지 않는다.
  * @param {import('./pdfService.js').PageData[]} pages
  * @param {import('./ruleEngine.js').GroupedResult[]} sheetGroups
+ * @param {{ spelling?: boolean, split?: boolean }} [opts]
  * @returns {string[]}
  */
-export function collectDictAutoSearchNounWindows(pages, sheetGroups) {
+export function collectDictAutoSearchNounWindows(pages, sheetGroups, opts = {}) {
   if (stdictPosIndexBareKeyCount() === 0) return [];
+  const wantSpelling = opts.spelling !== false;
+  const wantSplit = opts.split === true;
   const ranges = collectSheetLoanwordRanges(sheetGroups);
   /** @type {Set<string>} */
   const windows = new Set();
@@ -289,7 +350,9 @@ export function collectDictAutoSearchNounWindows(pages, sheetGroups) {
     const pageNum = Number(page?.pageNum);
     if (!text) continue;
     for (const found of findDictAutoSearchHits(text, 'noun')) {
-      if (found.dest !== 'spelling') continue;
+      if (found.dest === 'spelling' && !wantSpelling) continue;
+      if (found.dest === 'split' && !wantSplit) continue;
+      if (found.dest !== 'spelling' && found.dest !== 'split') continue;
       const start = found.index;
       const end = start + found.matchedText.length;
       if (
@@ -312,28 +375,35 @@ export function collectDictAutoSearchNounWindows(pages, sheetGroups) {
 /**
  * @param {import('./pdfService.js').PageData[]} pages
  * @param {import('./ruleEngine.js').GroupedResult[]} sheetGroups
- * @param {{ noun?: boolean, pronoun?: boolean }} enabled
+ * @param {{ noun?: boolean, pronoun?: boolean, meaningSplit?: boolean }} enabled
  * @param {{ analyze?: (window: string) => { tokens?: { str?: string, tag?: string }[] } | null }} [opts]
  */
 export function buildDictAutoSearchGroups(pages, sheetGroups, enabled, opts = {}) {
   if (stdictPosIndexBareKeyCount() === 0) return [];
   const ranges = collectSheetLoanwordRanges(sheetGroups);
-  /** @type {{ id: string, label: string, dividerGroup: string, dividerLabel: string, tip: string, kind: 'noun' | 'pronoun' }[]} */
+  /** @type {{ id: string, dividerGroup: string, dividerLabel: string, tip: string, kind: 'noun' | 'pronoun' | 'split' }[]} */
   const specs = [];
   if (enabled?.noun) {
     specs.push({
       id: DICT_AUTO_SEARCH_NOUN_ID,
-      label: DICT_AUTO_SEARCH_NOUN_LABEL,
       dividerGroup: 'A1',
       dividerLabel: DICT_AUTO_NOUN_DIVIDER,
       tip: NOUN_TIP,
       kind: 'noun',
     });
   }
+  if (enabled?.meaningSplit) {
+    specs.push({
+      id: DICT_AUTO_SEARCH_SPLIT_ID,
+      dividerGroup: DET_NUM_CAUTION_GROUP,
+      dividerLabel: MEANING_SPLIT_FOLDER,
+      tip: MEANING_SPLIT_TIP,
+      kind: 'split',
+    });
+  }
   if (enabled?.pronoun) {
     specs.push({
       id: DICT_AUTO_SEARCH_PRONOUN_ID,
-      label: DICT_AUTO_SEARCH_PRONOUN_LABEL,
       dividerGroup: 'A2',
       dividerLabel: DICT_AUTO_PRONOUN_DIVIDER,
       tip: PRONOUN_TIP,
@@ -345,11 +415,14 @@ export function buildDictAutoSearchGroups(pages, sheetGroups, enabled, opts = {}
   for (const spec of specs) {
     /** @type {Map<string, object[]>} */
     const byPair = new Map();
+    const findKind = spec.kind === 'split' ? 'noun' : spec.kind;
     for (const page of pages ?? []) {
       const text = String(page?.text ?? '');
       const pageNum = Number(page?.pageNum);
       if (!text || !Number.isFinite(pageNum)) continue;
-      for (const found of findDictAutoSearchHits(text, spec.kind)) {
+      for (const found of findDictAutoSearchHits(text, findKind)) {
+        if (spec.kind === 'split' && found.dest !== 'split') continue;
+        if (spec.kind === 'noun' && found.dest === 'split') continue;
         if (found.dest === 'caution' && spec.kind !== 'noun') continue;
         const start = found.index;
         const end = start + found.matchedText.length;
@@ -363,41 +436,67 @@ export function buildDictAutoSearchGroups(pages, sheetGroups, enabled, opts = {}
         if (spec.kind === 'noun' && hit.dest === 'spelling') {
           const ctx = dictAutoSearchMorphWindow(text, start, end, hit.lastPieceEnd);
           const windowFrom = start - ctx.relStart;
-          const lastRelStart = hit.lastPieceStart - windowFrom;
-          const lastRelEnd = hit.lastPieceEnd - windowFrom;
           const analyzed = opts.analyze ? opts.analyze(ctx.window) : null;
-          if (judgeNounJoinByMorph(ctx.window, lastRelStart, lastRelEnd, analyzed) !== 'join') {
+          if (
+            judgeNounJoinByMorph(
+              ctx.window,
+              hit.lastPieceStart - windowFrom,
+              hit.lastPieceEnd - windowFrom,
+              analyzed,
+            ) !== 'join'
+          ) {
+            continue;
+          }
+        }
+        if (spec.kind === 'split') {
+          const ctx = dictAutoSearchMorphWindow(text, start, end, hit.lastPieceEnd);
+          const windowFrom = start - ctx.relStart;
+          const analyzed = opts.analyze ? opts.analyze(ctx.window) : null;
+          if (
+            judgeFrontPieceMeaningSplit(
+              ctx.window,
+              hit.firstPieceStart - windowFrom,
+              hit.firstPieceEnd - windowFrom,
+              analyzed,
+            ) !== 'join' ||
+            judgeNounJoinByMorph(
+              ctx.window,
+              hit.lastPieceStart - windowFrom,
+              hit.lastPieceEnd - windowFrom,
+              analyzed,
+            ) !== 'join'
+          ) {
             continue;
           }
         }
         const surface = hit.matchedText.replace(/[ \t\u00A0\u3000]+/g, ' ').trim();
         const pairKey = `${hit.dest}\0${surface}\0${hit.suggestedText}`;
-        const instance =
-          hit.dest === 'caution'
-            ? {
-                dest: 'caution',
-                find: surface,
-                replace: '(검토)',
-                matchedText: hit.matchedText,
-                suggestedText: hit.matchedText,
-                pageNum,
-                index: start,
-                highlightText: hit.matchedText,
-                highlightIndex: start,
-                pairFind: surface,
-                pairReplace: hit.suggestedText,
-              }
-            : {
-                dest: 'spelling',
-                find: surface,
-                replace: hit.suggestedText,
-                matchedText: hit.matchedText,
-                suggestedText: hit.suggestedText,
-                pageNum,
-                index: start,
-                pairFind: surface,
-                pairReplace: hit.suggestedText,
-              };
+        const asCaution = hit.dest === 'caution' || hit.dest === 'split';
+        const instance = asCaution
+          ? {
+              dest: 'caution',
+              find: surface,
+              replace: '(검토)',
+              matchedText: hit.matchedText,
+              suggestedText: hit.matchedText,
+              pageNum,
+              index: start,
+              highlightText: hit.matchedText,
+              highlightIndex: start,
+              pairFind: surface,
+              pairReplace: hit.suggestedText,
+            }
+          : {
+              dest: 'spelling',
+              find: surface,
+              replace: hit.suggestedText,
+              matchedText: hit.matchedText,
+              suggestedText: hit.suggestedText,
+              pageNum,
+              index: start,
+              pairFind: surface,
+              pairReplace: hit.suggestedText,
+            };
         const list = byPair.get(pairKey);
         if (list) list.push(instance);
         else byPair.set(pairKey, [instance]);
@@ -405,7 +504,8 @@ export function buildDictAutoSearchGroups(pages, sheetGroups, enabled, opts = {}
     }
     for (const instances of byPair.values()) {
       const first = instances[0];
-      const caution = first.dest === 'caution';
+      const split = spec.kind === 'split';
+      const caution = first.dest === 'caution' || split;
       groups.push(
         caution
           ? {
@@ -413,11 +513,13 @@ export function buildDictAutoSearchGroups(pages, sheetGroups, enabled, opts = {}
               replace: '(검토)',
               label: `${first.find}, ${first.pairReplace}`,
               category: 'caution',
-              cautionId: `dict-auto-det:${first.find}\0${first.pairReplace}`,
+              cautionId: split
+                ? `dict-auto-split:${first.find}\0${first.pairReplace}`
+                : `dict-auto-det:${first.find}\0${first.pairReplace}`,
               cautionStems: [first.find],
               dividerGroup: DET_NUM_CAUTION_GROUP,
-              dividerLabel: DET_NUM_CAUTION_FOLDER,
-              tip: DET_NUM_CAUTION_TIP,
+              dividerLabel: split ? MEANING_SPLIT_FOLDER : DET_NUM_CAUTION_FOLDER,
+              tip: split ? MEANING_SPLIT_TIP : DET_NUM_CAUTION_TIP,
               dictAutoSearch: true,
               instances,
             }

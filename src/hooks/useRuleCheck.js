@@ -92,6 +92,7 @@ import { ensureStdictPosIndexLoaded } from '../lib/stdictPosIndex.js';
 import {
   DICT_AUTO_SEARCH_NOUN_ID,
   DICT_AUTO_SEARCH_PRONOUN_ID,
+  DICT_AUTO_SEARCH_SPLIT_ID,
   buildDictAutoSearchGroups,
 } from '../lib/dictAutoSearch.js';
 import { prepareDictAutoSearchMorph } from '../lib/dictAutoSearchMorphPrepare.js';
@@ -424,15 +425,19 @@ export function useRuleCheck({
         }
         const dictNounOn = builtInEnabled[DICT_AUTO_SEARCH_NOUN_ID] === true;
         const dictPronounOn = builtInEnabled[DICT_AUTO_SEARCH_PRONOUN_ID] === true;
-        if (dictNounOn || dictPronounOn) {
+        const dictSplitOn = builtInEnabled[DICT_AUTO_SEARCH_SPLIT_ID] === true;
+        if (dictNounOn || dictPronounOn || dictSplitOn) {
           await ensureStdictPosIndexLoaded();
-          const morph = dictNounOn
-            ? await prepareDictAutoSearchMorph(pageTexts, grouped)
+          const morph = dictNounOn || dictSplitOn
+            ? await prepareDictAutoSearchMorph(pageTexts, grouped, {
+                spelling: dictNounOn,
+                split: dictSplitOn,
+              })
             : null;
           const autoGroups = buildDictAutoSearchGroups(
             pageTexts,
             grouped,
-            { noun: dictNounOn, pronoun: dictPronounOn },
+            { noun: dictNounOn, pronoun: dictPronounOn, meaningSplit: dictSplitOn },
             morph ? { analyze: morph.analyze } : {},
           );
           if (autoGroups.length) {

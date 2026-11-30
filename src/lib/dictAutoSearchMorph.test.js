@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   dictAutoSearchContextWindow,
   dictAutoSearchMorphWindow,
+  judgeFrontPieceMeaningSplit,
   judgeNounJoinByMorph,
   nextLineFirstHangulPiece,
 } from './dictAutoSearchMorph.js';
@@ -100,6 +101,41 @@ describe('judgeNounJoinByMorph', () => {
     };
     expect(window.slice(19, 20)).toBe('방');
     expect(judgeNounJoinByMorph(window, 19, 20, analyzed)).toBe('join');
+  });
+});
+
+describe('judgeFrontPieceMeaningSplit', () => {
+  it('앞 조각이 관형사이면 남긴다', () => {
+    expect(
+      judgeFrontPieceMeaningSplit('각 국', 0, 1, {
+        tokens: [
+          { str: '각', tag: 'MM', position: 0, length: 1 },
+          { str: '국', tag: 'NNG', position: 2, length: 1 },
+        ],
+      }),
+    ).toBe('join');
+  });
+
+  it('앞 조각이 용언+관형형이면 남긴다', () => {
+    expect(
+      judgeFrontPieceMeaningSplit('큰 집', 0, 1, {
+        tokens: [
+          { str: '크', tag: 'VA', position: 0, length: 1 },
+          { str: 'ᆫ', tag: 'ETM', position: 0, length: 1 },
+          { str: '집', tag: 'NNG', position: 2, length: 1 },
+        ],
+      }),
+    ).toBe('join');
+  });
+
+  it('앞 조각이 명사이면 버린다', () => {
+    expect(
+      judgeFrontPieceMeaningSplit('봄 날', 0, 1, tokens(['봄', 'NNG'], ['날', 'NNG'])),
+    ).toBe('drop');
+  });
+
+  it('분석이 없으면 버린다', () => {
+    expect(judgeFrontPieceMeaningSplit('각 국', 0, 1, null)).toBe('drop');
   });
 });
 

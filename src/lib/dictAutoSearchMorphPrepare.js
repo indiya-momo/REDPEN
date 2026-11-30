@@ -25,6 +25,8 @@ const CHUNK = 1_500;
  *   prefetchKiwi?: typeof prefetchKiwiAnalyze,
  *   prefetchBareun?: typeof prefetchBareunAnalyze,
  *   analyze?: (window: string) => MorphResult | null,
+ *   spelling?: boolean,
+ *   split?: boolean,
  *   maxMs?: number,
  * }} [opts]
  * @returns {Promise<{
@@ -33,7 +35,10 @@ const CHUNK = 1_500;
  * }>}
  */
 export async function prepareDictAutoSearchMorph(pages, sheetGroups, opts = {}) {
-  const windows = collectDictAutoSearchNounWindows(pages, sheetGroups);
+  const windows = collectDictAutoSearchNounWindows(pages, sheetGroups, {
+    spelling: opts.spelling !== false,
+    split: opts.split === true,
+  });
   /** @type {Map<string, MorphResult>} */
   const resolved = new Map();
   const probe = opts.analyze ?? ((w) => analyzeLine(w));

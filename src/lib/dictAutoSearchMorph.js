@@ -228,6 +228,26 @@ function tokensCoveringRange(window, tokens, relStart, relEnd) {
  */
 
 /**
+ * @param {string} window
+ * @param {number} relStart
+ * @param {number} relEnd
+ * @param {{ tokens?: { str?: string, tag?: string, position?: number, length?: number }[] } | null | undefined} analyzed
+ * @returns {{ covered: { tag: string, first: number, last: number }[], rangeFrom: number, rangeTo: number } | null}
+ */
+function coveringForRange(window, relStart, relEnd, analyzed) {
+  const tokens = analyzed?.tokens;
+  if (!Array.isArray(tokens) || tokens.length === 0) return null;
+  if (hasCharPositions(window, tokens)) {
+    const covered = tokensCoveringRangeByPosition(tokens, relStart, relEnd);
+    if (covered.length === 0) return null;
+    return { covered, rangeFrom: relStart, rangeTo: relEnd };
+  }
+  const found = tokensCoveringRange(window, tokens, relStart, relEnd);
+  if (!found) return null;
+  return found;
+}
+
+/**
  * 마지막 조각만 보고 붙임 제안을 남길지 판정한다.
  * relStart·relEnd는 창 안에서 마지막 조각의 시작·끝이다.
  * - join: 마지막 조각을 덮는 형태소가 명사(접사 포함)이고 조각 끝에서 끝난다.
@@ -235,36 +255,68 @@ function tokensCoveringRange(window, tokens, relStart, relEnd) {
  * @param {string} window
  * @param {number} relStart
  * @param {number} relEnd
- * @param {{ tokens?: { str?: string, tag?: string }[] } | null | undefined} analyzed
+ * @param {{ tokens?: { str?: string, tag?: string, position?: number, length?: number }[] } | null | undefined} analyzed
  * @returns {MorphVerdict}
  */
 export function judgeNounJoinByMorph(window, relStart, relEnd, analyzed) {
-  const tokens = analyzed?.tokens;
-  if (!Array.isArray(tokens) || tokens.length === 0) return 'drop';
+  const found = coveringForRange(window, relStart, relEnd, analyzed);
+  if (!found) return 'drop';
 
-  /** @type {{ tag: string, first: number, last: number }[]} */
-  let covered;
-  /** @type {number} */
-  let rangeFrom;
-  /** @type {number} */
-  let rangeTo;
-  if (hasCharPositions(window, tokens)) {
-    covered = tokensCoveringRangeByPosition(tokens, relStart, relEnd);
-    rangeFrom = relStart;
-    rangeTo = relEnd;
-    if (covered.length === 0) return 'drop';
-  } else {
-    const found = tokensCoveringRange(window, tokens, relStart, relEnd);
-    if (!found) return 'drop';
-    covered = found.covered;
-    rangeFrom = found.rangeFrom;
-    rangeTo = found.rangeTo;
-  }
-
+  const { covered, rangeFrom, rangeTo } = found;
   if (covered.some((t) => isUncertainTag(t.tag))) return 'drop';
   for (const t of covered) {
     if (t.first < rangeFrom || t.last >= rangeTo) return 'drop';
     if (!isNominalMorphTag(t.tag) && !isNominalAffixTag(t.tag)) return 'drop';
   }
   return 'join';
+}
+
+const VERB_FRONT_TAGS = new Set(['VV', 'VA', 'VX', 'VCP', 'VCN', 'XSV', 'XSA']);
+
+/** @param {string | undefined} tag */
+function isVerbFrontTag(tag) {
+  return VERB_FRONT_TAGS.has(tagBase(tag));
+}
+
+/** @param {string | undefined} tag */
+function isEtmTag(tag) {
+  return tagBase(tag) === 'ETM';
+}
+
+/** @param {string | undefined} tag */
+function isDeterminerNumeralTag(tag) {
+  const base = tagBase(tag);
+  return base === 'MM' || base === 'NR';
+}
+
+/**
+ * 앞 조각이 관형사·수사(MM·NR)이거나 용언+관형형(ETM)이면 뜻 갈림 검토로 남긴다.
+ * 분석이 없거나 조각 밖으로 이어지면 버린다.
+ * @param {string} window
+ * @param {number} relStart
+ * @param {number} relEnd
+ * @param {{ tokens?: { str?: string, tag?: string, position?: number, length?: number }[] } | null | undefined} analyzed
+ * @returns {MorphVerdict}
+ */
+export function judgeFrontPieceMeaningSplit(window, relStart, relEnd, analyzed) {
+  const found = coveringForRange(window, relStart, relEnd, analyzed);
+  if (!found) return 'drop';
+
+  const { covered, rangeFrom, rangeTo } = found;
+  if (covered.some((t) => isUncertainTag(t.tag))) return 'drop';
+  for (const t of covered) {
+    if (t.first < rangeFrom || t.last >= rangeTo) return 'drop';
+  }
+  if (covered.every((t) => isDeterminerNumeralTag(t.tag))) return 'join';
+  const attributive = covered.every(
+    (t) => isVerbFrontTag(t.tag) || isEtmTag(t.tag) || tagBase(t.tag) === 'EP',
+  );
+  if (
+    attributive &&
+    covered.some((t) => isVerbFrontTag(t.tag)) &&
+    covered.some((t) => isEtmTag(t.tag))
+  ) {
+    return 'join';
+  }
+  return 'drop';
 }

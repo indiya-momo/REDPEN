@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { migrateBuiltInEnabled } from './builtInRules.js';
-import { DICT_AUTO_SEARCH_NOUN_ID, DICT_AUTO_SEARCH_PRONOUN_ID } from './dictAutoSearch.js';
+import {
+  DICT_AUTO_SEARCH_NOUN_ID,
+  DICT_AUTO_SEARCH_PRONOUN_ID,
+  DICT_AUTO_SEARCH_SPLIT_ID,
+} from './dictAutoSearch.js';
 import {
   applyDictAutoSearchEnabled,
   buildDictAutoSearchGroups,
@@ -45,10 +49,11 @@ describe('dictAutoSearch', () => {
     setStdictPosIndexForTests(posIndexData);
   });
 
-  it('명사는 기본 끄기, 대명사는 기본 끄기', () => {
+  it('명사는 기본 끄기, 대명사는 기본 끄기, 뜻 갈림은 기본 켜기', () => {
     const map = applyDictAutoSearchEnabled({}, null);
     expect(map[DICT_AUTO_SEARCH_NOUN_ID]).toBe(false);
     expect(map[DICT_AUTO_SEARCH_PRONOUN_ID]).toBe(false);
+    expect(map[DICT_AUTO_SEARCH_SPLIT_ID]).toBe(true);
   });
 
   it('저장값이 true일 때만 켠다', () => {
@@ -58,12 +63,19 @@ describe('dictAutoSearch', () => {
     );
     expect(map[DICT_AUTO_SEARCH_NOUN_ID]).toBe(true);
     expect(map[DICT_AUTO_SEARCH_PRONOUN_ID]).toBe(true);
+    expect(map[DICT_AUTO_SEARCH_SPLIT_ID]).toBe(true);
+  });
+
+  it('뜻 갈림은 저장값이 false일 때만 끈다', () => {
+    const map = applyDictAutoSearchEnabled({}, { [DICT_AUTO_SEARCH_SPLIT_ID]: false });
+    expect(map[DICT_AUTO_SEARCH_SPLIT_ID]).toBe(false);
   });
 
   it('migrateBuiltInEnabled에서 명사 기본은 끄기', () => {
     const map = migrateBuiltInEnabled({}, []);
     expect(map[DICT_AUTO_SEARCH_NOUN_ID]).toBe(false);
     expect(map[DICT_AUTO_SEARCH_PRONOUN_ID]).toBe(false);
+    expect(map[DICT_AUTO_SEARCH_SPLIT_ID]).toBe(true);
   });
 
   it('A1·A2 뒤에 자동 검색 규칙을 끼운다', () => {
@@ -74,6 +86,7 @@ describe('dictAutoSearch', () => {
     expect(rules.map((rule) => rule.ruleId)).toEqual([
       'a1',
       DICT_AUTO_SEARCH_NOUN_ID,
+      DICT_AUTO_SEARCH_SPLIT_ID,
       'a2',
       DICT_AUTO_SEARCH_PRONOUN_ID,
     ]);
@@ -96,7 +109,10 @@ describe('dictAutoSearch', () => {
       '봄 날',
     ];
     for (const pair of pairs) {
-      expect(findDictAutoSearchHits(pair, 'noun'), pair).toEqual([]);
+      expect(
+        findDictAutoSearchHits(pair, 'noun').filter((hit) => hit.dest !== 'split'),
+        pair,
+      ).toEqual([]);
     }
   });
 
@@ -104,13 +120,97 @@ describe('dictAutoSearch', () => {
     const hits = findDictAutoSearchHits(
       '봄 날, 집 안, 후 한, 마음 속, 전통 문화, 발 행 일',
       'noun',
-    );
+    ).filter((hit) => hit.dest !== 'split');
     expect(hits.map((hit) => hit.suggestedText)).toEqual(['마음속', '전통문화', '발행일']);
     expect(hits.every((hit) => hit.dest === 'spelling')).toBe(true);
   });
 
-  it('앞 조각이 색인에 없으면 건너뛴다', () => {
-    expect(findDictAutoSearchHits('큰 집, 밝은 달, 살아 생전', 'noun')).toEqual([]);
+  it('앞 조각이 색인에 없으면 맞춤법으로는 건너뛴다', () => {
+    expect(
+      findDictAutoSearchHits('큰 집, 밝은 달, 살아 생전', 'noun').filter(
+        (hit) => hit.dest !== 'split',
+      ),
+    ).toEqual([]);
+  });
+
+  it('1·2번에 걸린 앞 조각이 MM이면 뜻 갈림 검토로 보낸다', () => {
+    const analyze = (window) => {
+      const i = window.indexOf('각');
+      return {
+        tokens: [
+          { str: '각', tag: 'MM', position: i, length: 1 },
+          { str: '국', tag: 'NNG', position: i + 2, length: 1 },
+        ],
+      };
+    };
+    const groups = buildDictAutoSearchGroups(
+      [{ pageNum: 62, text: '각 국 정상' }],
+      [],
+      { meaningSplit: true },
+      { analyze },
+    );
+    expect(groups).toEqual([
+      expect.objectContaining({
+        label: '각 국, 각국',
+        category: 'caution',
+        dividerLabel: '띄어쓰기로 뜻이 달라지는 경우',
+        tip: '뜻에 따라 붙이거나 띄우세요',
+      }),
+    ]);
+    expect(groups[0].instances.map((inst) => inst.pageNum)).toEqual([62]);
+  });
+
+  it('용언 관형형 앞 조각은 뜻 갈림 검토로 보낸다', () => {
+    const analyze = (window) => {
+      const i = window.indexOf('된');
+      return {
+        tokens: [
+          { str: '되', tag: 'VV', position: i, length: 1 },
+          { str: 'ᆫ', tag: 'ETM', position: i, length: 1 },
+          { str: '서리', tag: 'NNG', position: i + 2, length: 2 },
+        ],
+      };
+    };
+    const groups = buildDictAutoSearchGroups(
+      [{ pageNum: 3, text: '된 서리' }],
+      [],
+      { meaningSplit: true },
+      { analyze },
+    );
+    expect(groups.map((group) => group.label)).toEqual(['된 서리, 된서리']);
+    expect(groups[0].category).toBe('caution');
+  });
+
+  it('앞 조각이 명사면 뜻 갈림으로 보내지 않는다', () => {
+    const groups = buildDictAutoSearchGroups(
+      [{ pageNum: 1, text: '봄 날' }],
+      [],
+      { meaningSplit: true },
+      { analyze: nngRuns },
+    );
+    expect(groups).toEqual([]);
+  });
+
+  it('분석이 없으면 뜻 갈림 제안을 내지 않는다', () => {
+    expect(
+      buildDictAutoSearchGroups([{ pageNum: 62, text: '각 국 정상' }], [], {
+        meaningSplit: true,
+      }),
+    ).toEqual([]);
+  });
+
+  it('뜻 갈림을 켜도 기존 맞춤법 지적은 그대로다', () => {
+    const pages = [{ pageNum: 1, text: '전통 문화' }];
+    const spellingOnly = buildDictAutoSearchGroups(pages, [], { noun: true }, { analyze: nngRuns });
+    const both = buildDictAutoSearchGroups(
+      pages,
+      [],
+      { noun: true, meaningSplit: true },
+      { analyze: nngRuns },
+    );
+    expect(both.filter((group) => group.category === 'spelling').map((group) => group.label)).toEqual(
+      spellingOnly.map((group) => group.label),
+    );
   });
 
   it('앞 조각이 관형사·수사이고 붙인 꼴이 명사면 검토로 보낸다', () => {
