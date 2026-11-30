@@ -269,6 +269,87 @@ describe('dictAutoSearch', () => {
     expect(buildDictAutoSearchGroups(pages, [], { noun: true }, { analyze })).toEqual([]);
   });
 
+  it('기본형이 달라도 하루 이틀은 남긴다', () => {
+    const text = '많은 엄마들이 하루 이틀 하다가';
+    const groups = buildDictAutoSearchGroups(
+      [{ pageNum: 86, text }],
+      [],
+      { noun: true },
+      {
+        analyze: (window) => ({
+          tokens: [
+            { str: '많', tag: 'VA', position: window.indexOf('많'), length: 1 },
+            { str: '은', tag: 'ETM', position: window.indexOf('많') + 1, length: 1 },
+            { str: '엄마', tag: 'NNG', position: window.indexOf('엄마'), length: 2 },
+            { str: '들', tag: 'XSN', position: window.indexOf('들'), length: 1 },
+            { str: '이', tag: 'JKS', position: window.indexOf('들이') + 1, length: 1 },
+            { str: '하루', tag: 'NNG', position: window.indexOf('하루'), length: 2 },
+            { str: '이틀', tag: 'NNG', position: window.indexOf('이틀'), length: 2 },
+            { str: '하', tag: 'VV', position: window.indexOf('하다가'), length: 1 },
+            { str: '다가', tag: 'EC', position: window.indexOf('하다가') + 1, length: 2 },
+          ],
+        }),
+      },
+    );
+    expect(groups.map((group) => group.label)).toEqual(['하루 이틀 → 하루이틀']);
+  });
+
+  it('줄 끝에서 잘려 한 말이 되면 빼고, 다음 줄이 용언이면 아기 방을 남긴다', () => {
+    const analyze = (window) => {
+      if (window.includes('계속하면')) {
+        const i = window.indexOf('계속');
+        return {
+          tokens: [
+            { str: '이상', tag: 'NNG', position: window.indexOf('이상'), length: 2 },
+            { str: '계속', tag: 'NNG', position: i, length: 2 },
+            { str: '하', tag: 'XSV', position: i + 2, length: 1 },
+            { str: '면', tag: 'EC', position: i + 3, length: 1 },
+          ],
+        };
+      }
+      if (window.includes('문제는')) {
+        const i = window.indexOf('문제');
+        return { tokens: [{ str: '문제', tag: 'NNG', position: i, length: 2 }] };
+      }
+      if (window.includes('아기 방')) {
+        const i = window.indexOf('방');
+        return {
+          tokens: [
+            { str: '아기', tag: 'NNG', position: window.indexOf('아기'), length: 2 },
+            { str: '방', tag: 'NNG', position: i, length: 1 },
+            { str: '하', tag: 'VV', position: i + 1, length: 1 },
+            { str: '는', tag: 'ETM', position: i + 2, length: 1 },
+          ],
+        };
+      }
+      return nngRuns(window);
+    };
+    const groups = buildDictAutoSearchGroups(
+      [
+        { pageNum: 60, text: '한두 주 이상 계\n속하면 아이는' },
+        { pageNum: 71, text: '이 두 가지 문\n제는 물론' },
+        { pageNum: 158, text: '할 때 아기 방\n하는 것이' },
+        { pageNum: 121, text: '분 이상 자\n30' },
+      ],
+      [],
+      { noun: true },
+      { analyze },
+    );
+    const labels = groups.map((group) => group.label);
+    expect(labels.some((label) => label.includes('이상 계'))).toBe(false);
+    expect(labels.some((label) => label.includes('가지 문'))).toBe(false);
+    expect(labels.some((label) => label.includes('아기 방'))).toBe(true);
+    expect(labels.some((label) => label.includes('이상 자'))).toBe(true);
+  });
+
+  it('줄 끝 후보는 다음 줄 조각을 붙인 창을 모은다', () => {
+    const windows = collectDictAutoSearchNounWindows(
+      [{ pageNum: 60, text: '한두 주 이상 계\n속하면' }],
+      [],
+    );
+    expect(windows.some((window) => window.includes('계속하면'))).toBe(true);
+  });
+
   it('놀이 기구·아기 방·하루 이틀은 남긴다', () => {
     const pages = [
       { pageNum: 10, text: '놀이 기구' },

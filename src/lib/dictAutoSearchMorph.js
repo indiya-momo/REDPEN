@@ -49,6 +49,8 @@ function isUncertainTag(tag) {
 
 /**
  * 지적 앞뒤 문맥을 어절 경계까지 잘라 분석 입력으로 쓴다.
+ * 줄바꿈은 창에 넣지 않는다. 줄 끝에서 잘린 조각은
+ * dictAutoSearchMorphWindow가 다음 줄 첫 조각을 이어 붙인다.
  * @param {string} text
  * @param {number} start
  * @param {number} end
@@ -69,6 +71,79 @@ export function dictAutoSearchContextWindow(text, start, end) {
     relStart: start - from,
     relEnd: end - from,
   };
+}
+
+/**
+ * 마지막 조각이 줄 끝이면, 다음 줄 맨 앞 한글 조각을 돌려준다.
+ * 다음 줄이 숫자·빈 줄이면 빈 문자열.
+ * @param {string} text
+ * @param {number} lastPieceEnd
+ */
+export function nextLineFirstHangulPiece(text, lastPieceEnd) {
+  const after = String(text ?? '').slice(lastPieceEnd);
+  const nl = after.match(/^[ \t\u00A0\u3000]*\n/);
+  if (!nl) return '';
+  const rest = after.slice(nl[0].length);
+  const lineEnd = rest.indexOf('\n');
+  const nextLine = lineEnd === -1 ? rest : rest.slice(0, lineEnd);
+  const piece = nextLine.match(/^[ \t\u00A0\u3000]*([\uAC00-\uD7A3]+)/);
+  return piece ? piece[1] : '';
+}
+
+/**
+ * 붙여 쓰기 후보를 분석할 창. 줄 끝에서 잘렸으면 다음 줄 첫 조각을 붙여
+ * 「계속」「문제」처럼 한 말이 되는지 본다.
+ * @param {string} text
+ * @param {number} start
+ * @param {number} end
+ * @param {number} lastPieceEnd
+ * @returns {{ window: string, relStart: number, relEnd: number }}
+ */
+export function dictAutoSearchMorphWindow(text, start, end, lastPieceEnd) {
+  const ctx = dictAutoSearchContextWindow(text, start, end);
+  const wrap = nextLineFirstHangulPiece(text, lastPieceEnd);
+  if (!wrap) return ctx;
+  return { ...ctx, window: ctx.window + wrap };
+}
+
+/**
+ * Kiwi는 글자 위치(position)를 준다. 바른은 UTF-8 바이트라 창 길이를 넘으면 쓰지 않는다.
+ * 기본형(었)과 표면(았)이 달라도 위치는 표면 칸을 가리키므로, 있을 때는 자모 이어 맞추기보다 위치를 쓴다.
+ * @param {string} window
+ * @param {{ position?: number, length?: number }[]} tokens
+ */
+function hasCharPositions(window, tokens) {
+  const limit = window.length;
+  let any = false;
+  for (const token of tokens ?? []) {
+    const pos = Number(token?.position);
+    const len = Number(token?.length);
+    if (!Number.isFinite(len) || len <= 0) continue;
+    if (!Number.isFinite(pos) || pos < 0 || pos + len > limit) return false;
+    any = true;
+  }
+  return any;
+}
+
+/**
+ * @param {{ str?: string, tag?: string, position?: number, length?: number }[]} tokens
+ * @param {number} relStart
+ * @param {number} relEnd
+ * @returns {{ tag: string, first: number, last: number }[]}
+ */
+function tokensCoveringRangeByPosition(tokens, relStart, relEnd) {
+  /** @type {{ tag: string, first: number, last: number }[]} */
+  const covered = [];
+  for (const token of tokens ?? []) {
+    const pos = Number(token?.position);
+    const len = Number(token?.length);
+    if (!Number.isFinite(pos) || !Number.isFinite(len) || len <= 0) continue;
+    const end = pos + len;
+    if (pos < relEnd && end > relStart) {
+      covered.push({ tag: String(token?.tag ?? ''), first: pos, last: end - 1 });
+    }
+  }
+  return covered;
 }
 
 /**
@@ -166,10 +241,26 @@ function tokensCoveringRange(window, tokens, relStart, relEnd) {
 export function judgeNounJoinByMorph(window, relStart, relEnd, analyzed) {
   const tokens = analyzed?.tokens;
   if (!Array.isArray(tokens) || tokens.length === 0) return 'drop';
-  const found = tokensCoveringRange(window, tokens, relStart, relEnd);
-  if (!found) return 'drop';
 
-  const { covered, rangeFrom, rangeTo } = found;
+  /** @type {{ tag: string, first: number, last: number }[]} */
+  let covered;
+  /** @type {number} */
+  let rangeFrom;
+  /** @type {number} */
+  let rangeTo;
+  if (hasCharPositions(window, tokens)) {
+    covered = tokensCoveringRangeByPosition(tokens, relStart, relEnd);
+    rangeFrom = relStart;
+    rangeTo = relEnd;
+    if (covered.length === 0) return 'drop';
+  } else {
+    const found = tokensCoveringRange(window, tokens, relStart, relEnd);
+    if (!found) return 'drop';
+    covered = found.covered;
+    rangeFrom = found.rangeFrom;
+    rangeTo = found.rangeTo;
+  }
+
   if (covered.some((t) => isUncertainTag(t.tag))) return 'drop';
   for (const t of covered) {
     if (t.first < rangeFrom || t.last >= rangeTo) return 'drop';

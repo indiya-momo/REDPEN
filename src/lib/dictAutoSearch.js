@@ -5,6 +5,7 @@
  * 그다음, 앞 조각이 관형사·수사이고 붙인 꼴이 명사 등재면 편집자 검토로 보낸다.
  * 앞 조각이 색인에 없으면 건너뛴다. 바로 앞이 숫자여도 건너뛴다.
  * 붙여 쓰기 후보만, 마지막 조각이 명사이고 조각 끝에서 끝날 때 제안한다(Kiwi, 없으면 바른).
+ * 마지막 조각이 줄 끝이면 다음 줄 첫 조각을 붙여 다시 보고, 한 말로 이어지면 내지 않는다.
  * 분석이 없으면 붙여 쓰기 제안을 내지 않는다. 검토 카드에는 이 조건을 걸지 않는다.
  * 대명사(그 편)는 이 분기를 쓰지 않는다.
  * 예외는 listedNounJoinExcept.js, 시트 「띄어쓰기로 뜻이 달라지는 경우」 띄어 쓴 줄기,
@@ -19,7 +20,7 @@ import { formatVariantPairsLabel } from './spellingFindReplaces.js';
 import { collectSheetLoanwordRanges, charRangesOverlap } from './spacingFolderCheck.js';
 import { isStdictArrowRedirectKey } from './stdictArrowKeys.js';
 import {
-  dictAutoSearchContextWindow,
+  dictAutoSearchMorphWindow,
   judgeNounJoinByMorph,
 } from './dictAutoSearchMorph.js';
 import {
@@ -301,7 +302,7 @@ export function collectDictAutoSearchNounWindows(pages, sheetGroups) {
       ) {
         continue;
       }
-      const ctx = dictAutoSearchContextWindow(text, start, end);
+      const ctx = dictAutoSearchMorphWindow(text, start, end, found.lastPieceEnd);
       if (ctx.window) windows.add(ctx.window);
     }
   }
@@ -360,7 +361,7 @@ export function buildDictAutoSearchGroups(pages, sheetGroups, enabled, opts = {}
         if (blocked) continue;
         const hit = { ...found, dest: found.dest ?? 'spelling' };
         if (spec.kind === 'noun' && hit.dest === 'spelling') {
-          const ctx = dictAutoSearchContextWindow(text, start, end);
+          const ctx = dictAutoSearchMorphWindow(text, start, end, hit.lastPieceEnd);
           const windowFrom = start - ctx.relStart;
           const lastRelStart = hit.lastPieceStart - windowFrom;
           const lastRelEnd = hit.lastPieceEnd - windowFrom;
