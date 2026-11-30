@@ -1,26 +1,26 @@
 import { buildCautionCheckRules, defaultCautionEnabled } from './cautionRules.js';
 import {
+  BUILT_IN_CRITERIA_RULES,
   BUILT_IN_GUIDE_RULES,
-  BUILT_IN_QUOTA_RULES,
   LOANWORD_QUOTA_RULES,
-  SPELLING_QUOTA_RULES,
+  SPELLING_CRITERIA_RULES,
   builtInEnabledFromSheet,
   isBuiltInRuleEnabled,
 } from './builtInRules.js';
 import { MAX_RULES } from './ruleTypes.js';
 
-/** 내장 규칙 전체(맞춤법+외래어) 활성 수 — 한도 계산용 @param {{ builtInEnabled?: Record<string, boolean> }} [input] */
+/** 내장 규칙 전체(맞춤법+외래어+사전 자동 검색) 활성 수 — 한도 계산용 @param {{ builtInEnabled?: Record<string, boolean> }} [input] */
 export function countBuiltInActiveRules(input = {}) {
   const builtInEnabled = input.builtInEnabled ?? builtInEnabledFromSheet();
-  return BUILT_IN_QUOTA_RULES.filter((r) =>
+  return BUILT_IN_CRITERIA_RULES.filter((r) =>
     isBuiltInRuleEnabled(builtInEnabled, r),
   ).length;
 }
 
-/** 맞춤법 규칙 구분(외래어 제외) 활성 수 @param {{ builtInEnabled?: Record<string, boolean> }} [input] */
+/** 맞춤법 규칙 구분(외래어 제외, 사전 자동 검색 포함) 활성 수 @param {{ builtInEnabled?: Record<string, boolean> }} [input] */
 export function countSpellingRuleActiveRules(input = {}) {
   const builtInEnabled = input.builtInEnabled ?? builtInEnabledFromSheet();
-  return SPELLING_QUOTA_RULES.filter((r) =>
+  return SPELLING_CRITERIA_RULES.filter((r) =>
     isBuiltInRuleEnabled(builtInEnabled, r),
   ).length;
 }

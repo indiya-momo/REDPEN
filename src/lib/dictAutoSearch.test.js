@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SPELLING_QUOTA_RULES_UI, migrateBuiltInEnabled } from './builtInRules.js';
+import { countActiveRules, countBuiltInActiveRules, countSpellingRuleActiveRules } from './activeRuleCount.js';
 import {
   DICT_AUTO_SEARCH_NOUN_ID,
   DICT_AUTO_SEARCH_NOUN_LABEL,
+  isAnyDictAutoSearchEnabled,
   DICT_AUTO_SEARCH_PRONOUN_ID,
   DICT_AUTO_SEARCH_PRONOUN_LABEL,
   DICT_AUTO_NOUN_DIVIDER,
@@ -57,6 +59,15 @@ describe('사전 자동 검색', () => {
     expect(migrateBuiltInEnabled({}, null)[DICT_AUTO_SEARCH_PRONOUN_ID]).toBe(false);
   });
 
+  it('사전 자동 검색만 켜도 맞춤법 활성 수·검사 가능 여부에 잡힌다', () => {
+    const only = { [DICT_AUTO_SEARCH_NOUN_ID]: true };
+    expect(isAnyDictAutoSearchEnabled(only)).toBe(true);
+    expect(isAnyDictAutoSearchEnabled({ [DICT_AUTO_SEARCH_NOUN_ID]: false })).toBe(false);
+    expect(countSpellingRuleActiveRules({ builtInEnabled: only })).toBe(1);
+    expect(countBuiltInActiveRules({ builtInEnabled: only })).toBe(1);
+    expect(countActiveRules({ builtInEnabled: only, cautionEnabled: {} })).toBeGreaterThanOrEqual(1);
+  });
+
   it('두 칸 이상이면 붙여 쓴 품사로 제안한다', () => {
     expect(suggested('긴 긴 밤, 마음 속', 'noun')).toEqual({
       '긴 긴 밤': '긴긴밤',
@@ -64,7 +75,7 @@ describe('사전 자동 검색', () => {
     });
     expect(isStdictPronoun('그편')).toBe(true);
     expect(isStdictCommonNoun('그편')).toBe(false);
-    expect(suggested('그 편', 'pronoun')).toEqual({ '그 편': '그편' });
+    expect(suggested('그 편', 'pronoun')).toEqual({});
     expect(suggested('그 편', 'noun')).toEqual({});
   });
 
@@ -78,6 +89,10 @@ describe('사전 자동 검색', () => {
     expect(suggested('발 행 일', 'noun')).toEqual({ '발 행 일': '발행일' });
     expect(suggested('발 행 처', 'noun')).toEqual({ '발 행 처': '발행처' });
     expect(suggested('전통 문화', 'noun')).toEqual({ '전통 문화': '전통문화' });
+    // 여는 괄호·따옴표 바로 뒤는 어절의 시작이다
+    expect(suggested('(전통 문화)', 'noun')).toEqual({ '전통 문화': '전통문화' });
+    expect(suggested('「전통 문화」', 'noun')).toEqual({ '전통 문화': '전통문화' });
+    expect(suggested('“전통 문화”', 'noun')).toEqual({ '전통 문화': '전통문화' });
     expect(suggested('각 국', 'noun')).toEqual({});
     expect(suggested('등 도', 'noun')).toEqual({});
   });
@@ -99,14 +114,19 @@ describe('사전 자동 검색', () => {
     expect(suggested('발 행 일', 'noun')).toEqual({ '발 행 일': '발행일' });
   });
 
-  it('마지막 조각이 다음 말을 꾸미면 한계로 남긴다', () => {
-    expect(suggested('긴 목', 'noun')).toEqual({ '긴 목': '긴목' });
-    expect(suggested('집 안', 'noun')).toEqual({ '집 안': '집안' });
-    expect(suggested('후 한', 'noun')).toEqual({ '후 한': '후한' });
-    expect(suggested('중 한', 'noun')).toEqual({ '중 한': '중한' });
-    expect(suggested('방 한', 'noun')).toEqual({ '방 한': '방한' });
-    expect(suggested('다 이', 'noun')).toEqual({ '다 이': '다이' });
-    expect(suggested('은 약', 'noun')).toEqual({ '은 약': '은약' });
+  it('앞이 공백·줄 시작이 아니거나 한 글자+한 글자면 건너뛰고, 세 조각은 남긴다', () => {
+    expect(suggested('하면 안 되다', 'noun')).toEqual({});
+    expect(suggested('다.전통 문화', 'noun')).toEqual({});
+    expect(suggested('다. 전통 문화', 'noun')).toEqual({ '전통 문화': '전통문화' });
+    expect(suggested('줄 때', 'noun')).toEqual({});
+    expect(suggested('방 안', 'noun')).toEqual({});
+    expect(suggested('긴 목', 'noun')).toEqual({});
+    expect(suggested('집 안', 'noun')).toEqual({});
+    expect(suggested('봄 날', 'noun')).toEqual({});
+    expect(suggested('발 행 일', 'noun')).toEqual({ '발 행 일': '발행일' });
+    expect(suggested('발 행 처', 'noun')).toEqual({ '발 행 처': '발행처' });
+    expect(suggested('마음 속', 'noun')).toEqual({ '마음 속': '마음속' });
+    expect(suggested('전통 문화', 'noun')).toEqual({ '전통 문화': '전통문화' });
   });
 
   it('예외는 명사·대명사 모두 침묵한다', () => {
@@ -148,19 +168,19 @@ describe('사전 자동 검색', () => {
   });
 
   it('항목이 꺼지면 내지 않고, 시트와 같은 구간은 시트만 남긴다', () => {
-    const pages = [{ pageNum: 1, text: '마음 속 그리고 봄 날' }];
+    const pages = [{ pageNum: 1, text: '마음 속 그리고 전통 문화' }];
     expect(buildDictAutoSearchGroups(pages, [], { noun: false, pronoun: false })).toEqual([]);
     const open = buildDictAutoSearchGroups(pages, [], { noun: true, pronoun: false });
     expect(open.map((group) => group.label)).toEqual([
       '마음 속 → 마음속',
-      '봄 날 → 봄날',
+      '전통 문화 → 전통문화',
     ]);
     expect(open.every((group) => group.category === 'spelling')).toBe(true);
     expect(open.every((group) => group.dividerLabel === DICT_AUTO_NOUN_DIVIDER)).toBe(true);
     expect(open.every((group) => group.spellingRuleId === DICT_AUTO_SEARCH_NOUN_ID)).toBe(true);
     expect(open.every((group) => group.tip.includes('제2항'))).toBe(true);
     expect(open[0].instances.map((inst) => inst.suggestedText)).toEqual(['마음속']);
-    expect(open[1].instances.map((inst) => inst.suggestedText)).toEqual(['봄날']);
+    expect(open[1].instances.map((inst) => inst.suggestedText)).toEqual(['전통문화']);
     const sheet = [
       {
         category: 'spelling',
@@ -168,7 +188,27 @@ describe('사전 자동 검색', () => {
       },
     ];
     const filtered = buildDictAutoSearchGroups(pages, sheet, { noun: true });
-    expect(filtered.map((group) => group.label)).toEqual(['봄 날 → 봄날']);
+    expect(filtered.map((group) => group.label)).toEqual(['전통 문화 → 전통문화']);
+  });
+
+  it('띄어쓰기 폴더와 같은 구간은 내지 않고, 검수는 합쳐진 결과를 넘긴다', () => {
+    const pages = [{ pageNum: 1, text: '마음 속 그리고 전통 문화' }];
+    const grouped = [];
+    const merged = [
+      {
+        category: 'spacing:unlistedNounNoun',
+        instances: [{ pageNum: 1, index: 0, matchedText: '마음 속' }],
+      },
+    ];
+    expect(
+      buildDictAutoSearchGroups(pages, grouped, { noun: true }).map((group) => group.label),
+    ).toEqual(['마음 속 → 마음속', '전통 문화 → 전통문화']);
+    expect(
+      buildDictAutoSearchGroups(pages, merged, { noun: true }).map((group) => group.label),
+    ).toEqual(['전통 문화 → 전통문화']);
+    const hookSrc = readFileSync(new URL('../hooks/useRuleCheck.js', import.meta.url), 'utf8');
+    expect(hookSrc).toMatch(/buildDictAutoSearchGroups\(\s*pageTexts,\s*merged,/);
+    expect(hookSrc).not.toMatch(/buildDictAutoSearchGroups\(\s*pageTexts,\s*grouped,/);
   });
 
   it('같은 쌍은 한 카드에 쪽만 모으고, 대명사 쌍은 따로 둔다', () => {
@@ -182,9 +222,7 @@ describe('사전 자동 검색', () => {
       42, 43,
     ]);
     expect(byLabel['마음 속 → 마음속'].instances.map((inst) => inst.pageNum)).toEqual([42]);
-    expect(byLabel['그 편 → 그편'].spellingRuleId).toBe(DICT_AUTO_SEARCH_PRONOUN_ID);
-    expect(byLabel['그 편 → 그편'].tip).toContain('제2항');
-    expect(byLabel['그 편 → 그편'].instances.map((inst) => inst.pageNum)).toEqual([43]);
+    expect(byLabel['그 편 → 그편']).toBeUndefined();
   });
 
   it('색인이 없으면 내지 않는다', () => {

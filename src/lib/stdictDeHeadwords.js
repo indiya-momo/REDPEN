@@ -4,7 +4,9 @@
  * 사전 JSON 날짜는 파일 meta.sourceDate (20261106).
  */
 
-const DATA_URL = '/data/stdict-de-headwords.json';
+import { publicAssetUrl } from './publicAssetUrl.js';
+
+const DATA_PATH = 'data/stdict-de-headwords.json';
 
 /** @typedef {{ raw: string, surface: string, stem: string, poses: string, how?: string }} DeHeadwordEntry */
 
@@ -135,7 +137,7 @@ export async function ensureDeHeadwordsLoaded(opts = {}) {
   }
   if (status.state === 'ready') return;
   const fetchFn = opts.fetchImpl ?? globalThis.fetch;
-  const url = opts.dataUrl || DATA_URL;
+  const url = opts.dataUrl || publicAssetUrl(DATA_PATH);
   if (typeof fetchFn !== 'function') {
     setDeHeadwordGateError('데 표제어 게이트를 읽을 fetch가 없다.');
     return;

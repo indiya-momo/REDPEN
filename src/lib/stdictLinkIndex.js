@@ -6,7 +6,9 @@
  * - 실패 시 null을 돌려주므로 호출하는 쪽은 링크 없이 글자만 보여 주면 됩니다.
  */
 
-const DATA_URL = '/data/stdict-link-index.json';
+import { publicAssetUrl } from './publicAssetUrl.js';
+
+const DATA_PATH = 'data/stdict-link-index.json';
 
 /** @type {Record<string, number[]> | null} */
 let entriesCache = null;
@@ -27,7 +29,7 @@ export function ensureStdictLinkIndexLoaded(opts = {}) {
   if (inflight) return inflight;
 
   const fetchFn = opts.fetchImpl ?? globalThis.fetch;
-  const url = opts.dataUrl || DATA_URL;
+  const url = opts.dataUrl || publicAssetUrl(DATA_PATH);
 
   const loading = (async () => {
     if (typeof fetchFn !== 'function') return null;

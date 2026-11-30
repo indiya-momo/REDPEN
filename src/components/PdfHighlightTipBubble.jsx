@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
+import StdictCorrectionLink from './StdictCorrectionLink.jsx';
+import { useStdictLinkIndex } from '../hooks/useStdictLinkIndex.js';
 
 export const PDF_HIGHLIGHT_TIP_EDIT_HINT =
   '상자를 클릭하면 내용을 수정할 수 있습니다';
@@ -85,11 +87,13 @@ function placePdfHighlightTip(el) {
  *   choices?: { id: string, label: string }[],
  *   onPickChoice?: (id: string) => void,
  *   onEdit?: () => void,
+ *   dictWord?: string,
  * }} props
  */
 export default function PdfHighlightTipBubble({
   tip,
   matchedText = '',
+  dictWord = '',
   left,
   top,
   onClose,
@@ -99,12 +103,14 @@ export default function PdfHighlightTipBubble({
   onEdit,
 }) {
   const ref = useRef(null);
+  const stdictLinkIndex = useStdictLinkIndex();
+  const dictLabel = String(dictWord || '').trim();
 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     placePdfHighlightTip(el);
-  }, [left, top, tip, matchedText, choices.length]);
+  }, [left, top, tip, matchedText, dictLabel, choices.length]);
 
   return (
     <div
@@ -117,28 +123,41 @@ export default function PdfHighlightTipBubble({
       role="dialog"
       aria-label="검수 안내"
     >
-      {onEdit ? (
-        <button
-          type="button"
-          className="pdf-highlight-tip__box"
-          onPointerDown={(event) => {
-            if (event.button != null && event.button !== 0) return;
-            event.preventDefault();
-            event.stopPropagation();
-            onEdit(matchedText || '');
-          }}
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-          }}
-          aria-label={
-            matchedText ? `${matchedText} 수정` : '내용 수정'
-          }
-        >
-          {matchedText || '내용 수정'}
-        </button>
-      ) : matchedText ? (
-        <p className="pdf-highlight-tip__match">{matchedText}</p>
+      {onEdit || matchedText || dictLabel ? (
+        <div className="pdf-highlight-tip__head">
+          {onEdit ? (
+            <button
+              type="button"
+              className="pdf-highlight-tip__box"
+              onPointerDown={(event) => {
+                if (event.button != null && event.button !== 0) return;
+                event.preventDefault();
+                event.stopPropagation();
+                onEdit(matchedText || '');
+              }}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+              }}
+              aria-label={
+                matchedText ? `${matchedText} 수정` : '내용 수정'
+              }
+            >
+              {matchedText || '내용 수정'}
+            </button>
+          ) : matchedText ? (
+            <p className="pdf-highlight-tip__match">{matchedText}</p>
+          ) : null}
+          {dictLabel ? (
+            <StdictCorrectionLink
+              word={dictLabel}
+              index={stdictLinkIndex}
+              fallback="search"
+            >
+              {dictLabel}
+            </StdictCorrectionLink>
+          ) : null}
+        </div>
       ) : null}
       {tip ? <p className="pdf-highlight-tip__body">{tip}</p> : null}
       {choices.length > 1 ? (

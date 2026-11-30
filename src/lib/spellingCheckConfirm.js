@@ -6,7 +6,7 @@ import {
 import { LOANWORD_FEATURE_LABEL } from './loanwordCheckRules.js';
 import {
   LOANWORD_QUOTA_RULES,
-  SPELLING_QUOTA_RULES,
+  SPELLING_CRITERIA_RULES,
 } from './builtInRules.js';
 import { CAUTION_SEARCH_RULES } from './cautionRules.js';
 import { assertLoggedInForCheckOrAlert } from './checkAuthGate.js';
@@ -117,7 +117,7 @@ export async function confirmSpellingCheckBeforeRun(
 
   const builtinActive = countSpellingRuleActiveRules(ruleState);
   const cautionActive = countSpacingReviewActiveRules(ruleState);
-  const builtinTotal = SPELLING_QUOTA_RULES.length;
+  const builtinTotal = SPELLING_CRITERIA_RULES.length;
   const cautionTotal = CAUTION_SEARCH_RULES.length;
   const loanwordActive = countLoanwordActiveRules(ruleState);
   const loanwordTotal = LOANWORD_QUOTA_RULES.length;

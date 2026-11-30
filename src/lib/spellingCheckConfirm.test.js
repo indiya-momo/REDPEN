@@ -9,7 +9,7 @@ import {
 } from './spellingCheckConfirm.js';
 import {
   LOANWORD_QUOTA_RULES,
-  SPELLING_QUOTA_RULES,
+  SPELLING_CRITERIA_RULES,
 } from './builtInRules.js';
 import { CAUTION_SEARCH_RULES } from './cautionRules.js';
 import { parseBracketTitleMessage } from './appDialog.js';
@@ -58,7 +58,7 @@ describe('confirmSpellingCheckBeforeRun', () => {
         dailyRemaining: 1,
         bonusRemaining: 10,
         builtinActive: 12,
-        builtinTotal: SPELLING_QUOTA_RULES.length,
+        builtinTotal: SPELLING_CRITERIA_RULES.length,
         cautionActive: 5,
         cautionTotal: CAUTION_SEARCH_RULES.length,
         loanwordActive: 3,

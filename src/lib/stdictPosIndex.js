@@ -19,7 +19,9 @@ let loadError = null;
 /** @type {Promise<void> | null} */
 let loadPromise = null;
 
-const DATA_URL = '/data/stdict-pos-index.json';
+import { publicAssetUrl } from './publicAssetUrl.js';
+
+const DATA_PATH = 'data/stdict-pos-index.json';
 
 /**
  * @param {StdictPosIndexData | null | undefined} data
@@ -85,7 +87,7 @@ export async function ensureStdictPosIndexLoaded(opts = {}) {
         loadError = 'STDICT_INDEX_LOAD_FAILED';
         return;
       }
-      const url = opts.dataUrl || DATA_URL;
+      const url = opts.dataUrl || publicAssetUrl(DATA_PATH);
       const res = await fetchFn(url);
       if (!res?.ok) {
         posByBare = new Map();

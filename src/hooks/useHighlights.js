@@ -7,7 +7,10 @@ import {
   isInstanceVisible,
 } from '../lib/checkResultUtils.js';
 import { getHighlightOverlayReplace } from '../lib/highlightOverlayReplace.js';
-import { applyHighlightOverlayLayers } from '../lib/highlightOverlayLayers.js';
+import {
+  applyHighlightOverlayLayers,
+  isDictLinkableHighlight,
+} from '../lib/highlightOverlayLayers.js';
 import { coveredByManualFinding } from '../lib/manuscriptWorkbench/findingsSink.js';
 import { MANUAL_CATEGORY } from '../lib/manuscriptWorkbench/types.js';
 import { manualUserMemo } from '../lib/manuscriptWorkbench/textPartDiff.js';
@@ -165,6 +168,7 @@ export function useHighlights({
             .filter(Boolean)
             .join(' '),
           ...(overlayReplace ? { overlayReplace } : {}),
+          dictLinkable: isDictLinkableHighlight(source, group.category),
           // 쉼표 이중 후보(얇다, 가늘다) — 레이어 전개 실패해도 말풍선 선택용
           ...(group.category === 'caution' &&
           String(group.label ?? '').includes(',')

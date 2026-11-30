@@ -92,6 +92,7 @@ import {
   DICT_AUTO_SEARCH_NOUN_ID,
   DICT_AUTO_SEARCH_PRONOUN_ID,
   buildDictAutoSearchGroups,
+  isAnyDictAutoSearchEnabled,
 } from '../lib/dictAutoSearch.js';
 import {
   finalizeVerbBoidaSpacingGroups,
@@ -306,7 +307,8 @@ export function useRuleCheck({
       if (
         runSpelling &&
         spellingActiveRules.length === 0 &&
-        !spacingModulesMayRun
+        !spacingModulesMayRun &&
+        !isAnyDictAutoSearchEnabled(builtInEnabled)
       ) {
         alert('맞춤법 검수를 진행할 기준을 등록해주세요');
         return;
@@ -424,7 +426,8 @@ export function useRuleCheck({
         const dictPronounOn = builtInEnabled[DICT_AUTO_SEARCH_PRONOUN_ID] === true;
         if (dictNounOn || dictPronounOn) {
           await ensureStdictPosIndexLoaded();
-          const autoGroups = buildDictAutoSearchGroups(pageTexts, grouped, {
+          // 띄어쓰기 폴더 결과와 같은 자리는 사전 자동 검색이 내지 않게, 합쳐진 결과를 넘긴다.
+          const autoGroups = buildDictAutoSearchGroups(pageTexts, merged, {
             noun: dictNounOn,
             pronoun: dictPronounOn,
           });
@@ -988,6 +991,7 @@ export function useRuleCheck({
 
   const hasBuiltInActive =
     BUILT_IN_RULES.some((r) => isBuiltInRuleEnabled(builtInEnabled, r)) ||
+    isAnyDictAutoSearchEnabled(builtInEnabled) ||
     buildCautionCheckRules(cautionEnabled).length > 0;
   const hasConsistencyRulesActive = consistencyActiveRules.length > 0;
 

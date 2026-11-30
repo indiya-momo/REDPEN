@@ -4222,18 +4222,41 @@ html[data-build='prod'] .unify-candidate-find__list {
   box-shadow: -2px -2px 6px rgb(0 0 0 / 6%);
 }
 
-.pdf-highlight-tip__match {
+.pdf-highlight-tip__head {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin: 0 0 6px;
+}
+
+.pdf-highlight-tip__match {
+  margin: 0;
   font-size: 0.82rem;
   font-weight: 800;
   color: var(--editor-red);
 }
 
+.pdf-highlight-tip__head .spelling-dict-link {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--editor-red);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+
+.pdf-highlight-tip__head .spelling-dict-link:hover {
+  text-decoration-color: currentColor;
+}
+
 .pdf-highlight-tip__box {
   display: inline-block;
-  margin: 0 0 6px;
+  margin: 0;
   padding: 3px 8px;
-  border: 1.5px solid var(--editor-red-ink);
+  border: 1.5px solid transparent;
   border-radius: 4px;
   background: var(--pdf-highlight-fill-spelling, rgb(248 113 113 / 28%));
   color: var(--editor-red);
@@ -4247,8 +4270,7 @@ html[data-build='prod'] .unify-candidate-find__list {
 
 .pdf-highlight-tip__box:hover,
 .pdf-highlight-tip__box:focus-visible {
-  outline: 1px solid var(--editor-red-ink);
-  outline-offset: 1px;
+  outline: none;
 }
 
 .pdf-highlight-tip__body {

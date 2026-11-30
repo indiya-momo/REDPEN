@@ -2,9 +2,11 @@
  * 맞춤법 규칙 탭 — 사전 자동 검색.
  * 띄어 쓴 어절 둘 이상을 붙인 키가 표준국어대사전 색인에 해당 품사로 있으면 붙인다.
  * 명사는 마지막이 아닌 조각이 색인에 없거나 관형사·수사면 건너뛴다.
+ * 바로 앞이 공백·줄 시작·여는 괄호·여는 따옴표가 아니면 건너뛴다(하면 안 → 면 안, 다.전통 문화).
+ * 여는 괄호·따옴표 뒤((전통 문화))는 어절 시작으로 본다.
  * 바로 앞이 숫자여도 건너뛴다.
- * 한계: 마지막 조각이 다음 말을 꾸미는 경우
- * (차 례, 여 운, 긴 목, 집 안, 내 보, 반 속, 마 다, 후 한, 중 한, 방 한, 다 이, 은 약).
+ * 조각이 정확히 두 개이고 둘 다 한 글자면 건너뛴다(줄 때, 방 안).
+ * 세 조각(발 행 일)과 2+1(마음 속)은 남긴다. 시트 A1(봄 날)은 자동 검색 밖.
  * 예외는 listedNounJoinExcept.js, 편집자 검토
  * 「띄어쓰기로 뜻이 달라지는 경우」의 띄어 쓴 줄기, 뜻풀이 「→」키 목록.
  * 색인이 없으면 내지 않는다.
@@ -68,6 +70,14 @@ export const DICT_AUTO_SEARCH_PRONOUN_RULE = {
   tip: PRONOUN_TIP,
 };
 
+/** 기준 목록·활성 수·마이페이지 표시에 넣는 두 항목. 정규식 엔진 규칙이 아니라 검사 뒤에 붙는다. */
+export const DICT_AUTO_SEARCH_RULES = [DICT_AUTO_SEARCH_NOUN_RULE, DICT_AUTO_SEARCH_PRONOUN_RULE];
+
+/** @param {Record<string, boolean> | null | undefined} builtInEnabled */
+export function isAnyDictAutoSearchEnabled(builtInEnabled) {
+  return DICT_AUTO_SEARCH_RULES.some((rule) => builtInEnabled?.[rule.ruleId] === true);
+}
+
 const HANGUL_RUN = /[\uAC00-\uD7A3]+/g;
 const HORIZONTAL_GAP = /^[ \t\u00A0\u3000]+$/;
 const ASCII_DIGIT = /[0-9]/;
@@ -101,9 +111,33 @@ function digitImmediatelyBefore(text, index) {
   return ASCII_DIGIT.test(text[index - 1]);
 }
 
+/** 여는 괄호·여는 따옴표. 이 뒤의 말은 어절의 시작이다. */
+const OPENING_MARK = /[([{「『“‘〈《]/;
+
+/**
+ * 찾은 자리 바로 앞이 공백·줄 시작·여는 괄호·여는 따옴표가 아니면 앞이 잘린 조각이다.
+ * (하면 안 → 면 안, 다.전통 문화 → 건너뜀. (전통 문화) → 어절 시작으로 본다.)
+ * @param {string} text
+ * @param {number} index
+ */
+function notAtEojeolStart(text, index) {
+  if (index <= 0) return false;
+  const prev = text[index - 1];
+  if (/\s/.test(prev)) return false;
+  return !OPENING_MARK.test(prev);
+}
+
+/**
+ * 한 글자+한 글자만. 세 조각 발 행 일은 남긴다.
+ * @param {string[]} tokens
+ */
+function isTwoSingletonHangulTokens(tokens) {
+  return tokens.length === 2 && tokens.every((token) => token.length === 1);
+}
+
 /**
  * 명사만. 마지막이 아닌 조각이 색인에 없거나 관형사·수사면 건너뛴다.
- * 대명사는 「그 편」처럼 관형사+체언이 등재 대명사인 경우가 대상이라 여기 두지 않는다.
+ * 대명사는 한 글자+한 글자(그 편)를 여기 두지 않는다. 시트 A1이 잡는다.
  * @param {string[]} tokens
  */
 function nonLastPiecesBlockNounJoin(tokens) {
@@ -221,7 +255,9 @@ export function findDictAutoSearchHits(text, kind) {
         if (MEANING_CHANGE_SPACED.has(surface)) continue;
         if (numberJoinBlocked(slice.map((token) => token.text))) continue;
         if (digitImmediatelyBefore(text, slice[0].index)) continue;
+        if (notAtEojeolStart(text, slice[0].index)) continue;
         const tokenTexts = slice.map((token) => token.text);
+        if (isTwoSingletonHangulTokens(tokenTexts)) continue;
         if (kind === 'noun' && nonLastPiecesBlockNounJoin(tokenTexts)) continue;
         const joined = tokenTexts.join('');
         if (isStdictArrowRedirectKey(joined)) continue;
