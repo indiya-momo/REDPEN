@@ -2,7 +2,9 @@ import { consistencyGroupScope } from './consistencyCheckScopes.js';
 import { isConsistencyUnifyResultGroup } from './consistencyUnifyRegister.js';
 
 /**
- * 맞춤법 검수 결과를 1단 카테고리(편집자 검토 / 맞춤법 규칙 / 외래어 / 띄어쓰기)로 나눈다.
+ * 맞춤법 검수 결과를 1단 카테고리(편집자 검토 / 맞춤법 규칙 / 외래어)로 나눈다.
+ * `spacing:*` 는 별도 배열로 두되 1단 칸이 아니라 「맞춤법 규칙」 안의 하위 폴더 「띄어쓰기」에 들어간다
+ * (`builtinFolderEntries`로 맞춤법 규칙 합계에 합친다).
  * @param {Array<{ group: { category?: string }, source: string }>} entries
  * @returns {{
  *   caution: typeof entries,
@@ -42,17 +44,28 @@ export function partitionSpellingResultEntries(entries) {
 }
 
 /**
+ * 「맞춤법 규칙」 칸에 들어가는 결과 — 일반 규칙 + 하위 폴더 「띄어쓰기」.
+ * 칸 건수·합계는 이 목록 기준이다.
+ * @template T
+ * @param {{ builtin: T[], spacing?: T[] }} parts
+ * @returns {T[]}
+ */
+export function builtinFolderEntries(parts) {
+  return [...parts.builtin, ...(parts.spacing ?? [])];
+}
+
+/**
  * 기본으로 펼칠 카테고리 — 수정 추가가 있으면 그 칸, 아니면 편집자 검토 우선.
+ * 띄어쓰기만 있어도 「맞춤법 규칙」 칸을 연다(띄어쓰기는 그 안의 하위 폴더).
  * @param {{ caution: unknown[], builtin: unknown[], loanword: unknown[], spacing?: unknown[], manual?: unknown[], search?: unknown[] }} parts
- * @returns {'caution' | 'builtin' | 'loanword' | 'spacing' | 'manual' | 'search' | null}
+ * @returns {'caution' | 'builtin' | 'loanword' | 'manual' | 'search' | null}
  */
 export function defaultOpenSpellingCategory(parts) {
   if (parts.search?.length) return 'search';
   if (parts.manual?.length) return 'manual';
   if (parts.caution.length) return 'caution';
-  if (parts.builtin.length) return 'builtin';
+  if (builtinFolderEntries(parts).length) return 'builtin';
   if (parts.loanword.length) return 'loanword';
-  if (parts.spacing?.length) return 'spacing';
   return null;
 }
 

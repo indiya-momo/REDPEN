@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   listSpacingFolderBundles,
   normalizeSpacingFolderEnabled,
@@ -7,20 +7,18 @@ import OrthographyRefText from './OrthographyRefText.jsx';
 import DetailsChevron from './DetailsChevron.jsx';
 
 /**
- * 맞춤법 탭 「띄어쓰기」 폴더 — 묶음 on/off.
+ * 「맞춤법 규칙」 폴더 목록 안의 하위 폴더 「띄어쓰기」 — 묶음 on/off.
+ * BuiltinSpellingPanel의 묶음 아코디언(교육부 개정 용어 등) 바로 아래 `<li>`로 들어간다.
  * 행 마크업은 BuiltinSpellingPanel 규칙 행과 같다(체크박스 · 이름 · 찾을 말 → 바꿀 말 · 클릭 팁).
  * @param {{
  *   spacingFolderEnabled?: Record<string, boolean>,
  *   onSpacingFolderToggle: (bundleId: string) => void,
- *   onSpacingFolderSetAll: (enabled: boolean) => void,
  * }} props
  */
 export default function SpacingFolderChecklist({
   spacingFolderEnabled,
   onSpacingFolderToggle,
-  onSpacingFolderSetAll,
 }) {
-  const selectAllRef = useRef(/** @type {HTMLInputElement | null} */ (null));
   const [openTipId, setOpenTipId] = useState(/** @type {string | null} */ (null));
   const bundles = useMemo(() => listSpacingFolderBundles(), []);
   const enabled = useMemo(
@@ -29,44 +27,21 @@ export default function SpacingFolderChecklist({
   );
   const total = bundles.length;
   const activeCount = bundles.filter((b) => enabled[b.bundleId] === true).length;
-  const allChecked = total > 0 && activeCount === total;
-  const someChecked = activeCount > 0 && activeCount < total;
-
-  useEffect(() => {
-    if (selectAllRef.current) {
-      selectAllRef.current.indeterminate = someChecked;
-    }
-  }, [someChecked]);
 
   return (
-    <details className="spacing-folder-checklist-details caution-checklist-details" open>
-      <summary className="spacing-folder-checklist-summary caution-checklist-summary panel-criteria-heading">
-        <DetailsChevron />
-        <label
-          className="caution-checklist-select-all"
-          onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
-        >
-          <input
-            ref={selectAllRef}
-            type="checkbox"
-            checked={allChecked}
-            onChange={() => onSpacingFolderSetAll(!allChecked)}
-            aria-label="띄어쓰기 전체 선택"
-          />
-        </label>
-        <span className="caution-checklist-summary-title">
-          띄어쓰기
-          <span className="panel-criteria-heading-meta">
-            {`(${activeCount}/${total})`}
+    <li className="builtin-rule-bundle-item builtin-spelling-spacing-folder-scroll">
+      <details className="builtin-rule-bundle spacing-folder-bundle">
+        <summary className="builtin-rule-bundle-summary">
+          <DetailsChevron />
+          <span className="builtin-rule-bundle-icon" aria-hidden="true">
+            📁
           </span>
-          <span className="panel-criteria-heading-desc">
-            「한글 맞춤법」에 따라 띄어쓰기가 필요한 맞춤법
+          <span className="builtin-rule-bundle-title-wrap">
+            <span className="builtin-rule-bundle-title">띄어쓰기</span>
           </span>
-        </span>
-      </summary>
-      <ul className="rule-list builtin-rule-list spacing-folder-checklist caution-checklist">
-        <li>
+          <span className="builtin-rule-bundle-meta">{`${activeCount}/${total}`}</span>
+        </summary>
+        <div className="builtin-rule-bundle-body">
           <div className="builtin-rule-group builtin-rule-group--cols-1">
             {bundles.map((bundle) => {
               const tipOpen = openTipId === bundle.bundleId;
@@ -121,8 +96,8 @@ export default function SpacingFolderChecklist({
               );
             })}
           </div>
-        </li>
-      </ul>
-    </details>
+        </div>
+      </details>
+    </li>
   );
 }

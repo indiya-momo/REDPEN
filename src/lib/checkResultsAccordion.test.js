@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  builtinFolderEntries,
   countGroupsWithVisibleFindings,
   defaultOpenConsistencyCategory,
   defaultOpenSpellingCategory,
@@ -46,7 +47,7 @@ describe('partitionSpellingResultEntries', () => {
     expect(parts.builtin).toHaveLength(1);
   });
 
-  it('spacing:* 는 띄어쓰기 칸에만 넣는다', () => {
+  it('spacing:* 는 별도 배열(맞춤법 규칙 안 띄어쓰기 폴더용)에만 넣는다', () => {
     const parts = partitionSpellingResultEntries([
       {
         source: 'spelling',
@@ -61,7 +62,7 @@ describe('partitionSpellingResultEntries', () => {
 });
 
 describe('defaultOpenSpellingCategory', () => {
-  it('띄어쓰기만 있으면 띄어쓰기 칸을 펼친다', () => {
+  it('띄어쓰기만 있어도 맞춤법 규칙 칸을 펼친다(띄어쓰기는 그 하위 폴더)', () => {
     expect(
       defaultOpenSpellingCategory({
         caution: [],
@@ -69,7 +70,12 @@ describe('defaultOpenSpellingCategory', () => {
         loanword: [],
         spacing: [{}],
       }),
-    ).toBe('spacing');
+    ).toBe('builtin');
+  });
+
+  it('맞춤법 규칙 칸 목록은 일반 규칙 + 띄어쓰기 합계다', () => {
+    expect(builtinFolderEntries({ builtin: [1, 2], spacing: [3] })).toEqual([1, 2, 3]);
+    expect(builtinFolderEntries({ builtin: [1] })).toEqual([1]);
   });
 
   it('검색이 있으면 그 칸을 우선 펼친다', () => {

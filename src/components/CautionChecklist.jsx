@@ -207,7 +207,7 @@ export default function CautionChecklist({
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
             >
-              표준국어대사전
+              『표준국어대사전』
             </a>
           </CriteriaHoverTip>
         </span>
