@@ -269,7 +269,7 @@ const MEANING_CHANGE_FOLDER = '띄어쓰기로 뜻이 달라지는 경우';
 export function dictAutoSearchSkipSpacedSurfaces() {
   const out = new Set();
   for (const rule of CAUTION_RULES) {
-    if (String(rule.groupLabel ?? '').trim() !== MEANING_CHANGE_FOLDER) continue;
+    if (!String(rule.groupLabel ?? '').trim().startsWith(MEANING_CHANGE_FOLDER)) continue;
     for (const stem of rule.stems ?? []) {
       const surface = String(stem)
         .normalize('NFC')
