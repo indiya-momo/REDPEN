@@ -107,8 +107,10 @@ export function chromeLineKey(text) {
   const norm = normalizeTxtLineKey(text);
   if (!norm) return '';
   let s = stripGluedPageNumber(norm);
-  s = s.replace(/\s*[\d０-９]+\s*$/u, '').replace(/\s+/gu, ' ').trim();
-  return s;
+  s = s.replace(/\s*[\d０-９]+\s*$/u, '');
+  // 펼침면 왼쪽 바닥글은 쪽수가 앞에 공백으로 떨어진다: `468 세이노의 가르침`
+  s = s.replace(/^[\d０-９]+\s+/u, '');
+  return s.replace(/\s+/gu, ' ').trim();
 }
 
 function isChromeKey(ctx, raw, key, band) {
