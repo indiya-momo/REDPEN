@@ -37,6 +37,22 @@ export function stripOverlayArrow(form) {
 }
 
 /**
+ * 상자 위 고칠 말 → 사전 링크에 쓸 표제어.
+ * 후보가 하나면 suggestedText, 쉼표로 여러 개면 지금 보이는 오버레이 글자.
+ * @param {string} overlayReplace
+ * @param {string} [suggestedText]
+ */
+export function overlayDictLookupWord(overlayReplace, suggestedText) {
+  const suggested = String(suggestedText ?? '').trim();
+  if (suggested && !suggested.includes(',')) return suggested;
+  const fromOverlay = stripOverlayArrow(overlayReplace)
+    .replaceAll(SPACE_INSERT_MARK, ' ')
+    .replaceAll(AUX_GLUE_MARK, '')
+    .trim();
+  return fromOverlay || suggested;
+}
+
+/**
  * 공통 `→` 옆에 둘 말. 띄어쓰기는 기존 오버레이와 같이 ∨.
  * @param {string} form
  * @returns {string}

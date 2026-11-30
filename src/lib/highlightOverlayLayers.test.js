@@ -5,6 +5,7 @@ import {
   filterPickedHighlightLayers,
   formatOverlayAsReplace,
   highlightToManualEditPayload,
+  overlayDictLookupWord,
   resolveOverlayChoiceLayers,
   splitOverlayForms,
 } from './highlightOverlayLayers.js';
@@ -22,6 +23,17 @@ describe('splitOverlayForms', () => {
 
   it('띄움·붙임 두 형태를 나눈다', () => {
     expect(splitOverlayForms('∨뿐 ⁀뿐')).toEqual(['∨뿐', '⁀뿐']);
+  });
+});
+
+describe('overlayDictLookupWord', () => {
+  it('고칠 말이 하나면 suggestedText를 쓴다', () => {
+    expect(overlayDictLookupWord('→우는소리', '우는소리')).toBe('우는소리');
+    expect(overlayDictLookupWord('한∨번', '한 번')).toBe('한 번');
+  });
+
+  it('쉼표 후보면 지금 보이는 오버레이 글자를 쓴다', () => {
+    expect(overlayDictLookupWord('가늘다', '얇다, 가늘다')).toBe('가늘다');
   });
 });
 

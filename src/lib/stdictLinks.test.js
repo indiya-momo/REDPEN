@@ -71,6 +71,15 @@ describe('stdictLinkFor — 세 경우', () => {
     expect(r.url).toBe(stdictSearchUrl('대로'));
   });
 
+  it('우는소리처럼 색인에 없는 고칠 말도 fallback이면 검색으로 보낸다', () => {
+    const r = stdictLinkFor('우는소리', fakeIndex, { fallback: 'search' });
+    expect(r).toEqual({
+      kind: 'search',
+      url: stdictSearchUrl('우는소리'),
+      codes: [],
+    });
+  });
+
   it('fallback=search 여도 후보 1개면 직결을 쓴다', () => {
     const r = stdictLinkFor('가닿다', fakeIndex, { fallback: 'search' });
     expect(r.kind).toBe('direct');

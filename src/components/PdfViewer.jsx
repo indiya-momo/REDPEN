@@ -10,10 +10,7 @@ import {
   stepPdfZoomFactor,
 } from '../lib/pdfService.js';
 import { syncPdfStageScrollAfterLayout } from '../lib/pdfStageScroll.js';
-import {
-  markCandidateSpacing,
-  spacingOnlyMarks,
-} from '../lib/highlightOverlayReplace.js';
+import { spacingOnlyMarks } from '../lib/highlightOverlayReplace.js';
 import pdfEmptyIcon from '../assets/momo/pdf-empty.png';
 import PdfHighlightTipBubble from './PdfHighlightTipBubble.jsx';
 import {
@@ -29,9 +26,6 @@ import { resolveLayoutPointHit as resolveLayoutPointHitCore } from '../lib/manus
 import { resolveTextSelection } from '../lib/manuscriptWorkbench/resolveTextSelection.js';
 import { closestTextItemSpan } from '../lib/manuscriptWorkbench/textLayerHitFromClient.js';
 import { suppressTipEditSideClicks } from '../lib/manuscriptWorkbench/tipEditGuard.js';
-
-/** 하이라이트 높이 대비 오버레이↔원문 위·아래 패딩 (기준 0.05 → ×1.8, index.css 변수와 동일) */
-const PDF_OVERLAY_PAD_Y_RATIO = 0.09;
 
 function fitTextLayerItemScale(root) {
   if (!root) return;
@@ -817,22 +811,7 @@ export default function PdfViewer({
                 ? resolveOverlayChoiceLayers(live)
                 : [];
               const hasChoices = overlayLayers.length > 1;
-              const overlayReplace = r.showOverlay
-                ? hasChoices
-                  ? ''
-                  : String(
-                      overlayLayers[0]?.overlayReplace ??
-                        live?.overlayReplace ??
-                        r.overlayReplace ??
-                        '',
-                    ).trim()
-                : '';
               const hasTip = Boolean((r.tip || '').trim());
-              const hasOverlay = hasChoices || Boolean(overlayReplace);
-              const overlayFont = {
-                fontSize: `${Math.max(5, Math.round(r.height * 0.69))}px`,
-                ['--pdf-overlay-pad-y']: `${Math.max(1, Math.round(r.height * PDF_OVERLAY_PAD_Y_RATIO))}px`,
-              };
               const isGuidePdfAnchor =
                 guideHighlightActive &&
                 r.primary &&
@@ -849,7 +828,6 @@ export default function PdfViewer({
                     r.primary ? 'pdf-highlight--primary' : '',
                     openTip?.id === r.highlightId ? 'pdf-highlight--tip-open' : '',
                     hasTip || hasChoices ? 'pdf-highlight--has-tip' : '',
-                    hasOverlay ? 'pdf-highlight--overlay-replace' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
@@ -904,32 +882,6 @@ export default function PdfViewer({
                           />
                         );
                       })()}
-                    </span>
-                  ) : null}
-                  {overlayLayers.length > 1 ? (
-                    <span className="pdf-highlight__overlay-layers" style={overlayFont}>
-                      <span className="pdf-highlight__overlay-arrow" aria-hidden>
-                        →
-                      </span>
-                    </span>
-                  ) : overlayReplace ? (
-                    <span
-                      className="pdf-highlight__overlay-replace"
-                      style={overlayFont}
-                      role={onOverlayEdit ? 'button' : undefined}
-                      tabIndex={onOverlayEdit ? 0 : undefined}
-                      onDoubleClick={(e) => handleOverlayDoubleClick(live, null, e)}
-                      onKeyDown={
-                        onOverlayEdit
-                          ? (e) => {
-                              if (e.key !== 'Enter' && e.key !== ' ') return;
-                              e.preventDefault();
-                              handleOverlayDoubleClick(live, null, e);
-                            }
-                          : undefined
-                      }
-                    >
-                      {markCandidateSpacing(overlayReplace)}
                     </span>
                   ) : null}
                 </div>

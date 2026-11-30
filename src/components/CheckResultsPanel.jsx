@@ -38,7 +38,6 @@ import {
 import { manualResultCardTip } from '../lib/manuscriptWorkbench/textPartDiff.js';
 import CautionDictTip from './CautionDictTip.jsx';
 import StdictCorrectionLink from './StdictCorrectionLink.jsx';
-import { isDictAutoSearchGroup } from '../lib/dictAutoSearch.js';
 import { useStdictLinkIndex } from '../hooks/useStdictLinkIndex.js';
 import {
   builtinFolderEntries,
@@ -326,20 +325,19 @@ function AuxiliarySpacingPageRows(props) {
  * }} props
  */
 /**
- * 사전 자동 검색 카드. 고칠 말은 표준국어대사전 검색 화면으로 보낸다.
- * `StdictCorrectionLink`의 `search`가 `stdictSearchUrl`(searchResult.do)을 연다.
- * @param {{ label?: string }} props
+ * 맞춤법 카드. 고칠 말은 색인 후보 1개면 직결, 아니면 검색 화면.
+ * @param {{ label?: string, index?: Record<string, number[]> | null }} props
  */
-function DictAutoSearchChipLabel({ label }) {
+function SpellingCorrectionChipLabel({ label, index }) {
   const parts = String(label ?? '').split(', ');
   if (!parts.length || (parts.length === 1 && !parts[0])) return null;
-  return parts.map((part, index) => {
+  return parts.map((part, i) => {
     const sep = ' → ';
     const at = part.indexOf(sep);
-    const comma = index > 0 ? ', ' : null;
+    const comma = i > 0 ? ', ' : null;
     if (at < 0) {
       return (
-        <span key={`${part}-${index}`}>
+        <span key={`${part}-${i}`}>
           {comma}
           {part}
         </span>
@@ -348,11 +346,11 @@ function DictAutoSearchChipLabel({ label }) {
     const find = part.slice(0, at);
     const replace = part.slice(at + sep.length);
     return (
-      <span key={`${find}-${replace}-${index}`}>
+      <span key={`${find}-${replace}-${i}`}>
         {comma}
         {find}
         {sep}
-        <StdictCorrectionLink word={replace} search />
+        <StdictCorrectionLink word={replace} index={index} fallback="search" />
       </span>
     );
   });
@@ -547,16 +545,17 @@ export default function CheckResultsPanel({
                         ? `${first.matchedText} → ${first.suggestedText}`
                         : '')}
                   </span>
-                ) : isDictAutoSearchGroup(group) ? (
-                  <span className="spelling-result-chip">
-                    <DictAutoSearchChipLabel label={group.label} />
-                  </span>
                 ) : (
                   <span className="spelling-result-chip">
-                    {group.label ||
-                      (first
-                        ? `${first.matchedText} → ${first.suggestedText}`
-                        : '')}
+                    <SpellingCorrectionChipLabel
+                      label={
+                        group.label ||
+                        (first
+                          ? `${first.matchedText} → ${first.suggestedText}`
+                          : '')
+                      }
+                      index={stdictLinkIndex}
+                    />
                   </span>
                 )}
               </span>

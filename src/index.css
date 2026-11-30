@@ -3943,6 +3943,7 @@ html[data-build='prod'] .unify-candidate-find__list {
   top: 0;
   right: 0;
   bottom: 0;
+  z-index: 3;
   pointer-events: none;
   overflow: visible;
 }
@@ -4051,7 +4052,8 @@ html[data-build='prod'] .unify-candidate-find__list {
   position: absolute;
   background: var(--pdf-highlight-fill);
   border-bottom: none;
-  box-shadow: var(--pdf-highlight-shadow);
+  box-shadow: none;
+  outline: none;
   transform: scale(var(--pdf-highlight-scale));
   transform-origin: center;
   pointer-events: auto;
@@ -4062,48 +4064,22 @@ html[data-build='prod'] .unify-candidate-find__list {
 
 .pdf-highlight--pillar-spelling {
   background: var(--pdf-highlight-fill-spelling);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--pillar-spelling) 22%, transparent),
-    0 1px 3px color-mix(in srgb, var(--pillar-spelling) 14%, transparent);
+  box-shadow: none;
 }
 
 .pdf-highlight--pillar-consistency {
   background: var(--pdf-highlight-fill-consistency);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--pillar-consistency) 20%, transparent),
-    0 1px 3px color-mix(in srgb, var(--pillar-consistency) 12%, transparent);
+  box-shadow: none;
 }
 
 .pdf-highlight--pillar-auxiliary {
   background: var(--pdf-highlight-fill-auxiliary);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--pillar-auxiliary) 22%, transparent),
-    0 1px 3px color-mix(in srgb, var(--pillar-auxiliary) 14%, transparent);
+  box-shadow: none;
 }
 
-/* 맞춤법·통일형만 — 농도 유지, 테두리로 구분 */
+/* 맞춤법·통일형 — 칠만 두고 테두리는 투명 */
 .pdf-highlight--outline {
   outline: 1.5px solid transparent;
-  outline-offset: -1px;
-}
-
-.pdf-highlight--pillar-spelling.pdf-highlight--outline {
-  outline-color: color-mix(in srgb, var(--pillar-spelling) 72%, transparent);
-}
-
-.pdf-highlight--pillar-consistency.pdf-highlight--outline {
-  outline-color: color-mix(in srgb, var(--pillar-consistency) 72%, transparent);
-}
-
-.pdf-highlight--pillar-spelling.pdf-highlight--outline.pdf-highlight--has-tip:hover,
-.pdf-highlight--pillar-spelling.pdf-highlight--outline.pdf-highlight--tip-open {
-  outline: 1.5px solid color-mix(in srgb, var(--pillar-spelling) 82%, transparent);
-  outline-offset: -1px;
-}
-
-.pdf-highlight--pillar-consistency.pdf-highlight--outline.pdf-highlight--has-tip:hover,
-.pdf-highlight--pillar-consistency.pdf-highlight--outline.pdf-highlight--tip-open {
-  outline: 1.5px solid color-mix(in srgb, var(--pillar-consistency) 82%, transparent);
   outline-offset: -1px;
 }
 
@@ -4115,108 +4091,33 @@ html[data-build='prod'] .unify-candidate-find__list {
 .pdf-highlight--has-tip:hover,
 .pdf-highlight--tip-open {
   background: var(--pdf-highlight-fill-hover);
-  outline: 1px solid var(--pdf-highlight-border);
-  box-shadow: var(--pdf-highlight-shadow);
+  outline: none;
+  box-shadow: none;
 }
 
 .pdf-highlight--pillar-spelling.pdf-highlight--has-tip:hover,
 .pdf-highlight--pillar-spelling.pdf-highlight--tip-open {
   background: var(--pdf-highlight-fill-spelling-hover);
-  outline: 1px solid var(--pdf-highlight-border-spelling);
+  outline: none;
 }
 
 .pdf-highlight--pillar-consistency.pdf-highlight--has-tip:hover,
 .pdf-highlight--pillar-consistency.pdf-highlight--tip-open {
   background: var(--pdf-highlight-fill-consistency-hover);
-  outline: 1px solid var(--pdf-highlight-border-consistency);
+  outline: none;
 }
 
 .pdf-highlight--pillar-auxiliary.pdf-highlight--has-tip:hover,
 .pdf-highlight--pillar-auxiliary.pdf-highlight--tip-open {
   background: var(--pdf-highlight-fill-auxiliary-hover);
-  outline: 1px solid var(--pdf-highlight-border-auxiliary);
-}
-
-/* PDF 교정문 오버레이 — 하이라이트 톤 유지, 글씨는 .builtin-rule-tip-inline */
-.pdf-highlight--overlay-replace {
-  overflow: visible;
-}
-
-.pdf-highlight__overlay-replace {
-  position: absolute;
-  left: 0;
-  top: 0;
-  /* 짧은 하이라이트(가는)에 →가늘다가 잘려 →가다로 보이지 않게 */
-  max-width: none;
-  min-width: 0;
-  width: max-content;
-  padding: var(--pdf-overlay-pad-y, 0px) 0;
-  margin: 0;
-  margin-bottom: 0;
-  line-height: 1;
-  transform: translateY(-100%);
-  background: transparent;
-  box-shadow: none;
-  white-space: nowrap;
-  overflow: visible;
-  pointer-events: auto;
-  cursor: pointer;
-  text-align: left;
-  grid-column: unset;
-  font-weight: 500;
-  color: var(--editor-red);
-}
-
-.pdf-highlight__overlay-replace:hover,
-.pdf-highlight__overlay-replace:focus-visible {
-  outline: 1px solid var(--editor-red-ink);
-  outline-offset: 1px;
-}
-
-.pdf-highlight__overlay-layers {
-  position: absolute;
-  left: 0;
-  top: 0;
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: flex-end;
-  gap: 4px;
-  transform: translateY(-100%);
-  pointer-events: none;
-  z-index: 3;
-  line-height: 1;
-  padding: 0;
-}
-
-.pdf-highlight__overlay-arrow {
-  flex-shrink: 0;
-  color: #b91c1c;
-  pointer-events: none;
-  line-height: 1;
-  font-weight: 500;
-  padding: var(--pdf-overlay-pad-y, 0px) 0;
-}
-
-.pdf-highlight__overlay-replace.pdf-highlight__overlay-replace--choice {
-  position: relative;
-  left: auto;
-  top: auto;
-  transform: none;
-  pointer-events: auto;
-  cursor: pointer;
-  min-width: 0;
-  max-width: none;
-  margin: 0;
-  line-height: 1;
-  padding: var(--pdf-overlay-pad-y, 0px) 2px;
+  outline: none;
 }
 
 /* 편집자 빨간펜 — 선택 1건: 박스 밖 하단에 밑줄(글씨·받침 비침) */
 .pdf-highlight--primary {
   background: var(--pdf-highlight-primary-fill);
   border-bottom: none;
-  box-shadow: var(--pdf-highlight-primary-shadow);
+  box-shadow: none;
   outline: none;
   overflow: visible;
   z-index: 1;
@@ -4249,7 +4150,7 @@ html[data-build='prod'] .unify-candidate-find__list {
 .pdf-highlight--primary.pdf-highlight--has-tip:hover,
 .pdf-highlight--primary.pdf-highlight--tip-open {
   background: var(--pdf-highlight-fill-hover);
-  outline: 1px solid var(--editor-red-ink);
+  outline: none;
   border-bottom: none;
   z-index: 2;
 }
