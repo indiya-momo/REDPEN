@@ -7,6 +7,9 @@ import {
   cautionGroupDisplayLabel,
   cautionHighlightSpan,
   cautionItemTip,
+  defaultCautionEnabled,
+  dictAutoSearchSkipSpacedSurfaces,
+  isMeaningChangeFolder,
   normalizeMatchMode,
 } from './cautionRules.js';
 import { runRuleCheck } from './ruleEngine.js';
@@ -403,5 +406,34 @@ describe('buildCautionCheckRules dividerLabel', () => {
     expect(rules).toHaveLength(1);
     expect(rules[0].dividerGroup).toBe('josa-uinoun');
     expect(rules[0].dividerLabel).toBeTruthy();
+  });
+});
+
+describe('뜻이 달라지는 폴더 접두', () => {
+  it('명사·용언 등 접미가 붙은 이름도 같은 폴더로 본다', () => {
+    expect(isMeaningChangeFolder('띄어쓰기로 뜻이 달라지는 경우')).toBe(true);
+    expect(isMeaningChangeFolder('띄어쓰기로 뜻이 달라지는 경우(명사)')).toBe(
+      true,
+    );
+    expect(isMeaningChangeFolder('띄어쓰기로 뜻이 달라지는 경우(용언 등)')).toBe(
+      true,
+    );
+    expect(isMeaningChangeFolder('헷갈리기 쉬운 경우')).toBe(false);
+  });
+
+  it('명사 폴더의 띄어 쓴 줄기는 자동 검색 제외에 들어간다', () => {
+    const skip = dictAutoSearchSkipSpacedSurfaces();
+    expect(skip.has('큰 집')).toBe(true);
+    expect(skip.has('한 번')).toBe(true);
+    expect(skip.has('큰 소리')).toBe(true);
+  });
+
+  it('명사 줄은 기본으로 켜지고 용언 등 줄은 꺼진다', () => {
+    const enabled = defaultCautionEnabled();
+    expect(enabled['noun-noun-han']).toBe(true);
+    expect(enabled['noun-noun-kunjip']).toBe(true);
+    expect(enabled['josa-busa-gachi']).toBe(false);
+    expect(enabled['bon-bojo-notaboda']).toBe(false);
+    expect(enabled['eogan-eomi-mot']).toBe(false);
   });
 });

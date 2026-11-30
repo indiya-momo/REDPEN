@@ -259,7 +259,15 @@ export const CAUTION_RULES = CAUTION_GROUPS.flatMap((group) =>
 /** 검사 체크박스 대상만 */
 export const CAUTION_SEARCH_RULES = CAUTION_RULES.filter(isCautionSearchItem);
 
-const MEANING_CHANGE_FOLDER = '띄어쓰기로 뜻이 달라지는 경우';
+const MEANING_CHANGE_FOLDER_PREFIX = '띄어쓰기로 뜻이 달라지는 경우';
+
+/**
+ * 「띄어쓰기로 뜻이 달라지는 경우」와 「…(명사)」「…(용언 등)」을 같은 폴더로 본다.
+ * @param {string | null | undefined} label
+ */
+export function isMeaningChangeFolder(label) {
+  return String(label ?? '').trim().startsWith(MEANING_CHANGE_FOLDER_PREFIX);
+}
 
 /**
  * 사전 자동 검색이 건너뛸, 뜻이 달라지는 폴더의 띄어 쓴 줄기.
@@ -269,7 +277,7 @@ const MEANING_CHANGE_FOLDER = '띄어쓰기로 뜻이 달라지는 경우';
 export function dictAutoSearchSkipSpacedSurfaces() {
   const out = new Set();
   for (const rule of CAUTION_RULES) {
-    if (String(rule.groupLabel ?? '').trim() !== MEANING_CHANGE_FOLDER) continue;
+    if (!isMeaningChangeFolder(rule.groupLabel)) continue;
     for (const stem of rule.stems ?? []) {
       const surface = String(stem)
         .normalize('NFC')

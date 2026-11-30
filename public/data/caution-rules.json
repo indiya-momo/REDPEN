@@ -480,12 +480,12 @@
     {
       "id": "josa-busa",
       "tip": "'같이'가 명사·대명사 뒤 비교(~처럼)나 동시(때)일 때는 조사로 붙이고, \n동반(함께)을 뜻할 때는 부사로 띄어 쓴다",
-      "title": "띄어쓰기로 뜻이 달라지는 경우",
+      "title": "띄어쓰기로 뜻이 달라지는 경우(용언 등)",
       "items": [
         {
           "id": "josa-busa-gachi",
           "label": "같이",
-          "enabled": true,
+          "enabled": false,
           "matchMode": "any-before",
           "inventoryOnly": false,
           "displayLabel": "같이(조사 또는 부사)",
@@ -520,19 +520,19 @@
             "득달같은"
           ],
           "tip": "'같이'가 명사·대명사 뒤 비교(~처럼)나 동시(때)일 때는 조사로 붙이고, \n동반(함께)을 뜻할 때는 부사로 띄어 쓴다",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(용언 등)"
         }
       ]
     },
     {
       "id": "bon-bojo",
       "tip": "놓아 주다 : 잡고 있던 것을 놓다\n놓아주다:억압받던 상태를 자유롭게 하다",
-      "title": "띄어쓰기로 뜻이 달라지는 경우",
+      "title": "띄어쓰기로 뜻이 달라지는 경우(용언 등)",
       "items": [
         {
           "id": "bon-bojo-notaboda",
           "label": "놓아 주다, 놓아주다",
-          "enabled": true,
+          "enabled": false,
           "matchMode": "spaced-before",
           "inventoryOnly": false,
           "stems": [
@@ -559,12 +559,12 @@
           ],
           "displayLabel": "놓아 주다, 놓아주다",
           "tip": "놓아 주다 : 잡고 있던 것을 놓다\n놓아주다:억압받던 상태를 자유롭게 하다",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(용언 등)"
         },
         {
           "id": "bon-bojo-chataboda",
           "label": "찾아 보다, 찾아보다",
-          "enabled": true,
+          "enabled": false,
           "matchMode": "spaced-before",
           "inventoryOnly": false,
           "stems": [
@@ -583,7 +583,7 @@
           ],
           "displayLabel": "찾아 보다, 찾아보다",
           "tip": "찾아 보다: 현재 위치에서 뒤지거나 살피다\n찾아보다 :조사하다",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(용언 등)"
         },
         {
           "id": "bon-bojo-jalhada",
@@ -605,7 +605,7 @@
           ],
           "displayLabel": "잘 하다, 잘하다",
           "tip": "잘 하다: 순조롭게 하다-부사 '잘'(순조롭게)이 '하다'를 수식 \n잘하다:바르게 /훌륭하게 /능란하게 하다",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(용언 등)"
         },
         {
           "id": "bon-bojo-anda",
@@ -627,12 +627,12 @@
           ],
           "displayLabel": "안 되다, 안되다",
           "tip": "안 되다: '되다'의 부정\n안되다: 1)좋게 이루어지지 않다 2)사람이 보기에 가엾다",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(용언 등)"
         },
         {
           "id": "bon-bojo-eojuda",
           "label": "들어 주다, 들어주다",
-          "enabled": true,
+          "enabled": false,
           "matchMode": "spaced-before",
           "inventoryOnly": false,
           "stems": [
@@ -649,12 +649,12 @@
           ],
           "displayLabel": "들어 주다, 들어주다",
           "tip": "들어 주다: 물건을 들어 주다\n들어주다:부탁, 요구를 승낙하다",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(용언 등)"
         },
         {
           "id": "bon-bojo-gui",
           "label": "귀신 같다, 귀신같다",
-          "enabled": true,
+          "enabled": false,
           "matchMode": "spaced-before",
           "inventoryOnly": false,
           "stems": [
@@ -663,12 +663,12 @@
           ],
           "displayLabel": "귀신 같다, 귀신같다",
           "tip": "귀신 같다:  귀신처럼 보이다\n귀신같다 :  동작이나 추측이 정확하고 재주가 기막히게 뛰어나다.",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(용언 등)"
         },
         {
           "id": "bon-bojo-gigak",
           "label": "지각 없다, 지각없다",
-          "enabled": true,
+          "enabled": false,
           "matchMode": "spaced-before",
           "inventoryOnly": false,
           "stems": [
@@ -677,12 +677,12 @@
           ],
           "displayLabel": "지각 없다, 지각없다",
           "tip": "지각(遲刻) 없다:  제 시간에 늦지 않다\n지각(知覺)없다:하는 짓이 어리거나 분별력이 없다",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(용언 등)"
         },
         {
           "id": "bon-bojo-meokgo",
           "label": "먹고 살다, 먹고살다",
-          "enabled": true,
+          "enabled": false,
           "matchMode": "spaced-before",
           "inventoryOnly": false,
           "stems": [
@@ -701,14 +701,14 @@
           ],
           "displayLabel": "먹고 살다, 먹고살다",
           "tip": "먹고 살다 : 먹으면서 살다\n먹고살다: 생계를 유지하다",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(용언 등)"
         }
       ]
     },
     {
       "id": "eogan-eomi",
       "tip": "못 되다: 1)'되다'의 부정, 능력이나 조건이 부족하여 이르지 못함 \n못되다: 1)성질 등이 고약하다 2)일이 뜻대로 되지 않다",
-      "title": "띄어쓰기로 뜻이 달라지는 경우",
+      "title": "띄어쓰기로 뜻이 달라지는 경우(용언 등)",
       "items": [
         {
           "id": "eogan-eomi-motd",
@@ -729,12 +729,12 @@
           ],
           "displayLabel": "못 되다, 못되다",
           "tip": "못 되다: 1)'되다'의 부정, 능력이나 조건이 부족하여 이르지 못함 \n못되다: 1)성질 등이 고약하다 2)일이 뜻대로 되지 않다",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(용언 등)"
         },
         {
           "id": "eogan-eomi-mot",
           "label": "못하다, 못 하다",
-          "enabled": true,
+          "enabled": false,
           "matchMode": "spaced-before",
           "inventoryOnly": false,
           "stems": [
@@ -749,7 +749,7 @@
           ],
           "displayLabel": "못 하다, 못하다",
           "tip": "못 하다(부정 부사 + 동사) : 행동 자체를 하지 못함(상황)\n못하다:일정 수준에 못 미치게 하거나, 할 능력이 없다(능력).",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(용언 등)"
         },
         {
           "id": "eogan-eomi-aniyo",
@@ -870,7 +870,7 @@
     {
       "id": "noun-noun",
       "tip": "안개 속 : 물리적인 안개의 속\n안갯속: 무슨 일이 이루어질지 모르는 상태",
-      "title": "띄어쓰기로 뜻이 달라지는 경우",
+      "title": "띄어쓰기로 뜻이 달라지는 경우(명사)",
       "items": [
         {
           "id": "noun-noun-angae",
@@ -885,7 +885,7 @@
           ],
           "displayLabel": "안개 속, 안갯속",
           "tip": "안개 속 : 물리적인 안개의 속\n안갯속: 무슨 일이 이루어질지 모르는 상태",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
         },
         {
           "id": "noun-noun-bae",
@@ -903,7 +903,7 @@
             "배 속도"
           ],
           "tip": "배 속: 물리적인 배의 안쪽\n뱃속: 마음을 속되게 이르는 말",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
         },
         {
           "id": "noun-noun-gaseum",
@@ -917,7 +917,7 @@
           ],
           "displayLabel": "가슴 속, 가슴속",
           "tip": "가슴 속: 물리적인 가슴 안쪽\n가슴속: 온갖 생각이나 느낌이 깃드는 곳",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
         },
         {
           "id": "noun-noun-han",
@@ -931,7 +931,7 @@
           ],
           "displayLabel": "한 번, 한번",
           "tip": "한 번: 1회\n한번: 지난 때, 시험 삼아 시도할 때 강조 표현",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
         },
         {
           "id": "noun-noun-daum",
@@ -945,7 +945,7 @@
           ],
           "displayLabel": "다음 날,다음날",
           "tip": "다음 날: 그 이튿날\n다음날: 막연한 날",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
         },
         {
           "id": "noun-noun-kun",
@@ -959,7 +959,7 @@
           ],
           "displayLabel": "큰 일, 큰일",
           "tip": "큰 일: 크기가 큰 일(관형사+명사)\n큰일 : 중대한 일(합성어)",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
         },
         {
           "id": "noun-noun-kunjip",
@@ -973,7 +973,7 @@
           ],
           "displayLabel": "큰 집, 큰집",
           "tip": "큰 집: 크기가 큰 집(관형사+명사)\n큰집: 본가(本家)나 종가(宗家), 또는 큰아버지의 집 (합성어)",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
         },
         {
           "id": "noun-noun-jageunjip",
@@ -987,7 +987,7 @@
           ],
           "displayLabel": "작은 집, 작은집",
           "tip": "작은 집: 크기가 작은 집(관형사+명사)\n작은집: 따로 살림하는 아들이나 아우, 작은아버지의 집, 또는 분가한 집 (합성어)",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
         },
         {
           "id": "noun-noun-kunbang",
@@ -1001,7 +1001,7 @@
           ],
           "displayLabel": "큰 방, 큰방",
           "tip": "큰 방: 크기가 큰 방(관형사+명사)\n큰방: 안방이나 집 안에서 제일 넓은 방 (합성어)",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
         },
         {
           "id": "noun-noun-jageunbang",
@@ -1015,7 +1015,7 @@
           ],
           "displayLabel": "작은 방, 작은방",
           "tip": "작은 방: 크기가 작은 방(관형사+명사)\n작은방: 집 안의 큰방과 나란히 있는 방 (합성어)",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
         },
         {
           "id": "noun-noun-kunso",
@@ -1029,7 +1029,7 @@
           ],
           "displayLabel": "큰 소리, 큰소리",
           "tip": "큰 소리: 물리적으로 음량이 큰 소리\n큰소리: 남에게 뽐내거나 다짐하는 말, 또는 화내어 지르는 소리(합성어)",
-          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우"
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(명사)"
         },
         {
           "id": "noun-noun-gyuljae",
