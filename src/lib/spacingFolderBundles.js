@@ -4,7 +4,7 @@
  * @see docs/superpowers/specs/2026-11-19-spacing-folder-in-spelling-tab-design.md
  */
 
-/** @typedef {'numberUnit' | 'dependentRieulKka' | 'punct' | 'nonAeoAux' | 'unlistedNounNoun'} SpacingFolderBundleId */
+/** @typedef {'numberUnit' | 'dependentRieulKka' | 'punct' | 'nonAeoAux' | 'unlistedNounNoun' | 'listedNounJoin'} SpacingFolderBundleId */
 
 /**
  * @typedef {{
@@ -68,6 +68,16 @@ export const SPACING_FOLDER_BUNDLES = Object.freeze([
       '「한글 맞춤법」 제2항: 사전에 없는 명사+명사는 띄어 씀',
     ]),
   }),
+  Object.freeze({
+    bundleId: 'listedNounJoin',
+    label: '사전에 등재된 합성 명사 [2항]',
+    example: Object.freeze({ find: '마음 속', replace: '마음속' }),
+    moduleIds: Object.freeze(['listed-noun-join']),
+    tipLines: Object.freeze([
+      '「한글 맞춤법」 제2항: 사전에 한 단어로 등재된 합성 명사는 붙여 씀',
+      '사이시옷·이 중·큰 집은 잡지 않는다. 그 말은 시트 목록이 맡는다.',
+    ]),
+  }),
 ]);
 
 /** @type {readonly SpacingFolderBundleId[]} */
@@ -89,6 +99,7 @@ export function defaultSpacingFolderEnabled() {
     // 본조 탭에서 보이던 카드를 대신하므로 기본 켜짐.
     nonAeoAux: true,
     unlistedNounNoun: false,
+    listedNounJoin: false,
   };
 }
 

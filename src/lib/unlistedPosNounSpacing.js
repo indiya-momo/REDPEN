@@ -10,6 +10,7 @@
  */
 
 import {
+  isStdictCommonNoun,
   lookupStdictPosHits,
   stdictPosIndexBareKeyCount,
 } from './stdictPosIndex.js';
@@ -107,10 +108,7 @@ function isHeadword(bare) {
  * @returns {boolean}
  */
 function isCommonNoun(bare) {
-  return lookupStdictPosHits(bare).some((hit) => {
-    const pos = String(hit?.pos ?? '');
-    return pos.includes('명사') && !pos.includes('의존') && !pos.includes('대명사');
-  });
+  return isStdictCommonNoun(bare);
 }
 
 /**

@@ -396,9 +396,11 @@ export function useRuleCheck({
               bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: 12_000 }),
             ]);
           }
-          // 명사+위치 명사·무렵/녘/때문/동안 표제어 게이트. 색인이 없으면 해당 묶음은 내지 않는다.
+          // 명사+위치 명사·등재 합성 명사 붙임·무렵/녘/때문/동안 표제어 게이트.
+          // 색인이 없으면 해당 묶음은 내지 않는다.
           if (
             spacingEnabledMap.unlistedNounNoun ||
+            spacingEnabledMap.listedNounJoin ||
             spacingEnabledMap.dependentRieulKka
           ) {
             await ensureStdictPosIndexLoaded();

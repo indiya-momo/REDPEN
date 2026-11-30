@@ -120,3 +120,22 @@ export function lookupStdictPosHits(bareKey) {
   if (!q || !posByBare) return [];
   return posByBare.get(q) ?? [];
 }
+
+/**
+ * 일반 명사·고유 명사. 의존명사·대명사만 있는 경우는 아니다.
+ * `대명사`에도 `명사`가 들어 있으므로 문자열 포함만으로 보지 않는다.
+ * @param {string} pos
+ * @returns {boolean}
+ */
+export function isStdictCommonNounPos(pos) {
+  const p = String(pos ?? '');
+  return p.includes('명사') && !p.includes('의존') && !p.includes('대명사');
+}
+
+/**
+ * @param {string} bareKey hangulOnlyKey 결과
+ * @returns {boolean}
+ */
+export function isStdictCommonNoun(bareKey) {
+  return lookupStdictPosHits(bareKey).some((hit) => isStdictCommonNounPos(hit?.pos));
+}

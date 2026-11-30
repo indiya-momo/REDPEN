@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   clearStdictPosIndexCache,
   ensureStdictPosIndexLoaded,
+  isStdictCommonNoun,
   lookupStdictPosHits,
   setStdictPosIndexForTests,
   stdictPosIndexBareKeyCount,
@@ -30,6 +31,20 @@ describe('stdictPosIndex', () => {
     ]);
     expect(lookupStdictPosHits('없는말')).toEqual([]);
     expect(stdictPosIndexLoadError()).toBeNull();
+  });
+
+  it('일반 명사는 의존명사·대명사를 뺀다', () => {
+    setStdictPosIndexForTests({
+      index: {
+        그중: [{ word: '그-중', pos: '명사' }],
+        그편: [{ word: '그-편', pos: '대명사' }],
+        것: [{ word: '것', pos: '의존 명사' }],
+      },
+    });
+    expect(isStdictCommonNoun('그중')).toBe(true);
+    expect(isStdictCommonNoun('그편')).toBe(false);
+    expect(isStdictCommonNoun('것')).toBe(false);
+    expect(isStdictCommonNoun('없는말')).toBe(false);
   });
 
   it('빈 색인은 STDICT_INDEX_EMPTY', () => {

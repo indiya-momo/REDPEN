@@ -17,6 +17,7 @@ describe('spacingFolderBundles', () => {
       'punct',
       'nonAeoAux',
       'unlistedNounNoun',
+      'listedNounJoin',
     ]);
     expect(getSpacingFolderBundle('numberUnit')?.moduleIds).toEqual([
       'numeral',
@@ -53,6 +54,19 @@ describe('spacingFolderBundles', () => {
       find: '무릎위',
       replace: '무릎˅위',
     });
+    expect(getSpacingFolderBundle('listedNounJoin')?.moduleIds).toEqual([
+      'listed-noun-join',
+    ]);
+    expect(getSpacingFolderBundle('listedNounJoin')?.tipLines.join('')).toContain(
+      '제2항',
+    );
+    expect(getSpacingFolderBundle('listedNounJoin')?.label).toBe(
+      '사전에 등재된 합성 명사 [2항]',
+    );
+    expect(getSpacingFolderBundle('listedNounJoin')?.example).toEqual({
+      find: '마음 속',
+      replace: '마음속',
+    });
   });
 
   it('defaults all bundles off except nonAeoAux (본조 탭에서 옮겨 옴)', () => {
@@ -62,6 +76,7 @@ describe('spacingFolderBundles', () => {
       punct: false,
       nonAeoAux: true,
       unlistedNounNoun: false,
+      listedNounJoin: false,
     });
   });
 
@@ -78,6 +93,7 @@ describe('spacingFolderBundles', () => {
       punct: false,
       nonAeoAux: true,
       unlistedNounNoun: false,
+      listedNounJoin: false,
     });
     expect(normalizeSpacingFolderEnabled({ nonAeoAux: 'no' }).nonAeoAux).toBe(
       true,
