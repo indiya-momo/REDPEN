@@ -99,8 +99,8 @@ describe('stdictLinkFor — 세 경우', () => {
 describe('실제 색인 파일 대조', () => {
   const index = JSON.parse(readFileSync(INDEX_PATH, 'utf8')).entries;
 
-  it('항목 수가 보고와 같다 (1,006)', () => {
-    expect(Object.keys(index)).toHaveLength(1006);
+  it('항목 수가 보고와 같다 (1,048)', () => {
+    expect(Object.keys(index)).toHaveLength(1048);
   });
 
   it('확인 단어가 보고한 코드로 간다', () => {
@@ -140,5 +140,21 @@ describe('실제 색인 파일 대조', () => {
     for (const w of ['말끝에', '말끝을', '말끝마다', '말끝이', '뒤끝 없', '뒤끝이 없']) {
       expect(stdictLinkFor(w, index)).toEqual({ kind: 'none' });
     }
+  });
+});
+
+describe('동사·형용사 고칠 말은 사전형 표제어로 직결', () => {
+  const index = JSON.parse(readFileSync(INDEX_PATH, 'utf8')).entries;
+
+  it('잊힌→잊히다, 치러→치르다, 안쓰러워한→안쓰러워하다', () => {
+    expect(stdictLinkFor('잊힌', index).url).toBe(stdictViewUrl(274297));
+    expect(stdictLinkFor('치러', index).url).toBe(stdictViewUrl(493292));
+    expect(stdictLinkFor('치르', index).url).toBe(stdictViewUrl(493292));
+    expect(stdictLinkFor('안쓰러워한', index).url).toBe(stdictViewUrl(456367));
+  });
+
+  it('색인에 없는 용언은 검색 대체 없이 링크 없음', () => {
+    expect(stdictLinkFor('꺼렸', index)).toEqual({ kind: 'none' });
+    expect(stdictLinkFor('불려', index)).toEqual({ kind: 'none' });
   });
 });

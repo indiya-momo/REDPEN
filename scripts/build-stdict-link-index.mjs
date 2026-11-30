@@ -25,7 +25,7 @@ import {
   cardPairsOfRow,
   dictHeadwordKey,
   directLemmaStages,
-  isDictBundleRow,
+  isLinkIndexRow,
   isPredicatePos,
   lemmaFromTokens,
   pickNounCodes,
@@ -54,7 +54,7 @@ const KIWI_MODEL_FILES = [
 
 function loadDictRows() {
   const rows = JSON.parse(fs.readFileSync(RULES_JSON, 'utf8'));
-  return rows.filter(isDictBundleRow);
+  return rows.filter(isLinkIndexRow);
 }
 
 /** 교정형 → 카드가 내는 출처(규칙·묶음·찾은 말) 목록 */
@@ -419,8 +419,116 @@ async function runFull(dictDir, modelDir) {
   console.log(`\n색인: ${path.relative(ROOT, OUT_JSON)} (${lines.length}개)\n보고: ${path.relative(ROOT, OUT_REPORT)}`);
 }
 
+/**
+ * 사전 JSON 없이, 색인에 아직 없는 용언 교정형만 표준국어대사전 Open API(exact)로 채운다.
+ * 순서는 --full과 같다: 직접 찾기 → 했한할·된될됨 → +하다 → 형태소 분석 사전형.
+ * 용언(동사·형용사)으로 등재된 표제어만 쓰고, 못 찾으면 항목을 만들지 않는다(링크 없음).
+ * 기존 항목은 건드리지 않는다. 키는 .env.local의 STDICT_API_KEY.
+ */
+async function runAddPredicatesViaApi() {
+  const envText = fs.existsSync(path.join(ROOT, '.env.local'))
+    ? fs.readFileSync(path.join(ROOT, '.env.local'), 'utf8')
+    : '';
+  const apiKey = (envText.match(/^STDICT_API_KEY=(.*)$/m)?.[1] ?? process.env.STDICT_API_KEY ?? '').trim();
+  if (!apiKey) throw new Error('STDICT_API_KEY가 없습니다 (.env.local)');
+
+  const existing = JSON.parse(fs.readFileSync(OUT_JSON, 'utf8'));
+  const entries = { ...existing.entries };
+  const corrections = indexCorrections(loadDictRows());
+  const todo = [...corrections]
+    .filter(([surface, sources]) => sources[0].predicate && !entries[surface])
+    .map(([surface]) => surface);
+
+  /** @type {Map<string, { code: number, word: string, pos: string }[]>} */
+  const cache = new Map();
+  const lookup = async (key) => {
+    if (cache.has(key)) return cache.get(key);
+    const url = new URL('https://stdict.korean.go.kr/api/search.do');
+    url.searchParams.set('key', apiKey);
+    url.searchParams.set('q', key);
+    url.searchParams.set('req_type', 'json');
+    url.searchParams.set('advanced', 'y');
+    url.searchParams.set('method', 'exact');
+    url.searchParams.set('type1', 'word');
+    url.searchParams.set('num', '20');
+    const res = await fetch(url);
+    const body = await res.text();
+    const items = body.trim() ? (JSON.parse(body)?.channel?.item ?? []) : [];
+    const found = items
+      .filter((it) => dictHeadwordKey(it.word) === key && isPredicatePos(it.pos))
+      .map((it) => ({ code: Number(it.target_code), word: it.word, pos: it.pos }));
+    cache.set(key, found);
+    return found;
+  };
+
+  let kiwi = null;
+  const rowsOut = [];
+  for (const surface of todo) {
+    let stage = 'none';
+    let lemma = null;
+    let cands = [];
+    for (const step of directLemmaStages(surface)) {
+      const found = await lookup(step.key);
+      if (!found.length) continue;
+      stage = step.stage;
+      lemma = step.key;
+      cands = found;
+      break;
+    }
+    if (!cands.length) {
+      if (!kiwi) {
+        const { loadKiwiNode } = await import('../src/lib/kiwiMorph/loadNode.js');
+        kiwi = await loadKiwiNode({ register: true });
+        if (!kiwi?.ready?.()) throw new Error('Kiwi 로드 실패 (tmp/kiwi-models)');
+      }
+      const { analyzeLine } = await import('../src/lib/kiwiMorph/analyze.js');
+      const result = analyzeLine(surface, { kiwi });
+      const kiwiLemma = lemmaFromTokens(result?.tokens ?? []);
+      if (kiwiLemma) {
+        const found = await lookup(kiwiLemma);
+        if (found.length) {
+          stage = 'kiwi';
+          lemma = kiwiLemma;
+          cands = found;
+        }
+      }
+    }
+    if (cands.length) entries[surface] = sortCodes(cands);
+    rowsOut.push({ surface, stage, lemma, codes: cands.length ? sortCodes(cands) : [] });
+  }
+
+  const sorted = Object.fromEntries(
+    Object.entries(entries).sort(([a], [b]) => a.localeCompare(b, 'ko')),
+  );
+  const lines = Object.entries(sorted).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`);
+  fs.writeFileSync(
+    OUT_JSON,
+    [
+      '{',
+      '  "source": "국립국어원 표준국어대사전",',
+      '  "downloaded": "2026-11-06",',
+      '  "license": "CC BY-SA 2.0 KR",',
+      '  "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/kr/",',
+      '  "generatedBy": "scripts/build-stdict-link-index.mjs",',
+      `  "count": ${lines.length},`,
+      '  "entries": {',
+      lines.join(',\n'),
+      '  }',
+      '}',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  for (const r of rowsOut) {
+    console.log(`${r.surface}\t${r.stage}\t${r.lemma ?? '-'}\t${r.codes.join(',') || '링크 없음'}`);
+  }
+  console.log(`\n추가 ${rowsOut.filter((r) => r.codes.length).length} / 대상 ${rowsOut.length} · 색인 ${lines.length}개`);
+}
+
 const args = process.argv.slice(2);
-if (args[0] === '--full' && args[1] && args[2]) {
+if (args[0] === '--add-predicates-api') {
+  await runAddPredicatesViaApi();
+} else if (args[0] === '--full' && args[1] && args[2]) {
   await runFull(args[1], args[2]);
 } else if (args[0] === '--sample' && args[1] && args.length > 2) {
   runSample(args[1], args.slice(2));

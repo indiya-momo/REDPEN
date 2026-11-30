@@ -91,6 +91,22 @@ export function nextLineFirstHangulPiece(text, lastPieceEnd) {
 }
 
 /**
+ * 마지막 조각 바로 뒤가 줄바꿈이고 다음 줄 첫 글자가 한글이 아니면 true.
+ * 줄 끝에서 잘린 말이 이어질 수 없으므로(예: 「이상 자」 다음 줄이 30) 붙여 쓰기를 제안하지 않는다.
+ * 다음 줄이 없거나 비어 있으면 알 수 없으므로 false.
+ * @param {string} text
+ * @param {number} lastPieceEnd
+ */
+export function lastPieceBlockedByNonHangulNextLine(text, lastPieceEnd) {
+  const after = String(text ?? '').slice(lastPieceEnd);
+  const nl = after.match(/^[ \t\u00A0\u3000]*\r?\n/);
+  if (!nl) return false;
+  const first = after.slice(nl[0].length).match(/^[ \t\u00A0\u3000]*(\S)/);
+  if (!first) return false;
+  return !/[\uAC00-\uD7A3]/.test(first[1]);
+}
+
+/**
  * 붙여 쓰기 후보를 분석할 창. 줄 끝에서 잘렸으면 다음 줄 첫 조각을 붙여
  * 「계속」「문제」처럼 한 말이 되는지 본다.
  * @param {string} text

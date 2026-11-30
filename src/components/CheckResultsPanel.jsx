@@ -326,9 +326,10 @@ function AuxiliarySpacingPageRows(props) {
  */
 /**
  * 맞춤법 카드. 고칠 말은 색인 후보 1개면 직결, 아니면 검색 화면.
- * @param {{ label?: string, index?: Record<string, number[]> | null }} props
+ * 동사·형용사 카드는 색인(사전형 표제어)에 없으면 검색 링크로 대신하지 않고 링크를 달지 않는다.
+ * @param {{ label?: string, index?: Record<string, number[]> | null, predicate?: boolean }} props
  */
-function SpellingCorrectionChipLabel({ label, index }) {
+function SpellingCorrectionChipLabel({ label, index, predicate = false }) {
   const parts = String(label ?? '').split(', ');
   if (!parts.length || (parts.length === 1 && !parts[0])) return null;
   return parts.map((part, i) => {
@@ -350,7 +351,11 @@ function SpellingCorrectionChipLabel({ label, index }) {
         {comma}
         {find}
         {sep}
-        <StdictCorrectionLink word={replace} index={index} fallback="search" />
+        <StdictCorrectionLink
+          word={replace}
+          index={index}
+          fallback={predicate ? undefined : 'search'}
+        />
       </span>
     );
   });
@@ -555,6 +560,7 @@ export default function CheckResultsPanel({
                           : '')
                       }
                       index={stdictLinkIndex}
+                      predicate={String(group.dividerLabel ?? '').includes('동사')}
                     />
                   </span>
                 )}

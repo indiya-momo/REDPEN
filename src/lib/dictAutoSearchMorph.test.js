@@ -5,6 +5,7 @@ import {
   isMeaningSplitNoise,
   judgeFrontPieceMeaningSplit,
   judgeNounJoinByMorph,
+  lastPieceBlockedByNonHangulNextLine,
   nextLineFirstHangulPiece,
 } from './dictAutoSearchMorph.js';
 
@@ -229,6 +230,17 @@ describe('줄 끝 다음 조각', () => {
     expect(nextLineFirstHangulPiece(문, 문.indexOf('문') + 1)).toBe('제는');
     expect(nextLineFirstHangulPiece(자, 자.indexOf('자') + 1)).toBe('');
     expect(nextLineFirstHangulPiece('하루 이틀 하다가', '하루 이틀'.length)).toBe('');
+  });
+
+  it('마지막 조각 바로 뒤가 줄바꿈이고 다음 줄 첫 글자가 한글이 아니면 막는다', () => {
+    const 자 = '분 이상 자\n30';
+    const end = 자.indexOf('자') + 1;
+    expect(lastPieceBlockedByNonHangulNextLine(자, end)).toBe(true);
+    expect(lastPieceBlockedByNonHangulNextLine('분 이상 자\n  (30)', end)).toBe(true);
+    expect(lastPieceBlockedByNonHangulNextLine('분 이상 자\n속하면', end)).toBe(false);
+    expect(lastPieceBlockedByNonHangulNextLine('분 이상 자', end)).toBe(false);
+    expect(lastPieceBlockedByNonHangulNextLine('분 이상 자\n', end)).toBe(false);
+    expect(lastPieceBlockedByNonHangulNextLine('분 이상 자 30', end)).toBe(false);
   });
 
   it('줄 끝이면 창에 다음 조각을 붙여 한 말로 본다', () => {

@@ -526,7 +526,7 @@ describe('dictAutoSearch', () => {
     expect(groups.map((group) => group.label)).toEqual(['하루 이틀 → 하루이틀']);
   });
 
-  it('줄 끝에서 잘려 한 말이 되면 빼고, 다음 줄이 용언이면 아기 방을 남긴다', () => {
+  it('줄 끝에서 잘려 한 말이 되면 빼고, 다음 줄이 용언이면 아기 방을 남기고, 다음 줄이 숫자면 이상 자를 뺀다', () => {
     const analyze = (window) => {
       if (window.includes('계속하면')) {
         const i = window.indexOf('계속');
@@ -571,7 +571,7 @@ describe('dictAutoSearch', () => {
     expect(labels.some((label) => label.includes('이상 계'))).toBe(false);
     expect(labels.some((label) => label.includes('가지 문'))).toBe(false);
     expect(labels.some((label) => label.includes('아기 방'))).toBe(true);
-    expect(labels.some((label) => label.includes('이상 자'))).toBe(true);
+    expect(labels.some((label) => label.includes('이상 자'))).toBe(false);
   });
 
   it('줄 끝 후보는 다음 줄 조각을 붙인 창을 모은다', () => {

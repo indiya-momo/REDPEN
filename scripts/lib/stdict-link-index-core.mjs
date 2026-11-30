@@ -45,6 +45,20 @@ export function isDictBundleRow(row) {
   return String(row.dividerLabel ?? '').startsWith(DICT_BUNDLE_PREFIX);
 }
 
+/** 색인에 고칠 말을 올릴 「잘못된 표현」 용언 묶음(시트 dividerLabel 접두) */
+export const PREDICATE_CORRECTION_PREFIX = '잘못된 표현(동사';
+
+/**
+ * 링크 색인을 만들 행: 표준국어대사전 등재 묶음 + 잘못된 표현(동사·형용사) 묶음.
+ * @param {Record<string, any>} row
+ */
+export function isLinkIndexRow(row) {
+  return (
+    isDictBundleRow(row) ||
+    String(row.dividerLabel ?? '').startsWith(PREDICATE_CORRECTION_PREFIX)
+  );
+}
+
 /**
  * 규칙 한 행이 결과 카드에 낼 수 있는 (찾은 말 → 고칠 말) 쌍.
  * @param {Record<string, any>} row

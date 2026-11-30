@@ -313,3 +313,18 @@ describe('데이터·지문·B1 전개', () => {
     ).toBeGreaterThan(0);
   });
 });
+
+describe('시트 제외어(열심이다)', () => {
+  it('열심이는 잡고, 열심이다·열심이었는데는 시트 제외어라 잡지 않는다', () => {
+    const row = BUILT_IN_RULES.find((r) => r.find === '가득이');
+    expect(row?.excludeWords).toContain('열심이다');
+    const rule = buildSpellingCheckRuleFromBuiltIn({ ...row, enabled: true, category: 'spelling' });
+    const run = (text) =>
+      runRuleCheck([{ pageNum: 1, text }], [rule]).results.flatMap((g) =>
+        g.instances.map((i) => i.matchedText),
+      );
+    expect(run('그는 열심이다')).toEqual([]);
+    expect(run('그는 열심이었는데')).toEqual([]);
+    expect(run('열심이 공부한다')).toEqual(['열심이']);
+  });
+});
