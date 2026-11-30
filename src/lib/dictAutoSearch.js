@@ -1,13 +1,12 @@
 /**
  * 맞춤법 규칙 탭 — 사전 자동 검색.
  * 띄어 쓴 어절 둘 이상을 붙인 키가 표준국어대사전 색인에 해당 품사로 있으면 붙인다.
- * 명사는 마지막이 아닌 조각이 색인에 없거나 관형사·수사면 건너뛴다.
- * 바로 앞이 숫자여도 건너뛴다.
- * 한계: 마지막 조각이 다음 말을 꾸미는 경우
- * (차 례, 여 운, 긴 목, 집 안, 내 보, 반 속, 마 다, 후 한, 중 한, 방 한, 다 이, 은 약).
- * 예외는 listedNounJoinExcept.js, 편집자 검토
- * 「띄어쓰기로 뜻이 달라지는 경우」(명사·용언 등 접미 포함)의 띄어 쓴 줄기, 뜻풀이 「→」키 목록.
- * 색인이 없으면 내지 않는다.
+ * 명사만: 조각이 정확히 두 개이고 둘 다 한 글자면 뺀다.
+ * 그다음, 앞 조각이 관형사·수사이고 붙인 꼴이 명사 등재면 편집자 검토로 보낸다.
+ * 앞 조각이 색인에 없으면 건너뛴다. 바로 앞이 숫자여도 건너뛴다.
+ * 대명사(그 편)는 이 분기를 쓰지 않는다.
+ * 예외는 listedNounJoinExcept.js, 시트 「띄어쓰기로 뜻이 달라지는 경우」 띄어 쓴 줄기,
+ * 뜻풀이 「→」키 목록. 색인이 없으면 내지 않는다.
  * ruleEngine 핫패스에 넣지 않는다. 켠 항목만, 시트 결과 뒤에 붙인다.
  */
 
@@ -37,6 +36,10 @@ const NOUN_TIP =
   '「한글 맞춤법」 제2항: 사전에 한 단어로 등재된 명사는 붙여 씀';
 const PRONOUN_TIP =
   '「한글 맞춤법」 제2항: 사전에 한 단어로 등재된 대명사는 붙여 씀';
+const DET_NUM_CAUTION_TIP =
+  '띄어 쓴 꼴과 붙인 꼴의 뜻이 다를 수 있으니, 문맥에 맞게 고르십시오';
+const DET_NUM_CAUTION_FOLDER = '띄어쓰기로 뜻이 달라지는 경우(명사)';
+const DET_NUM_CAUTION_GROUP = 'noun-noun';
 
 /** @type {import('./ruleTypes.js').Rule} */
 export const DICT_AUTO_SEARCH_NOUN_RULE = {
@@ -102,19 +105,29 @@ function digitImmediatelyBefore(text, index) {
 }
 
 /**
- * 명사만. 마지막이 아닌 조각이 색인에 없거나 관형사·수사면 건너뛴다.
- * 대명사는 「그 편」처럼 관형사+체언이 등재 대명사인 경우가 대상이라 여기 두지 않는다.
+ * 명사만. 조각이 둘이고 둘 다 한 글자면 자동 검색에서 뺀다.
  * @param {string[]} tokens
  */
-function nonLastPiecesBlockNounJoin(tokens) {
+function isTwoSingleHangulTokens(tokens) {
+  return tokens.length === 2 && tokens.every((token) => token.length === 1);
+}
+
+/**
+ * 명사만. 마지막이 아닌 조각이 색인에 없으면 missing, 관형사·수사면 det-num.
+ * 대명사는 「그 편」처럼 관형사+체언이 등재 대명사인 경우가 대상이라 여기 두지 않는다.
+ * @param {string[]} tokens
+ * @returns {'ok' | 'missing' | 'det-num'}
+ */
+function nonLastNounPieceKind(tokens) {
+  let detNum = false;
   for (let i = 0; i < tokens.length - 1; i += 1) {
     const hits = lookupStdictPosHits(tokens[i]);
-    if (hits.length === 0) return true;
+    if (hits.length === 0) return 'missing';
     if (hits.some((hit) => DETERMINER_NUMERAL_POS.test(String(hit?.pos ?? '')))) {
-      return true;
+      detNum = true;
     }
   }
-  return false;
+  return detNum ? 'det-num' : 'ok';
 }
 
 /**
@@ -204,11 +217,11 @@ function posMatches(kind, joined) {
 /**
  * @param {string} text
  * @param {'noun' | 'pronoun'} kind
- * @returns {{ index: number, matchedText: string, suggestedText: string }[]}
+ * @returns {{ index: number, matchedText: string, suggestedText: string, dest: 'spelling' | 'caution' }[]}
  */
 export function findDictAutoSearchHits(text, kind) {
   if (!text || stdictPosIndexBareKeyCount() === 0) return [];
-  /** @type {{ index: number, matchedText: string, suggestedText: string }[]} */
+  /** @type {{ index: number, matchedText: string, suggestedText: string, dest: 'spelling' | 'caution' }[]} */
   const hits = [];
   for (const sequence of spacedSequences(text)) {
     let i = 0;
@@ -216,13 +229,20 @@ export function findDictAutoSearchHits(text, kind) {
       let taken = 0;
       for (let len = sequence.length - i; len >= 2; len -= 1) {
         const slice = sequence.slice(i, i + len);
-        const surface = slice.map((token) => token.text).join(' ');
+        const tokenTexts = slice.map((token) => token.text);
+        const surface = tokenTexts.join(' ');
         if (LISTED_NOUN_JOIN_EXCEPT.has(surface)) continue;
         if (MEANING_CHANGE_SPACED.has(surface)) continue;
-        if (numberJoinBlocked(slice.map((token) => token.text))) continue;
+        if (kind === 'noun' && isTwoSingleHangulTokens(tokenTexts)) continue;
+        if (numberJoinBlocked(tokenTexts)) continue;
         if (digitImmediatelyBefore(text, slice[0].index)) continue;
-        const tokenTexts = slice.map((token) => token.text);
-        if (kind === 'noun' && nonLastPiecesBlockNounJoin(tokenTexts)) continue;
+        /** @type {'spelling' | 'caution'} */
+        let dest = 'spelling';
+        if (kind === 'noun') {
+          const piece = nonLastNounPieceKind(tokenTexts);
+          if (piece === 'missing') continue;
+          if (piece === 'det-num') dest = 'caution';
+        }
         const joined = tokenTexts.join('');
         if (isStdictArrowRedirectKey(joined)) continue;
         if (!posMatches(kind, joined)) continue;
@@ -232,6 +252,7 @@ export function findDictAutoSearchHits(text, kind) {
           index: start,
           matchedText: text.slice(start, end),
           suggestedText: joined,
+          dest,
         });
         taken = len;
         break;
@@ -275,34 +296,51 @@ export function buildDictAutoSearchGroups(pages, sheetGroups, enabled) {
   /** @type {import('./ruleEngine.js').GroupedResult[]} */
   const groups = [];
   for (const spec of specs) {
-    // 시트 규칙과 같이 find·replace가 같은 것만 한 카드. 키는 ruleEngine의 find\0replace.
     /** @type {Map<string, object[]>} */
     const byPair = new Map();
     for (const page of pages ?? []) {
       const text = String(page?.text ?? '');
       const pageNum = Number(page?.pageNum);
       if (!text || !Number.isFinite(pageNum)) continue;
-      for (const hit of findDictAutoSearchHits(text, spec.kind)) {
-        const start = hit.index;
-        const end = start + hit.matchedText.length;
+      for (const found of findDictAutoSearchHits(text, spec.kind)) {
+        if (found.dest === 'caution' && spec.kind !== 'noun') continue;
+        const start = found.index;
+        const end = start + found.matchedText.length;
         const blocked = ranges.some(
           (range) =>
             range.pageNum === pageNum &&
             charRangesOverlap(start, end, range.start, range.end),
         );
         if (blocked) continue;
+        const hit = { ...found, dest: found.dest ?? 'spelling' };
         const surface = hit.matchedText.replace(/[ \t\u00A0\u3000]+/g, ' ').trim();
-        const pairKey = `${surface}\0${hit.suggestedText}`;
-        const instance = {
-          find: surface,
-          replace: hit.suggestedText,
-          matchedText: hit.matchedText,
-          suggestedText: hit.suggestedText,
-          pageNum,
-          index: start,
-          pairFind: surface,
-          pairReplace: hit.suggestedText,
-        };
+        const pairKey = `${hit.dest}\0${surface}\0${hit.suggestedText}`;
+        const instance =
+          hit.dest === 'caution'
+            ? {
+                dest: 'caution',
+                find: surface,
+                replace: '(검토)',
+                matchedText: hit.matchedText,
+                suggestedText: hit.matchedText,
+                pageNum,
+                index: start,
+                highlightText: hit.matchedText,
+                highlightIndex: start,
+                pairFind: surface,
+                pairReplace: hit.suggestedText,
+              }
+            : {
+                dest: 'spelling',
+                find: surface,
+                replace: hit.suggestedText,
+                matchedText: hit.matchedText,
+                suggestedText: hit.suggestedText,
+                pageNum,
+                index: start,
+                pairFind: surface,
+                pairReplace: hit.suggestedText,
+              };
         const list = byPair.get(pairKey);
         if (list) list.push(instance);
         else byPair.set(pairKey, [instance]);
@@ -310,18 +348,35 @@ export function buildDictAutoSearchGroups(pages, sheetGroups, enabled) {
     }
     for (const instances of byPair.values()) {
       const first = instances[0];
-      groups.push({
-        find: first.find,
-        replace: first.replace,
-        label: formatVariantPairsLabel(instances),
-        category: 'spelling',
-        spellingRuleId: spec.id,
-        dividerGroup: spec.dividerGroup,
-        dividerLabel: spec.dividerLabel,
-        tip: spec.tip,
-        dictAutoSearch: true,
-        instances,
-      });
+      const caution = first.dest === 'caution';
+      groups.push(
+        caution
+          ? {
+              find: first.find,
+              replace: '(검토)',
+              label: `${first.find}, ${first.pairReplace}`,
+              category: 'caution',
+              cautionId: `dict-auto-det:${first.find}\0${first.pairReplace}`,
+              cautionStems: [first.find],
+              dividerGroup: DET_NUM_CAUTION_GROUP,
+              dividerLabel: DET_NUM_CAUTION_FOLDER,
+              tip: DET_NUM_CAUTION_TIP,
+              dictAutoSearch: true,
+              instances,
+            }
+          : {
+              find: first.find,
+              replace: first.replace,
+              label: formatVariantPairsLabel(instances),
+              category: 'spelling',
+              spellingRuleId: spec.id,
+              dividerGroup: spec.dividerGroup,
+              dividerLabel: spec.dividerLabel,
+              tip: spec.tip,
+              dictAutoSearch: true,
+              instances,
+            },
+      );
     }
   }
   return groups;
