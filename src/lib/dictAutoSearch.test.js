@@ -99,12 +99,16 @@ describe('사전 자동 검색', () => {
     const pages = [{ pageNum: 1, text: '마음 속 그리고 봄 날' }];
     expect(buildDictAutoSearchGroups(pages, [], { noun: false, pronoun: false })).toEqual([]);
     const open = buildDictAutoSearchGroups(pages, [], { noun: true, pronoun: false });
-    expect(open).toHaveLength(1);
-    expect(open[0].category).toBe('spelling');
-    expect(open[0].dividerLabel).toBe(DICT_AUTO_NOUN_DIVIDER);
-    expect(open[0].spellingRuleId).toBe(DICT_AUTO_SEARCH_NOUN_ID);
-    expect(open[0].label).toContain('마음 속 → 마음속');
-    expect(open[0].label).toContain('봄 날 → 봄날');
+    expect(open.map((group) => group.label)).toEqual([
+      '마음 속 → 마음속',
+      '봄 날 → 봄날',
+    ]);
+    expect(open.every((group) => group.category === 'spelling')).toBe(true);
+    expect(open.every((group) => group.dividerLabel === DICT_AUTO_NOUN_DIVIDER)).toBe(true);
+    expect(open.every((group) => group.spellingRuleId === DICT_AUTO_SEARCH_NOUN_ID)).toBe(true);
+    expect(open.every((group) => group.tip.includes('제2항'))).toBe(true);
+    expect(open[0].instances.map((inst) => inst.suggestedText)).toEqual(['마음속']);
+    expect(open[1].instances.map((inst) => inst.suggestedText)).toEqual(['봄날']);
     const sheet = [
       {
         category: 'spelling',
@@ -112,7 +116,23 @@ describe('사전 자동 검색', () => {
       },
     ];
     const filtered = buildDictAutoSearchGroups(pages, sheet, { noun: true });
-    expect(filtered[0].instances.map((inst) => inst.suggestedText)).toEqual(['봄날']);
+    expect(filtered.map((group) => group.label)).toEqual(['봄 날 → 봄날']);
+  });
+
+  it('같은 쌍은 한 카드에 쪽만 모으고, 대명사 쌍은 따로 둔다', () => {
+    const pages = [
+      { pageNum: 42, text: '전통 문화, 마음 속' },
+      { pageNum: 43, text: '전통 문화, 그 편' },
+    ];
+    const groups = buildDictAutoSearchGroups(pages, [], { noun: true, pronoun: true });
+    const byLabel = Object.fromEntries(groups.map((group) => [group.label, group]));
+    expect(byLabel['전통 문화 → 전통문화'].instances.map((inst) => inst.pageNum)).toEqual([
+      42, 43,
+    ]);
+    expect(byLabel['마음 속 → 마음속'].instances.map((inst) => inst.pageNum)).toEqual([42]);
+    expect(byLabel['그 편 → 그편'].spellingRuleId).toBe(DICT_AUTO_SEARCH_PRONOUN_ID);
+    expect(byLabel['그 편 → 그편'].tip).toContain('제2항');
+    expect(byLabel['그 편 → 그편'].instances.map((inst) => inst.pageNum)).toEqual([43]);
   });
 
   it('색인이 없으면 내지 않는다', () => {

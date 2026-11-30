@@ -254,8 +254,9 @@ export function buildDictAutoSearchGroups(pages, sheetGroups, enabled) {
   /** @type {import('./ruleEngine.js').GroupedResult[]} */
   const groups = [];
   for (const spec of specs) {
-    /** @type {object[]} */
-    const instances = [];
+    // 시트 규칙과 같이 find·replace가 같은 것만 한 카드. 키는 ruleEngine의 find\0replace.
+    /** @type {Map<string, object[]>} */
+    const byPair = new Map();
     for (const page of pages ?? []) {
       const text = String(page?.text ?? '');
       const pageNum = Number(page?.pageNum);
@@ -269,31 +270,38 @@ export function buildDictAutoSearchGroups(pages, sheetGroups, enabled) {
             charRangesOverlap(start, end, range.start, range.end),
         );
         if (blocked) continue;
-        instances.push({
-          find: spec.label,
+        const surface = hit.matchedText.replace(/[ \t\u00A0\u3000]+/g, ' ').trim();
+        const pairKey = `${surface}\0${hit.suggestedText}`;
+        const instance = {
+          find: surface,
           replace: hit.suggestedText,
           matchedText: hit.matchedText,
           suggestedText: hit.suggestedText,
           pageNum,
           index: start,
-          pairFind: hit.matchedText,
+          pairFind: surface,
           pairReplace: hit.suggestedText,
-        });
+        };
+        const list = byPair.get(pairKey);
+        if (list) list.push(instance);
+        else byPair.set(pairKey, [instance]);
       }
     }
-    if (!instances.length) continue;
-    groups.push({
-      find: spec.label,
-      replace: instances[0].suggestedText,
-      label: formatVariantPairsLabel(instances),
-      category: 'spelling',
-      spellingRuleId: spec.id,
-      dividerGroup: spec.dividerGroup,
-      dividerLabel: spec.dividerLabel,
-      tip: spec.tip,
-      dictAutoSearch: true,
-      instances,
-    });
+    for (const instances of byPair.values()) {
+      const first = instances[0];
+      groups.push({
+        find: first.find,
+        replace: first.replace,
+        label: formatVariantPairsLabel(instances),
+        category: 'spelling',
+        spellingRuleId: spec.id,
+        dividerGroup: spec.dividerGroup,
+        dividerLabel: spec.dividerLabel,
+        tip: spec.tip,
+        dictAutoSearch: true,
+        instances,
+      });
+    }
   }
   return groups;
 }
