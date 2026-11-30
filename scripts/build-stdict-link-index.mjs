@@ -27,6 +27,7 @@ import {
   directLemmaStages,
   isLinkIndexRow,
   isPredicatePos,
+  NOUN_CORRECTION_PREFIX,
   PREDICATE_LEMMA_OVERRIDE,
   lemmaFromTokens,
   pickNounCodes,
@@ -664,9 +665,97 @@ async function runAddPredicatesViaApi() {
   console.log(`\n추가 ${rowsOut.filter((r) => r.codes.length).length} / 대상 ${rowsOut.length} · 색인 ${lines.length}개 · 검색어 ${wordLines.length}개`);
 }
 
+/**
+ * 사전 JSON 없이, 색인에 아직 없는 「잘못된 표현(명사)」 교정형만 표준국어대사전 Open API(exact)로 채운다.
+ * 명사 표제어만 쓰고 pickNounCodes로 고른다. 못 찾으면 항목을 만들지 않는다(검색 링크로 감).
+ * 기존 항목은 건드리지 않는다. 키는 .env.local의 STDICT_API_KEY.
+ */
+async function runAddNounsViaApi() {
+  const envText = fs.existsSync(path.join(ROOT, '.env.local'))
+    ? fs.readFileSync(path.join(ROOT, '.env.local'), 'utf8')
+    : '';
+  const apiKey = (envText.match(/^STDICT_API_KEY=(.*)$/m)?.[1] ?? process.env.STDICT_API_KEY ?? '').trim();
+  if (!apiKey) throw new Error('STDICT_API_KEY가 없습니다 (.env.local)');
+
+  const existing = JSON.parse(fs.readFileSync(OUT_JSON, 'utf8'));
+  const entries = { ...existing.entries };
+  const searchWords = { ...(existing.searchWords ?? {}) };
+  const todo = [...indexCorrections(loadDictRows())]
+    .filter(([surface, sources]) =>
+      !entries[surface] &&
+      !sources[0].predicate &&
+      sources.some((s) => s.bundle.startsWith(NOUN_CORRECTION_PREFIX)),
+    )
+    .map(([surface]) => surface);
+
+  /** @type {Map<string, { code: number, word: string, pos: string }[]>} */
+  const cache = new Map();
+  const lookup = async (key) => {
+    if (cache.has(key)) return cache.get(key);
+    const url = new URL('https://stdict.korean.go.kr/api/search.do');
+    url.searchParams.set('key', apiKey);
+    url.searchParams.set('q', key);
+    url.searchParams.set('req_type', 'json');
+    url.searchParams.set('advanced', 'y');
+    url.searchParams.set('method', 'exact');
+    url.searchParams.set('type1', 'word');
+    url.searchParams.set('num', '20');
+    const res = await fetch(url);
+    const body = await res.text();
+    const items = body.trim() ? (JSON.parse(body)?.channel?.item ?? []) : [];
+    const found = items
+      .filter((it) => dictHeadwordKey(it.word) === key && /명사/.test(String(it.pos ?? '')))
+      .map((it) => ({ code: Number(it.target_code), word: it.word, pos: it.pos }));
+    cache.set(key, found);
+    return found;
+  };
+
+  const rowsOut = [];
+  for (const surface of todo) {
+    const codes = pickNounCodes(surface, await lookup(surface));
+    if (codes.length) entries[surface] = codes;
+    rowsOut.push({ surface, codes });
+  }
+
+  const sortedWords = Object.fromEntries(
+    Object.entries(searchWords).sort(([a], [b]) => a.localeCompare(b, 'ko')),
+  );
+  const wordLines = Object.entries(sortedWords).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`);
+  const lines = Object.entries(entries)
+    .sort(([a], [b]) => a.localeCompare(b, 'ko'))
+    .map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`);
+  fs.writeFileSync(
+    OUT_JSON,
+    [
+      '{',
+      '  "source": "국립국어원 표준국어대사전",',
+      '  "downloaded": "2026-11-06",',
+      '  "license": "CC BY-SA 2.0 KR",',
+      '  "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/kr/",',
+      '  "generatedBy": "scripts/build-stdict-link-index.mjs",',
+      `  "count": ${lines.length},`,
+      '  "entries": {',
+      lines.join(',\n'),
+      '  },',
+      '  "searchWords": {',
+      wordLines.join(',\n'),
+      '  }',
+      '}',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  for (const r of rowsOut) {
+    console.log(`${r.surface}\t${r.codes.join(',') || '링크 없음'}`);
+  }
+  console.log(`\n추가 ${rowsOut.filter((r) => r.codes.length).length} / 대상 ${rowsOut.length} · 색인 ${lines.length}개`);
+}
+
 const args = process.argv.slice(2);
 if (args[0] === '--add-predicates-api') {
   await runAddPredicatesViaApi();
+} else if (args[0] === '--add-nouns-api') {
+  await runAddNounsViaApi();
 } else if (args[0] === '--search-words-api') {
   await runSearchWordsViaApi();
 } else if (args[0] === '--full' && args[1] && args[2]) {

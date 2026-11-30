@@ -58,14 +58,18 @@ export const PREDICATE_LEMMA_OVERRIDE = {
 /** 색인에 고칠 말을 올릴 「잘못된 표현」 용언 묶음(시트 dividerLabel 접두) */
 export const PREDICATE_CORRECTION_PREFIX = '잘못된 표현(동사';
 
+/** 색인에 고칠 말을 올릴 「잘못된 표현」 명사 묶음(시트 dividerLabel 접두). 표제어가 하나면 직결한다. */
+export const NOUN_CORRECTION_PREFIX = '잘못된 표현(명사';
+
 /**
- * 링크 색인을 만들 행: 표준국어대사전 등재 묶음 + 잘못된 표현(동사·형용사) 묶음.
+ * 링크 색인을 만들 행: 표준국어대사전 등재 묶음 + 잘못된 표현(동사·형용사) 묶음 + 잘못된 표현(명사) 묶음.
  * @param {Record<string, any>} row
  */
 export function isLinkIndexRow(row) {
   return (
     isDictBundleRow(row) ||
-    String(row.dividerLabel ?? '').startsWith(PREDICATE_CORRECTION_PREFIX)
+    String(row.dividerLabel ?? '').startsWith(PREDICATE_CORRECTION_PREFIX) ||
+    String(row.dividerLabel ?? '').startsWith(NOUN_CORRECTION_PREFIX)
   );
 }
 

@@ -100,7 +100,7 @@ describe('실제 색인 파일 대조', () => {
   const index = JSON.parse(readFileSync(INDEX_PATH, 'utf8')).entries;
 
   it('항목 수가 보고와 같다 (1,053)', () => {
-    expect(Object.keys(index)).toHaveLength(1053);
+    expect(Object.keys(index)).toHaveLength(1083);
   });
 
   it('확인 단어가 보고한 코드로 간다', () => {
@@ -158,6 +158,10 @@ describe('동사·형용사 고칠 말은 사전형 표제어로 직결', () => 
     expect(stdictLinkFor('되뇌었', index).url).toBe(stdictViewUrl(412348));
     expect(stdictLinkFor('헤매었', index).url).toBe(stdictViewUrl(506207));
     expect(stdictLinkFor('녹록지', index).url).toBe(stdictViewUrl(408084));
+  });
+
+  it('깜빡이(잘못된 표현 명사)는 표제어 하나라 직결', () => {
+    expect(stdictLinkFor('깜빡이', index).url).toBe(stdictViewUrl(52340));
   });
 
   it('불려는 동음이의어 8개라 검색 화면으로 가고, 검색어는 불리다', () => {
