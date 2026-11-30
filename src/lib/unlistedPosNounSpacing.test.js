@@ -22,11 +22,14 @@ function bySuggested(text) {
 }
 
 describe('사전에 없는 명사+위치 명사', () => {
+  /** @type {import('./stdictPosIndex.js').StdictPosIndexData} */
+  let posIndexData;
+
   beforeAll(() => {
-    const data = JSON.parse(
+    posIndexData = JSON.parse(
       readFileSync(new URL('../../public/data/stdict-pos-index.json', import.meta.url), 'utf8'),
     );
-    setStdictPosIndexForTests(data);
+    setStdictPosIndexForTests(posIndexData);
     expect(stdictPosIndexBareKeyCount()).toBeGreaterThan(1000);
   });
 
@@ -107,6 +110,43 @@ describe('사전에 없는 명사+위치 명사', () => {
     expect(bySuggested('창문밖')).toEqual({ 창문밖: '창문 밖' });
   });
 
+  it('같은 줄기가 다른 조사와 함께 나오면 한 단어로 넘기고, 조사 하나뿐이면 띄운다', () => {
+    expect(findUnlistedPosNounSpacingHits('릴리안은 왔다.')).toEqual([
+      { index: 0, matchedText: '릴리안은', suggestedText: '릴리 안은' },
+    ]);
+    expect(bySuggested('마리아안은 왔다.')).toEqual({ 마리아안은: '마리아 안은' });
+    expect(findUnlistedPosNounSpacingHits('릴리안은 왔고 릴리안을 보았다.')).toEqual([]);
+    expect(findUnlistedPosNounSpacingHits('릴리안은 왔고 릴리안이 있다.')).toEqual([]);
+    expect(findUnlistedPosNounSpacingHits('릴리안은 왔고 릴리안의 집이다.')).toEqual([]);
+    expect(findUnlistedPosNounSpacingHits('릴리안을 불렀다. 릴리안은 대답했다.')).toEqual([]);
+    expect(findUnlistedPosNounSpacingHits('릴리안은 왔다. 릴리안.')).toEqual([]);
+    expect(findUnlistedPosNounSpacingHits('마리아안은 왔고 마리아안을 보았다.')).toEqual([]);
+    expect(findUnlistedPosNounSpacingHits('로사안은 왔고 로사안이 있다.')).toEqual([]);
+  });
+
+  it('다른 쪽 원고에 다른 조사가 있어도 넘긴다', () => {
+    expect(
+      findUnlistedPosNounSpacingHits('릴리안은 왔다.', '릴리안은 왔다.\n릴리안을 보았다.'),
+    ).toEqual([]);
+    const pages = [
+      { pageNum: 1, text: '릴리안은 왔다.' },
+      { pageNum: 2, text: '릴리안을 보았다.' },
+    ];
+    const enabled = { unlistedNounNoun: true, nonAeoAux: false };
+    expect(mergeSpacingFolderIntoSpellingResults(pages, [], enabled)).toEqual([]);
+  });
+
+  it('동안·숫자+동안은 조사 반복으로 넘기지 않는다', () => {
+    expect(bySuggested('시간동안 쉬고 시간동안은 부족했다.')).toEqual({
+      시간동안: '시간 동안',
+      시간동안은: '시간 동안은',
+    });
+    expect(bySuggested('3일동안 걸렸고 3일동안의 일이다.')).toEqual({
+      '3일동안': '3일 동안',
+      '3일동안의': '3일 동안의',
+    });
+  });
+
   it('띄어쓰기 폴더에 켜면 제2항 카드로 붙고, 시트와 겹치면 빠진다', () => {
     const pages = [{ pageNum: 1, text: '무릎위에 앉았다.' }];
     const enabled = { unlistedNounNoun: true, nonAeoAux: false };
@@ -131,9 +171,6 @@ describe('사전에 없는 명사+위치 명사', () => {
   it('색인이 없으면 내지 않는다', () => {
     clearStdictPosIndexCache();
     expect(findUnlistedPosNounSpacingHits('무릎위에')).toEqual([]);
-    const data = JSON.parse(
-      readFileSync(new URL('../../public/data/stdict-pos-index.json', import.meta.url), 'utf8'),
-    );
-    setStdictPosIndexForTests(data);
+    setStdictPosIndexForTests(posIndexData);
   });
 });

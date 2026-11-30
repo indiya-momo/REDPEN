@@ -28,11 +28,14 @@ function suggested(text, kind) {
 }
 
 describe('사전 자동 검색', () => {
+  /** @type {import('./stdictPosIndex.js').StdictPosIndexData} */
+  let posIndexData;
+
   beforeAll(() => {
-    const data = JSON.parse(
+    posIndexData = JSON.parse(
       readFileSync(new URL('../../public/data/stdict-pos-index.json', import.meta.url), 'utf8'),
     );
-    setStdictPosIndexForTests(data);
+    setStdictPosIndexForTests(posIndexData);
     expect(stdictPosIndexBareKeyCount()).toBeGreaterThan(1000);
   });
 
@@ -187,10 +190,7 @@ describe('사전 자동 검색', () => {
   it('색인이 없으면 내지 않는다', () => {
     clearStdictPosIndexCache();
     expect(findDictAutoSearchHits('마음 속', 'noun')).toEqual([]);
-    const data = JSON.parse(
-      readFileSync(new URL('../../public/data/stdict-pos-index.json', import.meta.url), 'utf8'),
-    );
-    setStdictPosIndexForTests(data);
+    setStdictPosIndexForTests(posIndexData);
   });
 
   it('시트 행 살아 생전은 남고, 긴 긴 밤·무염 식사·생 과일은 빠진다', () => {

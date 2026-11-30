@@ -68,6 +68,9 @@ export function collectSpacingFolderGroups(pageTexts, spacingFolderEnabled) {
   /** 묶음·모듈당 결과 그룹 1개 — 발견은 instances로 모은다(시트 규칙 결과와 같은 모양). */
   /** @type {Map<string, import('./ruleEngine.js').RuleResultGroup>} */
   const groupByKey = new Map();
+  const manuscriptText = (pageTexts ?? [])
+    .map((page) => String(page?.text ?? ''))
+    .join('\n');
 
   for (const ref of listEnabledSpacingModuleRefs(enabled)) {
     const def = defById.get(ref.moduleId);
@@ -80,7 +83,7 @@ export function collectSpacingFolderGroups(pageTexts, spacingFolderEnabled) {
       const pageNum = Number(page?.pageNum);
       if (!Number.isFinite(pageNum)) continue;
 
-      for (const hit of def.findHits(text) ?? []) {
+      for (const hit of def.findHits(text, manuscriptText) ?? []) {
         const matchedText = String(hit?.matchedText ?? '');
         const suggestedText = String(hit?.suggestedText ?? '');
         const index = Number(hit?.index);

@@ -6,6 +6,8 @@
  * 붙여 쓴 전체가 표준국어대사전 표제어이면 침묵(눈앞·손위·그동안).
  * 앞말이 명사(의존명사·대명사 제외)이고 두 음절 이상일 때만 제안한다.
  * 아라비아 숫자 바로 뒤 1음절 단위(3일)는 예외로 앞말로 받는다.
+ * 원고에서 같은 붙임 줄기(조사 앞)가 다른 조사와 함께 나오면 한 단어로 보고 넘긴다.
+ * 고유명사 목록이 아니다. 「동안」·숫자+단위+동안은 이 넘김을 쓰지 않는다.
  * 색인이 없으면 내지 않는다(fail-closed).
  */
 
@@ -122,7 +124,7 @@ function positionNounEnding(stem) {
 /**
  * @param {string} eojeol
  * @param {boolean} [digitBefore] 한글 덩어리 바로 앞 문자가 숫자(HANGUL_RUN이 숫자를 자르므로 호출부가 판정)
- * @returns {{ matchedText: string, suggestedText: string } | 'registered' | null}
+ * @returns {{ matchedText: string, suggestedText: string, stem: string, particle: string, posNoun: string, withDigits: boolean } | 'registered' | null}
  */
 function suggestPosNounSplit(eojeol, digitBefore = false) {
   const word = String(eojeol ?? '').normalize('NFC');
@@ -157,6 +159,9 @@ function suggestPosNounSplit(eojeol, digitBefore = false) {
     return {
       matchedText: word,
       suggestedText: suggested,
+      stem,
+      particle,
+      posNoun,
       withDigits: digitUnit && posNoun === '동안',
     };
   }
@@ -187,11 +192,79 @@ function digitRunStart(text, end) {
 }
 
 /**
+ * 한글 덩어리마다 조사 앞 줄기 → 그 줄기에 붙은 조사(없으면 '').
+ * @param {string} corpus
+ * @returns {Map<string, Set<string>>}
+ */
+function collectStemParticleVariety(corpus) {
+  /** @type {Map<string, Set<string>>} */
+  const map = new Map();
+  const add = (stem, particle) => {
+    if (!stem) return;
+    let set = map.get(stem);
+    if (!set) {
+      set = new Set();
+      map.set(stem, set);
+    }
+    set.add(particle);
+  };
+  const re = /[\uAC00-\uD7A3]+/g;
+  const s = String(corpus ?? '');
+  let m;
+  while ((m = re.exec(s)) !== null) {
+    const run = m[0];
+    add(run, '');
+    for (const particle of CASE_PARTICLES) {
+      if (run.length > particle.length && run.endsWith(particle)) {
+        add(run.slice(0, -particle.length), particle);
+        break;
+      }
+    }
+  }
+  return map;
+}
+
+let varietyCacheKey = null;
+/** @type {Map<string, Set<string>> | null} */
+let varietyCache = null;
+
+/**
+ * @param {string} corpus
+ * @returns {Map<string, Set<string>>}
+ */
+function stemParticleVariety(corpus) {
+  const key = String(corpus ?? '');
+  if (varietyCache && varietyCacheKey === key) return varietyCache;
+  varietyCacheKey = key;
+  varietyCache = collectStemParticleVariety(key);
+  return varietyCache;
+}
+
+/**
+ * 같은 줄기에 지금 조사와 다른 조사가 있으면 한 단어 증거.
+ * @param {Map<string, Set<string>>} variety
+ * @param {string} stem
+ * @param {string} particle
+ */
+function hasOtherParticleWitness(variety, stem, particle) {
+  const set = variety.get(stem);
+  if (!set || set.size < 2) return false;
+  for (const seen of set) {
+    if (seen !== particle) return true;
+  }
+  return false;
+}
+
+/**
  * @param {string} text
+ * @param {string} [manuscriptText] 같은 검사의 원고 전체. 없으면 text만 본다.
  * @returns {{ index: number, matchedText: string, suggestedText: string }[]}
  */
-export function findUnlistedPosNounSpacingHits(text) {
+export function findUnlistedPosNounSpacingHits(text, manuscriptText) {
   if (!text || stdictPosIndexBareKeyCount() === 0) return [];
+  const variety = stemParticleVariety(
+    manuscriptText == null || manuscriptText === '' ? text : manuscriptText,
+  );
   /** @type {{ index: number, matchedText: string, suggestedText: string }[]} */
   const hits = [];
   HANGUL_RUN.lastIndex = 0;
@@ -200,6 +273,11 @@ export function findUnlistedPosNounSpacingHits(text) {
     const prevChar = match.index > 0 ? text[match.index - 1] : '';
     const decided = suggestPosNounSplit(match[0], ASCII_DIGIT.test(prevChar));
     if (!decided || decided === 'registered') continue;
+    const skipAsOneWord =
+      !decided.withDigits &&
+      decided.posNoun !== '동안' &&
+      hasOtherParticleWitness(variety, decided.stem, decided.particle);
+    if (skipAsOneWord) continue;
     if (decided.withDigits) {
       const start = digitRunStart(text, match.index);
       const digits = text.slice(start, match.index);
