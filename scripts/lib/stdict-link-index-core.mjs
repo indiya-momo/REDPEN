@@ -45,6 +45,16 @@ export function isDictBundleRow(row) {
   return String(row.dividerLabel ?? '').startsWith(DICT_BUNDLE_PREFIX);
 }
 
+/**
+ * 용언 고칠 말의 사전형을 직접 정하는 표. 자동 찾기가 엉뚱한 표제어를 고르거나 분석이 못 읽을 때만 쓴다.
+ * - 불려: 직접 찾기가 형용사 「불려하다」를 먼저 고르므로, 동사 「불리다」로 정한다(동음이의어 8개 → 검색).
+ * - 녹록지: 형태소 분석이 「녹록지」를 읽지 못하므로 「녹록하다」로 정한다(「녹록하지」=녹록하다).
+ */
+export const PREDICATE_LEMMA_OVERRIDE = {
+  불려: '불리다',
+  녹록지: '녹록하다',
+};
+
 /** 색인에 고칠 말을 올릴 「잘못된 표현」 용언 묶음(시트 dividerLabel 접두) */
 export const PREDICATE_CORRECTION_PREFIX = '잘못된 표현(동사';
 

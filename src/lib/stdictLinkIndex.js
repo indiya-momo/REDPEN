@@ -10,12 +10,20 @@ const DATA_URL = '/data/stdict-link-index.json';
 
 /** @type {Record<string, number[]> | null} */
 let entriesCache = null;
+/** 고칠 말 → 검색어(사전형). 후보가 여러 개라 검색 화면으로 갈 때 쓴다. */
+/** @type {Record<string, string>} */
+let searchWordsCache = {};
 /** @type {Promise<Record<string, number[]> | null> | null} */
 let inflight = null;
 
 /** 이미 읽힌 색인이 있으면 돌려주고, 없으면 null */
 export function getStdictLinkIndex() {
   return entriesCache;
+}
+
+/** 이미 읽힌 검색어 표(없으면 빈 객체) */
+export function getStdictSearchWords() {
+  return searchWordsCache;
 }
 
 /**
@@ -39,6 +47,8 @@ export function ensureStdictLinkIndexLoaded(opts = {}) {
       return null;
     }
     entriesCache = entries;
+    searchWordsCache =
+      json?.searchWords && typeof json.searchWords === 'object' ? json.searchWords : {};
     return entriesCache;
   })()
     .catch(() => null)
@@ -53,5 +63,6 @@ export function ensureStdictLinkIndexLoaded(opts = {}) {
 /** 테스트 전용: 캐시를 비웁니다. */
 export function clearStdictLinkIndexCache() {
   entriesCache = null;
+  searchWordsCache = {};
   inflight = null;
 }

@@ -99,8 +99,8 @@ describe('stdictLinkFor — 세 경우', () => {
 describe('실제 색인 파일 대조', () => {
   const index = JSON.parse(readFileSync(INDEX_PATH, 'utf8')).entries;
 
-  it('항목 수가 보고와 같다 (1,048)', () => {
-    expect(Object.keys(index)).toHaveLength(1048);
+  it('항목 수가 보고와 같다 (1,053)', () => {
+    expect(Object.keys(index)).toHaveLength(1053);
   });
 
   it('확인 단어가 보고한 코드로 간다', () => {
@@ -153,8 +153,49 @@ describe('동사·형용사 고칠 말은 사전형 표제어로 직결', () => 
     expect(stdictLinkFor('안쓰러워한', index).url).toBe(stdictViewUrl(456367));
   });
 
-  it('색인에 없는 용언은 검색 대체 없이 링크 없음', () => {
-    expect(stdictLinkFor('꺼렸', index)).toEqual({ kind: 'none' });
-    expect(stdictLinkFor('불려', index)).toEqual({ kind: 'none' });
+  it('꺼렸·되뇌었·헤매었·녹록지도 사전형 표제어로 직결', () => {
+    expect(stdictLinkFor('꺼렸', index).url).toBe(stdictViewUrl(404190));
+    expect(stdictLinkFor('되뇌었', index).url).toBe(stdictViewUrl(412348));
+    expect(stdictLinkFor('헤매었', index).url).toBe(stdictViewUrl(506207));
+    expect(stdictLinkFor('녹록지', index).url).toBe(stdictViewUrl(408084));
+  });
+
+  it('불려는 동음이의어 8개라 검색 화면으로 가고, 검색어는 불리다', () => {
+    const link = stdictLinkFor('불려', index, { searchWord: '불리다' });
+    expect(link.kind).toBe('search');
+    expect(link.url).toBe(stdictSearchUrl('불리다'));
+    expect(link.codes).toHaveLength(8);
+  });
+
+  it('색인에 없는 말(헤메다)은 검색 대체 없이 링크 없음', () => {
+    expect(stdictLinkFor('헤메다', index)).toEqual({ kind: 'none' });
+  });
+});
+describe('용언 검색어는 사전형 (searchWords)', () => {
+  const data = JSON.parse(readFileSync(INDEX_PATH, 'utf8'));
+  const index = data.entries;
+
+  it('검색어마다 후보가 여럿이고, 검색 화면은 사전형으로 간다', () => {
+    const keys = Object.keys(data.searchWords ?? {});
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) {
+      const lemma = data.searchWords[key];
+      expect(index[key].length).toBeGreaterThan(1);
+      expect(lemma).not.toBe(key);
+      const link = stdictLinkFor(key, index, { searchWord: lemma });
+      expect(link.kind).toBe('search');
+      expect(link.url).toBe(stdictSearchUrl(lemma));
+    }
+  });
+
+  it('쓰여→쓰이다, 잠가→잠그다, 읽히→읽히다, 보이→보이다, 불리→불리다', () => {
+    expect(data.searchWords).toMatchObject({
+      쓰여: '쓰이다',
+      잠가: '잠그다',
+      읽히: '읽히다',
+      보이: '보이다',
+      불리: '불리다',
+      불려: '불리다',
+    });
   });
 });

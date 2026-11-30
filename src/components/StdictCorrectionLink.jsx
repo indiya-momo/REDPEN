@@ -1,4 +1,5 @@
 import { stdictLinkFor, stdictSearchUrl, stdictViewUrl } from '../lib/stdictLinks.js';
+import { getStdictSearchWords } from '../lib/stdictLinkIndex.js';
 import { stdictNumberedLinksFor, stdictNumberLabel } from '../lib/stdictNumberedLinks.js';
 import { STANDARD_KOREAN_DICT_TIP } from '../lib/koreanNormsLinks.js';
 
@@ -99,9 +100,11 @@ export default function StdictCorrectionLink({
     return <NumberedLinks word={word} list={numbered} stop={stop} />;
   }
 
+  const searchWord = getStdictSearchWords()[String(word ?? '').trim()];
   const link = stdictLinkFor(word, index ?? null, {
     ...(fallback === 'search' ? { fallback: 'search' } : {}),
     ...(hasWordNo ? { wordNo } : {}),
+    ...(searchWord ? { searchWord } : {}),
   });
   if (link.kind === 'none') {
     return children != null ? children : <span>{word}</span>;

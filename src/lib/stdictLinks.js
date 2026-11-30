@@ -37,8 +37,9 @@ export function stdictSearchUrl(word) {
  *
  * @param {string} correction 고칠 말(색인 키)
  * @param {Record<string, number[]> | null | undefined} index 색인의 entries
- * @param {{ fallback?: 'search', wordNo?: number | string }} [opts]
+ * @param {{ fallback?: 'search', wordNo?: number | string, searchWord?: string }} [opts]
  *   wordNo가 있으면 그 항으로 직결한다. fallback은 색인에 없을 때 검색 화면으로 보낼지.
+ *   searchWord가 있으면 후보가 여럿일 때 검색 화면의 검색어로 쓴다(예: 불려 → 불리다).
  * @returns {{ kind: 'direct', url: string, codes: number[] }
  *   | { kind: 'search', url: string, codes: number[] }
  *   | { kind: 'none' }}
@@ -56,7 +57,8 @@ export function stdictLinkFor(correction, index, opts = {}) {
     return { kind: 'direct', url: stdictViewUrl(codes[0]), codes };
   }
   if (Array.isArray(codes) && codes.length > 1) {
-    return { kind: 'search', url: stdictSearchUrl(word), codes };
+    const searchWord = String(opts.searchWord ?? '').trim() || word;
+    return { kind: 'search', url: stdictSearchUrl(searchWord), codes };
   }
   if (opts.fallback === 'search' && word) {
     return { kind: 'search', url: stdictSearchUrl(word), codes: [] };

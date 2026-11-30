@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 표준국어대사전 링크 색인 생성 (결과 카드 고칠 말 → target_code[]).
  *
  * 사용법:
@@ -27,6 +27,7 @@ import {
   directLemmaStages,
   isLinkIndexRow,
   isPredicatePos,
+  PREDICATE_LEMMA_OVERRIDE,
   lemmaFromTokens,
   pickNounCodes,
   sharesLeadingChars,
@@ -419,10 +420,129 @@ async function runFull(dictDir, modelDir) {
   console.log(`\n색인: ${path.relative(ROOT, OUT_JSON)} (${lines.length}개)\n보고: ${path.relative(ROOT, OUT_REPORT)}`);
 }
 
+/** 표준국어대사전 Open API exact 조회. 용언 표제어만 돌려준다. 같은 말은 한 번만 묻는다. */
+function createPredicateLookup(apiKey) {
+  /** @type {Map<string, { code: number, word: string, pos: string }[]>} */
+  const cache = new Map();
+  return async (key) => {
+    if (cache.has(key)) return cache.get(key);
+    const url = new URL('https://stdict.korean.go.kr/api/search.do');
+    url.searchParams.set('key', apiKey);
+    url.searchParams.set('q', key);
+    url.searchParams.set('req_type', 'json');
+    url.searchParams.set('advanced', 'y');
+    url.searchParams.set('method', 'exact');
+    url.searchParams.set('type1', 'word');
+    url.searchParams.set('num', '20');
+    const res = await fetch(url);
+    const body = await res.text();
+    const items = body.trim() ? (JSON.parse(body)?.channel?.item ?? []) : [];
+    const found = items
+      .filter((it) => dictHeadwordKey(it.word) === key && isPredicatePos(it.pos))
+      .map((it) => ({ code: Number(it.target_code), word: it.word, pos: it.pos }));
+    cache.set(key, found);
+    return found;
+  };
+}
+
+/**
+ * 후보가 여러 개인 용언 항목에 검색어(사전형)를 붙인다. 항목(entries)은 건드리지 않는다.
+ * 사전형 후보 번호 집합이 항목 번호 집합과 같을 때만 기록한다(어긋나면 기록하지 않음).
+ */
+async function runSearchWordsViaApi() {
+  const envText = fs.existsSync(path.join(ROOT, '.env.local'))
+    ? fs.readFileSync(path.join(ROOT, '.env.local'), 'utf8')
+    : '';
+  const apiKey = (envText.match(/^STDICT_API_KEY=(.*)$/m)?.[1] ?? process.env.STDICT_API_KEY ?? '').trim();
+  if (!apiKey) throw new Error('STDICT_API_KEY가 없습니다 (.env.local)');
+
+  const existing = JSON.parse(fs.readFileSync(OUT_JSON, 'utf8'));
+  const entries = existing.entries;
+  const searchWords = { ...(existing.searchWords ?? {}) };
+  const predicateSurfaces = new Set([...indexCorrections(loadDictRows())]
+    .filter(([, sources]) => sources[0].predicate)
+    .map(([surface]) => surface));
+  const todo = Object.keys(entries).filter(
+    (k) => predicateSurfaces.has(k) && entries[k].length > 1 && !searchWords[k],
+  );
+
+  const lookup = createPredicateLookup(apiKey);
+  let kiwi = null;
+  const rowsOut = [];
+  for (const surface of todo) {
+    const want = [...entries[surface]].sort((a, b) => a - b).join(',');
+    let lemma = null;
+    if ((await lookup(surface)).length) lemma = surface;
+    for (const step of directLemmaStages(surface)) {
+      if (lemma) break;
+      if ((await lookup(step.key)).length) lemma = step.key;
+    }
+    if (!lemma) {
+      if (!kiwi) {
+        const { loadKiwiNode } = await import('../src/lib/kiwiMorph/loadNode.js');
+        kiwi = await loadKiwiNode({ register: true });
+        if (!kiwi?.ready?.()) throw new Error('Kiwi 로드 실패 (tmp/kiwi-models)');
+      }
+      const { analyzeLine } = await import('../src/lib/kiwiMorph/analyze.js');
+      // 「다」를 붙인 분석을 먼저, 안 되면 어미 없이 분석한 것도 본다(처음 빌드와 같은 방식).
+      for (const probe of [`${surface}다`, surface]) {
+        if (lemma) break;
+        const result = analyzeLine(probe, { kiwi, skipCache: true });
+        const kiwiLemma = lemmaFromTokens(result?.tokens ?? []);
+        if (kiwiLemma && (await lookup(kiwiLemma)).length) lemma = kiwiLemma;
+      }
+    }
+    const got = lemma
+      ? (await lookup(lemma)).map((c) => c.code).sort((a, b) => a - b).join(',')
+      : '';
+    let status;
+    if (!lemma) status = '사전형 없음(기록 안 함)';
+    else if (lemma === surface) status = '같은 말(기록 안 함)';
+    else if (got !== want) status = `후보 불일치(기록 안 함: ${got} ≠ ${want})`;
+    else {
+      searchWords[surface] = lemma;
+      status = '기록';
+    }
+    rowsOut.push({ surface, lemma, status });
+  }
+
+  const sortedWords = Object.fromEntries(
+    Object.entries(searchWords).sort(([a], [b]) => a.localeCompare(b, 'ko')),
+  );
+  const wordLines = Object.entries(sortedWords).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`);
+  const lines = Object.entries(entries)
+    .sort(([a], [b]) => a.localeCompare(b, 'ko'))
+    .map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`);
+  fs.writeFileSync(
+    OUT_JSON,
+    [
+      '{',
+      '  "source": "국립국어원 표준국어대사전",',
+      '  "downloaded": "2026-11-06",',
+      '  "license": "CC BY-SA 2.0 KR",',
+      '  "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/kr/",',
+      '  "generatedBy": "scripts/build-stdict-link-index.mjs",',
+      `  "count": ${lines.length},`,
+      '  "entries": {',
+      lines.join(',\n'),
+      '  },',
+      '  "searchWords": {',
+      wordLines.join(',\n'),
+      '  }',
+      '}',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  for (const r of rowsOut) console.log(`${r.surface}\t${r.lemma ?? '-'}\t${r.status}`);
+  console.log(`\n검색어 ${wordLines.length}개 (대상 ${rowsOut.length})`);
+}
+
 /**
  * 사전 JSON 없이, 색인에 아직 없는 용언 교정형만 표준국어대사전 Open API(exact)로 채운다.
- * 순서는 --full과 같다: 직접 찾기 → 했한할·된될됨 → +하다 → 형태소 분석 사전형.
+ * 순서: 지정 표(PREDICATE_LEMMA_OVERRIDE) → 직접 찾기(+다 / 했한할·된될됨 / +하다) → 형태소 분석(교정형+다).
  * 용언(동사·형용사)으로 등재된 표제어만 쓰고, 못 찾으면 항목을 만들지 않는다(링크 없음).
+ * 후보가 여러 개면 검색 링크로 가며, 검색어는 searchWords에 사전형으로 적는다.
  * 기존 항목은 건드리지 않는다. 키는 .env.local의 STDICT_API_KEY.
  */
 async function runAddPredicatesViaApi() {
@@ -434,6 +554,7 @@ async function runAddPredicatesViaApi() {
 
   const existing = JSON.parse(fs.readFileSync(OUT_JSON, 'utf8'));
   const entries = { ...existing.entries };
+  const searchWords = { ...(existing.searchWords ?? {}) };
   const corrections = indexCorrections(loadDictRows());
   const todo = [...corrections]
     .filter(([surface, sources]) => sources[0].predicate && !entries[surface])
@@ -467,13 +588,20 @@ async function runAddPredicatesViaApi() {
     let stage = 'none';
     let lemma = null;
     let cands = [];
-    for (const step of directLemmaStages(surface)) {
-      const found = await lookup(step.key);
-      if (!found.length) continue;
-      stage = step.stage;
-      lemma = step.key;
-      cands = found;
-      break;
+    if (PREDICATE_LEMMA_OVERRIDE[surface]) {
+      lemma = PREDICATE_LEMMA_OVERRIDE[surface];
+      cands = await lookup(lemma);
+      if (cands.length) stage = 'override';
+    }
+    if (!cands.length) {
+      for (const step of directLemmaStages(surface)) {
+        const found = await lookup(step.key);
+        if (!found.length) continue;
+        stage = step.stage;
+        lemma = step.key;
+        cands = found;
+        break;
+      }
     }
     if (!cands.length) {
       if (!kiwi) {
@@ -482,7 +610,8 @@ async function runAddPredicatesViaApi() {
         if (!kiwi?.ready?.()) throw new Error('Kiwi 로드 실패 (tmp/kiwi-models)');
       }
       const { analyzeLine } = await import('../src/lib/kiwiMorph/analyze.js');
-      const result = analyzeLine(surface, { kiwi });
+      // 어미 없이 주면 명사로 읽는 일이 많아, 「다」를 붙여 용언으로 분석한다.
+      const result = analyzeLine(`${surface}다`, { kiwi, skipCache: true });
       const kiwiLemma = lemmaFromTokens(result?.tokens ?? []);
       if (kiwiLemma) {
         const found = await lookup(kiwiLemma);
@@ -493,14 +622,21 @@ async function runAddPredicatesViaApi() {
         }
       }
     }
-    if (cands.length) entries[surface] = sortCodes(cands);
+    if (cands.length) {
+      entries[surface] = sortCodes(cands);
+      if (cands.length > 1 && lemma && lemma !== surface) searchWords[surface] = lemma;
+    }
     rowsOut.push({ surface, stage, lemma, codes: cands.length ? sortCodes(cands) : [] });
   }
 
   const sorted = Object.fromEntries(
     Object.entries(entries).sort(([a], [b]) => a.localeCompare(b, 'ko')),
   );
+  const sortedWords = Object.fromEntries(
+    Object.entries(searchWords).sort(([a], [b]) => a.localeCompare(b, 'ko')),
+  );
   const lines = Object.entries(sorted).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`);
+  const wordLines = Object.entries(sortedWords).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`);
   fs.writeFileSync(
     OUT_JSON,
     [
@@ -513,6 +649,9 @@ async function runAddPredicatesViaApi() {
       `  "count": ${lines.length},`,
       '  "entries": {',
       lines.join(',\n'),
+      '  },',
+      '  "searchWords": {',
+      wordLines.join(',\n'),
       '  }',
       '}',
       '',
@@ -522,12 +661,14 @@ async function runAddPredicatesViaApi() {
   for (const r of rowsOut) {
     console.log(`${r.surface}\t${r.stage}\t${r.lemma ?? '-'}\t${r.codes.join(',') || '링크 없음'}`);
   }
-  console.log(`\n추가 ${rowsOut.filter((r) => r.codes.length).length} / 대상 ${rowsOut.length} · 색인 ${lines.length}개`);
+  console.log(`\n추가 ${rowsOut.filter((r) => r.codes.length).length} / 대상 ${rowsOut.length} · 색인 ${lines.length}개 · 검색어 ${wordLines.length}개`);
 }
 
 const args = process.argv.slice(2);
 if (args[0] === '--add-predicates-api') {
   await runAddPredicatesViaApi();
+} else if (args[0] === '--search-words-api') {
+  await runSearchWordsViaApi();
 } else if (args[0] === '--full' && args[1] && args[2]) {
   await runFull(args[1], args[2]);
 } else if (args[0] === '--sample' && args[1] && args.length > 2) {
