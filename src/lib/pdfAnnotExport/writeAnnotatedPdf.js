@@ -251,12 +251,13 @@ export async function writeAnnotatedPdf({
       // 조판 기호는 선행 \n·전각 공백이 Contents에 남아야 한다(trim 금지).
       const rawRep = String(f.replacement ?? '');
       const replacement = f.fromLayoutMark ? rawRep : rawRep.trim();
-      if (!replacement) {
+      const isJoinTail =
+        f.pageBoundaryJoin?.role === 'tail' || f.deleteOnly === true;
+      if (!replacement && !isJoinTail) {
         counts.skipped += 1;
         continue;
       }
       const strikeRect = rectEnclosing(segs, 1);
-      const caretR = caretRectFromSegs(segs);
       const strikeBody = (() => {
         let body = `${rgbStr(ANNOT_COLORS.red)} RG\n`;
         for (const q of segs) {
@@ -273,6 +274,20 @@ export async function writeAnnotatedPdf({
         }
         return body;
       })();
+      if (isJoinTail) {
+        addAnnot(page, {
+          ...common(page, '취소선', ''),
+          Subtype: 'StrikeOut',
+          Rect: strikeRect,
+          QuadPoints: quadPointsAcrobatOrder(segs),
+          C: ANNOT_COLORS.red.map(round2),
+          CA: 1,
+          AP: { N: formXObject(strikeBody, strikeRect) },
+        });
+        counts.replace += 1;
+        continue;
+      }
+      const caretR = caretRectFromSegs(segs);
       // Caret 먼저 — StrikeOut /IRT가 가리킴 (Acrobat Replace 쌍)
       const caretW = round2(caretR[2] - caretR[0]);
       const caretH = round2(caretR[3] - caretR[1]);

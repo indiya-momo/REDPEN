@@ -2,5 +2,5 @@
 export const SPELLING_CRITERIA_HEADING_DESCRIPTIONS = {
   caution: '상황에 따라 적용이 달라지는 맞춤법',
   spelling: '「한글 맞춤법」에 따라 교정해야 하는 맞춤법',
-  loanword: '외래어 표기법에 따라 교정해야 하는 표기',
+  loanword: '「외래어 표기법」에 따라 교정해야 하는 표기',
 };

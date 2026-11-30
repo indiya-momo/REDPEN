@@ -33,7 +33,7 @@ export default function LoanwordCheckPanel({
       title={LOANWORD_FEATURE_LABEL}
       description={SPELLING_CRITERIA_HEADING_DESCRIPTIONS.loanword}
       sourceHref={LOANWORD_ORTHOGRAPHY_URL}
-      sourceLabel="외래어 표기법"
+      sourceLabel="「외래어 표기법」"
       sourceTip={LOANWORD_ORTHOGRAPHY_TIP}
       classPrefix="loanword-check"
       dataWorkGuide="criteria-loanword-heading"

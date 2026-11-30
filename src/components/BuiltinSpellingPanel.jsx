@@ -32,6 +32,7 @@ import { spellingRuleChecklistParts } from '../lib/spellingRuleEntry.js';
  *   classPrefix?: string,
  *   dataWorkGuide?: string,
  *   selectAllAriaLabel?: string,
+ *   extraBundleItems?: import('react').ReactNode,
  * }} props
  */
 export default function BuiltinSpellingPanel({
@@ -50,6 +51,7 @@ export default function BuiltinSpellingPanel({
   classPrefix = 'builtin-spelling',
   dataWorkGuide = 'criteria-spelling-heading',
   selectAllAriaLabel = '맞춤법 확인 규칙 전체 선택',
+  extraBundleItems = null,
 }) {
   const selectAllRef = useRef(/** @type {HTMLInputElement | null} */ (null));
   const [activeTipByGroup, setActiveTipByGroup] = useState(
@@ -311,6 +313,7 @@ export default function BuiltinSpellingPanel({
       ) : null}
       <ul className="rule-list builtin-rule-list builtin-rule-list--bundles">
         {renderQuotaBundles()}
+        {extraBundleItems}
       </ul>
     </details>
   );

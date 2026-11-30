@@ -283,6 +283,19 @@ export function highlightRangeForSpelling(pageData, instance) {
   if (!pageData?.text || !instance?.matchedText) return null;
   if (instance.pageNum !== pageData.pageNum) return null;
 
+  const joinFrag = String(instance.highlightText ?? '');
+  if (
+    instance.pageBoundaryJoin &&
+    joinFrag &&
+    typeof instance.highlightIndex === 'number'
+  ) {
+    const start = instance.highlightIndex;
+    const end = start + joinFrag.length;
+    if (pageData.text.slice(start, end) === joinFrag) {
+      return { start, end };
+    }
+  }
+
   const exact = relocateMatchedTextRange(
     pageData.text,
     instance.matchedText,

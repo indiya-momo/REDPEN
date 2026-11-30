@@ -30,7 +30,6 @@ import {
   EDITOR_REVIEW_BADGE_LABEL,
   SPELLING_RULE_BADGE_LABEL,
   LOANWORD_BADGE_LABEL,
-  SPACING_BADGE_LABEL,
 } from '../lib/checkResultSummaryFormat.js';
 import {
   MANUAL_BADGE_LABEL,
@@ -42,6 +41,7 @@ import StdictCorrectionLink from './StdictCorrectionLink.jsx';
 import { isDictAutoSearchGroup } from '../lib/dictAutoSearch.js';
 import { useStdictLinkIndex } from '../hooks/useStdictLinkIndex.js';
 import {
+  builtinFolderEntries,
   defaultOpenConsistencyCategory,
   defaultOpenSpellingCategory,
   partitionConsistencyResultEntries,
@@ -700,6 +700,8 @@ export default function CheckResultsPanel({
     );
   };
 
+  const builtinFolderAll = builtinFolderEntries(spellingParts);
+
   /** @type {{ id: string, label: string, criteriaCount: number, findingsCount: number, findingsTotal: number, entries: ResultEntry[] }[]} */
   const spellingSections = [
     {
@@ -748,15 +750,12 @@ export default function CheckResultsPanel({
       id: 'builtin',
       label: SPELLING_RULE_BADGE_LABEL,
       criteriaCount: countGroupsWithVisibleFindings(
-        spellingParts.builtin,
+        builtinFolderAll,
         visibleInstanceCount,
       ),
-      findingsCount: sumVisibleFindings(
-        spellingParts.builtin,
-        visibleInstanceCount,
-      ),
-      findingsTotal: sumVisibleFindings(spellingParts.builtin),
-      entries: spellingParts.builtin,
+      findingsCount: sumVisibleFindings(builtinFolderAll, visibleInstanceCount),
+      findingsTotal: sumVisibleFindings(builtinFolderAll),
+      entries: builtinFolderAll,
     },
     {
       id: 'loanword',
@@ -771,20 +770,6 @@ export default function CheckResultsPanel({
       ),
       findingsTotal: sumVisibleFindings(spellingParts.loanword),
       entries: spellingParts.loanword,
-    },
-    {
-      id: 'spacing',
-      label: SPACING_BADGE_LABEL,
-      criteriaCount: countGroupsWithVisibleFindings(
-        spellingParts.spacing,
-        visibleInstanceCount,
-      ),
-      findingsCount: sumVisibleFindings(
-        spellingParts.spacing,
-        visibleInstanceCount,
-      ),
-      findingsTotal: sumVisibleFindings(spellingParts.spacing),
-      entries: spellingParts.spacing,
     },
   ].filter((section) => section.entries.length > 0);
 
@@ -852,9 +837,8 @@ export default function CheckResultsPanel({
     ...spellingParts.search,
     ...spellingParts.manual,
     ...spellingParts.caution,
-    ...spellingParts.builtin,
+    ...builtinFolderAll,
     ...spellingParts.loanword,
-    ...spellingParts.spacing,
   ];
   const consistencyEntriesAll = [
     ...consistencyParts.unify,

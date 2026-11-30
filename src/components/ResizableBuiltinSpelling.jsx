@@ -203,9 +203,17 @@ export default function ResizableBuiltinSpelling({
               guideSpotlight={guideSpotlight}
               description={SPELLING_CRITERIA_HEADING_DESCRIPTIONS.spelling}
               sourceHref="?window=orthography"
-              sourceLabel="한글 맞춤법"
+              sourceLabel="「한글 맞춤법」"
               sourceTip="「한글 맞춤법」(문화체육관광부 고시 제2017-12호)"
               sourceOnClick={() => openHangulOrthographyWindow()}
+              extraBundleItems={
+                showSpacingFolder ? (
+                  <SpacingFolderChecklist
+                    spacingFolderEnabled={spacingFolderEnabled}
+                    onSpacingFolderToggle={onSpacingFolderToggle}
+                  />
+                ) : null
+              }
             />
           </div>
           <div className="builtin-spelling-loanword-scroll">
@@ -215,15 +223,6 @@ export default function ResizableBuiltinSpelling({
               onBuiltInSetAll={onBuiltInSetAll}
             />
           </div>
-          {showSpacingFolder ? (
-            <div className="builtin-spelling-spacing-folder-scroll">
-              <SpacingFolderChecklist
-                spacingFolderEnabled={spacingFolderEnabled}
-                onSpacingFolderToggle={onSpacingFolderToggle}
-                onSpacingFolderSetAll={onSpacingFolderSetAll}
-              />
-            </div>
-          ) : null}
         </div>
       </section>
     </>

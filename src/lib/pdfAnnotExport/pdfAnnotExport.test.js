@@ -209,6 +209,70 @@ describe('pdf 문자열·파일 쓰기', () => {
     expect(ink.get(PDFName.of('AP'))).toBeTruthy();
   });
 
+  it('쪽 넘김 이음은 쪽마다 조각 구간을 잡는다', () => {
+    const pages = [
+      {
+        pageNum: 1,
+        text: '그래서 내자\n',
+        items: [item('그래서 내자', 50, 500)],
+        itemRefs: [{ start: 0, end: 6, itemIndex: 0 }],
+      },
+      {
+        pageNum: 2,
+        text: '리는 것이\n',
+        items: [item('리는 것이', 50, 500)],
+        itemRefs: [{ start: 0, end: 5, itemIndex: 0 }],
+      },
+    ];
+    const pairId = 'pbj:1:2:4:0';
+    const findings = collectAnnotFindings({
+      spellingEntries: [{
+        source: 'spelling',
+        group: {
+          category: 'spelling',
+          label: '내자리는 → 내 자리는',
+          instances: [
+            {
+              pageNum: 1,
+              index: 4,
+              matchedText: '내자리는',
+              suggestedText: '내 자리는',
+              highlightText: '내자',
+              highlightIndex: 4,
+              pageBoundaryJoin: { pairId, role: 'head' },
+            },
+            {
+              pageNum: 2,
+              index: 0,
+              matchedText: '내자리는',
+              suggestedText: '내 자리는',
+              highlightText: '리는',
+              highlightIndex: 0,
+              pageBoundaryJoin: { pairId, role: 'tail' },
+            },
+          ],
+        },
+      }],
+      pageTexts: pages,
+    });
+    expect(findings).toHaveLength(2);
+    expect(findings[0]).toMatchObject({
+      pageNum: 1,
+      found: '내자',
+      replacement: '내 자리는',
+      start: 4,
+      end: 6,
+    });
+    expect(findings[1]).toMatchObject({
+      pageNum: 2,
+      found: '리는',
+      replacement: '',
+      deleteOnly: true,
+      start: 0,
+      end: 2,
+    });
+  });
+
   it('숨긴 항목은 빠진다', () => {
     const group = { category: 'spelling', instances: [{ pageNum: 1, index: 2, matchedText: '할때', suggestedText: '할 때', itemIndexes: [0] }] };
     const findings = collectAnnotFindings({
@@ -428,6 +492,116 @@ describe('indesignReplace', () => {
     });
     expect(notice).toContain('포함 1건(수동 1)');
     expect(notice).toContain('겹침 1(수동 0, 엔진 1)');
+  });
+
+  it('쪽 넘김 이음은 앞 교체+뒤 삭제가 둘 다 맞을 때만', () => {
+    const pages = [
+      {
+        pageNum: 1,
+        text: '그래서 내자\n',
+        items: [item('그래서 내자', 50, 500)],
+        itemRefs: [{ start: 0, end: 6, itemIndex: 0 }],
+      },
+      {
+        pageNum: 2,
+        text: '리는 것이\n',
+        items: [item('리는 것이', 50, 500)],
+        itemRefs: [{ start: 0, end: 5, itemIndex: 0 }],
+      },
+    ];
+    const pairId = 'pbj:1:2:4:0';
+    const findings = [
+      {
+        pageNum: 1,
+        start: 4,
+        end: 6,
+        found: '내자',
+        replacement: '내 자리는',
+        style: 'strike',
+        pageBoundaryJoin: { pairId, role: 'head' },
+      },
+      {
+        pageNum: 2,
+        start: 0,
+        end: 2,
+        found: '리는',
+        replacement: '',
+        style: 'strike',
+        deleteOnly: true,
+        pageBoundaryJoin: { pairId, role: 'tail' },
+      },
+    ];
+    const both = prepareIndesignReplaceFindings(findings, pages);
+    expect(both.included).toHaveLength(2);
+    const headOnly = prepareIndesignReplaceFindings([findings[0]], pages);
+    expect(headOnly.included).toHaveLength(0);
+    expect(headOnly.excluded.incompleteJoin).toBe(1);
+  });
+
+  it('쪽 넘김 뒤쪽은 Replace 모드에서 Caret 없이 StrikeOut만', async () => {
+    const pages = [
+      {
+        pageNum: 1,
+        text: '그래서 내자',
+        items: [item('그래서 내자', 50, 500)],
+        itemRefs: [{ start: 0, end: 6, itemIndex: 0 }],
+      },
+      {
+        pageNum: 2,
+        text: '리는 것이',
+        items: [item('리는 것이', 50, 500)],
+        itemRefs: [{ start: 0, end: 5, itemIndex: 0 }],
+      },
+    ];
+    const pairId = 'pbj:1:2:4:0';
+    const findings = [
+      {
+        pageNum: 1,
+        start: 4,
+        end: 6,
+        found: '내자',
+        replacement: '내 자리는',
+        style: 'strike',
+        contents: '내자리는 → 내 자리는',
+        subject: '맞춤법',
+        pageBoundaryJoin: { pairId, role: 'head' },
+      },
+      {
+        pageNum: 2,
+        start: 0,
+        end: 2,
+        found: '리는',
+        replacement: '',
+        style: 'strike',
+        contents: '',
+        subject: '맞춤법',
+        deleteOnly: true,
+        pageBoundaryJoin: { pairId, role: 'tail' },
+      },
+    ];
+    const doc = await PDFDocument.create();
+    doc.addPage([400, 600]);
+    doc.addPage([400, 600]);
+    const { bytes, counts } = await writeAnnotatedPdf({
+      pdfBytes: await doc.save(),
+      findings,
+      pageTexts: pages,
+      charEm: fallbackCharEm,
+      mode: 'indesignReplace',
+    });
+    expect(counts.replace).toBe(2);
+    const out = await PDFDocument.load(bytes);
+    const p1 = out.getPages()[0].node.lookup(PDFName.of('Annots'), PDFArray);
+    const p2 = out.getPages()[1].node.lookup(PDFName.of('Annots'), PDFArray);
+    expect(p1.size()).toBe(2);
+    expect(out.context.lookup(p1.get(0)).get(PDFName.of('Subtype')).toString()).toBe(
+      '/Caret',
+    );
+    expect(p2.size()).toBe(1);
+    expect(out.context.lookup(p2.get(0)).get(PDFName.of('Subtype')).toString()).toBe(
+      '/StrikeOut',
+    );
+    expect(out.context.lookup(p2.get(0)).get(PDFName.of('IRT'))).toBeUndefined();
   });
 });
 

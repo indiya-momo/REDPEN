@@ -239,4 +239,20 @@ describe('pdfHighlightRange', () => {
     expect(range).not.toBeNull();
     expect(text.slice(range.start, range.end)).toBe('뭐 하');
   });
+
+  it('쪽 넘김 이음은 highlightText 쪽 조각을 쓴다', () => {
+    const text = '그래서 내자\n';
+    const page = { pageNum: 1, text, items: [], itemRefs: [] };
+    const inst = {
+      pageNum: 1,
+      index: 4,
+      matchedText: '내자리는',
+      highlightText: '내자',
+      highlightIndex: 4,
+      pageBoundaryJoin: { pairId: 'pbj:1:2:4:0', role: 'head' },
+    };
+    const range = highlightRangeForSpelling(page, inst);
+    expect(range).toEqual({ start: 4, end: 6 });
+    expect(text.slice(range.start, range.end)).toBe('내자');
+  });
 });

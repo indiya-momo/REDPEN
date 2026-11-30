@@ -3,11 +3,16 @@
  * @see docs/superpowers/specs/2026-11-19-indesign-replace-export-design.md
  */
 
+import {
+  dropIncompletePageBoundaryPairs,
+  selectIndesignPageBoundaryPairs,
+} from '../pageBoundaryJoinExport.js';
+
 /**
  * @typedef {import('./collectAnnotFindings.js').AnnotFinding} AnnotFinding
  * @typedef {{
  *   included: AnnotFinding[],
- *   excluded: { noReplacement: number, textMismatch: number, overlap: number, reviewOnly: number },
+ *   excluded: { noReplacement: number, textMismatch: number, overlap: number, reviewOnly: number, incompleteJoin: number },
  * }} IndesignReplacePrepareResult
  */
 
@@ -88,6 +93,8 @@ export function prepareIndesignReplaceFindings(findings, pageTexts) {
   const pageByNum = new Map((pageTexts ?? []).map((p) => [p.pageNum, p]));
   /** @type {AnnotFinding[]} */
   const withRep = [];
+  /** @type {AnnotFinding[]} */
+  const joinPending = [];
   let noReplacement = 0;
   let textMismatch = 0;
   let reviewOnly = 0;
@@ -95,6 +102,10 @@ export function prepareIndesignReplaceFindings(findings, pageTexts) {
   for (const f of findings ?? []) {
     if (f.style === 'review') {
       reviewOnly += 1;
+      continue;
+    }
+    if (f.pageBoundaryJoin?.pairId) {
+      joinPending.push(f);
       continue;
     }
     const rep = String(f.replacement ?? '').trim();
@@ -110,7 +121,19 @@ export function prepareIndesignReplaceFindings(findings, pageTexts) {
     withRep.push(f);
   }
 
-  const { kept, dropped, droppedItems } = resolveOverlappingFindings(withRep);
+  const joinMatched = selectIndesignPageBoundaryPairs(
+    joinPending,
+    pageTexts,
+    findingTextMatchesPage,
+  );
+  const incompleteBefore = joinPending.length - joinMatched.length;
+
+  const { kept: overlapped, dropped, droppedItems } = resolveOverlappingFindings([
+    ...withRep,
+    ...joinMatched,
+  ]);
+  const { kept, incompleteJoin: incompleteAfter } =
+    dropIncompletePageBoundaryPairs(overlapped);
   const includedManual = kept.filter((f) => f.fromManual).length;
   const overlapManual = (droppedItems ?? []).filter((f) => f.fromManual).length;
   return {
@@ -123,6 +146,7 @@ export function prepareIndesignReplaceFindings(findings, pageTexts) {
       textMismatch,
       overlap: dropped,
       reviewOnly,
+      incompleteJoin: incompleteBefore + incompleteAfter,
     },
   };
 }
@@ -133,7 +157,8 @@ export function countExcluded(excluded) {
     (excluded?.noReplacement ?? 0) +
     (excluded?.textMismatch ?? 0) +
     (excluded?.overlap ?? 0) +
-    (excluded?.reviewOnly ?? 0)
+    (excluded?.reviewOnly ?? 0) +
+    (excluded?.incompleteJoin ?? 0)
   );
 }
 
@@ -162,7 +187,11 @@ export function formatIndesignReplaceNotice({
   const parts = [
     `포함 ${included}건(수동 ${includedManual})`,
     excl
-      ? `제외 ${excl}건(고침 없음 ${excluded.noReplacement}, 검토만 ${excluded.reviewOnly}, 원문 불일치 ${excluded.textMismatch}, ${overlapBit})`
+      ? `제외 ${excl}건(고침 없음 ${excluded.noReplacement}, 검토만 ${excluded.reviewOnly}, 원문 불일치 ${excluded.textMismatch}, ${overlapBit}${
+          excluded.incompleteJoin
+            ? `, 쪽 넘김 이음 ${excluded.incompleteJoin}`
+            : ''
+        })`
       : '제외 0건',
   ];
   if (layoutExcludedOverlap > 0) {
