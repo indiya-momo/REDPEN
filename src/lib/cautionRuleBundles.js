@@ -82,11 +82,132 @@ const MEANING_SPLIT_TOGGLE_ENTRY = {
 };
 
 /**
+ * 띄어 쓴 줄기 「앞말 뒷말」 두 낱말 쌍. 줄기가 두 낱말이 아니면 건너뛴다.
+ * @param {import('./cautionRules.js').CautionItem} item
+ * @returns {{ head: string, tail: string }[]}
+ */
+function spacedWordPairs(item) {
+  /** @type {Map<string, { head: string, tail: string }>} */
+  const pairs = new Map();
+  for (const stem of item.stems ?? []) {
+    const words = String(stem)
+      .normalize('NFC')
+      .split(/[ \t\u00A0\u3000]+/)
+      .filter(Boolean);
+    if (words.length !== 2) continue;
+    pairs.set(`${words[0]} ${words[1]}`, { head: words[0], tail: words[1] });
+  }
+  return [...pairs.values()];
+}
+
+/**
+ * 같은 낱말을 가진 항목을 공통 낱말별로 묶는다(표시용). 낱말은 항목의 stems에서 읽는다.
+ * 가장 많은 항목이 공유하는 낱말부터 정하고, 앞말로 묶인 두 묶음이 뒷말을 둘 이상 같이 가지면 한 줄로 합친다.
+ * 항목이 둘 미만인 낱말은 묶지 않는다.
+ * @template {{ item: import('./cautionRules.js').CautionItem }} E
+ * @param {E[]} entries
+ * @returns {{ loose: E[], groups: { id: string, label: string, entries: E[] }[] }}
+ */
+export function groupEntriesByCommonWord(entries) {
+  const pairsByIndex = entries.map(({ item }) => spacedWordPairs(item));
+  const remaining = new Set(
+    entries.map((_, i) => i).filter((i) => pairsByIndex[i].length > 0),
+  );
+  /** @type {{ kind: 'head' | 'tail', words: string[], members: number[] }[]} */
+  const picked = [];
+
+  for (;;) {
+    /** @type {Map<string, { kind: 'head' | 'tail', word: string, members: number[] }>} */
+    const buckets = new Map();
+    for (const i of [...remaining].sort((a, b) => a - b)) {
+      const seen = new Set();
+      for (const { head, tail } of pairsByIndex[i]) {
+        for (const [kind, word] of [['head', head], ['tail', tail]]) {
+          const key = `${kind}:${word}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          if (!buckets.has(key)) {
+            buckets.set(key, { kind: /** @type {'head' | 'tail'} */ (kind), word, members: [] });
+          }
+          buckets.get(key).members.push(i);
+        }
+      }
+    }
+    let best = null;
+    for (const bucket of buckets.values()) {
+      if (bucket.members.length < 2) continue;
+      if (!best || bucket.members.length > best.members.length) best = bucket;
+    }
+    if (!best) break;
+    picked.push({ kind: best.kind, words: [best.word], members: best.members });
+    for (const i of best.members) remaining.delete(i);
+  }
+
+  /** @param {{ kind: string, words: string[], members: number[] }} group */
+  const tailsOf = (group) => {
+    const tails = new Set();
+    for (const i of group.members) {
+      for (const { head, tail } of pairsByIndex[i]) {
+        if (group.words.includes(head)) tails.add(tail);
+      }
+    }
+    return tails;
+  };
+
+  let merged = true;
+  while (merged) {
+    merged = false;
+    for (let a = 0; a < picked.length && !merged; a += 1) {
+      for (let b = a + 1; b < picked.length && !merged; b += 1) {
+        if (picked[a].kind !== 'head' || picked[b].kind !== 'head') continue;
+        const tailsB = tailsOf(picked[b]);
+        let shared = 0;
+        for (const tail of tailsOf(picked[a])) if (tailsB.has(tail)) shared += 1;
+        if (shared < 2) continue;
+        picked[a] = {
+          kind: 'head',
+          words: [...picked[a].words, ...picked[b].words],
+          members: [...picked[a].members, ...picked[b].members],
+        };
+        picked.splice(b, 1);
+        merged = true;
+      }
+    }
+  }
+
+  const grouped = new Set();
+  const groups = picked
+    .map((group) => {
+      const members = [...group.members].sort((a, b) => a - b);
+      for (const i of members) grouped.add(i);
+      const label =
+        group.kind === 'head' ? `${group.words.join('·')} ~` : group.words[0];
+      return { id: `${group.kind}:${group.words.join('·')}`, label, members };
+    })
+    .sort((a, b) => a.members[0] - b.members[0])
+    .map(({ id, label, members }) => ({
+      id,
+      label,
+      entries: members.map((i) => entries[i]),
+    }));
+
+  return {
+    loose: entries.filter((_, i) => !grouped.has(i)),
+    groups,
+  };
+}
+
+/**
  * 편집자 검토 화면용 폴더. 뜻 갈림 체크박스를 「띄어쓰기로 뜻이 달라지는 경우(명사)」 맨 앞에 둔다.
+ * 이 폴더만 공통 낱말별 묶음(wordGroups)과 묶이지 않은 항목(looseEntries)을 따로 준다.
  * @param {import('./cautionRules.js').CautionGroup[]} groups
  */
 export function buildCautionChecklistBundles(groups) {
-  const bundles = buildCautionRuleBundles(groups);
+  const bundles = buildCautionRuleBundles(groups).map((bundle) => ({
+    ...bundle,
+    looseEntries: bundle.entries,
+    wordGroups: [],
+  }));
   const index = bundles.findIndex(
     (bundle) => bundle.label === MEANING_SPLIT_TOGGLE_FOLDER,
   );
@@ -99,16 +220,22 @@ export function buildCautionChecklistBundles(groups) {
         label: MEANING_SPLIT_TOGGLE_FOLDER,
         entries: [MEANING_SPLIT_TOGGLE_ENTRY],
         ruleCount: 1,
+        looseEntries: [MEANING_SPLIT_TOGGLE_ENTRY],
+        wordGroups: [],
       },
     ];
   }
-  return bundles.map((bundle, i) =>
-    i === index
-      ? {
-          ...bundle,
-          entries: [MEANING_SPLIT_TOGGLE_ENTRY, ...bundle.entries],
-          ruleCount: bundle.ruleCount + 1,
-        }
-      : bundle,
-  );
+  return bundles.map((bundle, i) => {
+    if (i !== index) return bundle;
+    const { loose, groups: wordGroups } = groupEntriesByCommonWord(
+      bundle.entries,
+    );
+    return {
+      ...bundle,
+      entries: [MEANING_SPLIT_TOGGLE_ENTRY, ...bundle.entries],
+      ruleCount: bundle.ruleCount + 1,
+      looseEntries: [MEANING_SPLIT_TOGGLE_ENTRY, ...loose],
+      wordGroups,
+    };
+  });
 }

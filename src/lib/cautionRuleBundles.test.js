@@ -3,6 +3,7 @@ import {
   buildCautionChecklistBundles,
   buildCautionRuleBundles,
   cautionItemBundleKey,
+  groupEntriesByCommonWord,
 } from './cautionRuleBundles.js';
 import {
   CAUTION_GROUPS,
@@ -80,5 +81,52 @@ describe('buildCautionChecklistBundles', () => {
         b.entries.some((e) => e.item.id === MEANING_SPLIT_TOGGLE_ID),
       ),
     ).toHaveLength(1);
+  });
+});
+
+describe('groupEntriesByCommonWord', () => {
+  const entry = (id, stems) => ({ item: item(id, { stems }) });
+
+  it('공통 낱말별로 묶고, 앞말 묶음이 뒷말을 둘 이상 같이 가지면 합친다', () => {
+    const entries = [
+      entry('a1', ['안개 속', '안갯속']),
+      entry('a2', ['배 속']),
+      entry('a3', ['가슴 속']),
+      entry('b1', ['큰 일']),
+      entry('b2', ['큰 방']),
+      entry('b3', ['작은 방']),
+      entry('b4', ['작은 일']),
+      entry('c1', ['먼 빛']),
+    ];
+    const { loose, groups } = groupEntriesByCommonWord(entries);
+    expect(groups.map((g) => g.label)).toEqual(['속', '큰·작은 ~']);
+    expect(groups[0].entries.map((e) => e.item.id)).toEqual(['a1', 'a2', 'a3']);
+    expect(groups[1].entries.map((e) => e.item.id)).toEqual(['b1', 'b2', 'b3', 'b4']);
+    expect(loose.map((e) => e.item.id)).toEqual(['c1']);
+  });
+
+  it('항목이 하나뿐인 낱말은 묶지 않는다', () => {
+    const { loose, groups } = groupEntriesByCommonWord([
+      entry('x', ['큰 일']),
+      entry('y', ['작은 방']),
+    ]);
+    expect(groups).toEqual([]);
+    expect(loose).toHaveLength(2);
+  });
+
+  it('묶음과 묶이지 않은 항목을 합치면 폴더 항목 전부이고 개수는 그대로다', () => {
+    const folder = '띄어쓰기로 뜻이 달라지는 경우(명사)';
+    const bundle = buildCautionChecklistBundles(CAUTION_GROUPS).find(
+      (b) => b.label === folder,
+    );
+    const grouped = bundle.wordGroups.flatMap((g) => g.entries);
+    expect(bundle.wordGroups.length).toBeGreaterThan(0);
+    expect(grouped.length + bundle.looseEntries.length).toBe(bundle.ruleCount);
+    expect(bundle.looseEntries[0].item.id).toBe(MEANING_SPLIT_TOGGLE_ID);
+    const ids = [...grouped, ...bundle.looseEntries].map((e) => e.item.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(bundle.wordGroups.map((g) => g.label)).toEqual(
+      expect.arrayContaining(['속', '큰·작은 ~']),
+    );
   });
 });

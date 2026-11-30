@@ -235,7 +235,43 @@ export default function CautionChecklist({
                   </span>
                 </summary>
                 <div className="caution-rule-bundle-body">
-                  {renderBundleItems(bundle.entries, bundleStateKey)}
+                  {renderBundleItems(bundle.looseEntries, bundleStateKey)}
+                  {bundle.wordGroups.map((wordGroup) => {
+                    const wordGroupStateKey = `${bundleStateKey}:${wordGroup.id}`;
+                    const wordGroupActive = wordGroup.entries.filter(
+                      ({ item }) => isCautionToggleOn(cautionEnabled, item.id),
+                    ).length;
+                    return (
+                      <div
+                        key={wordGroup.id}
+                        className="caution-rule-bundle-item"
+                      >
+                        <details className="caution-rule-bundle">
+                          <summary className="caution-rule-bundle-summary">
+                            <DetailsChevron />
+                            <span
+                              className="caution-rule-bundle-icon"
+                              aria-hidden="true"
+                            >
+                              📁
+                            </span>
+                            <span className="caution-rule-bundle-title">
+                              {wordGroup.label}
+                            </span>
+                            <span className="caution-rule-bundle-meta">
+                              {`${wordGroupActive}/${wordGroup.entries.length}`}
+                            </span>
+                          </summary>
+                          <div className="caution-rule-bundle-body">
+                            {renderBundleItems(
+                              wordGroup.entries,
+                              wordGroupStateKey,
+                            )}
+                          </div>
+                        </details>
+                      </div>
+                    );
+                  })}
                 </div>
               </details>
             </li>
