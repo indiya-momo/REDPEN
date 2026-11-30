@@ -181,7 +181,9 @@ export function groupEntriesByCommonWord(entries) {
       const members = [...group.members].sort((a, b) => a - b);
       for (const i of members) grouped.add(i);
       const label =
-        group.kind === 'head' ? `${group.words.join('·')} ~` : group.words[0];
+        group.kind === 'head'
+          ? group.words.map((word) => `${word}^`).join('·')
+          : `^${group.words[0]}`;
       return { id: `${group.kind}:${group.words.join('·')}`, label, members };
     })
     .sort((a, b) => a.members[0] - b.members[0])
@@ -197,9 +199,14 @@ export function groupEntriesByCommonWord(entries) {
   };
 }
 
+/** @template E @param {E & { item: { id: string } }} entry */
+function singleEntryCell(entry) {
+  return { id: entry.item.id, label: null, entries: [entry] };
+}
+
 /**
  * 편집자 검토 화면용 폴더. 뜻 갈림 체크박스를 「띄어쓰기로 뜻이 달라지는 경우(명사)」 맨 앞에 둔다.
- * 화면 칸(cells)은 항목 하나이거나, 이 폴더만 같은 낱말 항목 묶음(wordGroups)이 한 칸이다.
+ * 화면 칸(cells)은 항목 하나이거나(label 없음), 이 폴더만 같은 낱말 항목 묶음(wordGroups)이 한 칸(label=「^속」 꼴)이다.
  * @param {import('./cautionRules.js').CautionGroup[]} groups
  */
 export function buildCautionChecklistBundles(groups) {
@@ -207,7 +214,7 @@ export function buildCautionChecklistBundles(groups) {
     ...bundle,
     looseEntries: bundle.entries,
     wordGroups: [],
-    cells: bundle.entries.map((entry) => [entry]),
+    cells: bundle.entries.map(singleEntryCell),
   }));
   const index = bundles.findIndex(
     (bundle) => bundle.label === MEANING_SPLIT_TOGGLE_FOLDER,
@@ -223,7 +230,7 @@ export function buildCautionChecklistBundles(groups) {
         ruleCount: 1,
         looseEntries: [MEANING_SPLIT_TOGGLE_ENTRY],
         wordGroups: [],
-        cells: [[MEANING_SPLIT_TOGGLE_ENTRY]],
+        cells: [singleEntryCell(MEANING_SPLIT_TOGGLE_ENTRY)],
       },
     ];
   }
@@ -239,9 +246,9 @@ export function buildCautionChecklistBundles(groups) {
       looseEntries: [MEANING_SPLIT_TOGGLE_ENTRY, ...loose],
       wordGroups,
       cells: [
-        [MEANING_SPLIT_TOGGLE_ENTRY],
-        ...loose.map((entry) => [entry]),
-        ...wordGroups.map((wordGroup) => wordGroup.entries),
+        singleEntryCell(MEANING_SPLIT_TOGGLE_ENTRY),
+        ...loose.map(singleEntryCell),
+        ...wordGroups,
       ],
     };
   });

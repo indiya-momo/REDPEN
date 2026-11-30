@@ -42,6 +42,9 @@ export default function CautionChecklist({
   const [activeTipByBundle, setActiveTipByBundle] = useState(
     /** @type {Record<string, string | null>} */ ({}),
   );
+  const [openWordGroups, setOpenWordGroups] = useState(
+    /** @type {Record<string, boolean>} */ ({}),
+  );
   const total = CAUTION_SEARCH_RULES.length + 1;
   const activeCount =
     CAUTION_SEARCH_RULES.filter((r) => cautionEnabled[r.id] === true).length +
@@ -113,23 +116,30 @@ export default function CautionChecklist({
   }
 
   /**
-   * 한 칸(cell)은 같은 낱말 항목 묶음이거나 단독 항목이다. 칸 안 항목은 체크박스 줄로 쌓는다.
-   * @param {{ item: import('../lib/cautionRules.js').CautionItem, group: import('../lib/cautionRules.js').CautionGroup }[][]} cells
+   * 한 칸(cell)은 단독 항목이거나, 같은 낱말 항목 묶음(label 있음)이다.
+   * 묶음 칸은 「^속」 같은 라벨을 누르면 그 칸 안에서 항목이 체크박스 줄로 펼쳐진다.
+   * @param {{ id: string, label: string | null, entries: { item: import('../lib/cautionRules.js').CautionItem, group: import('../lib/cautionRules.js').CautionGroup }[] }[]} cells
    * @param {string} bundleStateKey
    */
   function renderBundleItems(cells, bundleStateKey) {
     const cols = 3;
-    const entries = cells.flat();
+    const isCellOpen = (cell) =>
+      !cell.label || openWordGroups[`${bundleStateKey}:${cell.id}`] === true;
+    const visibleEntries = cells.flatMap((cell) =>
+      isCellOpen(cell) ? cell.entries : [],
+    );
     const activeId = activeTipByBundle[bundleStateKey] ?? null;
     const activeEntry =
-      activeId && entries.some(({ item }) => item.id === activeId)
-        ? entries.find(({ item }) => item.id === activeId) ?? null
+      activeId && visibleEntries.some(({ item }) => item.id === activeId)
+        ? visibleEntries.find(({ item }) => item.id === activeId) ?? null
         : null;
     const activeTip = activeEntry
       ? itemExplanation(activeEntry.item, activeEntry.group)
       : '';
-    const activeCellIndex = activeId
-      ? cells.findIndex((cell) => cell.some(({ item }) => item.id === activeId))
+    const activeCellIndex = activeEntry
+      ? cells.findIndex((cell) =>
+          cell.entries.some(({ item }) => item.id === activeId),
+        )
       : -1;
     const rowEndIndex =
       activeCellIndex >= 0
@@ -142,33 +152,72 @@ export default function CautionChecklist({
 
     return (
       <div className={`caution-group-items caution-group-items--cols-${cols}`}>
-        {cells.map((cell) => (
-          <Fragment key={cell[0].item.id}>
-            <div className="caution-chip-entry-wrap">
-              <div className="caution-chip-entry">
-                {cell.map(({ item, group }) =>
-                  renderCautionChipRow(item, group, activeId === item.id, () =>
-                    setActiveTipByBundle((prev) => ({
-                      ...prev,
-                      [bundleStateKey]:
-                        prev[bundleStateKey] === item.id ? null : item.id,
-                    })),
-                  ),
-                )}
+        {cells.map((cell) => {
+          const wordGroupKey = `${bundleStateKey}:${cell.id}`;
+          const open = isCellOpen(cell);
+          return (
+            <Fragment key={cell.id}>
+              <div className="caution-chip-entry-wrap">
+                <div className="caution-chip-entry">
+                  {cell.label ? (
+                    <div className="caution-chip">
+                      <span
+                        className={`caution-chip-label caution-inline-tip-trigger${open ? ' caution-inline-tip-trigger--open' : ''}`}
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={open}
+                        onClick={() =>
+                          setOpenWordGroups((prev) => ({
+                            ...prev,
+                            [wordGroupKey]: !prev[wordGroupKey],
+                          }))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setOpenWordGroups((prev) => ({
+                              ...prev,
+                              [wordGroupKey]: !prev[wordGroupKey],
+                            }));
+                          }
+                        }}
+                      >
+                        {cell.label}
+                      </span>
+                    </div>
+                  ) : null}
+                  {open
+                    ? cell.entries.map(({ item, group }) =>
+                        renderCautionChipRow(
+                          item,
+                          group,
+                          activeId === item.id,
+                          () =>
+                            setActiveTipByBundle((prev) => ({
+                              ...prev,
+                              [bundleStateKey]:
+                                prev[bundleStateKey] === item.id
+                                  ? null
+                                  : item.id,
+                            })),
+                        ),
+                      )
+                    : null}
+                </div>
               </div>
-            </div>
-            {activeTip && afterCell === cell ? (
-              <div className="caution-tip-inline">
-                <CautionDictTip
-                  text={activeTip}
-                  chipLabel={cautionDisplayLabel(activeEntry.item)}
-                  itemId={activeEntry.item.id}
-                  index={stdictLinkIndex}
-                />
-              </div>
-            ) : null}
-          </Fragment>
-        ))}
+              {activeTip && afterCell === cell ? (
+                <div className="caution-tip-inline">
+                  <CautionDictTip
+                    text={activeTip}
+                    chipLabel={cautionDisplayLabel(activeEntry.item)}
+                    itemId={activeEntry.item.id}
+                    index={stdictLinkIndex}
+                  />
+                </div>
+              ) : null}
+            </Fragment>
+          );
+        })}
       </div>
     );
   }

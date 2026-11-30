@@ -99,7 +99,7 @@ describe('groupEntriesByCommonWord', () => {
       entry('c1', ['먼 빛']),
     ];
     const { loose, groups } = groupEntriesByCommonWord(entries);
-    expect(groups.map((g) => g.label)).toEqual(['속', '큰·작은 ~']);
+    expect(groups.map((g) => g.label)).toEqual(['^속', '큰^·작은^']);
     expect(groups[0].entries.map((e) => e.item.id)).toEqual(['a1', 'a2', 'a3']);
     expect(groups[1].entries.map((e) => e.item.id)).toEqual(['b1', 'b2', 'b3', 'b4']);
     expect(loose.map((e) => e.item.id)).toEqual(['c1']);
@@ -125,12 +125,12 @@ describe('groupEntriesByCommonWord', () => {
     expect(bundle.looseEntries[0].item.id).toBe(MEANING_SPLIT_TOGGLE_ID);
     const ids = [...grouped, ...bundle.looseEntries].map((e) => e.item.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(bundle.cells.flat()).toHaveLength(bundle.ruleCount);
+    expect(bundle.cells.flatMap((cell) => cell.entries)).toHaveLength(bundle.ruleCount);
     expect(bundle.cells.length).toBe(
       bundle.looseEntries.length + bundle.wordGroups.length,
     );
     expect(bundle.wordGroups.map((g) => g.label)).toEqual(
-      expect.arrayContaining(['속', '큰·작은 ~']),
+      expect.arrayContaining(['^속', '큰^·작은^']),
     );
   });
 });
