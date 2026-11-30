@@ -66,6 +66,14 @@ describe('사전 자동 검색', () => {
     expect(suggested('그 편', 'noun')).toEqual({});
   });
 
+  it('숫자 바로 뒤의 수 단위는 다음 단위와 붙이지 않고, 숫자 없는 만 명은 붙인다', () => {
+    expect(suggested('3만 명', 'noun')).toEqual({});
+    expect(suggested('2조 원', 'noun')).toEqual({});
+    expect(suggested('만 명', 'noun')).toEqual({ '만 명': '만명' });
+    expect(isStdictCommonNoun('만명')).toBe(true);
+    expect(isStdictCommonNoun('조원')).toBe(true);
+  });
+
   it('예외는 명사·대명사 모두 침묵한다', () => {
     for (const pair of LISTED_NOUN_JOIN_EXCEPT) {
       expect(findDictAutoSearchHits(pair, 'noun'), pair).toEqual([]);

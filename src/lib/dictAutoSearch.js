@@ -61,6 +61,21 @@ export const DICT_AUTO_SEARCH_PRONOUN_RULE = {
 
 const HANGUL_RUN = /[\uAC00-\uD7A3]+/g;
 const HORIZONTAL_GAP = /^[ \t\u00A0\u3000]+$/;
+/**
+ * 한글 맞춤법 제43항 — 숫자 바로 뒤의 수 단위(만·억·조 등)와 다음 단위 명사는 띄어 씀.
+ * 자리 수사는 digitUnitSpacing과 같은 십·백·천·만·억·조에, 그 위 자리 경·해를 더한다.
+ */
+const NUMBER_UNIT_PIECE = /^(?:십|백|천|만|억|조|경|해)+$/;
+const ASCII_DIGIT = /[0-9]/;
+
+/**
+ * @param {string} text
+ * @param {number} index
+ */
+function numberUnitAfterDigit(text, index) {
+  if (index <= 0) return false;
+  return ASCII_DIGIT.test(text[index - 1]);
+}
 
 /**
  * @param {import('./ruleTypes.js').Rule[]} rules
@@ -163,6 +178,12 @@ export function findDictAutoSearchHits(text, kind) {
         const slice = sequence.slice(i, i + len);
         const surface = slice.map((token) => token.text).join(' ');
         if (LISTED_NOUN_JOIN_EXCEPT.has(surface)) continue;
+        if (
+          NUMBER_UNIT_PIECE.test(slice[0].text) &&
+          numberUnitAfterDigit(text, slice[0].index)
+        ) {
+          continue;
+        }
         const joined = slice.map((token) => token.text).join('');
         if (!posMatches(kind, joined)) continue;
         const start = slice[0].index;
