@@ -294,11 +294,30 @@ function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/**
+ * 「사전 자동 검색(뜻 갈림)」 체크박스. 검사 규칙 행이 아니라 이 폴더 안의 켜기·끄기 칸이다.
+ * cautionEnabled에 이 키로 저장하고, 값이 없으면 켜짐.
+ */
+export const MEANING_SPLIT_TOGGLE_ID = 'dict-auto-search-meaning-split';
+export const MEANING_SPLIT_TOGGLE_LABEL = '사전 자동 검색(뜻 갈림)';
+export const MEANING_SPLIT_TOGGLE_FOLDER = '띄어쓰기로 뜻이 달라지는 경우(명사)';
+
+/**
+ * 편집자 검토 칸의 켜짐 여부. 뜻 갈림 칸만 값이 없으면 켜짐.
+ * @param {Record<string, boolean> | null | undefined} cautionEnabled
+ * @param {string} id
+ */
+export function isCautionToggleOn(cautionEnabled, id) {
+  if (id === MEANING_SPLIT_TOGGLE_ID) return cautionEnabled?.[id] !== false;
+  return cautionEnabled?.[id] === true;
+}
+
 /** @returns {Record<string, boolean>} */
 export function defaultCautionEnabled() {
-  return Object.fromEntries(
-    CAUTION_RULES.map((r) => [r.id, r.enabled === true]),
-  );
+  return {
+    ...Object.fromEntries(CAUTION_RULES.map((r) => [r.id, r.enabled === true])),
+    [MEANING_SPLIT_TOGGLE_ID]: true,
+  };
 }
 
 /** @param {unknown} value */
@@ -372,6 +391,12 @@ export function migrateCautionEnabled(
       merged[r.id] = r.enabled === true;
     }
   }
+  merged[MEANING_SPLIT_TOGGLE_ID] = Object.prototype.hasOwnProperty.call(
+    migrated,
+    MEANING_SPLIT_TOGGLE_ID,
+  )
+    ? toEnabledBool(migrated[MEANING_SPLIT_TOGGLE_ID])
+    : true;
   return merged;
 }
 

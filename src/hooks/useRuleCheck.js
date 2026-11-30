@@ -7,7 +7,10 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { enrichAuxiliaryDictSolid } from '../lib/auxiliaryDictSolid.js';
 import { enrichAuxiliaryGluedFromSpaced } from '../lib/auxiliaryGluedFromSpaced.js';
 import { enrichAuxiliaryNonAeoSpace } from '../lib/auxiliaryNonAeoSpace.js';
-import { buildCautionCheckRules } from '../lib/cautionRules.js';
+import {
+  buildCautionCheckRules,
+  isCautionToggleOn,
+} from '../lib/cautionRules.js';
 import { enrichCautionYaldaGaneMorph } from '../lib/cautionYaldaGaneMorphFilter.js';
 import { enrichSpellingDaboInsideCompoundKeep } from '../lib/daboInsideCompoundKeep.js';
 import { sortSpellingResultsForDisplay } from '../utils/main-screen-helpers.js';
@@ -425,7 +428,10 @@ export function useRuleCheck({
         }
         const dictNounOn = builtInEnabled[DICT_AUTO_SEARCH_NOUN_ID] === true;
         const dictPronounOn = builtInEnabled[DICT_AUTO_SEARCH_PRONOUN_ID] === true;
-        const dictSplitOn = builtInEnabled[DICT_AUTO_SEARCH_SPLIT_ID] === true;
+        const dictSplitOn = isCautionToggleOn(
+          cautionEnabled,
+          DICT_AUTO_SEARCH_SPLIT_ID,
+        );
         if (dictNounOn || dictPronounOn || dictSplitOn) {
           await ensureStdictPosIndexLoaded();
           const morph = dictNounOn || dictSplitOn

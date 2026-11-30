@@ -7,9 +7,14 @@ import {
   cautionGroupDisplayLabel,
   cautionHighlightSpan,
   cautionItemTip,
+  MEANING_SPLIT_TOGGLE_ID,
   defaultCautionEnabled,
   dictAutoSearchSkipSpacedSurfaces,
+  isCautionToggleOn,
   isMeaningChangeFolder,
+  migrateCautionEnabled,
+  CAUTION_ENABLED_POLICY_VERSION,
+  CAUTION_RULES_FP,
   normalizeMatchMode,
 } from './cautionRules.js';
 import { runRuleCheck } from './ruleEngine.js';
@@ -435,5 +440,29 @@ describe('뜻이 달라지는 폴더 접두', () => {
     expect(enabled['josa-busa-gachi']).toBe(false);
     expect(enabled['bon-bojo-notaboda']).toBe(false);
     expect(enabled['eogan-eomi-mot']).toBe(false);
+  });
+});
+
+describe('뜻 갈림 체크박스(cautionEnabled)', () => {
+  it('기본은 켜짐이고, 값이 없어도 켜짐으로 읽는다', () => {
+    expect(defaultCautionEnabled()[MEANING_SPLIT_TOGGLE_ID]).toBe(true);
+    expect(isCautionToggleOn({}, MEANING_SPLIT_TOGGLE_ID)).toBe(true);
+    expect(isCautionToggleOn({ [MEANING_SPLIT_TOGGLE_ID]: false }, MEANING_SPLIT_TOGGLE_ID)).toBe(false);
+  });
+
+  it('저장된 맵에 키가 없으면 켜짐, false면 끔을 유지한다', () => {
+    const legacy = migrateCautionEnabled({}, CAUTION_RULES_FP, CAUTION_ENABLED_POLICY_VERSION);
+    expect(legacy[MEANING_SPLIT_TOGGLE_ID]).toBe(true);
+    const off = migrateCautionEnabled(
+      { [MEANING_SPLIT_TOGGLE_ID]: false },
+      CAUTION_RULES_FP,
+      CAUTION_ENABLED_POLICY_VERSION,
+    );
+    expect(off[MEANING_SPLIT_TOGGLE_ID]).toBe(false);
+  });
+
+  it('검사 규칙으로는 만들지 않는다', () => {
+    const rules = buildCautionCheckRules(defaultCautionEnabled());
+    expect(rules.some((r) => String(r.ruleId ?? r.find).includes(MEANING_SPLIT_TOGGLE_ID))).toBe(false);
   });
 });

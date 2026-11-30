@@ -1,10 +1,12 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { buildCautionRuleBundles } from '../lib/cautionRuleBundles.js';
+import { buildCautionChecklistBundles } from '../lib/cautionRuleBundles.js';
 import {
   CAUTION_GROUPS,
   CAUTION_SEARCH_RULES,
+  MEANING_SPLIT_TOGGLE_ID,
   cautionDisplayLabel,
   cautionItemTip,
+  isCautionToggleOn,
 } from '../lib/cautionRules.js';
 import { STANDARD_KOREAN_DICT_TIP, STANDARD_KOREAN_DICT_URL } from '../lib/koreanNormsLinks.js';
 import { useStdictLinkIndex } from '../hooks/useStdictLinkIndex.js';
@@ -40,15 +42,15 @@ export default function CautionChecklist({
   const [activeTipByBundle, setActiveTipByBundle] = useState(
     /** @type {Record<string, string | null>} */ ({}),
   );
-  const total = CAUTION_SEARCH_RULES.length;
-  const activeCount = CAUTION_SEARCH_RULES.filter(
-    (r) => cautionEnabled[r.id] === true,
-  ).length;
+  const total = CAUTION_SEARCH_RULES.length + 1;
+  const activeCount =
+    CAUTION_SEARCH_RULES.filter((r) => cautionEnabled[r.id] === true).length +
+    (isCautionToggleOn(cautionEnabled, MEANING_SPLIT_TOGGLE_ID) ? 1 : 0);
   const allChecked = total > 0 && activeCount === total;
   const someChecked = activeCount > 0 && activeCount < total;
 
   const bundles = useMemo(
-    () => buildCautionRuleBundles(CAUTION_GROUPS),
+    () => buildCautionChecklistBundles(CAUTION_GROUPS),
     [],
   );
 
@@ -82,7 +84,7 @@ export default function CautionChecklist({
           <div className="caution-chip">
             <input
               type="checkbox"
-              checked={cautionEnabled[item.id] === true}
+              checked={isCautionToggleOn(cautionEnabled, item.id)}
               onChange={() => onCautionToggle(item.id)}
               data-work-guide={markGuideCheck ? 'criteria-checkbox' : undefined}
             />
@@ -216,7 +218,7 @@ export default function CautionChecklist({
         {bundles.map((bundle) => {
           const bundleStateKey = `caution:${bundle.id}`;
           const bundleActive = bundle.entries.filter(
-            ({ item }) => cautionEnabled[item.id] === true,
+            ({ item }) => isCautionToggleOn(cautionEnabled, item.id),
           ).length;
 
           return (

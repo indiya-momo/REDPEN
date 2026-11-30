@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   defaultCautionEnabled,
   CAUTION_SEARCH_RULES,
+  MEANING_SPLIT_TOGGLE_ID,
+  isCautionToggleOn,
 } from '../lib/cautionRules.js';
 import {
   SPELLING_RULES_FP,
@@ -1015,7 +1017,7 @@ export function useRuleSets(authUid = '', authEmail = '', options = {}) {
       );
       if (!activeSet) return;
       const prev = activeSet.cautionEnabled ?? defaultCautionEnabled();
-      const on = prev[id] === true;
+      const on = isCautionToggleOn(prev, id);
       const nextCaution = { ...prev, [id]: !on };
       if (
         !on &&
@@ -1046,6 +1048,7 @@ export function useRuleSets(authUid = '', authEmail = '', options = {}) {
       for (const rule of CAUTION_SEARCH_RULES) {
         nextCaution[rule.id] = enabled;
       }
+      nextCaution[MEANING_SPLIT_TOGGLE_ID] = enabled;
       if (
         enabled &&
         isOverMaxRules(

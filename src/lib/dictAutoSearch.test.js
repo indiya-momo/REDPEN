@@ -49,11 +49,11 @@ describe('dictAutoSearch', () => {
     setStdictPosIndexForTests(posIndexData);
   });
 
-  it('명사는 기본 끄기, 대명사는 기본 끄기, 뜻 갈림은 기본 켜기', () => {
+  it('명사는 기본 끄기, 대명사는 기본 끄기, 뜻 갈림 칸은 맞춤법 규칙 맵에 없다', () => {
     const map = applyDictAutoSearchEnabled({}, null);
     expect(map[DICT_AUTO_SEARCH_NOUN_ID]).toBe(false);
     expect(map[DICT_AUTO_SEARCH_PRONOUN_ID]).toBe(false);
-    expect(map[DICT_AUTO_SEARCH_SPLIT_ID]).toBe(true);
+    expect(DICT_AUTO_SEARCH_SPLIT_ID in map).toBe(false);
   });
 
   it('저장값이 true일 때만 켠다', () => {
@@ -63,19 +63,14 @@ describe('dictAutoSearch', () => {
     );
     expect(map[DICT_AUTO_SEARCH_NOUN_ID]).toBe(true);
     expect(map[DICT_AUTO_SEARCH_PRONOUN_ID]).toBe(true);
-    expect(map[DICT_AUTO_SEARCH_SPLIT_ID]).toBe(true);
-  });
-
-  it('뜻 갈림은 저장값이 false일 때만 끈다', () => {
-    const map = applyDictAutoSearchEnabled({}, { [DICT_AUTO_SEARCH_SPLIT_ID]: false });
-    expect(map[DICT_AUTO_SEARCH_SPLIT_ID]).toBe(false);
+    expect(DICT_AUTO_SEARCH_SPLIT_ID in map).toBe(false);
   });
 
   it('migrateBuiltInEnabled에서 명사 기본은 끄기', () => {
     const map = migrateBuiltInEnabled({}, []);
     expect(map[DICT_AUTO_SEARCH_NOUN_ID]).toBe(false);
     expect(map[DICT_AUTO_SEARCH_PRONOUN_ID]).toBe(false);
-    expect(map[DICT_AUTO_SEARCH_SPLIT_ID]).toBe(true);
+    expect(DICT_AUTO_SEARCH_SPLIT_ID in map).toBe(false);
   });
 
   it('A1·A2 뒤에 자동 검색 규칙을 끼운다', () => {
@@ -86,7 +81,6 @@ describe('dictAutoSearch', () => {
     expect(rules.map((rule) => rule.ruleId)).toEqual([
       'a1',
       DICT_AUTO_SEARCH_NOUN_ID,
-      DICT_AUTO_SEARCH_SPLIT_ID,
       'a2',
       DICT_AUTO_SEARCH_PRONOUN_ID,
     ]);

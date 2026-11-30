@@ -59,8 +59,8 @@ describe('confirmSpellingCheckBeforeRun', () => {
         bonusRemaining: 10,
         builtinActive: 12,
         builtinTotal: SPELLING_QUOTA_RULES.length,
-        cautionActive: 5,
-        cautionTotal: CAUTION_SEARCH_RULES.length,
+        cautionActive: 6,
+        cautionTotal: CAUTION_SEARCH_RULES.length + 1,
         loanwordActive: 3,
         loanwordTotal: LOANWORD_QUOTA_RULES.length,
       });

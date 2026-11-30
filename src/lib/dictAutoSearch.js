@@ -19,7 +19,11 @@
  */
 
 import { UNITS as DIGIT_UNITS } from './digitUnitSpacing.js';
-import { dictAutoSearchSkipSpacedSurfaces } from './cautionRules.js';
+import {
+  MEANING_SPLIT_TOGGLE_ID,
+  MEANING_SPLIT_TOGGLE_LABEL,
+  dictAutoSearchSkipSpacedSurfaces,
+} from './cautionRules.js';
 import { LISTED_NOUN_JOIN_EXCEPT } from './listedNounJoinExcept.js';
 import { formatVariantPairsLabel } from './spellingFindReplaces.js';
 import { collectSheetLoanwordRanges, charRangesOverlap } from './spacingFolderCheck.js';
@@ -40,11 +44,11 @@ import {
 
 export const DICT_AUTO_SEARCH_NOUN_ID = 'dict-auto-search-noun';
 export const DICT_AUTO_SEARCH_PRONOUN_ID = 'dict-auto-search-pronoun';
-export const DICT_AUTO_SEARCH_SPLIT_ID = 'dict-auto-search-meaning-split';
+export const DICT_AUTO_SEARCH_SPLIT_ID = MEANING_SPLIT_TOGGLE_ID;
 
 export const DICT_AUTO_SEARCH_NOUN_LABEL = '사전 자동 검색(명사)';
 export const DICT_AUTO_SEARCH_PRONOUN_LABEL = '사전 자동 검색(대명사)';
-export const DICT_AUTO_SEARCH_SPLIT_LABEL = '사전 자동 검색(뜻 갈림)';
+export const DICT_AUTO_SEARCH_SPLIT_LABEL = MEANING_SPLIT_TOGGLE_LABEL;
 
 export const DICT_AUTO_NOUN_DIVIDER = '표준국어대사전 등재(명사)';
 export const DICT_AUTO_PRONOUN_DIVIDER = '표준국어대사전 등재(대명사)';
@@ -86,21 +90,6 @@ export const DICT_AUTO_SEARCH_PRONOUN_RULE = {
   visible: true,
   countsInQuota: true,
   tip: PRONOUN_TIP,
-};
-
-/** @type {import('./ruleTypes.js').Rule} */
-export const DICT_AUTO_SEARCH_SPLIT_RULE = {
-  ruleId: DICT_AUTO_SEARCH_SPLIT_ID,
-  find: DICT_AUTO_SEARCH_SPLIT_ID,
-  replace: '',
-  displayLabel: DICT_AUTO_SEARCH_SPLIT_LABEL,
-  dividerGroup: 'A1',
-  dividerLabel: DICT_AUTO_NOUN_DIVIDER,
-  enabled: true,
-  builtIn: true,
-  visible: true,
-  countsInQuota: true,
-  tip: MEANING_SPLIT_TIP,
 };
 
 const HANGUL_RUN = /[\uAC00-\uD7A3]+/g;
@@ -175,7 +164,6 @@ export function insertDictAutoSearchRules(rules) {
     const next = String(rules[i + 1]?.dividerGroup ?? '').trim();
     if (group === 'A1' && next !== 'A1') {
       out.push(DICT_AUTO_SEARCH_NOUN_RULE);
-      out.push(DICT_AUTO_SEARCH_SPLIT_RULE);
     }
     if (group === 'A2' && next !== 'A2') out.push(DICT_AUTO_SEARCH_PRONOUN_RULE);
   }
@@ -190,7 +178,6 @@ export function applyDictAutoSearchEnabled(map, saved) {
   const next = { ...map };
   next[DICT_AUTO_SEARCH_NOUN_ID] = saved?.[DICT_AUTO_SEARCH_NOUN_ID] === true;
   next[DICT_AUTO_SEARCH_PRONOUN_ID] = saved?.[DICT_AUTO_SEARCH_PRONOUN_ID] === true;
-  next[DICT_AUTO_SEARCH_SPLIT_ID] = saved?.[DICT_AUTO_SEARCH_SPLIT_ID] !== false;
   return next;
 }
 

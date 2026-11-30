@@ -8,7 +8,11 @@ import {
   LOANWORD_QUOTA_RULES,
   SPELLING_QUOTA_RULES,
 } from './builtInRules.js';
-import { CAUTION_SEARCH_RULES } from './cautionRules.js';
+import {
+  CAUTION_SEARCH_RULES,
+  MEANING_SPLIT_TOGGLE_ID,
+  isCautionToggleOn,
+} from './cautionRules.js';
 import { assertLoggedInForCheckOrAlert } from './checkAuthGate.js';
 import {
   finishGuestBrowseResultThenUnlockNextGuide,
@@ -116,9 +120,13 @@ export async function confirmSpellingCheckBeforeRun(
   }
 
   const builtinActive = countSpellingRuleActiveRules(ruleState);
-  const cautionActive = countSpacingReviewActiveRules(ruleState);
+  const cautionActive =
+    countSpacingReviewActiveRules(ruleState) +
+    (isCautionToggleOn(ruleState.cautionEnabled, MEANING_SPLIT_TOGGLE_ID)
+      ? 1
+      : 0);
   const builtinTotal = SPELLING_QUOTA_RULES.length;
-  const cautionTotal = CAUTION_SEARCH_RULES.length;
+  const cautionTotal = CAUTION_SEARCH_RULES.length + 1;
   const loanwordActive = countLoanwordActiveRules(ruleState);
   const loanwordTotal = LOANWORD_QUOTA_RULES.length;
 
