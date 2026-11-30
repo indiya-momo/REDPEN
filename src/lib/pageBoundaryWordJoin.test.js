@@ -59,16 +59,38 @@ describe('pickJoinEndpoints', () => {
     expect(pickJoinEndpoints(left, right, { chromeKeys })).toBeNull();
   });
 
-  it('pairs across a footnote in the gap', () => {
+  it('does not walk up past a footnote at the page edge', () => {
     const left = [
       line('위 본문', 500, 12),
       line('그래서 내자', 400, 12),
       line('1 각주 본문', 30, 8),
     ];
     const right = [line('리는 것이', 400, 12), line('아래 본문', 300, 12)];
-    const ends = pickJoinEndpoints(left, right, { chromeKeys: new Set() });
-    expect(ends?.leftLine.text).toBe('그래서 내자');
-    expect(ends?.rightLine.text).toBe('리는 것이');
+    expect(pickJoinEndpoints(left, right, { chromeKeys: new Set() })).toBeNull();
+  });
+
+  it('does not walk up when chrome is last and the line above is footnote', () => {
+    const footer = line('1부 난외 제목', 20, 8);
+    const left = [
+      line('머리 여백', 900, 12),
+      line('발표 시에는 필', 400, 12),
+      line('름을 프로젝터 위에 올려놓았다', 80, 8),
+      footer,
+    ];
+    const other = [
+      line('머리 여백', 900, 12),
+      line('다른 본문', 400, 12),
+      footer,
+    ];
+    const right = [
+      line('프로젝터로 투사시켜야', 500, 12),
+      line('아래 본문', 400, 12),
+    ];
+    const chromeKeys = collectChromeKeys([
+      { pageNum: 2, lines: left },
+      { pageNum: 4, lines: other },
+    ]);
+    expect(pickJoinEndpoints(left, right, { chromeKeys })).toBeNull();
   });
 });
 

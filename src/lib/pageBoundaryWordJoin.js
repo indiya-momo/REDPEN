@@ -201,9 +201,38 @@ export function collectChromeKeys(pages) {
   return out;
 }
 
+/** 쪽 가장자리에서 건너뛰는 줄. 각주·제목은 건너뛰지 않는다. */
+const JOIN_EDGE_SKIP = new Set(['chrome', 'page-number', 'empty']);
+
+/**
+ * 쪽 끝(또는 처음)에서 본문 끝점. 머리말·바닥글·쪽번호만 건너뛴다.
+ * 각주·제목이 본문보다 먼저 나오면 -1 — 위로 올라가지 않는다.
+ * @param {Array<{ text?: string, y?: number, fontH?: number }>} lines
+ * @param {{ yMin: number, yMax: number, medianFont: number, chromeKeys: Set<string> }} ctx
+ * @param {boolean} fromEnd
+ * @returns {number}
+ */
+export function joinBodyIndexFromEdge(lines, ctx, fromEnd) {
+  const list = Array.isArray(lines) ? lines : [];
+  if (fromEnd) {
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      const kind = classifyJoinLine(list[i], ctx);
+      if (JOIN_EDGE_SKIP.has(kind)) continue;
+      return kind === 'body' ? i : -1;
+    }
+    return -1;
+  }
+  for (let i = 0; i < list.length; i += 1) {
+    const kind = classifyJoinLine(list[i], ctx);
+    if (JOIN_EDGE_SKIP.has(kind)) continue;
+    return kind === 'body' ? i : -1;
+  }
+  return -1;
+}
+
 /**
  * 두 쪽의 본문 끝점을 고른다. 제목이 사이에 끼면 null.
- * 각주·머리말·바닥글·쪽번호는 끝점에서만 빼고, 틈을 막지 않는다.
+ * 각주가 쪽 가장자리에서 본문보다 먼저 나오면 그 쪽 끝점은 없다.
  * @param {Array<{ text?: string, y?: number, fontH?: number }>} leftLines
  * @param {Array<{ text?: string, y?: number, fontH?: number }>} rightLines
  * @param {{ chromeKeys: Set<string> }} shared
@@ -232,31 +261,9 @@ export function pickJoinEndpoints(leftLines, rightLines, shared) {
     chromeKeys: shared?.chromeKeys ?? new Set(),
   };
 
-  let leftIndex = -1;
-  /** @type {string[]} */
-  const leftGap = [];
-  for (let i = left.length - 1; i >= 0; i -= 1) {
-    const kind = classifyJoinLine(left[i], leftCtx);
-    if (kind === 'body') {
-      leftIndex = i;
-      break;
-    }
-    leftGap.push(kind);
-  }
-  let rightIndex = -1;
-  /** @type {string[]} */
-  const rightGap = [];
-  for (let i = 0; i < right.length; i += 1) {
-    const kind = classifyJoinLine(right[i], rightCtx);
-    if (kind === 'body') {
-      rightIndex = i;
-      break;
-    }
-    rightGap.push(kind);
-  }
+  const leftIndex = joinBodyIndexFromEdge(left, leftCtx, true);
+  const rightIndex = joinBodyIndexFromEdge(right, rightCtx, false);
   if (leftIndex < 0 || rightIndex < 0) return null;
-  const gap = [...leftGap, ...rightGap];
-  if (gap.includes('title')) return null;
   return { leftIndex, rightIndex, leftLine: left[leftIndex], rightLine: right[rightIndex] };
 }
 
