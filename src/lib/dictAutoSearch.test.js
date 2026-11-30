@@ -66,6 +66,20 @@ describe('사전 자동 검색', () => {
     expect(suggested('그 편', 'noun')).toEqual({});
   });
 
+  it('세는 수와 단위 명사끼리의 경계는 붙이지 않고, 자간 띄움은 붙인다', () => {
+    expect(suggested('학교 수', 'noun')).toEqual({});
+    expect(suggested('사람 수', 'noun')).toEqual({});
+    expect(suggested('수 명', 'noun')).toEqual({});
+    expect(suggested('입국자 수 명', 'noun')).toEqual({});
+    expect(suggested('개 시', 'noun')).toEqual({});
+    expect(suggested('구 분', 'noun')).toEqual({ '구 분': '구분' });
+    expect(suggested('발 행 일', 'noun')).toEqual({ '발 행 일': '발행일' });
+    expect(suggested('발 행 처', 'noun')).toEqual({ '발 행 처': '발행처' });
+    expect(suggested('전통 문화', 'noun')).toEqual({ '전통 문화': '전통문화' });
+    expect(suggested('각 국', 'noun')).toEqual({ '각 국': '각국' });
+    expect(suggested('등 도', 'noun')).toEqual({ '등 도': '등도' });
+  });
+
   it('숫자 바로 뒤의 수 단위는 다음 단위와 붙이지 않고, 숫자 없는 만 명은 붙인다', () => {
     expect(suggested('3만 명', 'noun')).toEqual({});
     expect(suggested('2조 원', 'noun')).toEqual({});

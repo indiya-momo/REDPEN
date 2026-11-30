@@ -6,6 +6,7 @@
  * ruleEngine 핫패스에 넣지 않는다. 켠 항목만, 시트 결과 뒤에 붙인다.
  */
 
+import { UNITS as DIGIT_UNITS } from './digitUnitSpacing.js';
 import { LISTED_NOUN_JOIN_EXCEPT } from './listedNounJoinExcept.js';
 import { formatVariantPairsLabel } from './spellingFindReplaces.js';
 import { collectSheetLoanwordRanges, charRangesOverlap } from './spacingFolderCheck.js';
@@ -67,6 +68,23 @@ const HORIZONTAL_GAP = /^[ \t\u00A0\u3000]+$/;
  */
 const NUMBER_UNIT_PIECE = /^(?:십|백|천|만|억|조|경|해)+$/;
 const ASCII_DIGIT = /[0-9]/;
+/** digitUnitSpacing의 단위 명사. 개수·시각·화폐처럼 세는 말. */
+const UNIT_COUNTERS = new Set(DIGIT_UNITS);
+
+/**
+ * 세는 「수」가 조각이거나, 단위 명사끼리 맞닿으면 붙이지 않는다.
+ * 한쪽만 단위인 구분·발행일·등도는 남긴다.
+ * @param {string[]} tokens
+ */
+function numberJoinBlocked(tokens) {
+  if (tokens.some((token) => token === '수')) return true;
+  for (let i = 1; i < tokens.length; i += 1) {
+    if (UNIT_COUNTERS.has(tokens[i - 1]) && UNIT_COUNTERS.has(tokens[i])) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /**
  * @param {string} text
@@ -178,6 +196,7 @@ export function findDictAutoSearchHits(text, kind) {
         const slice = sequence.slice(i, i + len);
         const surface = slice.map((token) => token.text).join(' ');
         if (LISTED_NOUN_JOIN_EXCEPT.has(surface)) continue;
+        if (numberJoinBlocked(slice.map((token) => token.text))) continue;
         if (
           NUMBER_UNIT_PIECE.test(slice[0].text) &&
           numberUnitAfterDigit(text, slice[0].index)

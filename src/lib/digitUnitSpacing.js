@@ -16,7 +16,7 @@ export const DIGIT_UNIT_TIP =
 /** @typedef {'N1'|'N2'|'N3_MULTI'|'N3_ALONE'} NumeralClass */
 
 /** 흔한 단위(긴 것 우선). 한글 전용 — %, ㎞ 등은 1차 제외 */
-const UNITS = [
+export const UNITS = [
   '킬로미터',
   '센티미터',
   '밀리미터',
