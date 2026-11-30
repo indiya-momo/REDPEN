@@ -73,7 +73,7 @@ const UNIT_COUNTERS = new Set(DIGIT_UNITS);
 
 /**
  * 세는 「수」가 조각이거나, 단위 명사끼리 맞닿으면 붙이지 않는다.
- * 한쪽만 단위인 구분·발행일·등도는 남긴다.
+ * 한쪽만 단위인 구분·발행일은 남긴다.
  * @param {string[]} tokens
  */
 function numberJoinBlocked(tokens) {

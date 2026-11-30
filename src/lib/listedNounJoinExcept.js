@@ -20,6 +20,7 @@ export const LISTED_NOUN_JOIN_EXCEPT = new Set([
   '귀 속',
   '비 속',
   '이 중',
+  '등 도',
   '큰 집',
   '작은 집',
   '큰 방',

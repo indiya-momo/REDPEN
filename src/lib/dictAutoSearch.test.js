@@ -77,7 +77,7 @@ describe('사전 자동 검색', () => {
     expect(suggested('발 행 처', 'noun')).toEqual({ '발 행 처': '발행처' });
     expect(suggested('전통 문화', 'noun')).toEqual({ '전통 문화': '전통문화' });
     expect(suggested('각 국', 'noun')).toEqual({ '각 국': '각국' });
-    expect(suggested('등 도', 'noun')).toEqual({ '등 도': '등도' });
+    expect(suggested('등 도', 'noun')).toEqual({});
   });
 
   it('숫자 바로 뒤의 수 단위는 다음 단위와 붙이지 않고, 숫자 없는 만 명은 붙인다', () => {
