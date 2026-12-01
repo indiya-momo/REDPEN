@@ -53,6 +53,7 @@ import { stripTrailingJosaFromTokens } from './kiwiMorph/stripTrailingJosa.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
 import { isKiwiReady } from './kiwiMorph/runtime.js';
 import { hangulSyllableCount } from './unifyHangulBasics.js';
+import { isDigitCountUnitKey } from './unifyDigitCountUnit.js';
 import { lookupStdictPosHits, stdictPosIndexBareKeyCount } from './stdictPosIndex.js';
 import {
   isExcludedUnifyCandidateRaw,
@@ -314,7 +315,10 @@ function prepareUnifyOccurrenceCandidate(rawMatched, minHangul) {
     return null;
   }
   const key = variant.replace(/\s+/g, '');
-  if (hangulSyllableCount(key) < minHangul) return null;
+  // 18개·3명 — 셈 단위는 한 음절이어도 숫자와 짝이면 후보
+  if (hangulSyllableCount(key) < minHangul && !isDigitCountUnitKey(key)) {
+    return null;
+  }
   // 1·2차 공통 잡음 경로
   if (shouldRejectUnifyCandidateNoise(variant, key)) return null;
   // 이다 종결·연결·명사+동사화 — 붙임형은 punctTokens 재사용, 키만 다를 때 추가 분석

@@ -13,6 +13,11 @@ import {
   UNIFY_SPACED_PART_MIN_HANGUL,
   UNIFY_TRAILING_JOSA,
 } from './unifyHangulBasics.js';
+import {
+  isDigitCountUnitGluedPart,
+  isDigitCountUnitKey,
+  isDigitCountUnitSpacedPair,
+} from './unifyDigitCountUnit.js';
 
 /** 인용부호 — 어절 중간에 끼어도 제거 (경제왕국’이기 → 경제왕국이기) */
 const UNIFY_QUOTE_CHARS_RE = /[''`´‘’“”„«»「」『』]/gu;
@@ -38,7 +43,11 @@ export function stripTrailingJosaHeuristic(
   for (const josa of UNIFY_TRAILING_JOSA) {
     if (!last.endsWith(josa) || last.length <= josa.length) continue;
     const stemLast = last.slice(0, -josa.length);
-    if (hangulSyllableCount(stemLast) < minStemHangul) continue;
+    // 3명을 · 3 명을 — 셈 단위 1음절 어간은 숫자와 짝일 때만 허용
+    const countUnitStem =
+      isDigitCountUnitKey(stemLast) ||
+      (parts.length >= 2 && isDigitCountUnitSpacedPair(parts[parts.length - 2], stemLast));
+    if (hangulSyllableCount(stemLast) < minStemHangul && !countUnitStem) continue;
     // 가·이: 어간 끝 음절과 조사 구분 불가
     // (가치평가·경제분석가·분석가). 휴리스틱은 떼지 않고 Kiwi만 제거.
     if (josa === '가' || josa === '이') {
@@ -133,9 +142,12 @@ export function isValidSpacedUnifyVariant(variant) {
   if (!/\s/.test(v)) return false;
   const parts = v.split(/\s+/).filter(Boolean);
   if (parts.length < 2) return false;
-  return parts.every(
-    (part) => hangulSyllableCount(part) >= UNIFY_SPACED_PART_MIN_HANGUL,
-  );
+  return parts.every((part, i) => {
+    // 18 가구 — 숫자 덩어리·셈 단위 덩어리 (단위는 1음절 가능)
+    if (isDigitCountUnitSpacedPair(part, parts[i + 1] ?? '')) return true;
+    if (i > 0 && isDigitCountUnitSpacedPair(parts[i - 1], part)) return true;
+    return hangulSyllableCount(part) >= UNIFY_SPACED_PART_MIN_HANGUL;
+  });
 }
 
 /**
@@ -204,9 +216,17 @@ export function stripUnifyPeripheralDigits(s) {
   const leadDigitHangul = /^(\d+)[^\uAC00-\uD7A3]*([\uAC00-\uD7A3].*)$/u;
   const trailHangulDigit = /^([\uAC00-\uD7A3].*?)[^\uAC00-\uD7A3]*(\d+)$/u;
 
+  /** 18 가구 — 앞 숫자가 셈 단위와 짝이면 숫자를 떼지 않는다 */
+  const headIsCountPair = (ps) =>
+    ps.length >= 2 && isDigitCountUnitSpacedPair(ps[0], ps[1]);
+
   let parts = normalizeUnifyVariant(s).split(/\s+/).filter(Boolean);
-  while (parts.length && /^\d+$/.test(parts[0])) parts = parts.slice(1);
-  while (parts.length && digitJunkOnly.test(parts[0])) parts = parts.slice(1);
+  while (parts.length && /^\d+$/.test(parts[0]) && !headIsCountPair(parts)) {
+    parts = parts.slice(1);
+  }
+  while (parts.length && digitJunkOnly.test(parts[0]) && !headIsCountPair(parts)) {
+    parts = parts.slice(1);
+  }
   while (parts.length && /^\d+$/.test(parts[parts.length - 1])) {
     parts = parts.slice(0, -1);
   }
@@ -214,6 +234,8 @@ export function stripUnifyPeripheralDigits(s) {
     parts = parts.slice(0, -1);
   }
   parts = parts.map((part) => {
+    // 18가구 — 숫자+셈 단위 붙임은 통째로 둔다
+    if (isDigitCountUnitGluedPart(part)) return part;
     const lead = part.match(leadDigitHangul);
     if (lead && hangulSyllableCount(lead[2]) >= UNIFY_SPACED_PART_MIN_HANGUL) {
       return lead[2];
