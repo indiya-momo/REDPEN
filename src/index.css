@@ -2551,13 +2551,6 @@ html[data-build='prod'] .unify-candidate-find__list {
   cursor: not-allowed;
 }
 
-.printed-page-setup__two-page-lock {
-  margin: 0;
-  font-size: calc(0.62rem * var(--pps-scale));
-  color: var(--color-text-faint);
-  white-space: nowrap;
-}
-
 .printed-page-setup__two-page-summary {
   display: inline-flex;
   align-items: center;
@@ -2687,10 +2680,41 @@ html[data-build='prod'] .unify-candidate-find__list {
   z-index: 20;
 }
 
+.printed-page-match__popover--draggable {
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.printed-page-match__popover--draggable:active {
+  cursor: grabbing;
+}
+
+.printed-page-match__popover--draggable input,
+.printed-page-match__popover--draggable button,
+.printed-page-match__popover--draggable label {
+  user-select: auto;
+  touch-action: auto;
+}
+
+.printed-page-match__popover--draggable input {
+  cursor: text;
+}
+
+.printed-page-match__popover--draggable button,
+.printed-page-match__popover--draggable label {
+  cursor: pointer;
+}
+
 .printed-page-match__popover--moved {
   position: fixed;
   right: auto;
   bottom: auto;
+  z-index: 80;
+}
+
+.printed-page-match__popover--moved::after {
+  display: none;
 }
 
 .manuscript-toolbox {

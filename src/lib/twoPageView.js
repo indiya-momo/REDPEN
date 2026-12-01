@@ -6,6 +6,7 @@ import {
   bookPrintedPageNumber,
   formatPrintedPageText,
   leftSystemPageInSpread,
+  parsePrintedPageInput,
 } from './printedPageDisplay.js';
 import { splitSpreadColumns } from './spreadColumnSplit.js';
 
@@ -19,6 +20,7 @@ export const TWO_PAGE_ENABLED_KEY = 'pdf-proofread-two-page-view';
 export const TWO_PAGE_LAYOUT_KEY = 'pdf-proofread-two-page-layout';
 
 /**
+ * 본문 읽기 순서용. 쪽 표시·형태는 쓰지 않는다.
  * @param {import('./pdfService.js').PageData | null | undefined} pageData
  */
 export function isAttachedSpreadPage(pageData) {
@@ -28,15 +30,43 @@ export function isAttachedSpreadPage(pageData) {
 }
 
 /**
+ * 형태는 메뉴 선택 또는 맞추기 입력만 따른다. 페이지 글자·판형은 보지 않는다.
  * @param {string | null | undefined} override
- * @param {import('./pdfService.js').PageData | null | undefined} pageData
  */
-export function resolveLayoutMode(override, pageData) {
+export function resolveLayoutMode(override) {
   if (override === TWO_PAGE_LAYOUT_SPREAD) return TWO_PAGE_LAYOUT_SPREAD;
   if (override === TWO_PAGE_LAYOUT_SINGLE) return TWO_PAGE_LAYOUT_SINGLE;
-  return isAttachedSpreadPage(pageData)
-    ? TWO_PAGE_LAYOUT_SPREAD
-    : TWO_PAGE_LAYOUT_SINGLE;
+  return TWO_PAGE_LAYOUT_SINGLE;
+}
+
+/**
+ * 자동일 때 맞추기 칸이 형태를 정한다.
+ * 한 장 화면에 연속 쪽(10-11)을 넣으면 양면 원고, 숫자 하나면 단면.
+ * 양면 보기(파일 두 장)에서 넣은 10-11은 단면 펼침 맞추기다.
+ * @param {{
+ *   override?: string | null,
+ *   raw: string,
+ *   pairView?: boolean,
+ * }} opts
+ * @returns {{ layout: string, isSpread: boolean }}
+ */
+export function layoutFromUserPageInput({
+  override = TWO_PAGE_LAYOUT_AUTO,
+  raw,
+  pairView = false,
+}) {
+  if (override === TWO_PAGE_LAYOUT_SPREAD) {
+    return { layout: TWO_PAGE_LAYOUT_SPREAD, isSpread: true };
+  }
+  if (override === TWO_PAGE_LAYOUT_SINGLE) {
+    return { layout: TWO_PAGE_LAYOUT_SINGLE, isSpread: false };
+  }
+  const parsed = parsePrintedPageInput(raw);
+  const consecutive = parsed != null && parsed.end === parsed.start + 1;
+  if (consecutive && !pairView) {
+    return { layout: TWO_PAGE_LAYOUT_SPREAD, isSpread: true };
+  }
+  return { layout: TWO_PAGE_LAYOUT_SINGLE, isSpread: false };
 }
 
 /**
@@ -204,7 +234,7 @@ export function resolveVisibleSpread({
       right: null,
     };
   }
-  const layout = resolveLayoutMode(layoutOverride, pageData);
+  const layout = resolveLayoutMode(layoutOverride);
   if (layout === TWO_PAGE_LAYOUT_SPREAD) {
     return { pair: false, layout, left: safePage, right: null };
   }

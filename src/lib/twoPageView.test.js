@@ -5,6 +5,7 @@ import {
   TWO_PAGE_LAYOUT_SPREAD,
   facingFilePages,
   formatJumpPageText,
+  layoutFromUserPageInput,
   layoutModeShortLabel,
   resolveLayoutMode,
   resolveVisibleSpread,
@@ -101,10 +102,73 @@ describe('resolveVisibleSpread', () => {
 });
 
 describe('resolveLayoutMode', () => {
-  it('자동은 펼침면 텍스트가 없으면 한 쪽씩', () => {
-    expect(resolveLayoutMode(TWO_PAGE_LAYOUT_AUTO, { items: [] })).toBe(
+  it('자동은 페이지를 보지 않고 한 쪽씩이다', () => {
+    expect(resolveLayoutMode(TWO_PAGE_LAYOUT_AUTO)).toBe(TWO_PAGE_LAYOUT_SINGLE);
+    expect(
+      resolveLayoutMode(TWO_PAGE_LAYOUT_AUTO, {
+        items: [],
+        pageWidth: 1190,
+        pageHeight: 842,
+      }),
+    ).toBe(TWO_PAGE_LAYOUT_SINGLE);
+  });
+
+  it('양면·단면 메뉴는 그대로 따른다', () => {
+    expect(resolveLayoutMode(TWO_PAGE_LAYOUT_SPREAD)).toBe(
+      TWO_PAGE_LAYOUT_SPREAD,
+    );
+    expect(resolveLayoutMode(TWO_PAGE_LAYOUT_SINGLE)).toBe(
       TWO_PAGE_LAYOUT_SINGLE,
     );
+  });
+});
+
+describe('layoutFromUserPageInput', () => {
+  it('한 장 화면에 10-11을 넣으면 양면 원고다', () => {
+    expect(
+      layoutFromUserPageInput({
+        override: TWO_PAGE_LAYOUT_AUTO,
+        raw: '10-11',
+        pairView: false,
+      }),
+    ).toEqual({ layout: TWO_PAGE_LAYOUT_SPREAD, isSpread: true });
+  });
+
+  it('양면 보기에서 넣은 10-11은 단면 펼침 맞추기다', () => {
+    expect(
+      layoutFromUserPageInput({
+        override: TWO_PAGE_LAYOUT_AUTO,
+        raw: '10-11',
+        pairView: true,
+      }),
+    ).toEqual({ layout: TWO_PAGE_LAYOUT_SINGLE, isSpread: false });
+  });
+
+  it('숫자 하나만 넣으면 단면이다', () => {
+    expect(
+      layoutFromUserPageInput({
+        override: TWO_PAGE_LAYOUT_AUTO,
+        raw: '12',
+        pairView: false,
+      }),
+    ).toEqual({ layout: TWO_PAGE_LAYOUT_SINGLE, isSpread: false });
+  });
+
+  it('이미 고른 형태는 입력이 덮지 않는다', () => {
+    expect(
+      layoutFromUserPageInput({
+        override: TWO_PAGE_LAYOUT_SPREAD,
+        raw: '12',
+        pairView: false,
+      }),
+    ).toEqual({ layout: TWO_PAGE_LAYOUT_SPREAD, isSpread: true });
+    expect(
+      layoutFromUserPageInput({
+        override: TWO_PAGE_LAYOUT_SINGLE,
+        raw: '10-11',
+        pairView: false,
+      }),
+    ).toEqual({ layout: TWO_PAGE_LAYOUT_SINGLE, isSpread: false });
   });
 });
 
@@ -144,6 +208,32 @@ describe('formatJumpPageText', () => {
     };
     expect(formatJumpPageText({ ...shared, systemPage: 12 })).toBe('4-5');
     expect(formatJumpPageText({ ...shared, systemPage: 10 })).toBe('2-3');
+  });
+
+  it('양면 10-11 다음 장은 12-13이다', () => {
+    expect(
+      formatJumpPageText({
+        systemPage: 7,
+        numPages: 40,
+        layout: TWO_PAGE_LAYOUT_SPREAD,
+        calibrated: true,
+        shift: 0,
+        anchorPage: 6,
+        firstPageSingle: true,
+      }),
+    ).toBe('12-13');
+    expect(
+      formatJumpPageText({
+        systemPage: 7,
+        numPages: 40,
+        layout: TWO_PAGE_LAYOUT_SINGLE,
+        twoPageOn: false,
+        calibrated: true,
+        shift: 0,
+        anchorPage: 6,
+        firstPageSingle: true,
+      }),
+    ).toBe('11');
   });
 
   it('한 쪽씩 맞춘 뒤 두 쪽 보기는 6-7, 한 쪽은 6', () => {
