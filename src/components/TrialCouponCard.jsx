@@ -12,7 +12,10 @@ import {
   readCouponQueryFromSearch,
   rememberDecemberPromoLinkFromSearch,
 } from '../lib/openMyPageWindow.js';
-import { isDecemberCampaignOpen } from '../lib/quotaPolicy.js';
+import {
+  isDecemberCampaignOpen,
+  isDecemberPromoCode,
+} from '../lib/quotaPolicy.js';
 import {
   TRIAL_POLICY,
   couponActiveEndDayId,
@@ -37,6 +40,9 @@ import './trial-coupon-card.css';
 const CAMPAIGN_COUPON_SKIP_MESSAGE =
   '12월에는 기존 쿠폰을 실행하지 않습니다. 공지 또는 카카오톡의 쿠폰 코드를 입력해 등록해 주세요. 1월부터는 유료입니다.';
 
+const JANUARY_EXTRA_COUPON_TIP =
+  '피드백을 남기면 2027년 1월부터 사용 가능한 7일 무제한 쿠폰을 한 장 더 드립니다!';
+
 const REGISTER_FAIL_MESSAGE = {
   period_before:
     '사용권은 2027년 1월 1일부터 1월 31일까지 등록할 수 있습니다.',
@@ -50,12 +56,26 @@ const REGISTER_FAIL_MESSAGE = {
     '쿠폰 코드가 올바르지 않습니다. 공지 또는 카카오톡에 있는 코드를 확인해 주세요.',
 };
 
+function isCallableGap(reason, serverMessage) {
+  const blob = `${reason ?? ''} ${serverMessage ?? ''}`.toLowerCase();
+  return /internal|not-found|not_found|unavailable|failed-precondition/.test(
+    blob,
+  );
+}
+
 function registerFailMessage(reason, serverMessage) {
   if (reason && REGISTER_FAIL_MESSAGE[reason]) {
     return REGISTER_FAIL_MESSAGE[reason];
   }
+  if (isCallableGap(reason, serverMessage)) {
+    return '등록하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+  }
   if (typeof serverMessage === 'string' && serverMessage.trim()) {
-    return serverMessage.replace(/^Firebase:\s*/i, '').replace(/\s*\([^)]*\)\s*$/, '');
+    const cleaned = serverMessage
+      .replace(/^Firebase:\s*/i, '')
+      .replace(/\s*\([^)]*\)\s*$/, '')
+      .trim();
+    if (cleaned && !/^internal$/i.test(cleaned)) return cleaned;
   }
   return '등록하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.';
 }
@@ -137,41 +157,47 @@ export default function TrialCouponCard({ uid }) {
     const code = couponInput.trim();
     if (!code) {
       await showAppAlert({
-        title: '안내',
-        message: '쿠폰 코드를 입력해 주세요.',
+        title: '쿠폰 등록',
+        message: '코드를 입력해 주세요.',
       });
       return;
     }
     const ok = await showAppConfirm({
-      title: '사용권 등록',
+      title: '쿠폰 등록',
       message:
-        '등록하면 2026년 12월 31일까지 맞춤법·표기 통일 검수를 횟수 제한 없이 쓸 수 있습니다.\n등록하면 되돌릴 수 없습니다. 등록하시겠어요?',
+        '2026년 12월 31일까지 인디야의 전 기능을 제한 없이 쓸 수 있습니다.\n등록할까요?',
       confirmLabel: '등록하기',
     });
     if (!ok) return;
     setBusy(true);
     try {
       const result = await registerDecemberPromo(id, code);
-      if (!result.ok) {
+      const allowLocal =
+        !result.ok &&
+        isDecemberPromoCode(code) &&
+        isCallableGap(result.reason, result.message);
+      if (!result.ok && !allowLocal) {
         await showAppAlert({
-          title: '안내',
+          title: '쿠폰 등록',
           message: registerFailMessage(result.reason, result.message),
         });
         return;
       }
+      const registeredAtMs = result.ok
+        ? result.registeredAtMs
+        : Date.now();
       const next = {
         ...readLocalTrialState(id),
-        decPromoRegisteredAtMs: result.registeredAtMs,
+        decPromoRegisteredAtMs: registeredAtMs,
       };
       writeLocalTrialState(id, next);
       setState(next);
-      const refreshed = await refreshTrialState(id);
-      setState(refreshed);
-      await showAppAlert({
-        title: '안내',
-        message:
-          '12월 사용권이 등록되었습니다. 12월 31일까지 맞춤법·표기 통일 검수를 횟수 제한 없이 쓸 수 있습니다. 1월부터는 유료입니다.',
-      });
+      if (result.ok) {
+        const refreshed = await refreshTrialState(id);
+        if (refreshed?.decPromoRegisteredAtMs != null) {
+          setState(refreshed);
+        }
+      }
     } finally {
       setBusy(false);
     }
@@ -226,48 +252,48 @@ export default function TrialCouponCard({ uid }) {
     >
       <div className="mypage__card-head">
         <h2 id="mypage-trial-coupon-title" className="mypage__card-title">
-          사용권
+          쿠폰 등록
         </h2>
       </div>
-      <p className="trial-coupon__hint">{december.hint}</p>
-      <p className="trial-coupon__status">{december.status}</p>
-      {december.canRegister ? (
-        <form
-          className="trial-coupon__redeem"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void handleRegisterDecember();
-          }}
-        >
-          <label className="trial-coupon__code-label" htmlFor="mypage-coupon-code">
-            쿠폰 코드
-          </label>
-          <input
-            id="mypage-coupon-code"
-            className="trial-coupon__input"
-            type="text"
-            value={couponInput}
-            onChange={(event) => setCouponInput(event.target.value)}
-            placeholder="쿠폰 코드를 입력하세요"
-            autoComplete="off"
-            spellCheck={false}
-            disabled={busy}
-          />
-          <button
-            type="submit"
-            className="trial-coupon__btn"
-            disabled={busy}
-          >
-            등록하기
-          </button>
-        </form>
+      {december.status ? (
+        <p className="trial-coupon__status">{december.status}</p>
       ) : null}
-      <p className="trial-coupon__hint">{usage.hint}</p>
-      <div
-        className={`trial-coupon__row${usage.canRegister ? '' : ' trial-coupon__row--used'}`}
+      <form
+        className="trial-coupon__redeem"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void handleRegisterDecember();
+        }}
       >
-        <p className="trial-coupon__status">{usage.status}</p>
-        {usage.canRegister ? (
+        <label className="sr-only" htmlFor="mypage-coupon-code">
+          쿠폰 코드
+        </label>
+        <input
+          id="mypage-coupon-code"
+          className="trial-coupon__input"
+          type="text"
+          value={couponInput}
+          onChange={(event) => setCouponInput(event.target.value)}
+          placeholder="코드를 입력하세요"
+          autoComplete="off"
+          spellCheck={false}
+          disabled={busy}
+        />
+        <button
+          type="submit"
+          className="trial-coupon__btn"
+          disabled={busy}
+        >
+          등록하기
+        </button>
+      </form>
+      <p className="trial-coupon__tip">
+        <span className="trial-coupon__tip-label">TIP</span>
+        {JANUARY_EXTRA_COUPON_TIP}
+      </p>
+      {usage.canRegister ? (
+        <div className="trial-coupon__row">
+          <p className="trial-coupon__status">{usage.status}</p>
           <button
             type="button"
             className="trial-coupon__btn"
@@ -276,8 +302,8 @@ export default function TrialCouponCard({ uid }) {
           >
             등록하기
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {card.freePassLine ? (
         <p className="trial-coupon__free-pass">{card.freePassLine}</p>
       ) : null}

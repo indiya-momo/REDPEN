@@ -70,8 +70,10 @@ function showPaidAdminNav(isAdmin) {
 /** @returns {'overview' | 'projects' | 'profile' | 'paid-admin'} */
 function readInitialMypageNav(isAdmin = false) {
   try {
-    const section = new URLSearchParams(window.location.search).get('mypageSection');
+    const params = new URLSearchParams(window.location.search);
+    const section = params.get('mypageSection');
     if (section) return resolveMypageNav(section, isAdmin);
+    if (params.get('coupon')) return 'profile';
   } catch {
     /* ignore */
   }
@@ -386,6 +388,7 @@ function MyPageOverviewSection({
         loginAtMs={loginAtMs}
         onOpen={onOpenProfile}
       />
+      <TrialCouponCard uid={authUid} />
       {isMyPageProjectHubEnabled() ? (
         <ProjectHubLibraryPanel
           uid={projectUid}

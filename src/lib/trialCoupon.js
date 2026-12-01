@@ -4,6 +4,7 @@
  * 저장·Firestore는 trialCouponStore.js.
  */
 import {
+  QUOTA_PROMO_END_DAY_ID,
   QUOTA_PROMO_START_UTC_MS,
   isDecemberCampaignOpen,
 } from './quotaPolicy.js';
@@ -114,6 +115,27 @@ export function addDaysToDayId(dayId, days) {
 export function formatDayIdMonthDay(dayId) {
   const [, m, d] = dayId.split('-').map(Number);
   return `${m}월 ${d}일`;
+}
+
+/**
+ * 2026-12-01 → 26/12/01
+ * @param {string} dayId
+ */
+export function formatDayIdSlash(dayId) {
+  const [y, m, d] = String(dayId ?? '').split('-');
+  if (!y || !m || !d) return '';
+  return `${y.slice(-2)}/${m}/${d}`;
+}
+
+/**
+ * @param {TrialState} state
+ */
+export function decemberPromoRegisteredStatus(state) {
+  const ms = Number(state?.decPromoRegisteredAtMs);
+  if (!Number.isFinite(ms) || ms <= 0) return '';
+  const start = formatDayIdSlash(kstDayIdFromMs(ms));
+  const end = formatDayIdSlash(QUOTA_PROMO_END_DAY_ID);
+  return `[${start} ~ ${end}(만료일) 무제한 사용 쿠폰이 등록되었습니다]`;
 }
 
 /**
@@ -327,15 +349,12 @@ export function describeTrialCoupon(state, nowMs = Date.now()) {
 export function describeDecemberPromo(state, nowMs = Date.now()) {
   const hint =
     '공지 또는 카카오톡에 있는 쿠폰 코드를 입력하면 2026년 12월 31일까지 맞춤법·표기 통일 검수를 횟수 제한 없이 쓸 수 있습니다. 1월부터는 유료입니다.';
-  if (isDecemberPromoActive(state, nowMs)) {
+  if (state?.decPromoRegisteredAtMs != null) {
     return {
-      status: '사용 중 · 12월 31일까지',
+      status: decemberPromoRegisteredStatus(state),
       hint,
       canRegister: false,
     };
-  }
-  if (state?.decPromoRegisteredAtMs != null) {
-    return { status: '사용 완료', hint, canRegister: false };
   }
   if (!isDecemberCampaignOpen(nowMs)) {
     const t = Number(nowMs);
@@ -353,7 +372,7 @@ export function describeDecemberPromo(state, nowMs = Date.now()) {
     };
   }
   return {
-    status: '쿠폰 코드를 입력해 등록하세요',
+    status: '',
     hint,
     canRegister: true,
   };

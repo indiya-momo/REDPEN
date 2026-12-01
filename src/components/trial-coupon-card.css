@@ -96,3 +96,18 @@
 .trial-coupon__input:disabled {
   opacity: 0.55;
 }
+
+.trial-coupon__tip {
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: rgba(0, 0, 0, 0.62);
+}
+
+.trial-coupon__tip-label {
+  display: inline-block;
+  margin-right: 0.4rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--accent-spelling);
+}
