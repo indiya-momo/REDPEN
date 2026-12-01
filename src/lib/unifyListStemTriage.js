@@ -9,6 +9,7 @@
 
 import { looksLikePredicateKey } from './unifyPredicateBucket.js';
 import { isDependentNounPlusUi } from './unifyDependentNounGenitive.js';
+import { isDigitCountUnitSpacedPair } from './unifyDigitCountUnit.js';
 
 /**
  * @param {string} key
@@ -104,6 +105,8 @@ export function isUnifyListDroppedMonoSlotCluster(cluster) {
       .trim()
       .split(/\s+/)
       .filter(Boolean);
+    // 18 가구 · 3 명을 — 숫자 + 셈 단위명사는 목록에 남긴다 (표기 통일 대상)
+    if (words.length === 2 && isDigitCountUnitSpacedPair(words[0], words[1])) continue;
     // 기술 58 · 58 은행 — @/어절에 순수 숫자
     if (words.some((w) => /^\d+$/.test(w))) return true;
     if (words.length !== 2) continue;

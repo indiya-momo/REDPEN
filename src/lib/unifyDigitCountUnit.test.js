@@ -13,6 +13,7 @@ import {
   buildSpacingConflictClustersFromIndex,
   buildUnifyOccurrenceIndex,
 } from './unifyCandidateDiscover.js';
+import { isUnifyListDroppedMonoSlotCluster } from './unifyListStemTriage.js';
 
 describe('unifyDigitCountUnit — 숫자 + 셈 단위', () => {
   it('붙은 덩어리: 숫자+셈 단위(+조사)만 받는다', () => {
@@ -60,6 +61,23 @@ describe('표기 통일 정규화 — 셈 단위', () => {
     expect(stripTrailingJosaHeuristic('3명을')).toBe('3명');
     expect(stripTrailingJosaHeuristic('3 명을')).toBe('3 명');
     expect(stripTrailingJosaHeuristic('18가구를')).toBe('18가구');
+  });
+});
+
+describe('표기 통일 목록 — 숫자+셈 단위는 제외하지 않는다', () => {
+  it('18가구 / 18 가구는 목록에서 빼지 않는다', () => {
+    expect(
+      isUnifyListDroppedMonoSlotCluster({ key: '18가구', variants: ['18가구', '18 가구'] }),
+    ).toBe(false);
+    expect(
+      isUnifyListDroppedMonoSlotCluster({ key: '3명', variants: ['3명', '3 명'] }),
+    ).toBe(false);
+  });
+
+  it('기존 제외 규칙(기술 58 · 58 은행)은 그대로 제외한다', () => {
+    expect(
+      isUnifyListDroppedMonoSlotCluster({ key: '기술58', variants: ['기술 58', '기술58'] }),
+    ).toBe(true);
   });
 });
 
