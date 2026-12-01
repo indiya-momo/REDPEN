@@ -6861,6 +6861,28 @@
   overflow: hidden;
 }
 
+.pdf-work-pane .pdf-spread-pair {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  background: var(--pdf-stage-bg);
+  overflow: hidden;
+}
+
+.pdf-work-pane .pdf-spread-pair .pdf-viewer {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.pdf-spread-pair__blank {
+  flex: 1 1 0;
+  min-width: 0;
+  background: var(--pdf-stage-bg);
+}
+
 .pdf-viewer--fit {
   min-height: 0;
 }

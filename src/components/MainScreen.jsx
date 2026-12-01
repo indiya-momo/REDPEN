@@ -17,6 +17,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import PdfViewer from './PdfViewer.jsx';
+import PdfSpreadPair from './PdfSpreadPair.jsx';
 import ResizableBuiltinSpelling from './ResizableBuiltinSpelling.jsx';
 import LoanwordConverter from './LoanwordConverter.jsx';
 import ConsistencyPanel from './ConsistencyPanel.jsx';
@@ -85,6 +86,7 @@ import {
   useResizablePanelWidth,
 } from '../hooks/useResizablePanelWidth.js';
 import { usePrintedPageDisplay } from '../hooks/usePrintedPageDisplay.js';
+import { useTwoPageView } from '../hooks/useTwoPageView.js';
 import { trackFeedbackOpened, trackGuestBrowseCompleted } from '../lib/analytics.js';
 import { openFeedbackFormForUser } from '../lib/feedbackConfig.js';
 import { FEEDBACK_SUBMIT_THANK_BUBBLE_LINES } from '../lib/betaDailyQuota.js';
@@ -505,6 +507,32 @@ export default function MainScreen({
     numPages: pdf.pdf?.numPages ?? 0,
     currentPage: pdf.currentPage,
   });
+  const twoPage = useTwoPageView({
+    pdfFileName: pdf.pdfFileName,
+    numPages: pdf.pdf?.numPages ?? 0,
+    currentPage: pdf.currentPage,
+    pageData: pdf.currentPageData,
+    shift: pageDisplay.active ? pageDisplay.shift : null,
+    anchorPage: pageDisplay.anchorPage ?? 1,
+    firstPageSingle: pageDisplay.firstPageSingle,
+  });
+  const facingPageNum = useMemo(() => {
+    if (!twoPage.pair) return null;
+    if (twoPage.left != null && twoPage.left !== pdf.currentPage) {
+      return twoPage.left;
+    }
+    if (twoPage.right != null && twoPage.right !== pdf.currentPage) {
+      return twoPage.right;
+    }
+    return null;
+  }, [twoPage.pair, twoPage.left, twoPage.right, pdf.currentPage]);
+  const facingPageData = useMemo(
+    () =>
+      facingPageNum == null
+        ? null
+        : (pdf.pageTexts.find((p) => p.pageNum === facingPageNum) ?? null),
+    [facingPageNum, pdf.pageTexts],
+  );
   const mapTocPrintPageToSystem = useCallback(
     (printPage) => {
       if (pageDisplay.active) {
@@ -752,6 +780,8 @@ export default function MainScreen({
   const ruleHighlights = useHighlights({
     currentPage: pdf.currentPage,
     currentPageData: pdf.currentPageData,
+    alsoPageNum: facingPageNum,
+    alsoPageData: facingPageData,
     spellingResults: spellingResultsForUi,
     consistencyResults: [
       ...ruleCheck.consistencyResults,
@@ -774,6 +804,8 @@ export default function MainScreen({
   const tocHighlights = useTocBodyHighlights({
     currentPage: pdf.currentPage,
     currentPageData: pdf.currentPageData,
+    alsoPageNum: facingPageNum,
+    alsoPageData: facingPageData,
     results: tocCheck.results,
     resultVisibility: tocCheck.resultVisibility,
     selectedInstance: tocCheck.selected,
@@ -786,6 +818,22 @@ export default function MainScreen({
     tocCheck.checkDone
       ? tocHighlights
       : ruleHighlights;
+
+  const highlightsForViewerPage = (pageNum) => {
+    if (pageNum == null) return [];
+    const base =
+      pageNum === pdf.currentPage
+        ? highlights.pageHighlights
+        : (highlights.alsoPageHighlights ?? []);
+    const preview =
+      pageNum === pdf.currentPage ? manuscript.previewPageHighlights : [];
+    return [...base, ...preview];
+  };
+  const pageDataForViewer = (pageNum) => {
+    if (pageNum == null) return null;
+    if (pageNum === pdf.currentPage) return pdf.currentPageData;
+    return facingPageData;
+  };
 
   useEffect(() => {
     setWorkTab(initialWorkTab);
@@ -3172,38 +3220,82 @@ export default function MainScreen({
               )
             ) : (
             <>
-              <PdfViewer
-                key={`pdf-${pdf.pdf.numPages}`}
-                pdf={pdf.pdf}
-                pageNum={pdf.currentPage}
-                pageData={pdf.currentPageData}
-                highlights={[
-                  ...highlights.pageHighlights,
-                  ...manuscript.previewPageHighlights,
-                ]}
-                showPageMeta={false}
-                textLayerEnabled={manuscript.textLayerEnabled}
-                textHitMode={manuscript.textHitMode}
-                onTextSelected={manuscript.onTextSelected}
-                onTextSelectionCancel={manuscript.cancelTextSelection}
-                onOverlayEdit={manuscript.openManualFromOverlay}
-                zoomFactor={pdfZoom.zoomFactor}
-                onZoomFactorChange={pdfZoom.setZoomFactor}
-                guideHighlightActive={guestResultGuideActive}
-                onHighlightTipOpen={handleGuestHighlightTipOpen}
-                onHighlightTipConfirm={handleGuestHighlightTipConfirm}
-                onHighlightTipDismiss={handleGuestHighlightTipDismiss}
-                tipConfirmGuideAttr={
-                  guestBrowseAutoRunsCriteriaCheck() &&
-                  guestWorkGuide.showFirstResultGuide
-                    ? 'pdf-tip-confirm'
-                    : undefined
-                }
-              />
+              {twoPage.pair ? (
+                <PdfSpreadPair
+                  shared={{
+                    pdf: pdf.pdf,
+                    showPageMeta: false,
+                    textLayerEnabled: manuscript.textLayerEnabled,
+                    textHitMode: manuscript.textHitMode,
+                    onTextSelected: manuscript.onTextSelected,
+                    onTextSelectionCancel: manuscript.cancelTextSelection,
+                    onOverlayEdit: manuscript.openManualFromOverlay,
+                    zoomFactor: pdfZoom.zoomFactor,
+                    onZoomFactorChange: pdfZoom.setZoomFactor,
+                    guideHighlightActive: guestResultGuideActive,
+                    onHighlightTipOpen: handleGuestHighlightTipOpen,
+                    onHighlightTipConfirm: handleGuestHighlightTipConfirm,
+                    onHighlightTipDismiss: handleGuestHighlightTipDismiss,
+                    tipConfirmGuideAttr:
+                      guestBrowseAutoRunsCriteriaCheck() &&
+                      guestWorkGuide.showFirstResultGuide
+                        ? 'pdf-tip-confirm'
+                        : undefined,
+                  }}
+                  leftPage={twoPage.left}
+                  rightPage={twoPage.right}
+                  leftData={pageDataForViewer(twoPage.left)}
+                  rightData={pageDataForViewer(twoPage.right)}
+                  leftHighlights={highlightsForViewerPage(twoPage.left)}
+                  rightHighlights={highlightsForViewerPage(twoPage.right)}
+                />
+              ) : (
+                <PdfViewer
+                  key={`pdf-${pdf.pdf.numPages}`}
+                  pdf={pdf.pdf}
+                  pageNum={pdf.currentPage}
+                  pageData={pdf.currentPageData}
+                  highlights={[
+                    ...highlights.pageHighlights,
+                    ...manuscript.previewPageHighlights,
+                  ]}
+                  showPageMeta={false}
+                  textLayerEnabled={manuscript.textLayerEnabled}
+                  textHitMode={manuscript.textHitMode}
+                  onTextSelected={manuscript.onTextSelected}
+                  onTextSelectionCancel={manuscript.cancelTextSelection}
+                  onOverlayEdit={manuscript.openManualFromOverlay}
+                  zoomFactor={pdfZoom.zoomFactor}
+                  onZoomFactorChange={pdfZoom.setZoomFactor}
+                  guideHighlightActive={guestResultGuideActive}
+                  onHighlightTipOpen={handleGuestHighlightTipOpen}
+                  onHighlightTipConfirm={handleGuestHighlightTipConfirm}
+                  onHighlightTipDismiss={handleGuestHighlightTipDismiss}
+                  tipConfirmGuideAttr={
+                    guestBrowseAutoRunsCriteriaCheck() &&
+                    guestWorkGuide.showFirstResultGuide
+                      ? 'pdf-tip-confirm'
+                      : undefined
+                  }
+                />
+              )}
               <PdfPreviewBar
                 currentPage={pdf.currentPage}
                 numPages={pdf.pdf.numPages}
                 onGoToPage={goToPdfPage}
+                onGoPrevPage={
+                  twoPage.enabled
+                    ? () => goToPdfPage(twoPage.stepPage(-1))
+                    : undefined
+                }
+                onGoNextPage={
+                  twoPage.enabled
+                    ? () => goToPdfPage(twoPage.stepPage(1))
+                    : undefined
+                }
+                canGoPrevPage={twoPage.enabled ? twoPage.canStepPrev : undefined}
+                canGoNextPage={twoPage.enabled ? twoPage.canStepNext : undefined}
+                spreadNav={twoPage.pair}
                 pdf={pdf.pdf}
                 formatPageLabel={pageDisplay.formatLabel}
                 thumbStripOpen={
@@ -3261,6 +3353,10 @@ export default function MainScreen({
                   firstPageSingle: pageDisplay.firstPageSingle,
                   onFirstPageSingleChange: pageDisplay.setFirstPageSingle,
                   onCalibrateFromInput: pageDisplay.calibrateFromInput,
+                  twoPageViewEnabled: twoPage.enabled,
+                  onTwoPageViewChange: twoPage.setEnabled,
+                  twoPageLayoutOverride: twoPage.layoutOverride,
+                  onTwoPageLayoutOverrideChange: twoPage.setLayoutOverride,
                   guideSpotlight:
                     !isGuestBrowseActive() &&
                     guestWorkGuide.showFirstResultGuide &&
