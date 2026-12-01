@@ -26,13 +26,11 @@ import {
 } from '../lib/userBadges.js';
 import {
   resolveQuotaAuthEmail,
-  isBetaQuotaAdminExempt,
 } from '../lib/betaDailyQuota.js';
 import { clearRewardNotice } from '../lib/rewardNotice.js';
 import { getEarnedBadgeIds } from '../lib/userBadges.js';
 import { useBetaDailyQuota } from '../hooks/useBetaDailyQuota.js';
 import { useUserProfileSync } from '../hooks/useUserProfileSync.js';
-import PaidPlanAdminSection from './PaidPlanAdminSection.jsx';
 import {
   isRuleSetsCloudEnabled,
   saveRuleSetsCloud,
@@ -44,7 +42,6 @@ import {
   saveRuleSets,
 } from '../lib/ruleSetsStorage.js';
 import BadgeCollectionGrid from './BadgeCollectionGrid.jsx';
-import StdictDataDownloadCard from './StdictDataDownloadCard.jsx';
 import TrialCouponCard from './TrialCouponCard.jsx';
 import ProjectHubEditorPage from './projectHub/ProjectHubEditorPage.jsx';
 import ProjectHubEditorShell from './projectHub/ProjectHubEditorShell.jsx';
@@ -62,11 +59,11 @@ const SIDEBAR_NAV = [
   { id: 'orthography', label: '한글 맞춤법', opensOrthography: true },
 ];
 
-/** @returns {'overview' | 'projects' | 'profile' | 'paid-admin'} */
-function readInitialMypageNav(isAdmin = false) {
+/** @returns {'overview' | 'projects' | 'profile'} */
+function readInitialMypageNav() {
   try {
     const section = new URLSearchParams(window.location.search).get('mypageSection');
-    if (section) return resolveMypageNav(section, isAdmin);
+    if (section) return resolveMypageNav(section);
   } catch {
     /* ignore */
   }
@@ -75,12 +72,10 @@ function readInitialMypageNav(isAdmin = false) {
 
 /**
  * @param {string} nav
- * @param {boolean} [isAdmin]
  */
-function resolveMypageNav(nav, isAdmin = false) {
+function resolveMypageNav(nav) {
   if (nav === 'home') return 'overview';
   if (nav === 'badges') return 'profile';
-  if (nav === 'paid-admin') return isAdmin ? 'paid-admin' : 'overview';
   if (nav === 'overview' || nav === 'projects' || nav === 'profile') {
     return nav;
   }
@@ -563,8 +558,6 @@ function ProfileSection({
         totalLabel={totalLabel}
       />
 
-      <StdictDataDownloadCard />
-
       <InquiryPlaceholderCard />
     </div>
   );
@@ -577,12 +570,12 @@ function ProfileSection({
  * }} props
  */
 export default function MyPageWindowScreen({ authSession, authReady }) {
-  const [activeNav, setActiveNav] = useState(() => readInitialMypageNav(false));
+  const [activeNav, setActiveNav] = useState(() => readInitialMypageNav());
   const [projectsEntryCardId, setProjectsEntryCardId] = useState(
     /** @type {string | null} */ (null),
   );
   const [badgeRev, setBadgeRev] = useState(0);
-  const { profileRev, profileSyncDone, bumpProfileRev } = useUserProfileSync(
+  const { profileRev, profileSyncDone } = useUserProfileSync(
     authSession?.uid ?? '',
   );
 
@@ -590,18 +583,14 @@ export default function MyPageWindowScreen({ authSession, authReady }) {
     () => resolveQuotaAuthEmail(authSession),
     [authSession],
   );
-  const isAdmin = isBetaQuotaAdminExempt(
-    authSession?.uid ?? '',
-    quotaEmail,
+  const resolvedNav = resolveMypageNav(activeNav);
+  const sidebarNav = useMemo(
+    () =>
+      isIndiyaGuidebookNavEnabled()
+        ? SIDEBAR_NAV
+        : SIDEBAR_NAV.filter((item) => item.id !== 'guide'),
+    [],
   );
-  const resolvedNav = resolveMypageNav(activeNav, isAdmin);
-  const sidebarNav = useMemo(() => {
-    const base = isIndiyaGuidebookNavEnabled()
-      ? SIDEBAR_NAV
-      : SIDEBAR_NAV.filter((item) => item.id !== 'guide');
-    if (!isAdmin) return base;
-    return [...base, { id: 'paid-admin', label: '유료 회원 등록' }];
-  }, [isAdmin]);
 
   useEffect(() => {
     if (activeNav !== resolvedNav) {
@@ -791,7 +780,7 @@ export default function MyPageWindowScreen({ authSession, authReady }) {
               <li key={item.id}>
                 <button
                   type="button"
-                  className={`mypage__nav-btn${!item.opensGuide && !item.opensOrthography && resolvedNav === resolveMypageNav(item.id, isAdmin) ? ' mypage__nav-btn--active' : ''}${item.disabled ? ' mypage__nav-btn--disabled' : ''}`}
+                  className={`mypage__nav-btn${!item.opensGuide && !item.opensOrthography && resolvedNav === resolveMypageNav(item.id) ? ' mypage__nav-btn--active' : ''}${item.disabled ? ' mypage__nav-btn--disabled' : ''}`}
                   onClick={() => {
                     if (item.disabled) return;
                     if (item.opensGuide) {
@@ -859,11 +848,6 @@ export default function MyPageWindowScreen({ authSession, authReady }) {
             earnedCount={badgeStats.earnedCount}
             totalLabel={badgeStats.totalLabel}
             uid={authSession.uid}
-          />
-        ) : resolvedNav === 'paid-admin' && isAdmin ? (
-          <PaidPlanAdminSection
-            authUid={authSession.uid}
-            onSelfPlanChanged={bumpProfileRev}
           />
         ) : null}
       </main>
