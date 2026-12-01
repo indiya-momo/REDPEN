@@ -7,7 +7,10 @@
  * - 가운뎃점 뒤 불필요 공백 제거
  * - 소수+단위 사이 중복 점 제거
  * ruleEngine·시트 핫패스에 붙이지 않는다.
+ * 「이」 조사 판정만 Kiwi 품사를 쓴다 (지시 관형사 「이 시점」 오판 방지).
  */
+import { analyzeLine } from './kiwiMorph/analyze.js';
+import { isJosaTag } from './kiwiMorph/tokens.js';
 
 export const PUNCT_SPACING_CATEGORY = '문장부호';
 export const PUNCT_SPACING_LABEL = '문장부호 띄어쓰기';
@@ -28,11 +31,44 @@ const CLOSE_MARK_CLASS = `[${CLOSE_QUOTE_CHARS}》\\)】]`;
 /** 여는 따옴표·낧표 (직선 " ' 는 개·폐 구분이 애매해 제외) */
 const OPEN_QUOTE_CLASS = `[‘“「『]`;
 
+/** 「이」 판정용 짧은 창 — 뒤 명사까지만 보면 품사가 정해진다. */
+const DETACHED_I_WINDOW = 24;
+
+/**
+ * 닫는 따옴표 뒤 띄어 쓴 「이」가 조사인지 가린다. 지시 관형사 「이 시점」은 조사가 아니다.
+ * Kiwi 토큰의 품사(J*)로만 조사를 확정한다. 분석이 없거나 애매하면 false(카드 안 만듦).
+ * @param {string} text
+ * @param {number} start 「이」의 위치
+ * @param {(s: string) => { str: string, tag: string, position: number }[] | null} analyzeTokens
+ * @returns {boolean}
+ */
+function isDetachedJosaI(text, start, analyzeTokens) {
+  const tokens = analyzeTokens(text.slice(start, start + DETACHED_I_WINDOW));
+  if (!tokens) return false;
+  const head = tokens.find((t) => t.position === 0);
+  return head?.str === '이' && isJosaTag(head.tag);
+}
+
+/** 기본 분석기: 인디야 Kiwi (로드되지 않았으면 null). */
+function defaultAnalyzeTokens(s) {
+  return analyzeLine(s)?.tokens ?? null;
+}
+
 /**
  * @param {string} text
  * @returns {{ index: number, matchedText: string, suggestedText: string, kind: string }[]}
  */
 export function findPunctSpacingHits(text) {
+  return findPunctSpacingHitsWith(text, defaultAnalyzeTokens);
+}
+
+/**
+ * 분석기를 바꿔 끼울 수 있는 본체 (테스트·주입용).
+ * @param {string} text
+ * @param {(s: string) => { str: string, tag: string, position: number }[] | null} analyzeTokens
+ * @returns {{ index: number, matchedText: string, suggestedText: string, kind: string }[]}
+ */
+export function findPunctSpacingHitsWith(text, analyzeTokens) {
   if (!text) return [];
   /** @type {{ index: number, matchedText: string, suggestedText: string, kind: string }[]} */
   const hits = [];
@@ -113,6 +149,11 @@ export function findPunctSpacingHits(text) {
     );
     let m;
     while ((m = re.exec(text)) !== null) {
+      // 띄어 쓴 「이」는 조사일 때만 붙임. 지시 관형사(「이 시점」)와 분석 불가는 건너뜀.
+      if (m[2] === '이') {
+        const iStart = m.index + m[0].length - m[2].length;
+        if (!isDetachedJosaI(text, iStart, analyzeTokens)) continue;
+      }
       take(m.index, m.index + m[0].length, m[0], `${m[1]}${m[2]}`, 'close-josa');
     }
   }

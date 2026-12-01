@@ -21,6 +21,8 @@ describe('spacingCategoryRegistry', () => {
       'daeum-nal',
       'official-aux',
       'punct',
+      'punct-pair',
+      'punct-shape',
       'non-aeo-aux',
       'unlisted-noun-noun',
     ]);

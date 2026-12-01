@@ -29,7 +29,11 @@ describe('spacingFolderBundles', () => {
       'n-ba',
       'rieul-kka',
     ]);
-    expect(getSpacingFolderBundle('punct')?.moduleIds).toEqual(['punct']);
+    expect(getSpacingFolderBundle('punct')?.moduleIds).toEqual([
+      'punct',
+      'punct-pair',
+      'punct-shape',
+    ]);
     expect(getSpacingFolderBundle('nonAeoAux')?.moduleIds).toEqual([
       'non-aeo-aux',
     ]);
@@ -112,6 +116,8 @@ describe('spacingFolderBundles', () => {
       'man-eok-jo',
       'digit-unit',
       'punct',
+      'punct-pair',
+      'punct-shape',
     ]);
     expect(refs[0].bundleId).toBe('numberUnit');
     expect(refs[3].bundleId).toBe('punct');

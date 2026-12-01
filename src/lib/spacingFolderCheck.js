@@ -74,52 +74,74 @@ export function collectSpacingFolderGroups(pageTexts, spacingFolderEnabled) {
 
   for (const ref of listEnabledSpacingModuleRefs(enabled)) {
     const def = defById.get(ref.moduleId);
-    if (!def?.findHits) continue;
+    if (!def?.findHits && !def?.findBookHits) continue;
     const category = spacingCategoryForBundle(ref.bundleId);
 
-    for (const page of pageTexts ?? []) {
-      const text = String(page?.text ?? '');
-      if (!text) continue;
-      const pageNum = Number(page?.pageNum);
-      if (!Number.isFinite(pageNum)) continue;
+    for (const row of spacingHitRows(def, pageTexts, manuscriptText)) {
+      const { pageNum, hit } = row;
+      const matchedText = String(hit?.matchedText ?? '');
+      const suggestedText = String(hit?.suggestedText ?? '');
+      const index = Number(hit?.index);
+      if (!matchedText || !Number.isFinite(index)) continue;
 
-      for (const hit of def.findHits(text, manuscriptText) ?? []) {
-        const matchedText = String(hit?.matchedText ?? '');
-        const suggestedText = String(hit?.suggestedText ?? '');
-        const index = Number(hit?.index);
-        if (!matchedText || !Number.isFinite(index)) continue;
-
-        const instance = {
-          find: matchedText,
-          replace: suggestedText,
-          matchedText,
-          suggestedText,
-          pageNum,
-          index,
-          moduleId: ref.moduleId,
-        };
-        const key = `${ref.bundleId}:${ref.moduleId}`;
-        const existing = groupByKey.get(key);
-        if (existing) {
-          existing.instances.push(instance);
-          continue;
-        }
-        const group = {
-          find: matchedText,
-          replace: suggestedText,
-          label: def.label,
-          category,
-          tip: String(def.tip ?? '').trim() || SPACING_SOURCE_TIP,
-          moduleId: ref.moduleId,
-          instances: [instance],
-        };
-        groupByKey.set(key, group);
-        groups.push(group);
+      const instance = {
+        find: matchedText,
+        replace: suggestedText,
+        matchedText,
+        suggestedText,
+        pageNum,
+        index,
+        moduleId: ref.moduleId,
+      };
+      const key = `${ref.bundleId}:${ref.moduleId}`;
+      const existing = groupByKey.get(key);
+      if (existing) {
+        existing.instances.push(instance);
+        continue;
       }
+      const group = {
+        find: matchedText,
+        replace: suggestedText,
+        label: def.label,
+        category,
+        tip: String(def.tip ?? '').trim() || SPACING_SOURCE_TIP,
+        moduleId: ref.moduleId,
+        instances: [instance],
+      };
+      groupByKey.set(key, group);
+      groups.push(group);
     }
   }
 
   return groups;
+}
+
+/**
+ * 모듈 하나의 결과를 { pageNum, hit } 행으로 펼친다.
+ * - findBookHits: 책 전체 쪽 배열로 한 번에 판정 (짝 맞춤 등 쪽을 넘는 규칙)
+ * - findHits: 쪽 텍스트마다 호출 (기존 검출기)
+ * @param {import('./spacingCategoryRegistry.js').SpacingCategoryDef | undefined} def
+ * @param {import('./pdfService.js').PageData[]} pageTexts
+ * @param {string} manuscriptText
+ * @returns {{ pageNum: number, hit: { index: number, matchedText: string, suggestedText: string } }[]}
+ */
+function spacingHitRows(def, pageTexts, manuscriptText) {
+  const pages = pageTexts ?? [];
+  if (def?.findBookHits) {
+    return def.findBookHits(pages).map((hit) => ({ pageNum: hit.pageNum, hit }));
+  }
+  /** @type {{ pageNum: number, hit: { index: number, matchedText: string, suggestedText: string } }[]} */
+  const rows = [];
+  for (const page of pages) {
+    const text = String(page?.text ?? '');
+    if (!text) continue;
+    const pageNum = Number(page?.pageNum);
+    if (!Number.isFinite(pageNum)) continue;
+    for (const hit of def.findHits(text, manuscriptText) ?? []) {
+      rows.push({ pageNum, hit });
+    }
+  }
+  return rows;
 }
 
 /**
