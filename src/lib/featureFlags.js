@@ -34,11 +34,11 @@ export function isMyPageProjectHubEnabled() {
 
 /**
  * 마이페이지 「인디야 도움말」 메뉴.
- * - `npm run dev` 로컬만 표시
- * - 프로덕션·Pages 빌드: 숨김
+ * - 로컬·프로덕션·Pages 기본 표시
+ * - 끌 때만 `VITE_FEATURE_INDIYA_GUIDEBOOK_NAV=false`
  */
 export function isIndiyaGuidebookNavEnabled() {
-  return Boolean(import.meta.env.DEV);
+  return import.meta.env.VITE_FEATURE_INDIYA_GUIDEBOOK_NAV !== 'false';
 }
 
 /**

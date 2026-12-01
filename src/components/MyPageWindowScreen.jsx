@@ -26,11 +26,13 @@ import {
 } from '../lib/userBadges.js';
 import {
   resolveQuotaAuthEmail,
+  isBetaQuotaAdminExempt,
 } from '../lib/betaDailyQuota.js';
 import { clearRewardNotice } from '../lib/rewardNotice.js';
 import { getEarnedBadgeIds } from '../lib/userBadges.js';
 import { useBetaDailyQuota } from '../hooks/useBetaDailyQuota.js';
 import { useUserProfileSync } from '../hooks/useUserProfileSync.js';
+import PaidPlanAdminSection from './PaidPlanAdminSection.jsx';
 import {
   isRuleSetsCloudEnabled,
   saveRuleSetsCloud,
@@ -59,11 +61,15 @@ const SIDEBAR_NAV = [
   { id: 'orthography', label: '한글 맞춤법', opensOrthography: true },
 ];
 
-/** @returns {'overview' | 'projects' | 'profile'} */
-function readInitialMypageNav() {
+function showPaidAdminNav(isAdmin) {
+  return Boolean(import.meta.env.DEV) && Boolean(isAdmin);
+}
+
+/** @returns {'overview' | 'projects' | 'profile' | 'paid-admin'} */
+function readInitialMypageNav(isAdmin = false) {
   try {
     const section = new URLSearchParams(window.location.search).get('mypageSection');
-    if (section) return resolveMypageNav(section);
+    if (section) return resolveMypageNav(section, isAdmin);
   } catch {
     /* ignore */
   }
@@ -72,10 +78,12 @@ function readInitialMypageNav() {
 
 /**
  * @param {string} nav
+ * @param {boolean} [isAdmin]
  */
-function resolveMypageNav(nav) {
+function resolveMypageNav(nav, isAdmin = false) {
   if (nav === 'home') return 'overview';
   if (nav === 'badges') return 'profile';
+  if (nav === 'paid-admin') return showPaidAdminNav(isAdmin) ? 'paid-admin' : 'overview';
   if (nav === 'overview' || nav === 'projects' || nav === 'profile') {
     return nav;
   }
@@ -570,12 +578,12 @@ function ProfileSection({
  * }} props
  */
 export default function MyPageWindowScreen({ authSession, authReady }) {
-  const [activeNav, setActiveNav] = useState(() => readInitialMypageNav());
+  const [activeNav, setActiveNav] = useState(() => readInitialMypageNav(false));
   const [projectsEntryCardId, setProjectsEntryCardId] = useState(
     /** @type {string | null} */ (null),
   );
   const [badgeRev, setBadgeRev] = useState(0);
-  const { profileRev, profileSyncDone } = useUserProfileSync(
+  const { profileRev, profileSyncDone, bumpProfileRev } = useUserProfileSync(
     authSession?.uid ?? '',
   );
 
@@ -583,14 +591,18 @@ export default function MyPageWindowScreen({ authSession, authReady }) {
     () => resolveQuotaAuthEmail(authSession),
     [authSession],
   );
-  const resolvedNav = resolveMypageNav(activeNav);
-  const sidebarNav = useMemo(
-    () =>
-      isIndiyaGuidebookNavEnabled()
-        ? SIDEBAR_NAV
-        : SIDEBAR_NAV.filter((item) => item.id !== 'guide'),
-    [],
+  const isAdmin = isBetaQuotaAdminExempt(
+    authSession?.uid ?? '',
+    quotaEmail,
   );
+  const resolvedNav = resolveMypageNav(activeNav, isAdmin);
+  const sidebarNav = useMemo(() => {
+    const base = isIndiyaGuidebookNavEnabled()
+      ? SIDEBAR_NAV
+      : SIDEBAR_NAV.filter((item) => item.id !== 'guide');
+    if (!showPaidAdminNav(isAdmin)) return base;
+    return [...base, { id: 'paid-admin', label: '유료 회원 등록' }];
+  }, [isAdmin]);
 
   useEffect(() => {
     if (activeNav !== resolvedNav) {
@@ -780,7 +792,7 @@ export default function MyPageWindowScreen({ authSession, authReady }) {
               <li key={item.id}>
                 <button
                   type="button"
-                  className={`mypage__nav-btn${!item.opensGuide && !item.opensOrthography && resolvedNav === resolveMypageNav(item.id) ? ' mypage__nav-btn--active' : ''}${item.disabled ? ' mypage__nav-btn--disabled' : ''}`}
+                  className={`mypage__nav-btn${!item.opensGuide && !item.opensOrthography && resolvedNav === resolveMypageNav(item.id, isAdmin) ? ' mypage__nav-btn--active' : ''}${item.disabled ? ' mypage__nav-btn--disabled' : ''}`}
                   onClick={() => {
                     if (item.disabled) return;
                     if (item.opensGuide) {
@@ -848,6 +860,11 @@ export default function MyPageWindowScreen({ authSession, authReady }) {
             earnedCount={badgeStats.earnedCount}
             totalLabel={badgeStats.totalLabel}
             uid={authSession.uid}
+          />
+        ) : resolvedNav === 'paid-admin' && showPaidAdminNav(isAdmin) ? (
+          <PaidPlanAdminSection
+            authUid={authSession.uid}
+            onSelfPlanChanged={bumpProfileRev}
           />
         ) : null}
       </main>
