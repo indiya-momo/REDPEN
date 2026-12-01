@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import DetailsChevron from './DetailsChevron.jsx';
-import CriteriaHoverTip from './CriteriaHoverTip.jsx';
 import {
   appendPageLabelSuffix,
   formatSystemPageLabel,
@@ -194,18 +193,7 @@ export default function PrintedPageSetup({
           </label>
           {showTwoPage ? (
             <div className="printed-page-setup__two-page">
-              {viewLocked ? (
-                <CriteriaHoverTip tip="이미 한 장에 두 쪽">
-                  {twoPageCheckbox}
-                </CriteriaHoverTip>
-              ) : (
-                twoPageCheckbox
-              )}
-              {viewLocked ? (
-                <p className="printed-page-setup__two-page-lock">
-                  이미 한 장에 두 쪽
-                </p>
-              ) : null}
+              {twoPageCheckbox}
               <details className="printed-page-setup__two-page-menu">
                 <summary
                   className="printed-page-setup__two-page-summary"

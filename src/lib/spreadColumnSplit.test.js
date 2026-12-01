@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   detectSpreadGutter,
+  isSpreadPageShape,
   partitionSpreadEntries,
   splitSpreadColumns,
 } from './spreadColumnSplit.js';
@@ -40,6 +41,16 @@ function mockSpreadItems() {
     ...mockItems([{ str: '오른아래', x: rightX }], 400, font),
   ];
 }
+
+describe('isSpreadPageShape', () => {
+  it('가로로 넓은 장은 펼침면이다', () => {
+    expect(isSpreadPageShape(1190, 842)).toBe(true);
+  });
+
+  it('세로 장은 펼침면이 아니다', () => {
+    expect(isSpreadPageShape(595, 842)).toBe(false);
+  });
+});
 
 describe('detectSpreadGutter', () => {
   it('펼침면 합성 — 책등 gap을 찾는다', () => {

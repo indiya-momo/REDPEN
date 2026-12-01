@@ -16,7 +16,6 @@ import {
  *   pdfFileName: string | null,
  *   numPages: number,
  *   currentPage: number,
- *   pageData?: import('../lib/pdfService.js').PageData | null,
  *   shift?: number | null,
  *   anchorPage?: number,
  *   firstPageSingle?: boolean,
@@ -26,7 +25,6 @@ export function useTwoPageView({
   pdfFileName,
   numPages,
   currentPage,
-  pageData = null,
   shift = null,
   anchorPage = 1,
   firstPageSingle = true,
@@ -64,7 +62,6 @@ export function useTwoPageView({
       systemPage: currentPage,
       numPages,
       layoutOverride,
-      pageData,
       shift,
       anchorPage,
       firstPageSingle,
@@ -74,7 +71,6 @@ export function useTwoPageView({
       currentPage,
       numPages,
       layoutOverride,
-      pageData,
       shift,
       anchorPage,
       firstPageSingle,
@@ -86,8 +82,8 @@ export function useTwoPageView({
     [spreadCtx],
   );
   const layout = useMemo(
-    () => resolveLayoutMode(layoutOverride, pageData),
-    [layoutOverride, pageData],
+    () => resolveLayoutMode(layoutOverride),
+    [layoutOverride],
   );
 
   const stepPage = useCallback(

@@ -93,9 +93,11 @@ import {
   systemPageFromFolio,
 } from '../lib/printedPageDisplay.js';
 import {
+  TWO_PAGE_LAYOUT_AUTO,
   TWO_PAGE_LAYOUT_SINGLE,
   TWO_PAGE_LAYOUT_SPREAD,
   formatJumpPageText,
+  layoutFromUserPageInput,
   resolveLayoutMode,
 } from '../lib/twoPageView.js';
 import { trackFeedbackOpened, trackGuestBrowseCompleted } from '../lib/analytics.js';
@@ -522,7 +524,6 @@ export default function MainScreen({
     pdfFileName: pdf.pdfFileName,
     numPages: pdf.pdf?.numPages ?? 0,
     currentPage: pdf.currentPage,
-    pageData: pdf.currentPageData,
     shift: pageDisplay.active ? pageDisplay.shift : null,
     anchorPage: pageDisplay.anchorPage ?? 1,
     firstPageSingle: pageDisplay.firstPageSingle,
@@ -613,7 +614,7 @@ export default function MainScreen({
   const handleTwoPageLayoutOverrideChange = useCallback(
     (next) => {
       const prevLayout = twoPage.layout;
-      const nextLayout = resolveLayoutMode(next, pdf.currentPageData);
+      const nextLayout = resolveLayoutMode(next);
       if (
         prevLayout === TWO_PAGE_LAYOUT_SPREAD &&
         nextLayout === TWO_PAGE_LAYOUT_SINGLE
@@ -622,7 +623,24 @@ export default function MainScreen({
       }
       twoPage.setLayoutOverride(next);
     },
-    [twoPage, pdf.currentPageData],
+    [twoPage],
+  );
+  const handleCalibrateFromInput = useCallback(
+    (raw) => {
+      const inferred = layoutFromUserPageInput({
+        override: twoPage.layoutOverride,
+        raw,
+        pairView: twoPage.pair,
+      });
+      if (
+        twoPage.layoutOverride === TWO_PAGE_LAYOUT_AUTO &&
+        inferred.layout !== TWO_PAGE_LAYOUT_AUTO
+      ) {
+        twoPage.setLayoutOverride(inferred.layout);
+      }
+      pageDisplay.calibrateFromInput(raw, inferred.isSpread);
+    },
+    [twoPage, pageDisplay],
   );
   const facingPageNum = useMemo(() => {
     if (!twoPage.pair) return null;
@@ -2954,7 +2972,7 @@ export default function MainScreen({
                   twoPageLayout={twoPage.layout}
                   firstPageSingle={pageDisplay.firstPageSingle}
                   onFirstPageSingleChange={pageDisplay.setFirstPageSingle}
-                  onCalibrateFromInput={pageDisplay.calibrateFromInput}
+                  onCalibrateFromInput={handleCalibrateFromInput}
                   onRunTocCheck={
                     tocBodyCheckEnabled
                       ? async () => {
@@ -3464,7 +3482,7 @@ export default function MainScreen({
                     : formatMatchPreview(pdf.currentPage),
                   firstPageSingle: pageDisplay.firstPageSingle,
                   onFirstPageSingleChange: pageDisplay.setFirstPageSingle,
-                  onCalibrateFromInput: pageDisplay.calibrateFromInput,
+                  onCalibrateFromInput: handleCalibrateFromInput,
                   twoPageViewEnabled: twoPage.enabled,
                   onTwoPageViewChange: twoPage.setEnabled,
                   twoPageLayout: twoPage.layout,

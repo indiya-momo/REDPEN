@@ -51,11 +51,18 @@ export default function PrintedPageMatchControl({
     if (guideSpotlight) setOpen(true);
   }, [guideSpotlight]);
 
-  const handleHeaderPointerDown = (event) => {
+  const startDrag = (event) => {
     if (event.button !== 0) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest(
+        'button, input, label, select, textarea, a, summary, [role="menuitemradio"]',
+      )
+    ) {
+      return;
+    }
     const pop = popoverRef.current;
     if (!pop) return;
-    event.preventDefault();
     const rect = pop.getBoundingClientRect();
     dragRef.current = {
       startX: event.clientX,
@@ -63,8 +70,12 @@ export default function PrintedPageMatchControl({
       origLeft: rect.left,
       origTop: rect.top,
     };
-    const handleId = event.pointerId;
-    event.currentTarget.setPointerCapture?.(handleId);
+    setDragPos({ left: rect.left, top: rect.top });
+    try {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    } catch {
+      /* capture is optional */
+    }
 
     const onMove = (ev) => {
       const drag = dragRef.current;
@@ -83,9 +94,15 @@ export default function PrintedPageMatchControl({
       dragRef.current = null;
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
   };
 
   return (
@@ -122,12 +139,14 @@ export default function PrintedPageMatchControl({
           ref={popoverRef}
           className={[
             'printed-page-match__popover',
+            'printed-page-match__popover--draggable',
             dragPos ? 'printed-page-match__popover--moved' : '',
           ]
             .filter(Boolean)
             .join(' ')}
           role="dialog"
           aria-label="페이지 맞추기"
+          onPointerDown={startDrag}
           style={
             dragPos
               ? { left: dragPos.left, top: dragPos.top }
@@ -139,7 +158,7 @@ export default function PrintedPageMatchControl({
             inputId={inputId}
             variant="popover"
             guideSpotlight={false}
-            onHeaderPointerDown={handleHeaderPointerDown}
+            onHeaderPointerDown={startDrag}
             onCalibratePress={() => {
               setupProps.onCalibratePress?.();
               setOpen(false);
