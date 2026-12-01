@@ -320,29 +320,13 @@ export function describeTrialCoupon(state, nowMs = Date.now()) {
 }
 
 /**
- * 피드백 사용권 카드 줄. quotaMode는 서버 mode.
+ * 12월 캠페인 카드 줄. 쿠폰 입력창은 등록 기간에만 연다.
  * @param {TrialState} state
  * @param {number} [nowMs]
- * @param {import('./quotaPolicy.js').QuotaMode | null} [quotaMode]
- * @returns {{
- *   status: string,
- *   hint: string,
- *   canRegister: boolean,
- * }}
  */
-/**
- * 12월 캠페인 카드 줄.
- * @param {TrialState} state
- * @param {number} [nowMs]
- * @param {{ hasLink?: boolean }} [opts]
- */
-export function describeDecemberPromo(
-  state,
-  nowMs = Date.now(),
-  opts = {},
-) {
+export function describeDecemberPromo(state, nowMs = Date.now()) {
   const hint =
-    '공지 또는 카카오톡 링크로 들어와 등록하면 2026년 12월 31일까지 맞춤법·표기 통일 검수를 횟수 제한 없이 쓸 수 있습니다. 1월부터는 유료입니다.';
+    '공지 또는 카카오톡에 있는 쿠폰 코드를 입력하면 2026년 12월 31일까지 맞춤법·표기 통일 검수를 횟수 제한 없이 쓸 수 있습니다. 1월부터는 유료입니다.';
   if (isDecemberPromoActive(state, nowMs)) {
     return {
       status: '사용 중 · 12월 31일까지',
@@ -368,17 +352,10 @@ export function describeDecemberPromo(
       canRegister: false,
     };
   }
-  if (opts.hasLink === true) {
-    return {
-      status: '등록 가능 · 12월 31일까지',
-      hint,
-      canRegister: true,
-    };
-  }
   return {
-    status: '공지 또는 카카오톡 링크로 들어와 등록할 수 있습니다',
+    status: '쿠폰 코드를 입력해 등록하세요',
     hint,
-    canRegister: false,
+    canRegister: true,
   };
 }
 

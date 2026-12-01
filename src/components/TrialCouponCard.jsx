@@ -1,6 +1,6 @@
 /**
  * 마이페이지 「회원 정보」 — 사용권 카드.
- * 12월 캠페인은 공지·카톡 링크 뒤에만 등록하기가 열린다. 자동 등록하지 않는다.
+ * 12월 캠페인은 쿠폰 코드를 입력한 뒤 등록하기. 자동 등록하지 않는다.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { showAppAlert, showAppConfirm } from '../lib/appDialog.js';
@@ -9,10 +9,10 @@ import {
   registerFeedbackUsage,
 } from '../lib/feedbackUsageCloud.js';
 import {
-  hasDecemberPromoLink,
+  readCouponQueryFromSearch,
   rememberDecemberPromoLinkFromSearch,
 } from '../lib/openMyPageWindow.js';
-import { DECEMBER_PROMO_CODE, isDecemberCampaignOpen } from '../lib/quotaPolicy.js';
+import { isDecemberCampaignOpen } from '../lib/quotaPolicy.js';
 import {
   TRIAL_POLICY,
   couponActiveEndDayId,
@@ -35,7 +35,7 @@ import { fetchQuotaPolicy } from '../lib/quotaPolicyCloud.js';
 import './trial-coupon-card.css';
 
 const CAMPAIGN_COUPON_SKIP_MESSAGE =
-  '12월에는 기존 쿠폰을 실행하지 않습니다. 공지 또는 카카오톡 링크로 12월 사용권을 등록해 주세요. 1월부터는 유료입니다.';
+  '12월에는 기존 쿠폰을 실행하지 않습니다. 공지 또는 카카오톡의 쿠폰 코드를 입력해 등록해 주세요. 1월부터는 유료입니다.';
 
 const REGISTER_FAIL_MESSAGE = {
   period_before:
@@ -47,7 +47,7 @@ const REGISTER_FAIL_MESSAGE = {
   already:
     '이 계정은 이미 사용권을 등록했습니다. 계정당 1회만 등록할 수 있습니다.',
   invalid_code:
-    '공지 또는 카카오톡에 있는 링크로 들어와 등록해 주세요.',
+    '쿠폰 코드가 올바르지 않습니다. 공지 또는 카카오톡에 있는 코드를 확인해 주세요.',
 };
 
 function registerFailMessage(reason, serverMessage) {
@@ -65,11 +65,12 @@ export default function TrialCouponCard({ uid }) {
   const id = String(uid ?? '').trim();
   const [state, setState] = useState(() => readLocalTrialState(id));
   const [busy, setBusy] = useState(false);
-  const [hasLink, setHasLink] = useState(() => hasDecemberPromoLink());
+  const [couponInput, setCouponInput] = useState(() => readCouponQueryFromSearch());
 
   useEffect(() => {
     rememberDecemberPromoLinkFromSearch();
-    setHasLink(hasDecemberPromoLink());
+    const fromUrl = readCouponQueryFromSearch();
+    if (fromUrl) setCouponInput(fromUrl);
   }, []);
 
   useEffect(() => {
@@ -89,7 +90,7 @@ export default function TrialCouponCard({ uid }) {
   }, [id]);
 
   const card = describeTrialCoupon(state);
-  const december = describeDecemberPromo(state, Date.now(), { hasLink });
+  const december = describeDecemberPromo(state, Date.now());
   const usage = describeFeedbackUsage(state, Date.now());
 
   const handleActivate = useCallback(async () => {
@@ -133,6 +134,14 @@ export default function TrialCouponCard({ uid }) {
 
   const handleRegisterDecember = useCallback(async () => {
     if (busy || !id) return;
+    const code = couponInput.trim();
+    if (!code) {
+      await showAppAlert({
+        title: '안내',
+        message: '쿠폰 코드를 입력해 주세요.',
+      });
+      return;
+    }
     const ok = await showAppConfirm({
       title: '사용권 등록',
       message:
@@ -142,7 +151,7 @@ export default function TrialCouponCard({ uid }) {
     if (!ok) return;
     setBusy(true);
     try {
-      const result = await registerDecemberPromo(id, DECEMBER_PROMO_CODE);
+      const result = await registerDecemberPromo(id, code);
       if (!result.ok) {
         await showAppAlert({
           title: '안내',
@@ -166,7 +175,7 @@ export default function TrialCouponCard({ uid }) {
     } finally {
       setBusy(false);
     }
-  }, [busy, id]);
+  }, [busy, couponInput, id]);
 
   const handleRegister = useCallback(async () => {
     if (busy || !id) return;
@@ -221,21 +230,38 @@ export default function TrialCouponCard({ uid }) {
         </h2>
       </div>
       <p className="trial-coupon__hint">{december.hint}</p>
-      <div
-        className={`trial-coupon__row${december.canRegister ? '' : ' trial-coupon__row--used'}`}
-      >
-        <p className="trial-coupon__status">{december.status}</p>
-        {december.canRegister ? (
+      <p className="trial-coupon__status">{december.status}</p>
+      {december.canRegister ? (
+        <form
+          className="trial-coupon__redeem"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleRegisterDecember();
+          }}
+        >
+          <label className="trial-coupon__code-label" htmlFor="mypage-coupon-code">
+            쿠폰 코드
+          </label>
+          <input
+            id="mypage-coupon-code"
+            className="trial-coupon__input"
+            type="text"
+            value={couponInput}
+            onChange={(event) => setCouponInput(event.target.value)}
+            placeholder="쿠폰 코드를 입력하세요"
+            autoComplete="off"
+            spellCheck={false}
+            disabled={busy}
+          />
           <button
-            type="button"
+            type="submit"
             className="trial-coupon__btn"
             disabled={busy}
-            onClick={() => void handleRegisterDecember()}
           >
             등록하기
           </button>
-        ) : null}
-      </div>
+        </form>
+      ) : null}
       <p className="trial-coupon__hint">{usage.hint}</p>
       <div
         className={`trial-coupon__row${usage.canRegister ? '' : ' trial-coupon__row--used'}`}

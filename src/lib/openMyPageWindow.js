@@ -34,24 +34,31 @@ export function buildDecemberPromoRegisterUrl() {
 }
 
 /**
- * 링크의 coupon= 이 캠페인 코드면 이 창에서 등록 버튼을 연다. 자동 등록은 하지 않는다.
+ * 주소의 coupon= 값을 읽는다. 입력창 채우기용이며 자동 등록하지 않는다.
  * @param {string} [search]
  */
-export function rememberDecemberPromoLinkFromSearch(search) {
+export function readCouponQueryFromSearch(search) {
   let raw = search;
   if (raw == null) {
     try {
       raw = window.location.search;
     } catch {
-      return false;
+      return '';
     }
   }
-  let code = '';
   try {
-    code = new URLSearchParams(raw).get('coupon') ?? '';
+    return String(new URLSearchParams(raw).get('coupon') ?? '').trim();
   } catch {
-    return false;
+    return '';
   }
+}
+
+/**
+ * 링크의 coupon= 이 캠페인 코드면 이 창에서 등록 버튼을 연다. 자동 등록은 하지 않는다.
+ * @param {string} [search]
+ */
+export function rememberDecemberPromoLinkFromSearch(search) {
+  const code = readCouponQueryFromSearch(search);
   if (!isDecemberPromoCode(code)) return false;
   try {
     sessionStorage.setItem(DECEMBER_PROMO_LINK_STORAGE_KEY, DECEMBER_PROMO_CODE);
@@ -59,23 +66,6 @@ export function rememberDecemberPromoLinkFromSearch(search) {
     /* private mode */
   }
   return true;
-}
-
-export function hasDecemberPromoLink() {
-  try {
-    if (sessionStorage.getItem(DECEMBER_PROMO_LINK_STORAGE_KEY) === DECEMBER_PROMO_CODE) {
-      return true;
-    }
-  } catch {
-    /* private mode */
-  }
-  try {
-    return isDecemberPromoCode(
-      new URLSearchParams(window.location.search).get('coupon'),
-    );
-  } catch {
-    return false;
-  }
 }
 
 /**

@@ -231,14 +231,10 @@ describe('12월 캠페인 등록', () => {
   it('등록하지 않으면 12월에도 무제한이 아니다', () => {
     expect(isTrialUnlimitedNow(emptyTrialState(), DEC)).toBe(false);
     expect(isDecemberPromoActive(emptyTrialState(), DEC)).toBe(false);
-    expect(
-      describeDecemberPromo(emptyTrialState(), DEC, { hasLink: false })
-        .canRegister,
-    ).toBe(false);
-    expect(
-      describeDecemberPromo(emptyTrialState(), DEC, { hasLink: true })
-        .canRegister,
-    ).toBe(true);
+    expect(describeDecemberPromo(emptyTrialState(), DEC).canRegister).toBe(true);
+    expect(describeDecemberPromo(emptyTrialState(), DEC).status).toBe(
+      '쿠폰 코드를 입력해 등록하세요',
+    );
   });
 
   it('등록한 계정만 12월 31일까지 무제한', () => {

@@ -201,7 +201,7 @@ const DECEMBER_PROMO_REGISTER_MESSAGES = {
   period_before: '12월 사용권은 2026년 12월 1일부터 등록할 수 있습니다.',
   period_after: '12월 사용권 등록 기간이 지났습니다.',
   invalid_code:
-    '공지 또는 카카오톡에 있는 링크로 들어와 등록해 주세요.',
+    '쿠폰 코드가 올바르지 않습니다. 공지 또는 카카오톡에 있는 코드를 확인해 주세요.',
 };
 
 function assertSignedIn(request) {

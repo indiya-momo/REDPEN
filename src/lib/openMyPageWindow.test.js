@@ -6,6 +6,7 @@ import { DECEMBER_PROMO_CODE } from './quotaPolicy.js';
 import {
   buildDecemberPromoRegisterUrl,
   buildMyPageWindowUrl,
+  readCouponQueryFromSearch,
 } from './openMyPageWindow.js';
 
 describe('buildMyPageWindowUrl', () => {
@@ -25,5 +26,11 @@ describe('buildMyPageWindowUrl', () => {
     expect(url.searchParams.get('window')).toBe('mypage');
     expect(url.searchParams.get('mypageSection')).toBe('profile');
     expect(url.searchParams.get('coupon')).toBe(DECEMBER_PROMO_CODE);
+  });
+
+  it('coupon 쿼리를 입력창용으로 읽는다', () => {
+    expect(readCouponQueryFromSearch('?coupon=수고했어%202026')).toBe(
+      '수고했어 2026',
+    );
   });
 });
