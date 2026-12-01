@@ -103,7 +103,7 @@ export const CAUTION_MANUAL_WORD_NO = {
   'bon-bojo-notaboda': { 놓아주다: 68231 },
   'bon-bojo-chataboda': { 찾아보다: 321387 },
   'noun-noun-bae': { 뱃속: 431175 },
-  'eogan-eomi-eumeuro': { '(-으)므로': 470520, '(-으)로서': 265140, '(-으)로써': 263789 },
+  'eogan-eomi-eumeuro': { '(-으)로서': 265140, '(-으)로써': 263789 },
   // 「-든지」는 글자 하나에 번호가 둘: 설명의 「조사」→94197, 「-든지」→417515.
   'eomi-eomi-deongi': {
     '-더라': 412877,
