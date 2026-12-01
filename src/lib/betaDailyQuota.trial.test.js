@@ -5,8 +5,14 @@ vi.mock('./firebaseAuth.js', async (importOriginal) => {
   return { ...original, isFirebaseAuthConfigured: true, firebaseApp: {} };
 });
 
-vi.mock('./betaDecemberUnlimited.js', () => ({
-  isBetaUnlimitedPeriodNow: () => false,
+const JUNE_MS = Date.parse('2026-06-15T03:00:00.000Z');
+
+vi.mock('./quotaPolicyCloud.js', () => ({
+  fetchQuotaPolicy: async () => ({
+    mode: 'limited',
+    serverNowMs: Date.parse('2026-06-15T03:00:00.000Z'),
+  }),
+  clearQuotaPolicyCache: () => {},
 }));
 
 const HOUR = 60 * 60 * 1000;
@@ -104,5 +110,36 @@ describe('무료권·쿠폰과 일일 한도 판정', () => {
     const result = await quota.consumeBetaDailyQuota(uid, '', 'spelling');
     expect(result.ok).toBe(true);
     expect(result.tabCount).toBeUndefined();
+  });
+
+  it('12월이어도 등록 전에는 검수 한도를 건다', async () => {
+    const quota = await import('./betaDailyQuota.js');
+    const decStart = Date.parse('2026-11-30T15:00:00.000Z');
+    expect(
+      quota.isBetaQuotaBaseEnforcedForUser('uid-promo', '', 'free', decStart),
+    ).toBe(true);
+    expect(
+      quota.isBetaDailyQuotaEnforcedForUser('uid-promo', '', 'free', decStart),
+    ).toBe(true);
+    expect(
+      quota.isBetaQuotaBaseEnforcedForUser('uid-promo', '', 'free', JUNE_MS),
+    ).toBe(true);
+  });
+
+  it('12월 캠페인을 등록한 계정만 한도를 푼다', async () => {
+    const quota = await import('./betaDailyQuota.js');
+    const local = await import('./trialCouponLocal.js');
+    const uid = 'uid-dec-promo';
+    const decStart = Date.parse('2026-11-30T15:00:00.000Z');
+    const janStart = Date.parse('2026-12-31T15:00:00.000Z');
+    local.writeLocalTrialState(uid, {
+      decPromoRegisteredAtMs: decStart,
+    });
+    expect(
+      quota.isBetaDailyQuotaEnforcedForUser(uid, '', 'free', decStart),
+    ).toBe(false);
+    expect(
+      quota.isBetaDailyQuotaEnforcedForUser(uid, '', 'free', janStart),
+    ).toBe(true);
   });
 });

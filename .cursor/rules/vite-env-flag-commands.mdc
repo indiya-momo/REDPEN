@@ -28,4 +28,4 @@ $p='.env.local'; if (Test-Path $p) { $c = Get-Content $p -Raw; $c = $c -replace 
 
 ## 적용
 
-플래그 변경 후 **Vite 전체 재시작**이 필요하다고 짧게 알린다 (`npm run dev` · `http://127.0.0.1:5173`).
+플래그 변경 후 **Vite 전체 재시작**이 필요하다고 짧게 알린다 (`npm run dev` · `http://localhost:5173/`).

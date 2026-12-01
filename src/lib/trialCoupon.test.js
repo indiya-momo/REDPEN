@@ -5,10 +5,14 @@ import {
   canActivateCoupon,
   couponActiveEndDayId,
   couponClaimDeadlineDayId,
+  describeDecemberPromo,
+  describeFeedbackUsage,
   describeTrialCoupon,
   emptyTrialState,
   freePassEndsAtMs,
   getCouponStatus,
+  isDecemberPromoActive,
+  isFeedbackUsageActive,
   isFreePassActive,
   isTrialUnlimitedNow,
   kstDayIdFromMs,
@@ -216,6 +220,59 @@ describe('describeTrialCoupon — 카드 문구', () => {
     const s = { ...emptyTrialState(), freePassStartedAtMs: NOON_1128 };
     expect(describeTrialCoupon(s, NOON_1128).freePassLine).toBe(
       '24시간 무료권 사용 중 · 11월 29일 12시 00분까지',
+    );
+  });
+});
+
+describe('12월 캠페인 등록', () => {
+  const DEC = Date.parse('2026-11-30T15:00:00.000Z');
+  const JAN = Date.parse('2026-12-31T15:00:00.000Z');
+
+  it('등록하지 않으면 12월에도 무제한이 아니다', () => {
+    expect(isTrialUnlimitedNow(emptyTrialState(), DEC)).toBe(false);
+    expect(isDecemberPromoActive(emptyTrialState(), DEC)).toBe(false);
+    expect(describeDecemberPromo(emptyTrialState(), DEC).canRegister).toBe(true);
+    expect(describeDecemberPromo(emptyTrialState(), DEC).status).toBe(
+      '쿠폰 코드를 입력해 등록하세요',
+    );
+  });
+
+  it('등록한 계정만 12월 31일까지 무제한', () => {
+    const s = { ...emptyTrialState(), decPromoRegisteredAtMs: DEC };
+    expect(isDecemberPromoActive(s, DEC)).toBe(true);
+    expect(isTrialUnlimitedNow(s, DEC)).toBe(true);
+    expect(isDecemberPromoActive(s, JAN)).toBe(false);
+    expect(isTrialUnlimitedNow(s, JAN)).toBe(false);
+    expect(describeDecemberPromo(s, DEC).status).toBe('사용 중 · 12월 31일까지');
+  });
+});
+
+describe('피드백 사용권', () => {
+  const JAN1 = Date.parse('2026-12-31T15:00:00.000Z');
+  const JAN8 = Date.parse('2027-01-07T15:00:00.000Z');
+
+  it('등록 기간 동안만 무제한', () => {
+    const s = {
+      ...emptyTrialState(),
+      codeCouponEligibleAtMs: 1,
+      codeCouponRegisteredAtMs: JAN1,
+      codeCouponEndDayId: '2027-01-07',
+    };
+    expect(isFeedbackUsageActive(s, JAN1)).toBe(true);
+    expect(isTrialUnlimitedNow(s, JAN1)).toBe(true);
+    expect(isFeedbackUsageActive(s, JAN8)).toBe(false);
+    expect(isTrialUnlimitedNow(s, JAN8)).toBe(false);
+  });
+
+  it('대기는 무제한이 아니다', () => {
+    const s = { ...emptyTrialState(), codeCouponEligibleAtMs: 1 };
+    expect(isTrialUnlimitedNow(s, JAN1)).toBe(false);
+    expect(describeFeedbackUsage(s, JAN1, 'promo_unlimited').canRegister).toBe(
+      false,
+    );
+    expect(describeFeedbackUsage(s, JAN1, 'limited').canRegister).toBe(true);
+    expect(describeFeedbackUsage(s, JAN1, 'limited').status).toBe(
+      '등록 가능 · 1월 31일까지',
     );
   });
 });

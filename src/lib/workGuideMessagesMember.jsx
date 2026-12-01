@@ -236,10 +236,10 @@ export function WorkExitMessage() {
           />
           피드백
         </span>
-        을 보내고 화면을 새로고침하면
+        을 보내면
       </span>
       <span className="tooltip-guide__message-line">
-        곧바로 일일 검수권이 2배가 된다냥!
+        마이페이지 사용권에 1월 등록이 생긴다냥!
       </span>
     </>
   );

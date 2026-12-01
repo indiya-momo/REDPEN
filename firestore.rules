@@ -42,6 +42,31 @@ service cloud.firestore {
       return v is string && v.matches('^\\d{4}-\\d{2}-\\d{2}$');
     }
 
+    /**
+     * 12월 무제한 기간 — request.time(UTC) + 9h = KST.
+     * 시작: 2026-12-01 00:00 KST = 2026-11-30 15:00 UTC
+     * 끝(미만): 2027-01-01 00:00 KST = 2026-12-31 15:00 UTC
+     */
+    function isPromoUnlimitedPeriod() {
+      return request.time >= timestamp.date(2026, 11, 30) + duration.value(15, 'h')
+        && request.time < timestamp.date(2026, 12, 31) + duration.value(15, 'h');
+    }
+
+    function trialGrantFieldsInCreate() {
+      return 'trialFreePassStartedAtMs' in request.resource.data
+        || 'trialCouponGrantedDayId' in request.resource.data
+        || 'trialCouponActivatedDayId' in request.resource.data;
+    }
+
+    function trialGrantFieldsChanged() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny([
+          'trialFreePassStartedAtMs',
+          'trialCouponGrantedDayId',
+          'trialCouponActivatedDayId'
+        ]);
+    }
+
     /** 무료권 시작 시각(ms) — 한 번 찍으면 바꾸지 못한다 */
     function trialFreePassStartValid() {
       return request.resource.data.trialFreePassStartedAtMs is int
@@ -96,7 +121,8 @@ service cloud.firestore {
           || (request.resource.data.signupBonusPolicyVersion is int
             && request.resource.data.signupBonusPolicyVersion >= 1
             && request.resource.data.signupBonusPolicyVersion <= 3)
-        );
+        )
+        && (!isPromoUnlimitedPeriod() || !trialGrantFieldsInCreate());
       allow update: if isOwner(userId)
         && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly([
@@ -150,7 +176,8 @@ service cloud.firestore {
         && (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['signupBonusConsistencyRemaining'])
           || request.resource.data.signupBonusConsistencyRemaining == 0
-        );
+        )
+        && (!isPromoUnlimitedPeriod() || !trialGrantFieldsChanged());
       allow delete: if false;
     }
 

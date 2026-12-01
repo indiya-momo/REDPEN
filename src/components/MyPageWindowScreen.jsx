@@ -50,6 +50,8 @@ import ProjectHubEditorShell from './projectHub/ProjectHubEditorShell.jsx';
 import ProjectHubLibraryPanel from './projectHub/ProjectHubLibraryPanel.jsx';
 import { isMyPageProjectHubEnabled, isIndiyaGuidebookNavEnabled } from '../lib/featureFlags.js';
 import { FAQ_ITEMS } from '../lib/faqItems.js';
+import { rememberDecemberPromoLinkFromSearch } from '../lib/openMyPageWindow.js';
+import { isTrialUnlimitedNowLocal } from '../lib/trialCouponLocal.js';
 import './my-page.css';
 import './project-hub-settings.css';
 import './projectHub/project-library.css';
@@ -105,13 +107,13 @@ const MEMBER_BENEFIT_TIERS = [
   {
     name: '오픈베타 테스터',
     description:
-      '매일 맞춤법·표기 통일 각 [1회] 제공(미사용 일일분은 다음날로 넘어가지 않음)',
+      '매일 맞춤법·표기 통일 각 [1회] 제공(미사용 일일분은 다음날로 넘어가지 않음). 12월은 공지·카카오톡 링크로 등록한 계정만 31일까지 무제한. 1월부터는 유료.',
     tabLimit: 1,
   },
   {
     name: '비밀 연구원',
     description:
-      '피드백 당일 매일 맞춤법·표기 통일 각 [2회] 제공(미사용 일일분은 다음날로 넘어가지 않음)',
+      '1월부터는 유료입니다. 피드백 7일 사용권은 부가 혜택입니다.',
     tabLimit: 2,
   },
 ];
@@ -177,10 +179,11 @@ function formatMypageUsageDate(timestampMs) {
  * @param {string} [uid]
  */
 function resolveMemberBenefitTier(quota, uid = '') {
-  if (quota.hasFeedbackBonusToday) return MEMBER_BENEFIT_TIERS[1];
+  const secretResearcher = MEMBER_BENEFIT_TIERS[1];
+  if (quota.hasFeedbackBonusToday) return secretResearcher;
 
   const earned = getEarnedBadgeIds(uid.trim());
-  if (earned.has('slot-2')) return MEMBER_BENEFIT_TIERS[1];
+  if (earned.has('slot-2')) return secretResearcher;
 
   const match =
     MEMBER_BENEFIT_TIERS.find(
@@ -253,9 +256,15 @@ function MemberOverviewCard({ quota, authUid = '', loginAtMs = null, onOpen }) {
 
       {quota.loading ? (
         <p className="mypage__benefits-note">회원 등급과 검수 한도를 불러오는 중…</p>
-      ) : !quota.enforced ? (
+      ) : quota.quotaMode === 'dev' ? (
         <p className="mypage__benefits-note">
           개발 환경 — 검수 한도가 적용되지 않습니다.
+        </p>
+      ) : !quota.enforced ? (
+        <p className="mypage__benefits-note">
+          {isTrialUnlimitedNowLocal(authUid)
+            ? '등록한 사용권이 적용 중입니다. 맞춤법·표기 통일 검수를 횟수 제한 없이 쓸 수 있습니다. 1월부터는 유료입니다.'
+            : '검수 한도가 적용되지 않습니다.'}
         </p>
       ) : (
         <dl className="mypage__quota-stats" aria-label="오늘 검수 한도">
@@ -603,6 +612,10 @@ export default function MyPageWindowScreen({ authSession, authReady }) {
     if (!showPaidAdminNav(isAdmin)) return base;
     return [...base, { id: 'paid-admin', label: '유료 회원 등록' }];
   }, [isAdmin]);
+
+  useEffect(() => {
+    rememberDecemberPromoLinkFromSearch();
+  }, []);
 
   useEffect(() => {
     if (activeNav !== resolvedNav) {

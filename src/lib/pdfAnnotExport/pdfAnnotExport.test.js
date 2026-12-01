@@ -148,7 +148,9 @@ describe('pdf 문자열·파일 쓰기', () => {
   });
 
   it('하루 다운로드 확인 문구 — 형식 공통 1회', () => {
-    const msg = buildProofreadExportConfirmMessage();
+    const msg = buildProofreadExportConfirmMessage(
+      Date.parse('2026-06-15T03:00:00.000Z'),
+    );
     expect(msg.startsWith('[검수 결과 다운로드]')).toBe(true);
     expect(msg).toContain('1회');
     expect(msg).toContain('다운로드를 진행할까요?');

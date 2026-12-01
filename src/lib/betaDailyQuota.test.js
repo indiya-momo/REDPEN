@@ -27,8 +27,24 @@ import {
   normalizeBetaQuotaTab,
 } from './betaDailyQuota.js';
 
-vi.mock('./betaDecemberUnlimited.js', () => ({
-  isBetaUnlimitedPeriodNow: () => false,
+const JUNE_MS = Date.parse('2026-06-15T03:00:00.000Z');
+
+vi.mock('./quotaPolicy.js', async (importOriginal) => {
+  const orig = await importOriginal();
+  const june = Date.parse('2026-06-15T03:00:00.000Z');
+  return {
+    ...orig,
+    getQuotaPolicy: (nowMs = june, flags = {}) =>
+      orig.getQuotaPolicy(nowMs, flags),
+  };
+});
+
+vi.mock('./quotaPolicyCloud.js', () => ({
+  fetchQuotaPolicy: async () => ({
+    mode: 'limited',
+    serverNowMs: Date.parse('2026-06-15T03:00:00.000Z'),
+  }),
+  clearQuotaPolicyCache: () => {},
 }));
 
 describe('getKstDayId', () => {
@@ -101,9 +117,22 @@ describe('getTabAvailableChecks / normalizeBetaQuotaTab', () => {
 
 describe('buildProofreadExportConfirmMessage', () => {
   it('탭 이름 없이 검수 결과 다운로드 횟수만 안내한다', () => {
-    expect(buildProofreadExportConfirmMessage()).toBe(
+    expect(buildProofreadExportConfirmMessage(JUNE_MS)).toBe(
       '[검수 결과 다운로드]\n' +
         '오늘 검수 결과 다운로드는 1회 가능합니다.\n\n' +
+        '다운로드를 진행할까요?',
+    );
+  });
+
+  it('등록한 무제한 사용권이 있으면 횟수 제한 없이 안내한다', () => {
+    expect(
+      buildProofreadExportConfirmMessage(
+        Date.parse('2026-11-30T15:00:00.000Z'),
+        { unlimited: true },
+      ),
+    ).toBe(
+      '[검수 결과 다운로드]\n' +
+        '지금은 검수 결과를 횟수 제한 없이 다운로드할 수 있습니다.\n\n' +
         '다운로드를 진행할까요?',
     );
   });
@@ -405,7 +434,9 @@ describe('isBetaDailyQuotaEnforcedForUser localhost dev', () => {
     vi.resetModules();
     const mod = await import('./betaDailyQuota.js');
     if (mod.isBetaDailyQuotaEnabled()) {
-      expect(mod.isBetaDailyQuotaEnforcedForUser('uid-1', 'a@b.c')).toBe(true);
+      expect(
+        mod.isBetaDailyQuotaEnforcedForUser('uid-1', 'a@b.c', undefined, JUNE_MS),
+      ).toBe(true);
     }
   });
 
@@ -429,7 +460,7 @@ describe('isBetaDailyQuotaEnforcedForUser localhost dev', () => {
     );
     if (mod.isBetaDailyQuotaEnabled()) {
       expect(
-        mod.isBetaDailyQuotaEnforcedForUser('uid-1', 'a@b.c', 'free'),
+        mod.isBetaDailyQuotaEnforcedForUser('uid-1', 'a@b.c', 'free', JUNE_MS),
       ).toBe(true);
     }
   });

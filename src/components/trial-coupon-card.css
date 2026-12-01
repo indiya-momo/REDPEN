@@ -1,3 +1,15 @@
+.trial-coupon__hint {
+  margin: 0 0 0.7rem;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: rgba(0, 0, 0, 0.62);
+}
+
+.trial-coupon__row + .trial-coupon__free-pass,
+.trial-coupon__row + .trial-coupon__row {
+  margin-top: 0.6rem;
+}
+
 .trial-coupon__free-pass {
   margin: 0 0 0.6rem;
   font-size: 0.86rem;
@@ -22,6 +34,10 @@
   line-height: 1.5;
 }
 
+.trial-coupon > .trial-coupon__status {
+  margin: 0 0 0.15rem;
+}
+
 .trial-coupon__row--used .trial-coupon__status,
 .trial-coupon__row--expired .trial-coupon__status {
   opacity: 0.55;
@@ -43,4 +59,40 @@
 .trial-coupon__btn:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.trial-coupon__redeem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem 0.65rem;
+  align-items: center;
+  margin: 0.55rem 0 0.85rem;
+}
+
+.trial-coupon__code-label {
+  grid-column: 1 / -1;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-text-muted, rgba(0, 0, 0, 0.55));
+}
+
+.trial-coupon__input {
+  min-width: 0;
+  width: 100%;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+.trial-coupon__input:focus {
+  outline: 2px solid rgba(154, 92, 56, 0.35);
+  outline-offset: 1px;
+}
+
+.trial-coupon__input:disabled {
+  opacity: 0.55;
 }
