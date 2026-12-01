@@ -12,6 +12,14 @@ vi.mock('./badgeGrants.js', () => ({
   grantBadgeIfNew: vi.fn(() => true),
 }));
 
+vi.mock('./feedbackUsageCloud.js', () => ({
+  grantFeedbackUsageEligible: vi.fn(async () => ({
+    ok: true,
+    already: false,
+    eligibleAtMs: 1,
+  })),
+}));
+
 import { grantFeedbackDailyQuotaBonus } from './betaDailyQuota.js';
 import { grantBadgeIfNew } from './badgeGrants.js';
 import {
@@ -49,6 +57,7 @@ beforeEach(() => {
       origin: 'https://indiya.vercel.app',
     },
     history: { replaceState },
+    dispatchEvent: vi.fn(),
   });
   vi.mocked(grantFeedbackDailyQuotaBonus).mockClear();
 });

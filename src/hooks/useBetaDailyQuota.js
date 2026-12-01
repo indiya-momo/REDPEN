@@ -10,6 +10,7 @@ import {
   isBetaDailyQuotaEnforcedForUser,
   isLocalDevQuotaRelaxed,
 } from '../lib/betaDailyQuota.js';
+import { fetchQuotaPolicy } from '../lib/quotaPolicyCloud.js';
 import { subscribeTrialStateChange } from '../lib/trialCouponLocal.js';
 
 /** @param {string} uid @param {string} [email] @param {unknown} [plan] */
@@ -36,10 +37,21 @@ export function useBetaDailyQuota(uid, email = '', plan) {
   const [signupBonusConsistencyRemaining, setSignupBonusConsistencyRemaining] =
     useState(0);
   const [dayId, setDayId] = useState('');
+  const [quotaMode, setQuotaMode] = useState('limited');
+  const [enforcedState, setEnforcedState] = useState(true);
 
   const refresh = useCallback(async () => {
-    const enforced = isBetaDailyQuotaEnforcedForUser(uid, email, plan);
-    if (!enforced && !(isLocalDevQuotaRelaxed() && uid.trim())) {
+    const policy = await fetchQuotaPolicy();
+    const mode = isLocalDevQuotaRelaxed() ? 'dev' : policy.mode;
+    setQuotaMode(mode);
+    const enforced = isBetaDailyQuotaEnforcedForUser(
+      uid,
+      email,
+      plan,
+      policy.serverNowMs,
+    );
+    setEnforcedState(enforced);
+    if (!enforced && mode !== 'dev') {
       setLoading(false);
       setSpellingConsumed(false);
       setConsistencyConsumed(false);
@@ -97,13 +109,15 @@ export function useBetaDailyQuota(uid, email = '', plan) {
       setTrialTick((n) => n + 1);
       void refresh();
     };
-    let lastEnforced = isBetaDailyQuotaEnforcedForUser(uid, email, plan);
+    let lastMode = quotaMode;
     const onFocus = () => {
       if (document.visibilityState !== 'visible') return;
-      const nowEnforced = isBetaDailyQuotaEnforcedForUser(uid, email, plan);
-      if (nowEnforced === lastEnforced) return;
-      lastEnforced = nowEnforced;
-      onTrialChange();
+      void fetchQuotaPolicy().then((policy) => {
+        const mode = isLocalDevQuotaRelaxed() ? 'dev' : policy.mode;
+        if (mode === lastMode) return;
+        lastMode = mode;
+        onTrialChange();
+      });
     };
     const unsubscribe = subscribeTrialStateChange(onTrialChange);
     window.addEventListener('focus', onFocus);
@@ -113,7 +127,7 @@ export function useBetaDailyQuota(uid, email = '', plan) {
     };
   }, [refresh, uid, email, plan]);
 
-  const enforced = isBetaDailyQuotaEnforcedForUser(uid, email, plan);
+  const enforced = enforcedState;
   const canRunSpellingCheck = !enforced || (!loading && !spellingConsumed);
   const canRunConsistencyCheck =
     !enforced || (!loading && !consistencyConsumed);
@@ -129,6 +143,7 @@ export function useBetaDailyQuota(uid, email = '', plan) {
   return {
     loading,
     enforced,
+    quotaMode,
     canRunSpellingCheck,
     canRunConsistencyCheck,
     canRunUnifyCheck,

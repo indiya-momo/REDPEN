@@ -3,6 +3,10 @@
  * 무료권은 「시각」 기준(시작 시각 + N시간), 쿠폰은 「한국 날짜」 기준(실행한 날 포함 N일). 섞지 않는다.
  * 저장·Firestore는 trialCouponStore.js.
  */
+import {
+  QUOTA_PROMO_START_UTC_MS,
+  isDecemberCampaignOpen,
+} from './quotaPolicy.js';
 
 /** 기한 숫자는 여기 한 곳에서만 바꾼다. */
 export const TRIAL_POLICY = Object.freeze({
@@ -24,6 +28,10 @@ const DAY_ID_RE = /^\d{4}-\d{2}-\d{2}$/;
  *   freePassStartedAtMs: number | null,
  *   couponGrantedDayId: string | null,
  *   couponActivatedDayId: string | null,
+ *   codeCouponEligibleAtMs: number | null,
+ *   codeCouponRegisteredAtMs: number | null,
+ *   codeCouponEndDayId: string | null,
+ *   decPromoRegisteredAtMs: number | null,
  * }} TrialState
  */
 
@@ -33,6 +41,10 @@ export function emptyTrialState() {
     freePassStartedAtMs: null,
     couponGrantedDayId: null,
     couponActivatedDayId: null,
+    codeCouponEligibleAtMs: null,
+    codeCouponRegisteredAtMs: null,
+    codeCouponEndDayId: null,
+    decPromoRegisteredAtMs: null,
   };
 }
 
@@ -45,6 +57,10 @@ export function normalizeTrialState(raw) {
   const started = Number(raw?.freePassStartedAtMs);
   const granted = raw?.couponGrantedDayId;
   const activated = raw?.couponActivatedDayId;
+  const eligible = Number(raw?.codeCouponEligibleAtMs);
+  const registered = Number(raw?.codeCouponRegisteredAtMs);
+  const usageEnd = raw?.codeCouponEndDayId;
+  const decPromo = Number(raw?.decPromoRegisteredAtMs);
   return {
     freePassStartedAtMs:
       Number.isFinite(started) && started > 0 ? Math.floor(started) : null,
@@ -54,6 +70,16 @@ export function normalizeTrialState(raw) {
       typeof activated === 'string' && DAY_ID_RE.test(activated)
         ? activated
         : null,
+    codeCouponEligibleAtMs:
+      Number.isFinite(eligible) && eligible > 0 ? Math.floor(eligible) : null,
+    codeCouponRegisteredAtMs:
+      Number.isFinite(registered) && registered > 0
+        ? Math.floor(registered)
+        : null,
+    codeCouponEndDayId:
+      typeof usageEnd === 'string' && DAY_ID_RE.test(usageEnd) ? usageEnd : null,
+    decPromoRegisteredAtMs:
+      Number.isFinite(decPromo) && decPromo > 0 ? Math.floor(decPromo) : null,
   };
 }
 
@@ -164,13 +190,37 @@ export function getCouponStatus(state, nowMs = Date.now()) {
 }
 
 /**
- * 지금 검수 무제한인가 — 무료권 진행 중이거나 쿠폰 사용 중.
+ * 피드백 사용권 7일이 진행 중인가 — 등록한 날 포함, 끝 날짜 포함.
+ * @param {TrialState} state
+ * @param {number} [nowMs]
+ */
+export function isFeedbackUsageActive(state, nowMs = Date.now()) {
+  const end = state?.codeCouponEndDayId;
+  if (typeof end !== 'string' || !DAY_ID_RE.test(end)) return false;
+  if (state?.codeCouponRegisteredAtMs == null) return false;
+  return kstDayIdFromMs(nowMs) <= end;
+}
+
+/**
+ * 12월 캠페인을 이 계정에 등록했고, 아직 12월인가.
+ * @param {TrialState} state
+ * @param {number} [nowMs]
+ */
+export function isDecemberPromoActive(state, nowMs = Date.now()) {
+  if (state?.decPromoRegisteredAtMs == null) return false;
+  return isDecemberCampaignOpen(nowMs);
+}
+
+/**
+ * 지금 검수 무제한인가 — 12월 캠페인 등록, 무료권, 기존 쿠폰, 피드백 사용권.
  * @param {TrialState} state
  * @param {number} [nowMs]
  */
 export function isTrialUnlimitedNow(state, nowMs = Date.now()) {
+  if (isDecemberPromoActive(state, nowMs)) return true;
   if (isFreePassActive(state, nowMs)) return true;
-  return getCouponStatus(state, nowMs).phase === 'active';
+  if (getCouponStatus(state, nowMs).phase === 'active') return true;
+  return isFeedbackUsageActive(state, nowMs);
 }
 
 /**
@@ -267,4 +317,123 @@ export function describeTrialCoupon(state, nowMs = Date.now()) {
         freePassLine,
       };
   }
+}
+
+/**
+ * 피드백 사용권 카드 줄. quotaMode는 서버 mode.
+ * @param {TrialState} state
+ * @param {number} [nowMs]
+ * @param {import('./quotaPolicy.js').QuotaMode | null} [quotaMode]
+ * @returns {{
+ *   status: string,
+ *   hint: string,
+ *   canRegister: boolean,
+ * }}
+ */
+/**
+ * 12월 캠페인 카드 줄.
+ * @param {TrialState} state
+ * @param {number} [nowMs]
+ * @param {{ hasLink?: boolean }} [opts]
+ */
+export function describeDecemberPromo(
+  state,
+  nowMs = Date.now(),
+  opts = {},
+) {
+  const hint =
+    '공지 또는 카카오톡 링크로 들어와 등록하면 2026년 12월 31일까지 맞춤법·표기 통일 검수를 횟수 제한 없이 쓸 수 있습니다. 1월부터는 유료입니다.';
+  if (isDecemberPromoActive(state, nowMs)) {
+    return {
+      status: '사용 중 · 12월 31일까지',
+      hint,
+      canRegister: false,
+    };
+  }
+  if (state?.decPromoRegisteredAtMs != null) {
+    return { status: '사용 완료', hint, canRegister: false };
+  }
+  if (!isDecemberCampaignOpen(nowMs)) {
+    const t = Number(nowMs);
+    if (Number.isFinite(t) && t < QUOTA_PROMO_START_UTC_MS) {
+      return {
+        status: '12월 1일부터 등록할 수 있습니다',
+        hint,
+        canRegister: false,
+      };
+    }
+    return {
+      status: '12월 사용권 등록 기간이 지났습니다.',
+      hint,
+      canRegister: false,
+    };
+  }
+  if (opts.hasLink === true) {
+    return {
+      status: '등록 가능 · 12월 31일까지',
+      hint,
+      canRegister: true,
+    };
+  }
+  return {
+    status: '공지 또는 카카오톡 링크로 들어와 등록할 수 있습니다',
+    hint,
+    canRegister: false,
+  };
+}
+
+export function describeFeedbackUsage(
+  state,
+  nowMs = Date.now(),
+  quotaMode = null,
+) {
+  const hint =
+    '피드백을 남기면 2027년 1월 1일 ~ 1월 31일에 등록할 수 있습니다. 등록한 날부터 7일간 맞춤법·표기 통일 검수를 횟수 제한 없이 쓸 수 있습니다. 1월부터는 유료입니다.';
+  const endDayId = state?.codeCouponEndDayId ?? null;
+  const registered = state?.codeCouponRegisteredAtMs != null && endDayId;
+  if (registered) {
+    if (isFeedbackUsageActive(state, nowMs)) {
+      return {
+        status: `사용 중 · ${formatDayIdMonthDay(endDayId)}까지`,
+        hint,
+        canRegister: false,
+      };
+    }
+    return { status: '사용 완료', hint, canRegister: false };
+  }
+  const eligible = state?.codeCouponEligibleAtMs != null;
+  if (!eligible) {
+    return {
+      status: '피드백을 남기면 1월에 등록할 수 있습니다',
+      hint,
+      canRegister: false,
+    };
+  }
+  if (isDecemberCampaignOpen(nowMs) || quotaMode === 'promo_unlimited') {
+    return {
+      status: '1월 1일부터 등록할 수 있습니다',
+      hint,
+      canRegister: false,
+    };
+  }
+  const today = kstDayIdFromMs(nowMs);
+  if (today < '2027-01-01') {
+    return {
+      status: '1월 1일부터 등록할 수 있습니다',
+      hint,
+      canRegister: false,
+    };
+  }
+  if (today > '2027-01-31') {
+    return {
+      status: '사용권 등록 기간(2027년 1월 1일 ~ 1월 31일)이 지났습니다.',
+      hint,
+      canRegister: false,
+    };
+  }
+  return {
+    status: '등록 가능 · 1월 31일까지',
+    hint,
+    canRegister: true,
+  };
 }

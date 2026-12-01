@@ -22,13 +22,15 @@ import {
 } from './appDialog.js';
 import {
   firebaseApp,
+  getCurrentUserSession,
   isFirebaseAuthConfigured,
   resolveSessionEmail,
 } from './firebaseAuth.js';
 import { isPaidPlan } from './userPlan.js';
 import { ensureLocalPlanFromCloud } from './userProfileCloud.js';
 import { isTrialUnlimitedNowLocal } from './trialCouponLocal.js';
-import { isBetaUnlimitedPeriodNow } from './betaDecemberUnlimited.js';
+import { getQuotaPolicy } from './quotaPolicy.js';
+import { fetchQuotaPolicy } from './quotaPolicyCloud.js';
 import { ensureTrialGrantedIfMissing } from './trialCouponStore.js';
 import { getLocalUserPlan } from './userProfileStorage.js';
 
@@ -79,7 +81,7 @@ export const BETA_CONSISTENCY_LIMIT_BOOSTED = BETA_TAB_LIMIT_FEEDBACK;
 
 const BETA_QUOTA_POLICY_SUMMARY =
   '오픈베타 기간에는 매일(한국 시간) 맞춤법·표기 통일 검수가 각 1회 생깁니다(당일 미사용분은 다음날로 넘어가지 않습니다). ' +
-  '피드백을 남기면 그날 일일 지급이 각 2회로 늘어납니다. ';
+  '12월은 공지 또는 카카오톡 링크로 사용권을 등록한 계정만 31일까지 무제한입니다. 1월부터는 유료입니다. ';
 
 export const BETA_DAILY_QUOTA_ALERT_SPELLING =
   '맞춤법 검수 한도를 모두 사용했습니다.\n\n' +
@@ -102,7 +104,18 @@ export const BETA_DAILY_QUOTA_ALERT_EXPORT =
 /**
  * 확인 창은 형식(엑셀·PDF)을 고르기 전에 뜨므로 탭 이름 없이 한 줄로 안내한다.
  */
-export function buildProofreadExportConfirmMessage() {
+/**
+ * @param {number} [nowMs]
+ * @param {{ unlimited?: boolean }} [opts]
+ */
+export function buildProofreadExportConfirmMessage(nowMs = Date.now(), opts = {}) {
+  if (opts.unlimited === true) {
+    return (
+      '[검수 결과 다운로드]\n' +
+      '지금은 검수 결과를 횟수 제한 없이 다운로드할 수 있습니다.\n\n' +
+      '다운로드를 진행할까요?'
+    );
+  }
   return (
     '[검수 결과 다운로드]\n' +
     '오늘 검수 결과 다운로드는 1회 가능합니다.\n\n' +
@@ -131,8 +144,11 @@ export const PROOFREAD_EXPORT_FORMAT_OPTIONS = [
 ];
 
 export async function confirmProofreadExportOrCancel() {
+  const policy = await fetchQuotaPolicy();
+  const uid = getCurrentUserSession()?.uid ?? '';
+  const unlimited = Boolean(uid) && isTrialUnlimitedNowLocal(uid, policy.serverNowMs);
   const { title, message } = parseBracketTitleMessage(
-    buildProofreadExportConfirmMessage(),
+    buildProofreadExportConfirmMessage(policy.serverNowMs, { unlimited }),
   );
   return showAppConfirm({ title, message });
 }
@@ -156,8 +172,8 @@ export async function chooseProofreadExportFormat() {
 /** 피드백 제출 후 작업 탭 새로고침 — 8번 말풍선 (돌아오기만으로는 안 뜸) */
 export const FEEDBACK_SUBMIT_THANK_BUBBLE_LINES = [
   '피드백을 보내준거냥?',
-  '모모집사가 선물을 보냈다는데',
-  '마이페이지에서 확인해보라냥',
+  '모모집사가 선물을 마이페이지에 두었다는데',
+  '1월에 사용권에서 등록하라냥',
 ];
 
 /** @returns {boolean} */
@@ -233,9 +249,16 @@ export function isBetaQuotaAdminExempt(uid, email = '') {
  * @param {string} [email]
  * @param {unknown} [plan]
  */
-export function isBetaQuotaBaseEnforcedForUser(uid, email = '', plan) {
-  if (isLocalDevQuotaRelaxed()) return false;
-  if (isBetaUnlimitedPeriodNow()) return false;
+export function isBetaQuotaBaseEnforcedForUser(
+  uid,
+  email = '',
+  plan,
+  nowMs = Date.now(),
+) {
+  const policy = getQuotaPolicy(nowMs, {
+    devRelaxed: isLocalDevQuotaRelaxed(),
+  });
+  if (policy.mode === 'dev') return false;
   const resolvedPlan =
     plan === undefined ? getLocalUserPlan(uid) : plan;
   if (isPaidPlan({ plan: resolvedPlan })) return false;
@@ -253,9 +276,14 @@ export function isBetaQuotaBaseEnforcedForUser(uid, email = '', plan) {
  * @param {string} [email]
  * @param {unknown} [plan]
  */
-export function isBetaDailyQuotaEnforcedForUser(uid, email = '', plan) {
-  if (!isBetaQuotaBaseEnforcedForUser(uid, email, plan)) return false;
-  return !isTrialUnlimitedNowLocal(uid);
+export function isBetaDailyQuotaEnforcedForUser(
+  uid,
+  email = '',
+  plan,
+  nowMs = Date.now(),
+) {
+  if (!isBetaQuotaBaseEnforcedForUser(uid, email, plan, nowMs)) return false;
+  return !isTrialUnlimitedNowLocal(uid, nowMs);
 }
 
 /**
@@ -1290,10 +1318,15 @@ export function consumeLocalDevQuotaPreview(uid, tab, dayId = getKstDayId()) {
  * @param {string} [email]
  * @param {BetaQuotaTab} tab
  */
-export async function consumeBetaDailyQuota(uid, email = '', tab = 'spelling') {
-  const dayId = getKstDayId();
+export async function consumeBetaDailyQuota(
+  uid,
+  email = '',
+  tab = 'spelling',
+  nowMs = Date.now(),
+) {
+  const dayId = getKstDayId(new Date(nowMs));
   const normalized = normalizeBetaQuotaTab(tab);
-  if (!isBetaDailyQuotaEnforcedForUser(uid, email)) {
+  if (!isBetaDailyQuotaEnforcedForUser(uid, email, undefined, nowMs)) {
     if (isLocalDevQuotaRelaxed() && uid.trim()) {
       await ensureSignupBonusGranted(uid, email);
       return consumeLocalDevQuotaPreview(uid, normalized, dayId);
@@ -1462,13 +1495,19 @@ export async function assertBetaDailyCheckOrAlert(uid, options = {}) {
   const email = options.authEmail ?? '';
   const tab = normalizeBetaQuotaTab(options.checkTab ?? 'spelling');
   const userPlan = await ensureLocalPlanFromCloud(uid);
-  if (isBetaQuotaBaseEnforcedForUser(uid, email, userPlan)) {
+  const remotePolicy = await fetchQuotaPolicy();
+  if (isBetaQuotaBaseEnforcedForUser(uid, email, userPlan, remotePolicy.serverNowMs)) {
     await ensureTrialGrantedIfMissing(uid);
   }
-  if (!isBetaDailyQuotaEnforcedForUser(uid, email, userPlan)) {
+  if (!isBetaDailyQuotaEnforcedForUser(uid, email, userPlan, remotePolicy.serverNowMs)) {
     return true;
   }
-  const result = await consumeBetaDailyQuota(uid, email, tab);
+  const result = await consumeBetaDailyQuota(
+    uid,
+    email,
+    tab,
+    remotePolicy.serverNowMs,
+  );
   if (!result.ok) {
     alert(betaQuotaAlertForTab(tab));
     return false;
@@ -1500,8 +1539,13 @@ export async function assertBetaDailyCheckOrAlert(uid, options = {}) {
  * @param {string} email
  * @param {ExportTab} exportTab
  */
-export async function consumeBetaDailyExport(uid, email = '', exportTab = 'spelling') {
-  const dayId = getKstDayId();
+export async function consumeBetaDailyExport(
+  uid,
+  email = '',
+  exportTab = 'spelling',
+  nowMs = Date.now(),
+) {
+  const dayId = getKstDayId(new Date(nowMs));
   const countField =
     exportTab === 'combined'
       ? 'combinedExportCount'
@@ -1510,7 +1554,7 @@ export async function consumeBetaDailyExport(uid, email = '', exportTab = 'spell
         : 'spellingExportCount';
   const exportLimit = 1;
 
-  if (!isBetaQuotaBaseEnforcedForUser(uid, email)) {
+  if (!isBetaQuotaBaseEnforcedForUser(uid, email, undefined, nowMs)) {
     if (isLocalDevQuotaRelaxed() && uid.trim()) {
       return { ok: true, dayId, exportCount: 1, exportLimit };
     }
@@ -1567,10 +1611,16 @@ export async function assertBetaDailyExportOrAlert(uid, options = {}) {
   }
   const email = options.authEmail ?? '';
   const userPlan = await ensureLocalPlanFromCloud(uid);
-  if (!isBetaQuotaBaseEnforcedForUser(uid, email, userPlan)) {
+  const remotePolicy = await fetchQuotaPolicy();
+  if (!isBetaQuotaBaseEnforcedForUser(uid, email, userPlan, remotePolicy.serverNowMs)) {
     return true;
   }
-  const result = await consumeBetaDailyExport(uid, email, exportTab);
+  const result = await consumeBetaDailyExport(
+    uid,
+    email,
+    exportTab,
+    remotePolicy.serverNowMs,
+  );
   if (!result.ok) {
     await showAppAlert({ title: '안내', message: BETA_DAILY_QUOTA_ALERT_EXPORT });
     return false;

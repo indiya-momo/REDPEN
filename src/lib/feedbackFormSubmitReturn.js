@@ -1,5 +1,10 @@
 import { grantFeedbackDailyQuotaBonus } from './betaDailyQuota.js';
 import { grantBadgeIfNew } from './badgeGrants.js';
+import { grantFeedbackUsageEligible } from './feedbackUsageCloud.js';
+import {
+  readLocalTrialState,
+  writeLocalTrialState,
+} from './trialCouponLocal.js';
 
 const DEFAULT_FEEDBACK_FORM_VIEW_URL =
   'https://forms.gle/XGxKjjyWZiYDnqrm8';
@@ -114,11 +119,32 @@ export function buildFeedbackFormOpenUrl(uid) {
  * @param {string} email
  */
 async function applyFeedbackRewards(id, email) {
+  const eligible = await grantFeedbackUsageEligible(id);
+  if (eligible.ok) {
+    const local = readLocalTrialState(id);
+    if (local.codeCouponEligibleAtMs == null && eligible.eligibleAtMs) {
+      writeLocalTrialState(id, {
+        ...local,
+        codeCouponEligibleAtMs: eligible.eligibleAtMs,
+      });
+    }
+  }
   const result = await grantFeedbackDailyQuotaBonus(id, email);
-  if (result.granted && !result.alreadyHadBonus) {
+  if (
+    (eligible.ok && !eligible.already) ||
+    (result.granted && !result.alreadyHadBonus)
+  ) {
     grantBadgeIfNew(id, 'slot-2', { notify: true });
   }
-  return result;
+  return {
+    ...result,
+    granted: eligible.ok || result.granted,
+    alreadyHadBonus: Boolean(
+      (eligible.ok ? eligible.already : true) && result.alreadyHadBonus,
+    ),
+    usageEligible: eligible.ok === true,
+    usageAlready: eligible.already === true,
+  };
 }
 
 /**

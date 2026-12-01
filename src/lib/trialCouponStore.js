@@ -16,10 +16,36 @@ import {
   planTrialGrant,
 } from './trialCoupon.js';
 import { readLocalTrialState, writeLocalTrialState } from './trialCouponLocal.js';
+import { isDecemberCampaignOpen, isTrialGrantOpen } from './quotaPolicy.js';
+
+let ensureTrialGrantFailCount = 0;
+
+function noteEnsureTrialGrantFailure(err) {
+  ensureTrialGrantFailCount += 1;
+  if (import.meta.env.DEV) {
+    console.warn(
+      '[trial] ensureTrialGranted 실패',
+      ensureTrialGrantFailCount,
+      err,
+    );
+  }
+}
+
+export function getEnsureTrialGrantFailCount() {
+  return ensureTrialGrantFailCount;
+}
+
+function isAuthConfigured() {
+  return Boolean(isFirebaseAuthConfigured);
+}
 
 export const TRIAL_FIELD_FREE_PASS_STARTED_AT = 'trialFreePassStartedAtMs';
 export const TRIAL_FIELD_COUPON_GRANTED_DAY = 'trialCouponGrantedDayId';
 export const TRIAL_FIELD_COUPON_ACTIVATED_DAY = 'trialCouponActivatedDayId';
+export const TRIAL_FIELD_USAGE_ELIGIBLE_AT = 'codeCouponEligibleAtMs';
+export const TRIAL_FIELD_USAGE_REGISTERED_AT = 'codeCouponRegisteredAtMs';
+export const TRIAL_FIELD_USAGE_END_DAY = 'codeCouponEndDayId';
+export const TRIAL_FIELD_DEC_PROMO_REGISTERED_AT = 'decPromoRegisteredAtMs';
 
 /** 같은 로드 안에서 로그인 동기화가 겹쳐 돌지 않게 */
 const inflightEnsure = new Map();
@@ -37,6 +63,10 @@ function stateFromDoc(data) {
     freePassStartedAtMs: data?.[TRIAL_FIELD_FREE_PASS_STARTED_AT],
     couponGrantedDayId: data?.[TRIAL_FIELD_COUPON_GRANTED_DAY],
     couponActivatedDayId: data?.[TRIAL_FIELD_COUPON_ACTIVATED_DAY],
+    codeCouponEligibleAtMs: data?.[TRIAL_FIELD_USAGE_ELIGIBLE_AT],
+    codeCouponRegisteredAtMs: data?.[TRIAL_FIELD_USAGE_REGISTERED_AT],
+    codeCouponEndDayId: data?.[TRIAL_FIELD_USAGE_END_DAY],
+    decPromoRegisteredAtMs: data?.[TRIAL_FIELD_DEC_PROMO_REGISTERED_AT],
   });
 }
 
@@ -55,7 +85,10 @@ export async function ensureTrialGranted(uid, nowMs = Date.now()) {
   if (running) return running;
 
   const job = (async () => {
-    if (!isFirebaseAuthConfigured()) {
+    if (!isTrialGrantOpen(nowMs)) {
+      return readWithoutGrant(id, nowMs);
+    }
+    if (!isAuthConfigured()) {
       return grantLocalOnly(id, nowMs);
     }
     try {
@@ -78,7 +111,12 @@ export async function ensureTrialGranted(uid, nowMs = Date.now()) {
       });
       writeLocalTrialState(id, next);
       return next;
-    } catch {
+    } catch (err) {
+      noteEnsureTrialGrantFailure(err);
+      const code = String(err?.code ?? '');
+      if (code.includes('permission-denied')) {
+        return readWithoutGrant(id, nowMs);
+      }
       return grantLocalOnly(id, nowMs);
     }
   })();
@@ -103,10 +141,32 @@ export async function ensureTrialGrantedIfMissing(uid) {
 }
 
 /**
+ * 12월 프로모션 — 지급하지 않고 읽기만 (Q8).
  * @param {string} uid
  * @param {number} nowMs
  */
+async function readWithoutGrant(uid, nowMs) {
+  void nowMs;
+  if (!isAuthConfigured()) {
+    return readLocalTrialState(uid);
+  }
+  try {
+    const ref = userDocRef(uid);
+    const next = await runTransaction(getFirestore(firebaseApp), async (tx) => {
+      const snap = await tx.get(ref);
+      return stateFromDoc(snap.exists() ? snap.data() : undefined);
+    });
+    writeLocalTrialState(uid, next);
+    return next;
+  } catch {
+    return readLocalTrialState(uid);
+  }
+}
+
 function grantLocalOnly(uid, nowMs) {
+  if (!isTrialGrantOpen(nowMs)) {
+    return readLocalTrialState(uid);
+  }
   const local = readLocalTrialState(uid);
   const patch = planTrialGrant(local, nowMs);
   if (Object.keys(patch).length === 0) return local;
@@ -119,14 +179,17 @@ function grantLocalOnly(uid, nowMs) {
  * 쿠폰 [실행하기] — 실행한 날(한국 날짜)을 한 번 기록한다.
  * @param {string} uid
  * @param {number} [nowMs]
- * @returns {Promise<{ ok: true, state: import('./trialCoupon.js').TrialState } | { ok: false, reason: 'not_claimable' | 'error', state: import('./trialCoupon.js').TrialState }>}
+ * @returns {Promise<{ ok: true, state: import('./trialCoupon.js').TrialState } | { ok: false, reason: 'not_claimable' | 'promo_unlimited' | 'error', state: import('./trialCoupon.js').TrialState }>}
  */
 export async function activateTrialCoupon(uid, nowMs = Date.now()) {
   const id = String(uid ?? '').trim();
   const local = readLocalTrialState(id);
   if (!id) return { ok: false, reason: 'error', state: local };
+  if (isDecemberCampaignOpen(nowMs)) {
+    return { ok: false, reason: 'promo_unlimited', state: local };
+  }
 
-  if (!isFirebaseAuthConfigured()) {
+  if (!isAuthConfigured()) {
     if (!canActivateCoupon(local, nowMs)) {
       return { ok: false, reason: 'not_claimable', state: local };
     }

@@ -252,7 +252,11 @@ export default function App() {
     if (!authReady || auxWindow) return;
     const uid = authSession?.uid?.trim();
     if (!uid) return;
-    void ensureTrialGranted(uid);
+    void ensureTrialGranted(uid).catch((err) => {
+      if (import.meta.env.DEV) {
+        console.warn('[trial] ensureTrialGranted 미처리', err);
+      }
+    });
   }, [authReady, auxWindow, authSession?.uid]);
 
   useEffect(() => {

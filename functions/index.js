@@ -180,6 +180,162 @@ const CALL_OPTS = {
   invoker: 'public',
 };
 
+const { getQuotaPolicy: resolveQuotaPolicy } = require('./quotaPolicy.js');
+const {
+  decideGrantEligible,
+  decideRegister,
+  decideRegisterDecember,
+  readUsageFields,
+} = require('./feedbackUsage.js');
+
+const FEEDBACK_USAGE_REGISTER_MESSAGES = {
+  period_before:
+    '사용권은 2027년 1월 1일부터 1월 31일까지 등록할 수 있습니다.',
+  period_after:
+    '사용권 등록 기간(2027년 1월 1일 ~ 1월 31일)이 지났습니다.',
+  not_eligible:
+    '등록할 사용권이 없습니다. 피드백을 남긴 계정으로 로그인해 주세요.',
+};
+
+const DECEMBER_PROMO_REGISTER_MESSAGES = {
+  period_before: '12월 사용권은 2026년 12월 1일부터 등록할 수 있습니다.',
+  period_after: '12월 사용권 등록 기간이 지났습니다.',
+  invalid_code:
+    '공지 또는 카카오톡에 있는 링크로 들어와 등록해 주세요.',
+};
+
+function assertSignedIn(request) {
+  if (!request.auth?.uid) {
+    throw new HttpsError('unauthenticated', '로그인이 필요합니다.');
+  }
+  return request.auth.uid;
+}
+
+exports.getQuotaPolicy = onCall(CALL_OPTS, () => {
+  return resolveQuotaPolicy(Date.now());
+});
+
+exports.grantFeedbackUsageEligible = onCall(CALL_OPTS, async (request) => {
+  const uid = assertSignedIn(request);
+  const nowMs = Date.now();
+  const { db } = getAdmin();
+  const ref = db.collection('betaDailyUsage').doc(uid);
+  try {
+    return await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const fields = readUsageFields(snap.exists ? snap.data() : {});
+      const decision = decideGrantEligible(fields, nowMs);
+      if (!decision.already) {
+        tx.set(
+          ref,
+          { codeCouponEligibleAtMs: decision.eligibleAtMs },
+          { merge: true },
+        );
+      }
+      return {
+        ok: true,
+        already: decision.already,
+        eligibleAtMs: decision.eligibleAtMs,
+      };
+    });
+  } catch (err) {
+    if (err instanceof HttpsError) throw err;
+    console.error('grantFeedbackUsageEligible', err);
+    throw new HttpsError(
+      'internal',
+      '등록하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.',
+    );
+  }
+});
+
+exports.registerDecemberPromo = onCall(CALL_OPTS, async (request) => {
+  const uid = assertSignedIn(request);
+  const nowMs = Date.now();
+  const code = request.data?.code;
+  const { db } = getAdmin();
+  const ref = db.collection('betaDailyUsage').doc(uid);
+  try {
+    return await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const fields = readUsageFields(snap.exists ? snap.data() : {});
+      const decision = decideRegisterDecember(fields, nowMs, code);
+      if (!decision.ok) {
+        throw new HttpsError(
+          'failed-precondition',
+          DECEMBER_PROMO_REGISTER_MESSAGES[decision.reason] ??
+            '등록하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.',
+          { reason: decision.reason },
+        );
+      }
+      if (!decision.already) {
+        tx.set(
+          ref,
+          { decPromoRegisteredAtMs: decision.registeredAtMs },
+          { merge: true },
+        );
+      }
+      return {
+        ok: true,
+        already: decision.already,
+        registeredAtMs: decision.registeredAtMs,
+        endDayId: '2026-12-31',
+      };
+    });
+  } catch (err) {
+    if (err instanceof HttpsError) throw err;
+    console.error('registerDecemberPromo', err);
+    throw new HttpsError(
+      'internal',
+      '등록하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.',
+    );
+  }
+});
+
+exports.registerFeedbackUsage = onCall(CALL_OPTS, async (request) => {
+  const uid = assertSignedIn(request);
+  const nowMs = Date.now();
+  const { db } = getAdmin();
+  const ref = db.collection('betaDailyUsage').doc(uid);
+  try {
+    return await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const fields = readUsageFields(snap.exists ? snap.data() : {});
+      const decision = decideRegister(fields, nowMs);
+      if (!decision.ok) {
+        throw new HttpsError(
+          'failed-precondition',
+          FEEDBACK_USAGE_REGISTER_MESSAGES[decision.reason] ??
+            '등록하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.',
+          { reason: decision.reason },
+        );
+      }
+      if (!decision.already) {
+        tx.set(
+          ref,
+          {
+            codeCouponRegisteredAtMs: decision.registeredAtMs,
+            codeCouponEndDayId: decision.endDayId,
+          },
+          { merge: true },
+        );
+      }
+      return {
+        ok: true,
+        already: decision.already,
+        registeredAtMs: decision.registeredAtMs,
+        endDayId: decision.endDayId,
+      };
+    });
+  } catch (err) {
+    if (err instanceof HttpsError) throw err;
+    console.error('registerFeedbackUsage', err);
+    throw new HttpsError(
+      'internal',
+      '등록하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.',
+    );
+  }
+});
+
 exports.setUserPlanByEmail = onCall(CALL_OPTS, async (request) => {
   try {
     await assertAdmin(request);
