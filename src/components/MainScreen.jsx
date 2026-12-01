@@ -37,7 +37,7 @@ import { useTocBodyCheck } from '../toc-body/hooks/useTocBodyCheck.js';
 import { useTocBodyHighlights } from '../toc-body/hooks/useTocBodyHighlights.js';
 import { useUnifyPdfPreview } from '../hooks/useUnifyPdfPreview.js';
 import { buildTocBodyTabEntries } from '../toc-body/utils/toc-body-result-entries.js';
-import { exportSpellingResults, exportConsistencyResults } from '../lib/exportResults.js';
+import { exportCombinedResults } from '../lib/exportResults.js';
 import { maybeSavePaidCheckResult } from '../lib/maybeSavePaidCheckResult.js';
 import {
   isLoanwordConverterEnabled,
@@ -1676,13 +1676,10 @@ export default function MainScreen({
       }
       if (!spellingExportEnabled) return;
 
-      const recommendEntries =
-        exportTab === 'consistency'
-          ? unifyBuildSessionExportGroups().map((group) => ({
-              group,
-              source: 'consistency',
-            }))
-          : [];
+      const recommendEntries = unifyBuildSessionExportGroups().map((group) => ({
+        group,
+        source: 'consistency',
+      }));
       if (
         exportTab === 'consistency' &&
         !ruleCheck.consistencyCheckDone &&
@@ -1696,7 +1693,7 @@ export default function MainScreen({
         return;
       }
 
-      if (!(await confirmProofreadExportOrCancel(exportTab))) return;
+      if (!(await confirmProofreadExportOrCancel())) return;
       const format = await chooseProofreadExportFormat();
       if (!format) return;
 
@@ -1751,15 +1748,16 @@ export default function MainScreen({
 
       const allowed = await assertBetaDailyExportOrAlert(authUid, {
         authEmail,
-        exportTab,
+        exportTab: format === 'xlsx' ? 'combined' : exportTab,
         skipConfirm: true,
       });
       if (!allowed) return;
 
       if (format === 'xlsx') {
         try {
-          if (exportTab === 'spelling') {
-            await exportSpellingResults({
+          /** 맞춤법·표기 통일을 한 xlsx로 합쳐 받는다(어느 탭에서 눌러도 같은 파일) */
+          const { downloaded } = await exportCombinedResults({
+            spellingOptions: {
               entries: spellingTabEntriesForExport,
               formatPageLabel: pageDisplay.formatLabel,
               isInstanceVisible: ruleCheck.isInstanceVisible,
@@ -1781,54 +1779,46 @@ export default function MainScreen({
               pdfFileName: pdf.pdfFileName,
               pdfPages: pdf.pdf?.numPages,
               pageTexts: pdf.pageTexts,
-              filename: buildProofreadExportFilename(
-                pdf.pdfFileName,
-                proofreadExportLabelForKind('spelling'),
-              ),
-            });
-            return;
-          }
-
-          const model = await exportConsistencyResults({
-            entries: ruleCheck.consistencyCheckDone
-              ? consistencyTabEntries
-              : [],
-            recommendEntries,
-            formatPageLabel: pageDisplay.formatLabel,
-            isInstanceVisible: ruleCheck.isInstanceVisible,
-            groupVisibilityMode: ruleCheck.groupVisibilityMode,
-            visibleInstanceCount: ruleCheck.visibleInstanceCount,
-            literalCriteriaCount:
-              consistencyGroupsWithFindings.literalWithFindings,
-            literalFindingsCount: consistencyFindingsByType.find,
-            unifyCriteriaCount: consistencyGroupsWithFindings.unifyWithFindings,
-            unifyFindingsCount: consistencyFindingsByType.unify,
-            commonStringCriteriaCount:
-              consistencyGroupsWithFindings.commonStringWithFindings,
-            commonStringFindingsCount: consistencyFindingsByType.commonString,
-            auxiliaryCriteriaCount:
-              consistencyGroupsWithFindings.auxiliaryWithFindings,
-            auxiliaryFindingsCount: consistencyFindingsByType.bonBojo,
-            totalFindings: ruleCheck.consistencyCheckDone
-              ? consistencyTabTotalFindings
-              : 0,
-            literalSelected: consistencyCriteriaSelection.literalSelected,
-            unifySelected: consistencyCriteriaSelection.unifySelected,
-            commonStringSelected:
-              consistencyCriteriaSelection.commonStringSelected,
-            auxiliarySelected: consistencyCriteriaSelection.auxiliarySelected,
-            customRules,
-            pdfFileName: pdf.pdfFileName,
-            pdfPages: pdf.pdf?.numPages,
-            pageTexts: pdf.pageTexts,
+            },
+            consistencyOptions: {
+              entries: ruleCheck.consistencyCheckDone
+                ? consistencyTabEntries
+                : [],
+              recommendEntries,
+              formatPageLabel: pageDisplay.formatLabel,
+              isInstanceVisible: ruleCheck.isInstanceVisible,
+              groupVisibilityMode: ruleCheck.groupVisibilityMode,
+              visibleInstanceCount: ruleCheck.visibleInstanceCount,
+              literalCriteriaCount:
+                consistencyGroupsWithFindings.literalWithFindings,
+              literalFindingsCount: consistencyFindingsByType.find,
+              unifyCriteriaCount: consistencyGroupsWithFindings.unifyWithFindings,
+              unifyFindingsCount: consistencyFindingsByType.unify,
+              commonStringCriteriaCount:
+                consistencyGroupsWithFindings.commonStringWithFindings,
+              commonStringFindingsCount: consistencyFindingsByType.commonString,
+              auxiliaryCriteriaCount:
+                consistencyGroupsWithFindings.auxiliaryWithFindings,
+              auxiliaryFindingsCount: consistencyFindingsByType.bonBojo,
+              totalFindings: ruleCheck.consistencyCheckDone
+                ? consistencyTabTotalFindings
+                : 0,
+              literalSelected: consistencyCriteriaSelection.literalSelected,
+              unifySelected: consistencyCriteriaSelection.unifySelected,
+              commonStringSelected:
+                consistencyCriteriaSelection.commonStringSelected,
+              auxiliarySelected: consistencyCriteriaSelection.auxiliarySelected,
+              customRules,
+              pdfFileName: pdf.pdfFileName,
+              pdfPages: pdf.pdf?.numPages,
+              pageTexts: pdf.pageTexts,
+            },
             filename: buildProofreadExportFilename(
               pdf.pdfFileName,
-              proofreadExportLabelForKind('consistency'),
+              proofreadExportLabelForKind('combined'),
             ),
           });
-          const hasRecommend = Boolean(model?.recommend?.rows?.length);
-          const hasRegistered = (model?.rows ?? []).length > 0;
-          if (!hasRecommend && !hasRegistered) {
+          if (!downloaded) {
             await showAppAlert({
               title: '검수 결과 다운로드',
               message: '내보낼 검수 결과가 없습니다.',

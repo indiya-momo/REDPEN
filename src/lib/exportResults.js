@@ -731,6 +731,16 @@ export async function writeSpellingWorkbook(model) {
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
   wb.creator = '인디야';
+  addSpellingWorksheet(wb, model);
+  return wb.xlsx.writeBuffer();
+}
+
+/**
+ * 맞춤법 시트 한 장을 워크북에 추가한다.
+ * @param {import('exceljs').Workbook} wb
+ * @param {SpellingExportModel} model
+ */
+function addSpellingWorksheet(wb, model) {
   const ws = wb.addWorksheet(model.sheetName || '맞춤법 확인');
   const colCount = SPELLING_HUMAN_HEADERS.length + MACHINE_COL_HEADERS.length;
 
@@ -796,8 +806,6 @@ export async function writeSpellingWorkbook(model) {
 
     writeMachineExportCells(row, SPELLING_HUMAN_HEADERS.length + 1, rowData, bg);
   }
-
-  return wb.xlsx.writeBuffer();
 }
 
 /**
@@ -1294,7 +1302,16 @@ export async function writeConsistencyWorkbook(model) {
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
   wb.creator = '인디야';
+  addConsistencySheets(wb, model);
+  return wb.xlsx.writeBuffer();
+}
 
+/**
+ * 표기 통일 시트(추천·확인)를 워크북에 추가한다.
+ * @param {import('exceljs').Workbook} wb
+ * @param {ConsistencyExportModel} model
+ */
+function addConsistencySheets(wb, model) {
   const recommend = model.recommend;
   if (recommend?.rows?.length) {
     addConsistencyWorksheet(wb, {
@@ -1320,8 +1337,46 @@ export async function writeConsistencyWorkbook(model) {
       rows: [],
     });
   }
+}
 
+/**
+ * 맞춤법 시트 + 표기 통일 시트를 한 워크북에 담아 버퍼로 만든다.
+ * @param {{ spelling: SpellingExportModel, consistency?: ConsistencyExportModel | null }} parts
+ * @returns {Promise<ArrayBuffer>}
+ */
+export async function writeCombinedWorkbook({ spelling, consistency = null }) {
+  const ExcelJS = (await import('exceljs')).default;
+  const wb = new ExcelJS.Workbook();
+  wb.creator = '인디야';
+  addSpellingWorksheet(wb, spelling);
+  if (consistency) addConsistencySheets(wb, consistency);
   return wb.xlsx.writeBuffer();
+}
+
+/**
+ * 맞춤법·표기 통일 결과를 한 xlsx로 내려받는다. 표기 통일 결과가 없으면 맞춤법 시트만 담는다.
+ * 둘 다 비면 내려받지 않는다.
+ * @param {{
+ *   spellingOptions: Parameters<typeof buildSpellingExportModel>[0],
+ *   consistencyOptions: Parameters<typeof buildConsistencyExportModel>[0],
+ *   filename: string,
+ * }} args
+ * @returns {Promise<{ downloaded: boolean }>}
+ */
+export async function exportCombinedResults({ spellingOptions, consistencyOptions, filename }) {
+  const spelling = buildSpellingExportModel(spellingOptions);
+  const consistencyModel = buildConsistencyExportModel(consistencyOptions);
+  const hasConsistency =
+    Boolean(consistencyModel.recommend?.rows?.length) ||
+    (consistencyModel.rows ?? []).length > 0;
+  const hasSpelling = (spelling.rows ?? []).length > 0;
+  if (!hasSpelling && !hasConsistency) return { downloaded: false };
+  const buffer = await writeCombinedWorkbook({
+    spelling,
+    consistency: hasConsistency ? consistencyModel : null,
+  });
+  downloadXlsxBuffer(buffer, filename);
+  return { downloaded: true };
 }
 
 /**

@@ -99,20 +99,12 @@ export const BETA_DAILY_QUOTA_ALERT_EXPORT =
   '내일 0시 이후 다시 시도해 주세요.';
 
 /**
- * @param {'spelling' | 'consistency'} [exportTab]
+ * 확인 창은 형식(엑셀·PDF)을 고르기 전에 뜨므로 탭 이름 없이 한 줄로 안내한다.
  */
-export function proofreadExportTabShortLabel(exportTab = 'spelling') {
-  return exportTab === 'consistency' ? '표기 통일' : '맞춤법';
-}
-
-/**
- * @param {'spelling' | 'consistency'} [exportTab]
- */
-export function buildProofreadExportConfirmMessage(exportTab = 'spelling') {
-  const tabLabel = proofreadExportTabShortLabel(exportTab);
+export function buildProofreadExportConfirmMessage() {
   return (
     '[검수 결과 다운로드]\n' +
-    `오늘 ${tabLabel} 검수 결과 다운로드는 1회 가능합니다.\n\n` +
+    '오늘 검수 결과 다운로드는 1회 가능합니다.\n\n' +
     '다운로드를 진행할까요?'
   );
 }
@@ -137,12 +129,9 @@ export const PROOFREAD_EXPORT_FORMAT_OPTIONS = [
   },
 ];
 
-/**
- * @param {'spelling' | 'consistency'} [exportTab]
- */
-export async function confirmProofreadExportOrCancel(exportTab = 'spelling') {
+export async function confirmProofreadExportOrCancel() {
   const { title, message } = parseBracketTitleMessage(
-    buildProofreadExportConfirmMessage(exportTab),
+    buildProofreadExportConfirmMessage(),
   );
   return showAppConfirm({ title, message });
 }
@@ -1498,10 +1487,13 @@ export async function assertBetaDailyCheckOrAlert(uid, options = {}) {
   return true;
 }
 
-/** @typedef {'spelling' | 'consistency'} ExportTab */
+/**
+ * 'combined'은 맞춤법·표기 통일을 한 xlsx로 합친 다운로드 (한 번에 1회)
+ * @typedef {'spelling' | 'consistency' | 'combined'} ExportTab
+ */
 
 /**
- * export 횟수 차감 — 탭별 독립, 하루 1회 고정
+ * export 횟수 차감 — 종류별 독립, 하루 1회 고정
  * @param {string} uid
  * @param {string} email
  * @param {ExportTab} exportTab
@@ -1509,7 +1501,11 @@ export async function assertBetaDailyCheckOrAlert(uid, options = {}) {
 export async function consumeBetaDailyExport(uid, email = '', exportTab = 'spelling') {
   const dayId = getKstDayId();
   const countField =
-    exportTab === 'consistency' ? 'consistencyExportCount' : 'spellingExportCount';
+    exportTab === 'combined'
+      ? 'combinedExportCount'
+      : exportTab === 'consistency'
+        ? 'consistencyExportCount'
+        : 'spellingExportCount';
   const exportLimit = 1;
 
   if (!isBetaQuotaBaseEnforcedForUser(uid, email)) {
@@ -1560,7 +1556,7 @@ export async function consumeBetaDailyExport(uid, email = '', exportTab = 'spell
 export async function assertBetaDailyExportOrAlert(uid, options = {}) {
   const exportTab = options.exportTab ?? 'spelling';
   if (!options.skipConfirm) {
-    if (!(await confirmProofreadExportOrCancel(exportTab))) {
+    if (!(await confirmProofreadExportOrCancel())) {
       return false;
     }
   }

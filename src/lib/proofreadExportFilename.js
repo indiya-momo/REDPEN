@@ -32,6 +32,7 @@ export function sanitizeProofreadProjectPart(pdfFileNameOrProject) {
  * @returns {string}
  */
 export function proofreadExportLabelForKind(kind) {
+  if (kind === 'combined') return '검수결과';
   return kind === 'consistency' ? '표기통일검수' : '맞춤법검수';
 }
 
