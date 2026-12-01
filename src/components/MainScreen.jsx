@@ -691,6 +691,7 @@ export default function MainScreen({
     pageTexts: pdf.pageTexts,
     currentPage: pdf.currentPage,
     resetKey: pdf.pdf,
+    manuscriptKey: pdf.pdfFileName ?? '',
     projectId: activeSetId,
     savedManualFindings,
     onManualFindingsChange,

@@ -25,7 +25,7 @@ import {
 } from '../lib/manuscriptWorkbench/types.js';
 import {
   hydrateManualGroups,
-  manualFindingsEqual,
+  mergeManualFindingsForManuscript,
   serializeManualGroups,
 } from '../lib/manuscriptWorkbench/persistManualFindings.js';
 import {
@@ -36,12 +36,14 @@ import { LAYOUT_MARK_LABELS } from '../lib/layoutMark/layoutMarkTypes.js';
 
 /**
  * 원고 작업대 상태. 선택·검색은 setGroups/publish를 부르지 않는다.
- * 수정 리스트는 프로젝트(ruleSet.manualFindings)에 저장한다.
+ * 수정 리스트는 프로젝트(ruleSet.manualFindings)에 저장하되, 항목마다 만든 원고(PDF 파일명)를 붙여
+ * 지금 열린 원고의 항목만 불러온다.
  * @param {{
  *   pageTexts: import('../lib/pdfService.js').PageData[],
  *   currentPage: number,
  *   resetKey?: unknown,
  *   projectId?: string,
+ *   manuscriptKey?: string,
  *   savedManualFindings?: unknown,
  *   onManualFindingsChange?: (rows: import('../lib/manuscriptWorkbench/persistManualFindings.js').StoredManualFinding[]) => void,
  *   goToPdfPage: (pageNum: number) => void,
@@ -52,10 +54,12 @@ export function useManuscriptWorkbench({
   currentPage,
   resetKey,
   projectId,
+  manuscriptKey = '',
   savedManualFindings,
   onManualFindingsChange,
   goToPdfPage,
 }) {
+  const manuscript = String(manuscriptKey ?? '').trim();
   const [mode, setMode] = useState(/** @type {string | null} */ (null));
   const [query, setQuery] = useState('');
   const [searchAttempted, setSearchAttempted] = useState(false);
@@ -91,17 +95,25 @@ export function useManuscriptWorkbench({
     setLayoutMarks([]);
   }, [resetKey]);
 
+  const savedRef = useRef(savedManualFindings);
+  savedRef.current = savedManualFindings;
+  const manuscriptRef = useRef(manuscript);
+  manuscriptRef.current = manuscript;
+
+  // 프로젝트나 원고가 바뀌면 그 원고에서 만든 항목만 올린다.
   useEffect(() => {
     const id = String(projectId ?? '');
     skipPersistRef.current = true;
     hydratedProjectRef.current = id;
-    const next = hydrateManualGroups(savedManualFindings);
-    lastSerializedRef.current = JSON.stringify(serializeManualGroups(next));
+    const next = hydrateManualGroups(savedManualFindings, manuscript);
+    lastSerializedRef.current = JSON.stringify(
+      serializeManualGroups(next, manuscript),
+    );
     setManualGroups(next);
-  }, [projectId]);
+  }, [projectId, manuscript]);
 
   useEffect(() => {
-    const stored = serializeManualGroups(manualGroups);
+    const stored = serializeManualGroups(manualGroups, manuscriptRef.current);
     const key = JSON.stringify(stored);
     if (skipPersistRef.current) {
       skipPersistRef.current = false;
@@ -110,19 +122,28 @@ export function useManuscriptWorkbench({
     }
     if (key === lastSerializedRef.current) return;
     lastSerializedRef.current = key;
-    persistRef.current?.(stored);
+    if (!manuscriptRef.current) return;
+    persistRef.current?.(
+      mergeManualFindingsForManuscript(
+        savedRef.current,
+        manuscriptRef.current,
+        stored,
+      ),
+    );
   }, [manualGroups]);
 
   useEffect(() => {
     const id = String(projectId ?? '');
     if (hydratedProjectRef.current !== id) return;
     if (groupsCountRef.current > 0) return;
-    if (manualFindingsEqual(savedManualFindings, [])) return;
+    const next = hydrateManualGroups(savedManualFindings, manuscript);
+    if (countManualInstances(next) === 0) return;
     skipPersistRef.current = true;
-    const next = hydrateManualGroups(savedManualFindings);
-    lastSerializedRef.current = JSON.stringify(serializeManualGroups(next));
+    lastSerializedRef.current = JSON.stringify(
+      serializeManualGroups(next, manuscript),
+    );
     setManualGroups(next);
-  }, [projectId, savedManualFindings]);
+  }, [projectId, manuscript, savedManualFindings]);
 
   useEffect(() => {
     setHits([]);

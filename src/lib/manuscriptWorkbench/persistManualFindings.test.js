@@ -5,6 +5,7 @@ import {
   countStoredManualFindings,
   hydrateManualGroups,
   manualFindingsEqual,
+  mergeManualFindingsForManuscript,
   normalizeManualFindings,
   removeStoredManualFinding,
   serializeManualGroups,
@@ -99,6 +100,50 @@ describe('persistManualFindings', () => {
     );
     expect(next).toHaveLength(1);
     expect(next[0].matchedText).toBe('마음');
+  });
+
+  it('원고를 주면 그 원고 항목만 올리고, 원고 없는 옛 항목은 어느 원고에도 올리지 않는다', () => {
+    const saved = [
+      { pageNum: 1, start: 0, matchedText: '가', replace: '나', manuscript: 'a.pdf' },
+      { pageNum: 1, start: 5, matchedText: '가', replace: '나', manuscript: 'b.pdf' },
+      { pageNum: 15, start: 0, matchedText: '맞춰', replace: '맞혀' },
+    ];
+    expect(countManualInstances(hydrateManualGroups(saved, 'a.pdf'))).toBe(1);
+    expect(countManualInstances(hydrateManualGroups(saved, 'b.pdf'))).toBe(1);
+    expect(countManualInstances(hydrateManualGroups(saved, 'c.pdf'))).toBe(0);
+    expect(countManualInstances(hydrateManualGroups(saved, ''))).toBe(0);
+    expect(countManualInstances(hydrateManualGroups(saved))).toBe(3);
+  });
+
+  it('저장할 때 이 원고 항목만 바꾸고 다른 원고·옛 항목은 남긴다', () => {
+    const saved = [
+      { pageNum: 1, start: 0, matchedText: '가', replace: '나', manuscript: 'a.pdf' },
+      { pageNum: 2, start: 0, matchedText: '다', replace: '라', manuscript: 'b.pdf' },
+      { pageNum: 15, start: 0, matchedText: '맞춰', replace: '맞혀' },
+    ];
+    const groups = addManualFinding(
+      [],
+      { pageNum: 3, start: 2, end: 4, matchedText: '할때', replace: '할 때', source: 'manual' },
+      page,
+    );
+    const next = mergeManualFindingsForManuscript(
+      saved,
+      'a.pdf',
+      serializeManualGroups(groups, 'a.pdf'),
+    );
+    expect(next.map((r) => `${r.manuscript ?? ''}:${r.matchedText}`).sort()).toEqual(
+      [':맞춰', 'a.pdf:할때', 'b.pdf:다'].sort(),
+    );
+  });
+
+  it('원고가 다른 같은 쪽·자리 항목은 따로 지운다', () => {
+    const rows = [
+      { pageNum: 1, start: 0, matchedText: '가', replace: '나', manuscript: 'a.pdf' },
+      { pageNum: 1, start: 0, matchedText: '가', replace: '나', manuscript: 'b.pdf' },
+    ];
+    const next = removeStoredManualFinding(rows, { ...rows[0] });
+    expect(next).toHaveLength(1);
+    expect(next[0].manuscript).toBe('b.pdf');
   });
 
   it('같은 내용이면 equal', () => {

@@ -13,7 +13,9 @@ export const MAX_MANUAL_FINDINGS = 500;
  *   replace: string,
  *   tip?: string,
  *   source?: 'manual',
+ *   manuscript?: string,
  * }} StoredManualFinding
+ * `manuscript`는 항목을 만든 원고(PDF 파일명). 없는 옛 항목은 어느 원고에도 불러오지 않는다.
  */
 
 /**
@@ -43,7 +45,10 @@ export function normalizeManualFindings(raw) {
       /** @type {{ replace?: unknown }} */ (row).replace ?? '',
     );
     const tip = String(/** @type {{ tip?: unknown }} */ (row).tip ?? '').trim();
-    const key = `${Math.floor(pageNum)}\0${Math.floor(start)}\0${matchedText}`;
+    const manuscript = String(
+      /** @type {{ manuscript?: unknown }} */ (row).manuscript ?? '',
+    ).trim();
+    const key = `${manuscript}\0${Math.floor(pageNum)}\0${Math.floor(start)}\0${matchedText}`;
     if (seen.has(key)) continue;
     seen.add(key);
     /** @type {StoredManualFinding} */
@@ -56,6 +61,7 @@ export function normalizeManualFindings(raw) {
       source: MANUAL_SOURCE,
     };
     if (tip) next.tip = tip;
+    if (manuscript) next.manuscript = manuscript;
     out.push(next);
     if (out.length >= MAX_MANUAL_FINDINGS) break;
   }
@@ -64,9 +70,11 @@ export function normalizeManualFindings(raw) {
 
 /**
  * @param {import('../ruleEngine.js').GroupedResult[] | null | undefined} groups
+ * @param {string} [manuscript] 항목에 붙일 원고(PDF 파일명)
  * @returns {StoredManualFinding[]}
  */
-export function serializeManualGroups(groups) {
+export function serializeManualGroups(groups, manuscript = '') {
+  const owner = String(manuscript ?? '').trim();
   /** @type {StoredManualFinding[]} */
   const rows = [];
   for (const group of groups ?? []) {
@@ -90,6 +98,7 @@ export function serializeManualGroups(groups) {
         source: MANUAL_SOURCE,
       };
       if (tip) row.tip = tip;
+      if (owner) row.manuscript = owner;
       rows.push(row);
       if (rows.length >= MAX_MANUAL_FINDINGS) return rows;
     }
@@ -99,14 +108,32 @@ export function serializeManualGroups(groups) {
 
 /**
  * @param {unknown} raw
+ * @param {string} [manuscript] 주면 이 원고에서 만든 항목만 올린다. 생략하면 전부.
  * @returns {import('../ruleEngine.js').GroupedResult[]}
  */
-export function hydrateManualGroups(raw) {
+export function hydrateManualGroups(raw, manuscript) {
+  const owner = manuscript === undefined ? null : String(manuscript).trim();
   let groups = [];
   for (const manual of normalizeManualFindings(raw)) {
+    if (owner !== null && (!owner || manual.manuscript !== owner)) continue;
     groups = addManualFindingToGroups(groups, manual);
   }
   return groups;
+}
+
+/**
+ * 저장본에서 이 원고 항목만 현재 항목으로 바꾼다. 다른 원고·옛 항목은 그대로 둔다.
+ * @param {unknown} saved
+ * @param {string} manuscript
+ * @param {StoredManualFinding[]} current serializeManualGroups(groups, manuscript) 결과
+ * @returns {StoredManualFinding[]}
+ */
+export function mergeManualFindingsForManuscript(saved, manuscript, current) {
+  const owner = String(manuscript ?? '').trim();
+  const others = normalizeManualFindings(saved).filter(
+    (row) => row.manuscript !== owner,
+  );
+  return normalizeManualFindings([...others, ...current]);
 }
 
 /** @param {unknown} raw */
@@ -124,8 +151,16 @@ export function removeStoredManualFinding(raw, target) {
   if (!Number.isFinite(pageNum) || !Number.isFinite(start)) {
     return normalizeManualFindings(raw);
   }
+  const owner = String(
+    /** @type {{ manuscript?: unknown }} */ (target)?.manuscript ?? '',
+  ).trim();
   return normalizeManualFindings(raw).filter(
-    (row) => !(row.pageNum === pageNum && row.start === start),
+    (row) =>
+      !(
+        row.pageNum === pageNum &&
+        row.start === start &&
+        (row.manuscript ?? '') === owner
+      ),
   );
 }
 

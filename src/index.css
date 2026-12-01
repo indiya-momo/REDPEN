@@ -3996,7 +3996,9 @@ html[data-build='prod'] .unify-candidate-find__list {
   background: var(--pdf-highlight-fill-spelling);
 }
 
-.pdf-highlight--search-preview {
+/* 수정 박스 미리보기: 원래 하이라이트 위에 겹치므로 클릭이 통과해야 말풍선이 다시 뜬다.
+   (.pdf-highlight 의 pointer-events:auto 보다 구체적이어야 적용된다. 조판 부호는 제외) */
+.pdf-highlight.pdf-highlight--search-preview:not(.pdf-highlight--layout-mark) {
   pointer-events: none;
 }
 
