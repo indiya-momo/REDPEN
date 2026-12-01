@@ -1,0 +1,201 @@
+/**
+ * 두 쪽 보기 — 인쇄 짝수는 왼쪽, 홀수는 오른쪽.
+ * 붙어 온 펼침면(한 장에 두 쪽)은 짝을 만들지 않는다.
+ */
+import { bookPrintedPageNumber } from './printedPageDisplay.js';
+import { splitSpreadColumns } from './spreadColumnSplit.js';
+
+export const TWO_PAGE_LAYOUT_AUTO = 'auto';
+/** 붙어 온 원고 — 파일 한 장이 이미 펼침면 */
+export const TWO_PAGE_LAYOUT_SPREAD = 'spread';
+/** 한 쪽씩 온 원고 — 파일 두 장을 나란히 */
+export const TWO_PAGE_LAYOUT_SINGLE = 'single';
+
+export const TWO_PAGE_ENABLED_KEY = 'pdf-proofread-two-page-view';
+export const TWO_PAGE_LAYOUT_KEY = 'pdf-proofread-two-page-layout';
+
+/**
+ * @param {import('./pdfService.js').PageData | null | undefined} pageData
+ */
+export function isAttachedSpreadPage(pageData) {
+  const items = pageData?.items;
+  if (!Array.isArray(items) || items.length === 0) return false;
+  return splitSpreadColumns(items) != null;
+}
+
+/**
+ * @param {string | null | undefined} override
+ * @param {import('./pdfService.js').PageData | null | undefined} pageData
+ */
+export function resolveLayoutMode(override, pageData) {
+  if (override === TWO_PAGE_LAYOUT_SPREAD) return TWO_PAGE_LAYOUT_SPREAD;
+  if (override === TWO_PAGE_LAYOUT_SINGLE) return TWO_PAGE_LAYOUT_SINGLE;
+  return isAttachedSpreadPage(pageData)
+    ? TWO_PAGE_LAYOUT_SPREAD
+    : TWO_PAGE_LAYOUT_SINGLE;
+}
+
+/**
+ * @param {{
+ *   systemPage: number,
+ *   numPages: number,
+ *   shift?: number | null,
+ *   anchorPage?: number,
+ *   firstPageSingle?: boolean,
+ * }} opts
+ * @returns {{ left: number | null, right: number | null }}
+ */
+export function facingFilePages({
+  systemPage,
+  numPages,
+  shift = null,
+  anchorPage = 1,
+  firstPageSingle = true,
+}) {
+  if (!Number.isFinite(systemPage) || systemPage < 1 || numPages < 1) {
+    return { left: null, right: null };
+  }
+  const printed = bookPrintedPageNumber(
+    systemPage,
+    shift,
+    true,
+    anchorPage,
+    firstPageSingle,
+  );
+  if (printed % 2 === 0) {
+    return {
+      left: systemPage,
+      right: systemPage + 1 <= numPages ? systemPage + 1 : null,
+    };
+  }
+  return {
+    left: systemPage - 1 >= 1 ? systemPage - 1 : null,
+    right: systemPage,
+  };
+}
+
+/**
+ * @param {{
+ *   enabled: boolean,
+ *   systemPage: number,
+ *   numPages: number,
+ *   layoutOverride?: string | null,
+ *   pageData?: import('./pdfService.js').PageData | null,
+ *   shift?: number | null,
+ *   anchorPage?: number,
+ *   firstPageSingle?: boolean,
+ * }} opts
+ */
+export function resolveVisibleSpread({
+  enabled,
+  systemPage,
+  numPages,
+  layoutOverride = TWO_PAGE_LAYOUT_AUTO,
+  pageData = null,
+  shift = null,
+  anchorPage = 1,
+  firstPageSingle = true,
+}) {
+  const safePage = Number.isFinite(systemPage) ? systemPage : 1;
+  if (!enabled || numPages < 1) {
+    return {
+      pair: false,
+      layout: TWO_PAGE_LAYOUT_SINGLE,
+      left: safePage,
+      right: null,
+    };
+  }
+  const layout = resolveLayoutMode(layoutOverride, pageData);
+  if (layout === TWO_PAGE_LAYOUT_SPREAD) {
+    return { pair: false, layout, left: safePage, right: null };
+  }
+  const { left, right } = facingFilePages({
+    systemPage: safePage,
+    numPages,
+    shift,
+    anchorPage,
+    firstPageSingle,
+  });
+  return { pair: true, layout, left, right };
+}
+
+/**
+ * @param {number} systemPage
+ * @param {number} delta
+ * @param {Omit<Parameters<typeof resolveVisibleSpread>[0], 'systemPage'>} ctx
+ */
+export function stepSpreadSystemPage(systemPage, delta, ctx) {
+  const numPages = ctx.numPages ?? 1;
+  const vis = resolveVisibleSpread({ ...ctx, systemPage, enabled: true });
+  if (!vis.pair) {
+    return Math.min(numPages, Math.max(1, systemPage + delta));
+  }
+  if (delta > 0) {
+    const edge = vis.right ?? vis.left ?? systemPage;
+    return Math.min(numPages, Math.max(1, edge + 1));
+  }
+  const edge = vis.left ?? vis.right ?? systemPage;
+  return Math.min(numPages, Math.max(1, edge - 1));
+}
+
+export function loadTwoPageEnabled() {
+  try {
+    return localStorage.getItem(TWO_PAGE_ENABLED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** @param {boolean} enabled */
+export function saveTwoPageEnabled(enabled) {
+  try {
+    localStorage.setItem(TWO_PAGE_ENABLED_KEY, enabled ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
+}
+
+/** @returns {Record<string, string>} */
+function loadLayoutMap() {
+  try {
+    const raw = localStorage.getItem(TWO_PAGE_LAYOUT_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+/** @param {string | null} pdfKey */
+export function loadTwoPageLayoutOverride(pdfKey) {
+  if (!pdfKey) return TWO_PAGE_LAYOUT_AUTO;
+  const value = loadLayoutMap()[pdfKey];
+  if (
+    value === TWO_PAGE_LAYOUT_SPREAD ||
+    value === TWO_PAGE_LAYOUT_SINGLE ||
+    value === TWO_PAGE_LAYOUT_AUTO
+  ) {
+    return value;
+  }
+  return TWO_PAGE_LAYOUT_AUTO;
+}
+
+/**
+ * @param {string | null} pdfKey
+ * @param {string} override
+ */
+export function saveTwoPageLayoutOverride(pdfKey, override) {
+  if (!pdfKey) return;
+  const map = loadLayoutMap();
+  if (override === TWO_PAGE_LAYOUT_AUTO) {
+    delete map[pdfKey];
+  } else {
+    map[pdfKey] = override;
+  }
+  try {
+    localStorage.setItem(TWO_PAGE_LAYOUT_KEY, JSON.stringify(map));
+  } catch {
+    /* ignore */
+  }
+}

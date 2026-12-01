@@ -64,6 +64,7 @@ function fitTextLayerItemScale(root) {
  *   onTextSelected?: (hit: object) => void,
  *   onTextSelectionCancel?: () => void,
  *   onOverlayEdit?: (payload: object) => void,
+ *   className?: string,
  * }} props
  */
 export default function PdfViewer({
@@ -86,6 +87,7 @@ export default function PdfViewer({
   onTextSelected,
   onTextSelectionCancel,
   onOverlayEdit,
+  className = '',
 }) {
   const canvasRef = useRef(null);
   const stageRef = useRef(null);
@@ -799,7 +801,11 @@ export default function PdfViewer({
   }
 
   return (
-    <div className="pdf-viewer pdf-viewer--fit">
+    <div
+      className={['pdf-viewer', 'pdf-viewer--fit', className]
+        .filter(Boolean)
+        .join(' ')}
+    >
       {showPageMeta && (
         <div className="pdf-page-meta">
           페이지 {pageNum} / {pdf.numPages}

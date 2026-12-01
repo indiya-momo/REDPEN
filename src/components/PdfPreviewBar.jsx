@@ -11,6 +11,11 @@ import PrintedPageMatchControl from './PrintedPageMatchControl.jsx';
  *   currentPage: number,
  *   numPages: number,
  *   onGoToPage: (page: number) => void,
+ *   onGoPrevPage?: () => void,
+ *   onGoNextPage?: () => void,
+ *   canGoPrevPage?: boolean,
+ *   canGoNextPage?: boolean,
+ *   spreadNav?: boolean,
  *   pdf?: import('pdfjs-dist').PDFDocumentProxy | null,
  *   formatPageLabel?: (systemPage: number) => string,
  *   thumbStripOpen?: boolean,
@@ -30,6 +35,10 @@ import PrintedPageMatchControl from './PrintedPageMatchControl.jsx';
  *     onFirstPageSingleChange: (v: boolean) => void,
  *     onCalibrateFromInput: (raw: string, isSpread: boolean) => void,
  *     onCalibratePress?: () => void,
+ *     twoPageViewEnabled?: boolean,
+ *     onTwoPageViewChange?: (v: boolean) => void,
+ *     twoPageLayoutOverride?: string,
+ *     onTwoPageLayoutOverrideChange?: (v: string) => void,
  *     guideSpotlight?: boolean,
  *   } | null,
  *   pageStatus?: {
@@ -46,6 +55,11 @@ export default function PdfPreviewBar({
   currentPage,
   numPages,
   onGoToPage,
+  onGoPrevPage,
+  onGoNextPage,
+  canGoPrevPage,
+  canGoNextPage,
+  spreadNav = false,
   pdf = null,
   formatPageLabel = (n) => String(n),
   thumbStripOpen = true,
@@ -122,13 +136,19 @@ export default function PdfPreviewBar({
             aria-label="페이지 이동"
           >
             <div className="pdf-preview-bar__jump-lead">
-              <CriteriaHoverTip tip="이전 페이지">
+              <CriteriaHoverTip tip={spreadNav ? '이전 펼침면' : '이전 페이지'}>
                 <button
                   type="button"
                   className="pdf-preview-bar__nav pdf-preview-bar__nav--prev"
-                  disabled={currentPage <= 1}
-                  onClick={() => onGoToPage(currentPage - 1)}
-                  aria-label="이전 페이지"
+                  disabled={
+                    canGoPrevPage == null ? currentPage <= 1 : !canGoPrevPage
+                  }
+                  onClick={() =>
+                    onGoPrevPage
+                      ? onGoPrevPage()
+                      : onGoToPage(currentPage - 1)
+                  }
+                  aria-label={spreadNav ? '이전 펼침면' : '이전 페이지'}
                 >
                   ◀
                 </button>
@@ -169,13 +189,21 @@ export default function PdfPreviewBar({
             </span>
             <div className="pdf-preview-bar__jump-trail">
               <span className="pdf-preview-bar__total">{displayTotal}</span>
-              <CriteriaHoverTip tip="다음 페이지">
+              <CriteriaHoverTip tip={spreadNav ? '다음 펼침면' : '다음 페이지'}>
                 <button
                   type="button"
                   className="pdf-preview-bar__nav pdf-preview-bar__nav--next"
-                  disabled={currentPage >= numPages}
-                  onClick={() => onGoToPage(currentPage + 1)}
-                  aria-label="다음 페이지"
+                  disabled={
+                    canGoNextPage == null
+                      ? currentPage >= numPages
+                      : !canGoNextPage
+                  }
+                  onClick={() =>
+                    onGoNextPage
+                      ? onGoNextPage()
+                      : onGoToPage(currentPage + 1)
+                  }
+                  aria-label={spreadNav ? '다음 펼침면' : '다음 페이지'}
                 >
                   ▶
                 </button>
