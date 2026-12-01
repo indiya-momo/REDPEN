@@ -27,6 +27,10 @@ import {
   normalizeBetaQuotaTab,
 } from './betaDailyQuota.js';
 
+vi.mock('./betaDecemberUnlimited.js', () => ({
+  isBetaUnlimitedPeriodNow: () => false,
+}));
+
 describe('getKstDayId', () => {
   it('UTC 15:00 전날 KST는 전날 날짜', () => {
     const utc = new Date('2026-06-02T14:59:59.000Z');

@@ -5,6 +5,10 @@ vi.mock('./firebaseAuth.js', async (importOriginal) => {
   return { ...original, isFirebaseAuthConfigured: true, firebaseApp: {} };
 });
 
+vi.mock('./betaDecemberUnlimited.js', () => ({
+  isBetaUnlimitedPeriodNow: () => false,
+}));
+
 const HOUR = 60 * 60 * 1000;
 
 function stubLocalStorage() {

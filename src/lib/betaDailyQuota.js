@@ -28,6 +28,7 @@ import {
 import { isPaidPlan } from './userPlan.js';
 import { ensureLocalPlanFromCloud } from './userProfileCloud.js';
 import { isTrialUnlimitedNowLocal } from './trialCouponLocal.js';
+import { isBetaUnlimitedPeriodNow } from './betaDecemberUnlimited.js';
 import { ensureTrialGrantedIfMissing } from './trialCouponStore.js';
 import { getLocalUserPlan } from './userProfileStorage.js';
 
@@ -234,6 +235,7 @@ export function isBetaQuotaAdminExempt(uid, email = '') {
  */
 export function isBetaQuotaBaseEnforcedForUser(uid, email = '', plan) {
   if (isLocalDevQuotaRelaxed()) return false;
+  if (isBetaUnlimitedPeriodNow()) return false;
   const resolvedPlan =
     plan === undefined ? getLocalUserPlan(uid) : plan;
   if (isPaidPlan({ plan: resolvedPlan })) return false;
