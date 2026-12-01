@@ -45,8 +45,11 @@ export const SPACING_FOLDER_BUNDLES = Object.freeze([
     bundleId: 'punct',
     label: '문장부호 뒤 띄움 (맞춤법 부록)',
     example: Object.freeze({ find: '갔다.또', replace: '갔다.˅또' }),
-    moduleIds: Object.freeze(['punct']),
-    tipLines: Object.freeze(['문장 부호 뒤는 띄고, 닫는 부호·따옴표와 조사(라고)는 붙여 씀']),
+    moduleIds: Object.freeze(['punct', 'punct-pair', 'punct-shape']),
+    tipLines: Object.freeze([
+      '문장 부호 뒤는 띄고, 닫는 부호·따옴표와 조사(라고)는 붙여 씀',
+      '짝 맞춤: 여는·닫는 기호가 짝이 맞지 않는 자리와 기호 모양이 어긋난 자리를 확인 (자동 수정 없음)',
+    ]),
   }),
   // 2026-11-19: 본조 탭의 비아/어 띄움 필수 줄을 옮겨 옴. 기본 켜짐(아래 default).
   Object.freeze({

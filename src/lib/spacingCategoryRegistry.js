@@ -70,6 +70,14 @@ import {
   findNonAeoAuxSpacingHits,
 } from './nonAeoAuxSpacing.js';
 import {
+  PUNCT_PAIR_LABEL,
+  PUNCT_PAIR_TIP,
+  PUNCT_SHAPE_LABEL,
+  PUNCT_SHAPE_TIP,
+  findPunctPairBookHits,
+  findPunctShapeBookHits,
+} from './punctuationPairSpacing.js';
+import {
   UNLISTED_POS_NOUN_LABEL,
   UNLISTED_POS_NOUN_TIP,
   findUnlistedPosNounSpacingHits,
@@ -81,6 +89,7 @@ import {
  *   label: string,
  *   tip: string,
  *   findHits: (text: string) => { index: number, matchedText: string, suggestedText: string }[],
+ *   findBookHits?: (pageTexts: { pageNum: number, text: string }[]) => { pageNum: number, index: number, matchedText: string, suggestedText: string }[],
  * }} SpacingCategoryDef
  */
 
@@ -157,6 +166,21 @@ export const SPACING_CATEGORY_DEFS = [
     label: PUNCT_SPACING_LABEL,
     tip: PUNCT_SPACING_TIP,
     findHits: findPunctSpacingHits,
+  },
+  // 책 단위 판정이라 쪽 텍스트마다 돌리지 않고 findBookHits로 전체 쪽을 받는다 (spacingFolderCheck).
+  {
+    id: 'punct-pair',
+    label: PUNCT_PAIR_LABEL,
+    tip: PUNCT_PAIR_TIP,
+    findHits: () => [],
+    findBookHits: findPunctPairBookHits,
+  },
+  {
+    id: 'punct-shape',
+    label: PUNCT_SHAPE_LABEL,
+    tip: PUNCT_SHAPE_TIP,
+    findHits: () => [],
+    findBookHits: findPunctShapeBookHits,
   },
   {
     id: 'non-aeo-aux',
