@@ -53,6 +53,8 @@ import {
   showAppAlert,
   showAppConfirm,
 } from './appDialog.js';
+import { hasDecemberPromoRegistered } from './trialCoupon.js';
+import { readLocalTrialState } from './trialCouponLocal.js';
 
 /**
  * @param {import('./ruleTypes.js').Rule[]} [customRules]
@@ -194,20 +196,24 @@ export function formatConsistencyCheckConfirmMessage({
   excludeActive,
   auxiliaryActive,
   auxiliaryTotal,
+  hideCriteria = false,
 }) {
+  const criteriaBlock = hideCriteria
+    ? ''
+    : `${formatConsistencyCheckCriteriaBlock({
+        literalActive,
+        unifyActive,
+        pinnedTailWord,
+        commonStringActive,
+        excludeActive,
+        auxiliaryActive,
+        auxiliaryTotal,
+      })}\n`;
   return (
     `[표기 통일 검수]\n` +
     `\n` +
     `${formatConsistencyCheckQuotaAvailabilityLine(remaining, dailyRemaining, bonusRemaining)}\n` +
-    `${formatConsistencyCheckCriteriaBlock({
-      literalActive,
-      unifyActive,
-      pinnedTailWord,
-      commonStringActive,
-      excludeActive,
-      auxiliaryActive,
-      auxiliaryTotal,
-    })}\n` +
+    criteriaBlock +
     `\n` +
     '검수를 진행할까요?'
   );
@@ -228,13 +234,17 @@ export function formatConsistencyUnifyCheckConfirmMessage({
   bonusRemaining,
   unifyActive,
   pinnedTailWord = null,
+  hideCriteria = false,
 }) {
+  const criteriaBlock = hideCriteria
+    ? ''
+    : `(표기 통일하기는 표기 통일 검수 횟수를 사용합니다)\n` +
+      `${formatConsistencyUnifyConfirmLine(unifyActive, pinnedTailWord)}\n`;
   return (
     `[표기 통일하기 검수 진행]\n` +
     `\n` +
     `${formatConsistencyCheckQuotaAvailabilityLine(remaining, dailyRemaining, bonusRemaining)}\n` +
-    `(표기 통일하기는 표기 통일 검수 횟수를 사용합니다)\n` +
-    `${formatConsistencyUnifyConfirmLine(unifyActive, pinnedTailWord)}\n` +
+    criteriaBlock +
     `\n` +
     '검수를 진행할까요?'
   );
@@ -246,11 +256,15 @@ export function formatConsistencyUnifyCheckConfirmMessage({
 export function formatConsistencyUnifyCheckConfirmMessageWithoutQuota({
   unifyActive,
   pinnedTailWord = null,
+  hideCriteria = false,
 }) {
+  const criteriaBlock = hideCriteria
+    ? ''
+    : `${formatConsistencyUnifyConfirmLine(unifyActive, pinnedTailWord)}\n`;
   return (
     `[통일형 검수 진행]\n` +
     `\n` +
-    `${formatConsistencyUnifyConfirmLine(unifyActive, pinnedTailWord)}\n` +
+    criteriaBlock +
     `\n` +
     '검수를 진행할까요?'
   );
@@ -299,6 +313,7 @@ export async function confirmUnifyCandidateFindBeforeRun(uid, email = '') {
 
   const quotaDisplayEnabled =
     isBetaDailyQuotaEnabled() && Boolean(uid.trim());
+  const hideQuota = hasDecemberPromoRegistered(readLocalTrialState(uid));
 
   let message;
   /** @type {import('react').ReactNode | undefined} */
@@ -314,8 +329,12 @@ export async function confirmUnifyCandidateFindBeforeRun(uid, email = '') {
       alert(betaQuotaAlertForTab('consistency'));
       return false;
     }
-    message = formatUnifyCandidateFindConfirmMessage();
-    messageNode = createElement(UnifyCandidateFindConfirmContent);
+    if (hideQuota) {
+      message = formatUnifyCandidateFindConfirmMessageWithoutQuota();
+    } else {
+      message = formatUnifyCandidateFindConfirmMessage();
+      messageNode = createElement(UnifyCandidateFindConfirmContent);
+    }
   } else {
     message = formatUnifyCandidateFindConfirmMessageWithoutQuota();
   }
@@ -420,18 +439,21 @@ export async function alertUnifyCandidatePhase2AfterComplete(opts = {}) {
  * }} counts
  */
 export function formatConsistencyCheckConfirmMessageWithoutQuota(counts) {
+  const criteriaBlock = counts.hideCriteria
+    ? ''
+    : `${formatConsistencyCheckCriteriaBlock({
+        literalActive: counts.literalActive,
+        unifyActive: counts.unifyActive ?? 0,
+        pinnedTailWord: counts.pinnedTailWord ?? null,
+        commonStringActive: counts.commonStringActive,
+        excludeActive: counts.excludeActive,
+        auxiliaryActive: counts.auxiliaryActive,
+        auxiliaryTotal: counts.auxiliaryTotal,
+      })}\n`;
   return (
     `[표기 통일 검수]\n` +
     `\n` +
-    `${formatConsistencyCheckCriteriaBlock({
-      literalActive: counts.literalActive,
-      unifyActive: counts.unifyActive ?? 0,
-      pinnedTailWord: counts.pinnedTailWord ?? null,
-      commonStringActive: counts.commonStringActive,
-      excludeActive: counts.excludeActive,
-      auxiliaryActive: counts.auxiliaryActive,
-      auxiliaryTotal: counts.auxiliaryTotal,
-    })}\n` +
+    criteriaBlock +
     `\n` +
     '검수를 진행할까요?'
   );
@@ -476,6 +498,7 @@ export async function confirmConsistencyCheckBeforeRun(
 
   const quotaDisplayEnabled =
     isBetaDailyQuotaEnabled() && Boolean(uid.trim());
+  const hideCriteria = hasDecemberPromoRegistered(readLocalTrialState(uid));
 
   let message;
   /** @type {import('react').ReactElement | null} */
@@ -509,19 +532,28 @@ export async function confirmConsistencyCheckBeforeRun(
       dailyLimit,
       bonusRemaining,
     );
-    message = formatConsistencyCheckConfirmMessage({
-      remaining,
-      dailyRemaining,
-      bonusRemaining,
-      ...criteriaProps,
-      literalTotal,
-      commonStringTotal,
-    });
+    message = hideCriteria
+      ? formatConsistencyCheckConfirmMessageWithoutQuota({
+          ...criteriaProps,
+          literalTotal,
+          commonStringTotal,
+          hideCriteria: true,
+        })
+      : formatConsistencyCheckConfirmMessage({
+          remaining,
+          dailyRemaining,
+          bonusRemaining,
+          ...criteriaProps,
+          literalTotal,
+          commonStringTotal,
+          hideCriteria,
+        });
     messageNode = createElement(ConsistencyCheckConfirmContent, {
       remaining,
       dailyRemaining,
       bonusRemaining,
-      showQuota: true,
+      showQuota: !hideCriteria,
+      hideCriteria,
       ...criteriaProps,
     });
   } else {
@@ -529,9 +561,11 @@ export async function confirmConsistencyCheckBeforeRun(
       ...criteriaProps,
       literalTotal,
       commonStringTotal,
+      hideCriteria,
     });
     messageNode = createElement(ConsistencyCheckConfirmContent, {
       showQuota: false,
+      hideCriteria,
       ...criteriaProps,
     });
   }
@@ -576,6 +610,7 @@ export async function confirmConsistencyUnifyCheckBeforeRun(
 
   const quotaDisplayEnabled =
     isBetaDailyQuotaEnabled() && Boolean(uid.trim());
+  const hideCriteria = hasDecemberPromoRegistered(readLocalTrialState(uid));
 
   let message;
   if (quotaDisplayEnabled) {
@@ -597,17 +632,27 @@ export async function confirmConsistencyUnifyCheckBeforeRun(
       dailyLimit,
       bonusRemaining,
     );
-    message = formatConsistencyUnifyCheckConfirmMessage({
-      remaining,
-      dailyRemaining,
-      bonusRemaining,
-      unifyActive,
-      pinnedTailWord,
-    });
+    if (hideCriteria) {
+      message = formatConsistencyUnifyCheckConfirmMessageWithoutQuota({
+        unifyActive,
+        pinnedTailWord,
+        hideCriteria: true,
+      });
+    } else {
+      message = formatConsistencyUnifyCheckConfirmMessage({
+        remaining,
+        dailyRemaining,
+        bonusRemaining,
+        unifyActive,
+        pinnedTailWord,
+        hideCriteria,
+      });
+    }
   } else {
     message = formatConsistencyUnifyCheckConfirmMessageWithoutQuota({
       unifyActive,
       pinnedTailWord,
+      hideCriteria,
     });
   }
 

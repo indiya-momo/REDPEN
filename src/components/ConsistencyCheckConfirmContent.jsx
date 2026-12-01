@@ -1,5 +1,6 @@
 /**
  * 표기 통일 검수 직전 confirm — 기준 라벨(음영 없음) + 괄호 meta
+ * 12월 쿠폰을 등록한 계정은 기준 줄을 숨긴다.
  */
 
 import { Fragment } from 'react';
@@ -54,6 +55,7 @@ function unifyMeta(unifyActive, pinnedTailWord) {
  *   auxiliaryActive: number,
  *   auxiliaryTotal: number,
  *   showQuota?: boolean,
+ *   hideCriteria?: boolean,
  * }} props
  */
 export default function ConsistencyCheckConfirmContent({
@@ -68,6 +70,7 @@ export default function ConsistencyCheckConfirmContent({
   auxiliaryActive,
   auxiliaryTotal,
   showQuota = true,
+  hideCriteria = false,
 }) {
   const rowUnifyLiteral = [
     {
@@ -129,14 +132,18 @@ export default function ConsistencyCheckConfirmContent({
           )}
         </p>
       ) : null}
-      {renderCriteriaRow(rowUnifyLiteral)}
-      {renderCriteriaRow(rowCommonExclude)}
-      <p className="app-dialog__confirm-line app-dialog__confirm-line--criteria">
-        <AppDialogCriteriaLabel
-          label={rowAuxiliary.label}
-          meta={rowAuxiliary.meta}
-        />
-      </p>
+      {hideCriteria ? null : (
+        <>
+          {renderCriteriaRow(rowUnifyLiteral)}
+          {renderCriteriaRow(rowCommonExclude)}
+          <p className="app-dialog__confirm-line app-dialog__confirm-line--criteria">
+            <AppDialogCriteriaLabel
+              label={rowAuxiliary.label}
+              meta={rowAuxiliary.meta}
+            />
+          </p>
+        </>
+      )}
       <p className="app-dialog__confirm-line app-dialog__confirm-line--question">
         검수를 진행할까요?
       </p>

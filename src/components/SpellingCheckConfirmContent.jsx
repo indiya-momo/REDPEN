@@ -1,5 +1,6 @@
 /**
  * 맞춤법 검수 직전 confirm — 기준 라벨(음영 없음) + (n/n) meta
+ * 12월 쿠폰을 등록한 계정은 기준 줄을 숨긴다.
  */
 
 import { Fragment } from 'react';
@@ -19,6 +20,7 @@ import { AppDialogCriteriaLabel } from './AppDialogCriteriaLabel.jsx';
  *   loanwordActive?: number,
  *   loanwordTotal?: number,
  *   showQuota?: boolean,
+ *   hideCriteria?: boolean,
  * }} props
  */
 export default function SpellingCheckConfirmContent({
@@ -32,6 +34,7 @@ export default function SpellingCheckConfirmContent({
   loanwordActive = 0,
   loanwordTotal = 0,
   showQuota = true,
+  hideCriteria = false,
 }) {
   /** @type {{ key: string, label: string, meta: string }[]} */
   const criteria = [
@@ -65,14 +68,16 @@ export default function SpellingCheckConfirmContent({
           )}
         </p>
       ) : null}
-      <p className="app-dialog__confirm-line app-dialog__confirm-line--criteria">
-        {criteria.map((item, index) => (
-          <Fragment key={item.key}>
-            {index > 0 ? ', ' : null}
-            <AppDialogCriteriaLabel label={item.label} meta={item.meta} />
-          </Fragment>
-        ))}
-      </p>
+      {hideCriteria ? null : (
+        <p className="app-dialog__confirm-line app-dialog__confirm-line--criteria">
+          {criteria.map((item, index) => (
+            <Fragment key={item.key}>
+              {index > 0 ? ', ' : null}
+              <AppDialogCriteriaLabel label={item.label} meta={item.meta} />
+            </Fragment>
+          ))}
+        </p>
+      )}
       <p className="app-dialog__confirm-line app-dialog__confirm-line--question">
         검수를 진행할까요?
       </p>

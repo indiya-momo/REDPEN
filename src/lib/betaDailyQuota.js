@@ -28,7 +28,8 @@ import {
 } from './firebaseAuth.js';
 import { isPaidPlan } from './userPlan.js';
 import { ensureLocalPlanFromCloud } from './userProfileCloud.js';
-import { isTrialUnlimitedNowLocal } from './trialCouponLocal.js';
+import { isTrialUnlimitedNowLocal, readLocalTrialState } from './trialCouponLocal.js';
+import { hasDecemberPromoRegistered } from './trialCoupon.js';
 import { getQuotaPolicy } from './quotaPolicy.js';
 import { fetchQuotaPolicy } from './quotaPolicyCloud.js';
 import { ensureTrialGrantedIfMissing } from './trialCouponStore.js';
@@ -102,65 +103,104 @@ export const BETA_DAILY_QUOTA_ALERT_EXPORT =
   '내일 0시 이후 다시 시도해 주세요.';
 
 /**
- * 확인 창은 형식(엑셀·PDF)을 고르기 전에 뜨므로 탭 이름 없이 한 줄로 안내한다.
- */
-/**
+ * 검수 결과 다운로드 — 횟수 안내와 형식 선택을 한 창에 둔다.
  * @param {number} [nowMs]
- * @param {{ unlimited?: boolean }} [opts]
+ * @param {{
+ *   unlimited?: boolean,
+ *   hideQuota?: boolean,
+ *   remaining?: number,
+ * }} [opts]
  */
 export function buildProofreadExportConfirmMessage(nowMs = Date.now(), opts = {}) {
-  if (opts.unlimited === true) {
-    return (
-      '[검수 결과 다운로드]\n' +
-      '지금은 검수 결과를 횟수 제한 없이 다운로드할 수 있습니다.\n\n' +
-      '다운로드를 진행할까요?'
-    );
+  const remaining = Number.isFinite(Number(opts.remaining))
+    ? Math.max(0, Math.floor(Number(opts.remaining)))
+    : 1;
+  const question = '어떤 형식으로 다운로드할까요?';
+  if (opts.hideQuota === true || opts.unlimited === true) {
+    return `[검수 결과 다운로드]\n\n${question}`;
   }
   return (
     '[검수 결과 다운로드]\n' +
-    '오늘 검수 결과 다운로드는 1회 가능합니다.\n\n' +
-    '다운로드를 진행할까요?'
+    `오늘 검수 결과 다운로드는 ${remaining}회 가능합니다.\n\n` +
+    question
   );
 }
 
-/** 검수 결과 다운로드 — 형식 선택(2차 팝업) */
+/** 검수 결과 다운로드 — 형식 선택 */
 export const PROOFREAD_EXPORT_FORMAT_OPTIONS = [
   {
     id: 'xlsx',
-    label: '교정 EXCEL',
-    description: '화면의 수정안을 리스트로 작성',
+    label: 'EXCEL',
+    description: '화면의 수정안을 리스트로 만들었습니다',
   },
   {
     id: 'proof',
     label: '교정용 PDF',
-    description: '화면의 수정안과 동일한 PDF',
+    description: '화면의 수정안을 PDF로 만들었습니다',
+    note: '※교정 작업이 알아보기 쉽게 반영되어, 추가 작업용으로도 추천합니다',
   },
   {
     id: 'indesignReplace',
     label: '인디자인용 PDF',
-    description: '화면의 수정안을 인디자인에서 바로 적용하는 PDF',
-    note: '※인디자인의 [PDF 주석 가져오기]기능으로 자동 반영이 가능합니다',
+    description: '화면의 수정안을 인디자인용으로 만들었습니다',
+    note:
+      '※인디자인의 [PDF 주석 가져오기]기능이 자동 적용되므로, 디자이너 작업(전달)용으로 추천합니다. 추가 작업은 어크로뱃 리더만 가능합니다.',
   },
 ];
 
+/**
+ * @param {string} uid
+ * @param {number} [nowMs]
+ * @returns {Promise<number>}
+ */
+async function readProofreadExportRemaining(uid, nowMs = Date.now()) {
+  const exportLimit = 1;
+  const id = String(uid ?? '').trim();
+  if (!id || !isFirebaseAuthConfigured()) return exportLimit;
+  try {
+    const dayId = getKstDayId(new Date(nowMs));
+    const snap = await getDoc(dayDocRef(id, dayId));
+    const data = snap.exists() ? snap.data() : {};
+    const used = Math.min(
+      Math.max(0, Number(data?.combinedExportCount) || 0),
+      Math.max(0, Number(data?.spellingExportCount) || 0),
+      Math.max(0, Number(data?.consistencyExportCount) || 0),
+    );
+    return Math.max(0, exportLimit - used);
+  } catch {
+    return exportLimit;
+  }
+}
+
 export async function confirmProofreadExportOrCancel() {
-  const policy = await fetchQuotaPolicy();
-  const uid = getCurrentUserSession()?.uid ?? '';
-  const unlimited = Boolean(uid) && isTrialUnlimitedNowLocal(uid, policy.serverNowMs);
-  const { title, message } = parseBracketTitleMessage(
-    buildProofreadExportConfirmMessage(policy.serverNowMs, { unlimited }),
-  );
-  return showAppConfirm({ title, message });
+  return true;
 }
 
 /**
- * 2차: Excel / 교정용 PDF / 인디자인용 PDF
+ * Excel / 교정용 PDF / 인디자인용 PDF
  * @returns {Promise<'xlsx' | 'proof' | 'indesignReplace' | null>}
  */
 export async function chooseProofreadExportFormat() {
+  const policy = await fetchQuotaPolicy();
+  const uid = getCurrentUserSession()?.uid ?? '';
+  const hideQuota =
+    Boolean(uid) && hasDecemberPromoRegistered(readLocalTrialState(uid));
+  const unlimited =
+    Boolean(uid) && isTrialUnlimitedNowLocal(uid, policy.serverNowMs);
+  const remaining =
+    hideQuota || unlimited
+      ? 1
+      : await readProofreadExportRemaining(uid, policy.serverNowMs);
+  const { title, message } = parseBracketTitleMessage(
+    buildProofreadExportConfirmMessage(policy.serverNowMs, {
+      hideQuota,
+      unlimited,
+      remaining,
+    }),
+  );
   const picked = await showAppChoice({
-    title: '파일 다운로드',
-    message: '어떤 형식으로 받을까요?',
+    title,
+    message,
     options: PROOFREAD_EXPORT_FORMAT_OPTIONS,
   });
   if (picked === 'xlsx' || picked === 'proof' || picked === 'indesignReplace') {
@@ -495,6 +535,9 @@ export async function buildCheckResultQuotaConsumedLine(
   tab = 'spelling',
 ) {
   if (!isBetaDailyQuotaEnabled() || !uid.trim()) {
+    return null;
+  }
+  if (hasDecemberPromoRegistered(readLocalTrialState(uid))) {
     return null;
   }
   const status = await getBetaDailyQuotaStatus(uid, email);

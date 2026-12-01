@@ -12,7 +12,8 @@ const FEEDBACK_USAGE_REGISTER_START_UTC_MS = Date.parse(
 const FEEDBACK_USAGE_REGISTER_END_UTC_MS = Date.parse(
   '2027-01-31T15:00:00.000Z',
 );
-const DECEMBER_PROMO_CODE = '수고했어 2026';
+const DECEMBER_PROMO_CODE = '2026수고했어';
+const DECEMBER_PROMO_CODE_ALIASES = [DECEMBER_PROMO_CODE, '수고했어 2026'];
 
 function kstDayIdFromUtcMs(nowMs) {
   return new Date(Number(nowMs) + KST_OFFSET_MS).toISOString().slice(0, 10);
@@ -32,9 +33,10 @@ function normalizeDecemberPromoCode(raw) {
 }
 
 function isDecemberPromoCode(raw) {
-  return (
-    normalizeDecemberPromoCode(raw) ===
-    normalizeDecemberPromoCode(DECEMBER_PROMO_CODE)
+  const n = normalizeDecemberPromoCode(raw);
+  if (!n) return false;
+  return DECEMBER_PROMO_CODE_ALIASES.some(
+    (alias) => normalizeDecemberPromoCode(alias) === n,
   );
 }
 

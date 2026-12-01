@@ -105,7 +105,6 @@ import { isCheckAuthBlocked } from '../lib/checkAuthGate.js';
 import {
   resolveQuotaAuthEmail,
   assertBetaDailyExportOrAlert,
-  confirmProofreadExportOrCancel,
   chooseProofreadExportFormat,
 } from '../lib/betaDailyQuota.js';
 import {
@@ -1693,7 +1692,6 @@ export default function MainScreen({
         return;
       }
 
-      if (!(await confirmProofreadExportOrCancel())) return;
       const format = await chooseProofreadExportFormat();
       if (!format) return;
 

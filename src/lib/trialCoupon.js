@@ -233,6 +233,11 @@ export function isDecemberPromoActive(state, nowMs = Date.now()) {
   return isDecemberCampaignOpen(nowMs);
 }
 
+/** 12월 쿠폰 코드를 이 계정에 등록했는가. */
+export function hasDecemberPromoRegistered(state) {
+  return state?.decPromoRegisteredAtMs != null;
+}
+
 /**
  * 지금 검수 무제한인가 — 12월 캠페인 등록, 무료권, 기존 쿠폰, 피드백 사용권.
  * @param {TrialState} state

@@ -5,6 +5,7 @@ import {
   SIGNUP_BONUS_POLICY_VERSION,
   SIGNUP_BONUS_TAB_CHECKS,
   buildProofreadExportConfirmMessage,
+  PROOFREAD_EXPORT_FORMAT_OPTIONS,
   buildSignupBonusGrantAlert,
   buildSignupBonusGrantFields,
   canRunTabCheck,
@@ -120,11 +121,19 @@ describe('buildProofreadExportConfirmMessage', () => {
     expect(buildProofreadExportConfirmMessage(JUNE_MS)).toBe(
       '[검수 결과 다운로드]\n' +
         '오늘 검수 결과 다운로드는 1회 가능합니다.\n\n' +
-        '다운로드를 진행할까요?',
+        '어떤 형식으로 다운로드할까요?',
     );
   });
 
-  it('등록한 무제한 사용권이 있으면 횟수 제한 없이 안내한다', () => {
+  it('남은 횟수 N을 그대로 넣는다', () => {
+    expect(buildProofreadExportConfirmMessage(JUNE_MS, { remaining: 2 })).toBe(
+      '[검수 결과 다운로드]\n' +
+        '오늘 검수 결과 다운로드는 2회 가능합니다.\n\n' +
+        '어떤 형식으로 다운로드할까요?',
+    );
+  });
+
+  it('등록한 무제한 사용권이 있으면 횟수 안내를 빼 둔다', () => {
     expect(
       buildProofreadExportConfirmMessage(
         Date.parse('2026-11-30T15:00:00.000Z'),
@@ -132,9 +141,38 @@ describe('buildProofreadExportConfirmMessage', () => {
       ),
     ).toBe(
       '[검수 결과 다운로드]\n' +
-        '지금은 검수 결과를 횟수 제한 없이 다운로드할 수 있습니다.\n\n' +
-        '다운로드를 진행할까요?',
+        '\n' +
+        '어떤 형식으로 다운로드할까요?',
     );
+  });
+
+  it('12월 쿠폰 등록인은 다운로드 횟수 안내를 빼 둔다', () => {
+    expect(
+      buildProofreadExportConfirmMessage(JUNE_MS, { hideQuota: true }),
+    ).toBe(
+      '[검수 결과 다운로드]\n' +
+        '\n' +
+        '어떤 형식으로 다운로드할까요?',
+    );
+    expect(
+      buildProofreadExportConfirmMessage(JUNE_MS, {
+        hideQuota: true,
+        unlimited: true,
+      }),
+    ).not.toContain('회 가능합니다');
+  });
+
+  it('형식 선택 문구는 EXCEL·교정용 PDF·인디자인용 PDF다', () => {
+    expect(PROOFREAD_EXPORT_FORMAT_OPTIONS.map((opt) => opt.label)).toEqual([
+      'EXCEL',
+      '교정용 PDF',
+      '인디자인용 PDF',
+    ]);
+    expect(PROOFREAD_EXPORT_FORMAT_OPTIONS[0].description).toBe(
+      '화면의 수정안을 리스트로 만들었습니다',
+    );
+    expect(PROOFREAD_EXPORT_FORMAT_OPTIONS[1].note).toContain('추가 작업용으로도 추천합니다');
+    expect(PROOFREAD_EXPORT_FORMAT_OPTIONS[2].note).toContain('어크로뱃 리더만 가능합니다');
   });
 });
 

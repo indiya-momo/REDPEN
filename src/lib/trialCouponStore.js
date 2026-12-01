@@ -145,6 +145,16 @@ export async function ensureTrialGrantedIfMissing(uid) {
  * @param {string} uid
  * @param {number} nowMs
  */
+function keepLocalDecemberPromo(cloud, uid) {
+  if (cloud?.decPromoRegisteredAtMs != null) return cloud;
+  const local = readLocalTrialState(uid);
+  if (local.decPromoRegisteredAtMs == null) return cloud;
+  return normalizeTrialState({
+    ...cloud,
+    decPromoRegisteredAtMs: local.decPromoRegisteredAtMs,
+  });
+}
+
 async function readWithoutGrant(uid, nowMs) {
   void nowMs;
   if (!isAuthConfigured()) {
@@ -152,10 +162,11 @@ async function readWithoutGrant(uid, nowMs) {
   }
   try {
     const ref = userDocRef(uid);
-    const next = await runTransaction(getFirestore(firebaseApp), async (tx) => {
+    const cloud = await runTransaction(getFirestore(firebaseApp), async (tx) => {
       const snap = await tx.get(ref);
       return stateFromDoc(snap.exists() ? snap.data() : undefined);
     });
+    const next = keepLocalDecemberPromo(cloud, uid);
     writeLocalTrialState(uid, next);
     return next;
   } catch {

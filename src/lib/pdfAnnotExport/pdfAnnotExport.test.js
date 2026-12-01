@@ -153,7 +153,7 @@ describe('pdf 문자열·파일 쓰기', () => {
     );
     expect(msg.startsWith('[검수 결과 다운로드]')).toBe(true);
     expect(msg).toContain('1회');
-    expect(msg).toContain('다운로드를 진행할까요?');
+    expect(msg).toContain('어떤 형식으로 다운로드할까요?');
     expect(msg).not.toContain('준비중');
   });
 

@@ -8,10 +8,7 @@ import {
   registerDecemberPromo,
   registerFeedbackUsage,
 } from '../lib/feedbackUsageCloud.js';
-import {
-  readCouponQueryFromSearch,
-  rememberDecemberPromoLinkFromSearch,
-} from '../lib/openMyPageWindow.js';
+import { couponInputFromDecemberPromoLink } from '../lib/openMyPageWindow.js';
 import {
   isDecemberCampaignOpen,
   isDecemberPromoCode,
@@ -85,12 +82,13 @@ export default function TrialCouponCard({ uid }) {
   const id = String(uid ?? '').trim();
   const [state, setState] = useState(() => readLocalTrialState(id));
   const [busy, setBusy] = useState(false);
-  const [couponInput, setCouponInput] = useState(() => readCouponQueryFromSearch());
+  const [couponInput, setCouponInput] = useState(() =>
+    couponInputFromDecemberPromoLink(),
+  );
 
   useEffect(() => {
-    rememberDecemberPromoLinkFromSearch();
-    const fromUrl = readCouponQueryFromSearch();
-    if (fromUrl) setCouponInput(fromUrl);
+    const filled = couponInputFromDecemberPromoLink();
+    if (filled) setCouponInput(filled);
   }, []);
 
   useEffect(() => {

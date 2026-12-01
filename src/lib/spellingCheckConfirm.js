@@ -40,6 +40,8 @@ import {
   showAppConfirm,
 } from './appDialog.js';
 import SpellingCheckConfirmContent from '../components/SpellingCheckConfirmContent.jsx';
+import { hasDecemberPromoRegistered } from './trialCoupon.js';
+import { readLocalTrialState } from './trialCouponLocal.js';
 
 /**
  * 맞춤법 검수 시작 전 confirm 본문
@@ -65,14 +67,18 @@ export function formatSpellingCheckConfirmMessage({
   cautionTotal,
   loanwordActive = 0,
   loanwordTotal = 0,
+  hideCriteria = false,
 }) {
   const loanwordPart = loanwordTotal
     ? `, ${LOANWORD_FEATURE_LABEL}(${loanwordActive}/${loanwordTotal})`
     : '';
+  const criteriaLine = hideCriteria
+    ? ''
+    : `편집자 검토 필요(${cautionActive}/${cautionTotal}), 맞춤법 규칙(${builtinTotal}/${builtinActive})${loanwordPart}\n`;
   return (
     `[맞춤법 검수 진행]\n` +
     `${formatSpellingCheckQuotaAvailabilityLine(remaining, dailyRemaining, bonusRemaining)}\n` +
-    `편집자 검토 필요(${cautionActive}/${cautionTotal}), 맞춤법 규칙(${builtinTotal}/${builtinActive})${loanwordPart}\n` +
+    criteriaLine +
     `\n` +
     '검수를 진행할까요?'
   );
@@ -90,9 +96,12 @@ export function formatSpellingCheckConfirmMessageWithoutQuota(counts) {
   const loanwordPart = counts.loanwordTotal
     ? `, ${LOANWORD_FEATURE_LABEL}(${counts.loanwordActive ?? 0}/${counts.loanwordTotal})`
     : '';
+  const criteriaLine = counts.hideCriteria
+    ? ''
+    : `편집자 검토 필요(${counts.cautionActive}/${counts.cautionTotal}), 맞춤법 규칙(${counts.builtinTotal}/${counts.builtinActive})${loanwordPart}\n`;
   return (
     `[맞춤법 검수 진행]\n` +
-    `편집자 검토 필요(${counts.cautionActive}/${counts.cautionTotal}), 맞춤법 규칙(${counts.builtinTotal}/${counts.builtinActive})${loanwordPart}\n` +
+    criteriaLine +
     `\n` +
     '검수를 진행할까요?'
   );
@@ -132,6 +141,7 @@ export async function confirmSpellingCheckBeforeRun(
 
   const quotaDisplayEnabled =
     isBetaDailyQuotaEnabled() && Boolean(uid.trim());
+  const hideCriteria = hasDecemberPromoRegistered(readLocalTrialState(uid));
 
   let message;
   /** @type {import('react').ReactElement | null} */
@@ -168,12 +178,20 @@ export async function confirmSpellingCheckBeforeRun(
       dailyRemaining,
       bonusRemaining,
       ...counts,
+      hideCriteria,
     });
+    if (hideCriteria) {
+      message = formatSpellingCheckConfirmMessageWithoutQuota({
+        ...counts,
+        hideCriteria: true,
+      });
+    }
     messageNode = createElement(SpellingCheckConfirmContent, {
       remaining,
       dailyRemaining,
       bonusRemaining,
-      showQuota: true,
+      showQuota: !hideCriteria,
+      hideCriteria,
       ...counts,
     });
   } else {
@@ -185,9 +203,13 @@ export async function confirmSpellingCheckBeforeRun(
       loanwordActive,
       loanwordTotal,
     };
-    message = formatSpellingCheckConfirmMessageWithoutQuota(counts);
+    message = formatSpellingCheckConfirmMessageWithoutQuota({
+      ...counts,
+      hideCriteria,
+    });
     messageNode = createElement(SpellingCheckConfirmContent, {
       showQuota: false,
+      hideCriteria,
       ...counts,
     });
   }

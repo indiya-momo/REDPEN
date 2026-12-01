@@ -32,8 +32,10 @@ export const FEEDBACK_USAGE_REGISTER_END_UTC_MS = Date.parse(
  */
 export const TRIAL_GRANT_RESUME_DAY_ID = null;
 
-/** 공지·카톡에 넣는 12월 캠페인 코드. 링크 `coupon=` 과 같다. */
-export const DECEMBER_PROMO_CODE = '수고했어 2026';
+/** 공지·카톡에 넣는 12월 캠페인 코드. 링크 `coupon=` 과 입력창에 같다. */
+export const DECEMBER_PROMO_CODE = '2026수고했어';
+
+const DECEMBER_PROMO_CODE_ALIASES = [DECEMBER_PROMO_CODE, '수고했어 2026'];
 
 /** @typedef {'limited' | 'promo_unlimited' | 'dev'} QuotaMode */
 
@@ -69,9 +71,10 @@ export function normalizeDecemberPromoCode(raw) {
  * @param {unknown} raw
  */
 export function isDecemberPromoCode(raw) {
-  return (
-    normalizeDecemberPromoCode(raw) ===
-    normalizeDecemberPromoCode(DECEMBER_PROMO_CODE)
+  const n = normalizeDecemberPromoCode(raw);
+  if (!n) return false;
+  return DECEMBER_PROMO_CODE_ALIASES.some(
+    (alias) => normalizeDecemberPromoCode(alias) === n,
   );
 }
 

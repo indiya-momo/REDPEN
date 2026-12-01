@@ -54,7 +54,7 @@ export function readCouponQueryFromSearch(search) {
 }
 
 /**
- * 링크의 coupon= 이 캠페인 코드면 이 창에서 등록 버튼을 연다. 자동 등록은 하지 않는다.
+ * 링크의 coupon= 이 캠페인 코드면 입력창에 넣을 값을 이 창에 남긴다. 자동 등록은 하지 않는다.
  * @param {string} [search]
  */
 export function rememberDecemberPromoLinkFromSearch(search) {
@@ -66,6 +66,24 @@ export function rememberDecemberPromoLinkFromSearch(search) {
     /* private mode */
   }
   return true;
+}
+
+/**
+ * 링크를 눌러 들어온 코드. 캠페인이면 입력창에는 `2026수고했어` 로 넣는다.
+ * @param {string} [search]
+ */
+export function couponInputFromDecemberPromoLink(search) {
+  rememberDecemberPromoLinkFromSearch(search);
+  const fromUrl = readCouponQueryFromSearch(search);
+  if (isDecemberPromoCode(fromUrl)) return DECEMBER_PROMO_CODE;
+  if (fromUrl) return fromUrl;
+  try {
+    return String(
+      sessionStorage.getItem(DECEMBER_PROMO_LINK_STORAGE_KEY) ?? '',
+    );
+  } catch {
+    return '';
+  }
 }
 
 /**

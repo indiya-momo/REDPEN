@@ -169,11 +169,13 @@ describe('isFeedbackUsageRegisterPeriod — 1월 등록 (KST)', () => {
 });
 
 describe('12월 캠페인 코드', () => {
-  it('띄어쓰기를 무시하고 수고했어 2026만 받는다', () => {
+  it('띄어쓰기를 무시하고 2026수고했어·수고했어 2026을 받는다', () => {
+    expect(isDecemberPromoCode('2026수고했어')).toBe(true);
+    expect(isDecemberPromoCode('2026 수고했어')).toBe(true);
     expect(isDecemberPromoCode('수고했어 2026')).toBe(true);
     expect(isDecemberPromoCode('수고했어2026')).toBe(true);
     expect(isDecemberPromoCode('DEC2026')).toBe(false);
-    expect(DECEMBER_PROMO_CODE).toBe('수고했어 2026');
+    expect(DECEMBER_PROMO_CODE).toBe('2026수고했어');
   });
 
   it('클라·서버 상수가 같다', () => {
