@@ -11,6 +11,7 @@ import {
   savePageSettings,
   shiftAfterFirstPageSingleChange,
   shiftFromPrintedInput,
+  spreadRangeForFolio,
   systemPageFromDisplay,
   systemPageFromDisplayInput,
 } from '../lib/printedPageDisplay.js';
@@ -23,7 +24,6 @@ export function usePrintedPageDisplay({ pdfFileName, numPages, currentPage }) {
   const [shift, setShift] = useState(/** @type {number | null} */ (null));
   const [anchorPage, setAnchorPage] = useState(/** @type {number | null} */ (null));
   const [firstPageSingle, setFirstPageSingleState] = useState(true);
-  const [spreadInput, setSpreadInput] = useState(false);
 
   const pdfKey = useMemo(
     () => (numPages > 0 ? pdfPageDisplayKey(pdfFileName, numPages) : null),
@@ -41,7 +41,6 @@ export function usePrintedPageDisplay({ pdfFileName, numPages, currentPage }) {
     setShift(saved.shift ?? null);
     setAnchorPage(saved.anchorPage ?? null);
     setFirstPageSingleState(saved.firstPageSingle);
-    setSpreadInput(false);
   }, [pdfKey]);
 
   const active = enabled && shift != null && anchorPage != null;
@@ -79,9 +78,18 @@ export function usePrintedPageDisplay({ pdfFileName, numPages, currentPage }) {
 
       const parsed = parsePrintedPageInput(trimmed);
       if (!parsed) return;
-      if (isSpread && parsed.start === parsed.end) return;
+      if (isSpread && parsed.start === parsed.end && parsed.start !== 1) {
+        return;
+      }
 
-      const next = shiftFromPrintedInput(parsed, currentPage, firstPageSingle);
+      const range = isSpread
+        ? parsed
+        : parsed.start === parsed.end
+          ? spreadRangeForFolio(parsed.start)
+          : parsed;
+      if (!range) return;
+
+      const next = shiftFromPrintedInput(range, currentPage, firstPageSingle);
       if (next == null || !Number.isFinite(next)) return;
 
       setShift(next);
@@ -213,8 +221,6 @@ export function usePrintedPageDisplay({ pdfFileName, numPages, currentPage }) {
     anchorPage,
     firstPageSingle,
     setFirstPageSingle,
-    spreadInput,
-    setSpreadInput,
     active,
     calibrateFromInput,
     clearCalibration,

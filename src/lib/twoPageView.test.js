@@ -4,10 +4,16 @@ import {
   TWO_PAGE_LAYOUT_SINGLE,
   TWO_PAGE_LAYOUT_SPREAD,
   facingFilePages,
+  formatJumpPageText,
+  layoutModeShortLabel,
   resolveLayoutMode,
   resolveVisibleSpread,
   stepSpreadSystemPage,
 } from './twoPageView.js';
+import {
+  shiftFromPrintedInput,
+  spreadRangeForFolio,
+} from './printedPageDisplay.js';
 
 describe('facingFilePages', () => {
   it('미보정·1P로 시작 — 1쪽은 오른쪽만, 2-3은 짝', () => {
@@ -121,5 +127,66 @@ describe('stepSpreadSystemPage', () => {
   it('끝에 닿으면 그 쪽을 유지한다', () => {
     expect(stepSpreadSystemPage(1, -1, ctx)).toBe(1);
     expect(stepSpreadSystemPage(10, 1, ctx)).toBe(10);
+  });
+});
+
+describe('formatJumpPageText', () => {
+  it('1P를 끄고 4-5에서 이전이면 2-3이지 10-4가 아니다', () => {
+    const shift = shiftFromPrintedInput({ start: 4, end: 5 }, 12, false);
+    const shared = {
+      numPages: 40,
+      layout: TWO_PAGE_LAYOUT_SINGLE,
+      twoPageOn: true,
+      shift,
+      calibrated: true,
+      anchorPage: 12,
+      firstPageSingle: false,
+    };
+    expect(formatJumpPageText({ ...shared, systemPage: 12 })).toBe('4-5');
+    expect(formatJumpPageText({ ...shared, systemPage: 10 })).toBe('2-3');
+  });
+
+  it('한 쪽씩 맞춘 뒤 두 쪽 보기는 6-7, 한 쪽은 6', () => {
+    const shift = shiftFromPrintedInput(spreadRangeForFolio(6), 14, true);
+    const shared = {
+      systemPage: 14,
+      numPages: 40,
+      shift,
+      calibrated: true,
+      anchorPage: 14,
+      firstPageSingle: true,
+    };
+    expect(
+      formatJumpPageText({
+        ...shared,
+        layout: TWO_PAGE_LAYOUT_SINGLE,
+        twoPageOn: true,
+      }),
+    ).toBe('6-7');
+    expect(
+      formatJumpPageText({
+        ...shared,
+        layout: TWO_PAGE_LAYOUT_SINGLE,
+        twoPageOn: false,
+      }),
+    ).toBe('6');
+    expect(
+      formatJumpPageText({
+        ...shared,
+        layout: TWO_PAGE_LAYOUT_SPREAD,
+        twoPageOn: true,
+      }),
+    ).toBe('6-7');
+  });
+});
+
+describe('layoutModeShortLabel', () => {
+  it('자동이면 지금 추정값을 글자로 보여 준다', () => {
+    expect(
+      layoutModeShortLabel(TWO_PAGE_LAYOUT_AUTO, TWO_PAGE_LAYOUT_SINGLE),
+    ).toBe('단면');
+    expect(
+      layoutModeShortLabel(TWO_PAGE_LAYOUT_SPREAD, TWO_PAGE_LAYOUT_SPREAD),
+    ).toBe('양면');
   });
 });

@@ -87,6 +87,17 @@ import {
 } from '../hooks/useResizablePanelWidth.js';
 import { usePrintedPageDisplay } from '../hooks/usePrintedPageDisplay.js';
 import { useTwoPageView } from '../hooks/useTwoPageView.js';
+import {
+  naturalBookPrintedPage,
+  parsePrintedPageInput,
+  systemPageFromFolio,
+} from '../lib/printedPageDisplay.js';
+import {
+  TWO_PAGE_LAYOUT_SINGLE,
+  TWO_PAGE_LAYOUT_SPREAD,
+  formatJumpPageText,
+  resolveLayoutMode,
+} from '../lib/twoPageView.js';
 import { trackFeedbackOpened, trackGuestBrowseCompleted } from '../lib/analytics.js';
 import { openFeedbackFormForUser } from '../lib/feedbackConfig.js';
 import { FEEDBACK_SUBMIT_THANK_BUBBLE_LINES } from '../lib/betaDailyQuota.js';
@@ -516,6 +527,103 @@ export default function MainScreen({
     anchorPage: pageDisplay.anchorPage ?? 1,
     firstPageSingle: pageDisplay.firstPageSingle,
   });
+  const formatMatchLabel = useCallback(
+    (systemPage) => {
+      if (!pageDisplay.active) return pageDisplay.formatLabel(systemPage);
+      if (twoPage.layout === TWO_PAGE_LAYOUT_SPREAD) {
+        return pageDisplay.formatLabel(systemPage);
+      }
+      return pageDisplay.formatInstanceLabel(systemPage);
+    },
+    [
+      pageDisplay.active,
+      pageDisplay.formatLabel,
+      pageDisplay.formatInstanceLabel,
+      twoPage.layout,
+    ],
+  );
+  const formatMatchPreview = useCallback(
+    (systemPage) => {
+      if (twoPage.layout === TWO_PAGE_LAYOUT_SPREAD) {
+        return pageDisplay.formatNaturalPreview(systemPage);
+      }
+      return String(
+        naturalBookPrintedPage(systemPage, pageDisplay.firstPageSingle),
+      );
+    },
+    [
+      twoPage.layout,
+      pageDisplay.formatNaturalPreview,
+      pageDisplay.firstPageSingle,
+    ],
+  );
+  const formatJumpText = useCallback(
+    (systemPage) =>
+      formatJumpPageText({
+        systemPage,
+        numPages: pdf.pdf?.numPages ?? 0,
+        layout: twoPage.layout,
+        twoPageOn: twoPage.enabled,
+        shift: pageDisplay.shift,
+        calibrated: pageDisplay.active,
+        anchorPage: pageDisplay.anchorPage ?? 1,
+        firstPageSingle: pageDisplay.firstPageSingle,
+      }),
+    [
+      pdf.pdf?.numPages,
+      twoPage.layout,
+      twoPage.enabled,
+      pageDisplay.shift,
+      pageDisplay.active,
+      pageDisplay.anchorPage,
+      pageDisplay.firstPageSingle,
+    ],
+  );
+  const toJumpSystemPage = useCallback(
+    (raw) => {
+      const total = pdf.pdf?.numPages ?? 0;
+      if (!pageDisplay.active) {
+        const n = Number.parseInt(String(raw).trim(), 10);
+        return Number.isFinite(n) ? Math.min(total, Math.max(1, n)) : null;
+      }
+      if (twoPage.layout === TWO_PAGE_LAYOUT_SPREAD) {
+        return pageDisplay.toSystemPageFromInput(raw);
+      }
+      const parsed = parsePrintedPageInput(raw);
+      if (!parsed) return null;
+      return systemPageFromFolio(
+        parsed.start,
+        pageDisplay.shift,
+        true,
+        total,
+        pageDisplay.anchorPage ?? 1,
+        pageDisplay.firstPageSingle,
+      );
+    },
+    [
+      pdf.pdf?.numPages,
+      pageDisplay.active,
+      pageDisplay.toSystemPageFromInput,
+      pageDisplay.shift,
+      pageDisplay.anchorPage,
+      pageDisplay.firstPageSingle,
+      twoPage.layout,
+    ],
+  );
+  const handleTwoPageLayoutOverrideChange = useCallback(
+    (next) => {
+      const prevLayout = twoPage.layout;
+      const nextLayout = resolveLayoutMode(next, pdf.currentPageData);
+      if (
+        prevLayout === TWO_PAGE_LAYOUT_SPREAD &&
+        nextLayout === TWO_PAGE_LAYOUT_SINGLE
+      ) {
+        twoPage.setEnabled(false);
+      }
+      twoPage.setLayoutOverride(next);
+    },
+    [twoPage, pdf.currentPageData],
+  );
   const facingPageNum = useMemo(() => {
     if (!twoPage.pair) return null;
     if (twoPage.left != null && twoPage.left !== pdf.currentPage) {
@@ -1276,7 +1384,7 @@ export default function MainScreen({
     return {
       currentPage: pdf.currentPage,
       visibleOnCurrentPage,
-      formatPageLabel: pageDisplay.formatLabel,
+      formatPageLabel: formatMatchLabel,
       tone,
       mode: isToc ? 'toc' : 'criteria',
       printedPagesActive: pageDisplay.active,
@@ -1287,7 +1395,7 @@ export default function MainScreen({
     tabCheckDone,
     unifyPreviewActive,
     visibleOnCurrentPage,
-    pageDisplay.formatLabel,
+    formatMatchLabel,
     pageDisplay.active,
     tocBodyCheckEnabled,
     workTab,
@@ -2003,7 +2111,7 @@ export default function MainScreen({
         selectedInstance={ruleCheck.spellingSelected}
         onSelectGroup={ruleCheck.selectGroup}
         onSelectPageInGroup={ruleCheck.selectPageInGroup}
-        formatPageLabel={pageDisplay.formatLabel}
+        formatPageLabel={formatMatchLabel}
         onRemoveManualInstance={manuscript.removeManual}
       />
     ) : null;
@@ -2741,7 +2849,7 @@ export default function MainScreen({
                   tocCheck.selectPageInGroup(pageNum, instances);
                 }}
                 onBackToSetup={clearConsistencyTabWork}
-                formatPageLabel={pageDisplay.formatLabel}
+                formatPageLabel={formatMatchLabel}
               />
             ) : null}
             {showConsistencyResultsPanel ? (
@@ -2768,7 +2876,7 @@ export default function MainScreen({
                   setLastConsistencyPane('rules');
                   ruleCheck.selectPageInGroup(pageNum, instances, 'consistency');
                 }}
-                formatPageLabel={pageDisplay.formatLabel}
+                formatPageLabel={formatMatchLabel}
                 customRules={customRules}
                 pageTexts={pdf.pageTexts}
               />
@@ -2828,14 +2936,13 @@ export default function MainScreen({
                   onTocBodyExcludePagesChange={onTocBodyExcludePagesChange}
                   printedPagesActive={pageDisplay.active}
                   currentSystemPage={pdf.currentPage}
-                  currentPrintedLabel={pageDisplay.formatLabel(pdf.currentPage)}
+                  currentPrintedLabel={formatMatchLabel(pdf.currentPage)}
                   previewPrintedLabel={
                     pageDisplay.active
-                      ? pageDisplay.formatPageText(pdf.currentPage)
-                      : pageDisplay.formatNaturalPreview(pdf.currentPage)
+                      ? formatJumpText(pdf.currentPage)
+                      : formatMatchPreview(pdf.currentPage)
                   }
-                  spreadInput={pageDisplay.spreadInput}
-                  onSpreadInputChange={pageDisplay.setSpreadInput}
+                  twoPageLayout={twoPage.layout}
                   firstPageSingle={pageDisplay.firstPageSingle}
                   onFirstPageSingleChange={pageDisplay.setFirstPageSingle}
                   onCalibrateFromInput={pageDisplay.calibrateFromInput}
@@ -2893,9 +3000,7 @@ export default function MainScreen({
                   onUnifyChosenChange={unifyPreviewRemap}
                   onUnifyPreviewClear={unifyPreviewClear}
                   onUnifyPreviewHiddenChange={unifyPreviewSetHidden}
-                  formatPageLabel={(systemPage) =>
-                    pageDisplay.formatLabel(systemPage)
-                  }
+                  formatPageLabel={formatMatchLabel}
                 />
             </div>
           </div>
@@ -3297,7 +3402,7 @@ export default function MainScreen({
                 canGoNextPage={twoPage.enabled ? twoPage.canStepNext : undefined}
                 spreadNav={twoPage.pair}
                 pdf={pdf.pdf}
-                formatPageLabel={pageDisplay.formatLabel}
+                formatPageLabel={formatMatchLabel}
                 thumbStripOpen={
                   guestBrowseHidesThumbStrip() ? false : thumbStripOpen
                 }
@@ -3306,8 +3411,8 @@ export default function MainScreen({
                 }
                 printedPagesEnabled={pageDisplay.enabled}
                 printedPagesActive={pageDisplay.active}
-                formatPageText={pageDisplay.formatPageText}
-                toSystemPageFromInput={pageDisplay.toSystemPageFromInput}
+                formatPageText={formatJumpText}
+                toSystemPageFromInput={toJumpSystemPage}
                 pageStatus={pdfPageStatus}
                 toolbox={
                   <ManuscriptToolbox
@@ -3336,7 +3441,7 @@ export default function MainScreen({
                     manualGroups={manuscript.manualGroups}
                     layoutMarks={manuscript.layoutMarks}
                     onRemoveLayoutMark={manuscript.removeLayoutMark}
-                    formatPageLabel={pageDisplay.formatLabel}
+                    formatPageLabel={formatMatchLabel}
                     onSelectInstance={manuscript.beginEditManual}
                     onRemoveManualInstance={manuscript.removeManual}
                   />
@@ -3344,19 +3449,19 @@ export default function MainScreen({
                 pageMatch={{
                   currentSystemPage: pdf.currentPage,
                   active: pageDisplay.active,
-                  currentPrintedLabel: pageDisplay.formatLabel(pdf.currentPage),
+                  currentPrintedLabel: formatMatchLabel(pdf.currentPage),
                   previewPrintedLabel: pageDisplay.active
-                    ? pageDisplay.formatPageText(pdf.currentPage)
-                    : pageDisplay.formatNaturalPreview(pdf.currentPage),
-                  spreadInput: pageDisplay.spreadInput,
-                  onSpreadInputChange: pageDisplay.setSpreadInput,
+                    ? formatJumpText(pdf.currentPage)
+                    : formatMatchPreview(pdf.currentPage),
                   firstPageSingle: pageDisplay.firstPageSingle,
                   onFirstPageSingleChange: pageDisplay.setFirstPageSingle,
                   onCalibrateFromInput: pageDisplay.calibrateFromInput,
                   twoPageViewEnabled: twoPage.enabled,
                   onTwoPageViewChange: twoPage.setEnabled,
+                  twoPageLayout: twoPage.layout,
                   twoPageLayoutOverride: twoPage.layoutOverride,
-                  onTwoPageLayoutOverrideChange: twoPage.setLayoutOverride,
+                  onTwoPageLayoutOverrideChange:
+                    handleTwoPageLayoutOverrideChange,
                   guideSpotlight:
                     !isGuestBrowseActive() &&
                     guestWorkGuide.showFirstResultGuide &&

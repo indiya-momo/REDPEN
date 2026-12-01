@@ -4,6 +4,7 @@ import {
   TWO_PAGE_LAYOUT_AUTO,
   loadTwoPageEnabled,
   loadTwoPageLayoutOverride,
+  resolveLayoutMode,
   resolveVisibleSpread,
   saveTwoPageEnabled,
   saveTwoPageLayoutOverride,
@@ -84,6 +85,10 @@ export function useTwoPageView({
     () => resolveVisibleSpread(spreadCtx),
     [spreadCtx],
   );
+  const layout = useMemo(
+    () => resolveLayoutMode(layoutOverride, pageData),
+    [layoutOverride, pageData],
+  );
 
   const stepPage = useCallback(
     (delta) => stepSpreadSystemPage(currentPage, delta, spreadCtx),
@@ -96,7 +101,7 @@ export function useTwoPageView({
     layoutOverride,
     setLayoutOverride,
     pair: visible.pair,
-    layout: visible.layout,
+    layout,
     left: visible.left,
     right: visible.right,
     stepPage,

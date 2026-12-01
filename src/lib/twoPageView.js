@@ -2,7 +2,11 @@
  * 두 쪽 보기 — 인쇄 짝수는 왼쪽, 홀수는 오른쪽.
  * 붙어 온 펼침면(한 장에 두 쪽)은 짝을 만들지 않는다.
  */
-import { bookPrintedPageNumber } from './printedPageDisplay.js';
+import {
+  bookPrintedPageNumber,
+  formatPrintedPageText,
+  leftSystemPageInSpread,
+} from './printedPageDisplay.js';
 import { splitSpreadColumns } from './spreadColumnSplit.js';
 
 export const TWO_PAGE_LAYOUT_AUTO = 'auto';
@@ -36,6 +40,95 @@ export function resolveLayoutMode(override, pageData) {
 }
 
 /**
+ * 형태 메뉴에 보이는 짧은 이름. 자동이면 지금 추정값.
+ * @param {string | null | undefined} override
+ * @param {string} resolved
+ */
+export function layoutModeShortLabel(override, resolved) {
+  if (override === TWO_PAGE_LAYOUT_SPREAD) return '양면';
+  if (override === TWO_PAGE_LAYOUT_SINGLE) return '단면';
+  return resolved === TWO_PAGE_LAYOUT_SPREAD ? '양면' : '단면';
+}
+
+/**
+ * 점프칸 표시 — 형태·보기에 따라 단면 또는 펼침.
+ * @param {{
+ *   systemPage: number,
+ *   numPages: number,
+ *   layout: string,
+ *   twoPageOn?: boolean,
+ *   shift?: number | null,
+ *   calibrated?: boolean,
+ *   anchorPage?: number,
+ *   firstPageSingle?: boolean,
+ * }} opts
+ */
+export function formatJumpPageText({
+  systemPage,
+  numPages,
+  layout,
+  twoPageOn = false,
+  shift = null,
+  calibrated = false,
+  anchorPage = 1,
+  firstPageSingle = true,
+}) {
+  if (!calibrated) return String(systemPage);
+  if (layout === TWO_PAGE_LAYOUT_SPREAD) {
+    return formatPrintedPageText(
+      systemPage,
+      shift,
+      true,
+      numPages,
+      anchorPage,
+      firstPageSingle,
+    );
+  }
+  if (!twoPageOn) {
+    return String(
+      bookPrintedPageNumber(
+        systemPage,
+        shift,
+        true,
+        anchorPage,
+        firstPageSingle,
+      ),
+    );
+  }
+  const { left, right } = facingFilePages({
+    systemPage,
+    numPages,
+    shift,
+    anchorPage,
+    firstPageSingle,
+  });
+  const leftFolio =
+    left != null
+      ? bookPrintedPageNumber(
+          left,
+          shift,
+          true,
+          anchorPage,
+          firstPageSingle,
+        )
+      : null;
+  const rightFolio =
+    right != null
+      ? bookPrintedPageNumber(
+          right,
+          shift,
+          true,
+          anchorPage,
+          firstPageSingle,
+        )
+      : null;
+  if (leftFolio != null && rightFolio != null) {
+    return `${leftFolio}-${rightFolio}`;
+  }
+  return String(leftFolio ?? rightFolio ?? systemPage);
+}
+
+/**
  * @param {{
  *   systemPage: number,
  *   numPages: number,
@@ -62,16 +155,22 @@ export function facingFilePages({
     anchorPage,
     firstPageSingle,
   );
+  const cut =
+    firstPageSingle && shift != null
+      ? leftSystemPageInSpread(anchorPage, firstPageSingle)
+      : null;
   if (printed % 2 === 0) {
-    return {
-      left: systemPage,
-      right: systemPage + 1 <= numPages ? systemPage + 1 : null,
-    };
+    const right = systemPage + 1 <= numPages ? systemPage + 1 : null;
+    if (cut != null && right != null && systemPage < cut && right >= cut) {
+      return { left: systemPage, right: null };
+    }
+    return { left: systemPage, right };
   }
-  return {
-    left: systemPage - 1 >= 1 ? systemPage - 1 : null,
-    right: systemPage,
-  };
+  const left = systemPage - 1 >= 1 ? systemPage - 1 : null;
+  if (cut != null && left != null && left < cut && systemPage >= cut) {
+    return { left: null, right: systemPage };
+  }
+  return { left, right: systemPage };
 }
 
 /**
