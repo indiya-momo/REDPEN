@@ -2534,26 +2534,48 @@ html[data-build='prod'] .unify-candidate-find__list {
 .printed-page-setup__two-page {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
-  margin-left: auto;
 }
 
 .printed-page-setup__two-page-menu {
   position: relative;
 }
 
+.printed-page-setup__inline-opt--locked {
+  cursor: default;
+  opacity: 0.78;
+}
+
+.printed-page-setup__inline-opt--locked input {
+  cursor: not-allowed;
+}
+
+.printed-page-setup__two-page-lock {
+  margin: 0;
+  font-size: calc(0.62rem * var(--pps-scale));
+  color: var(--color-text-faint);
+  white-space: nowrap;
+}
+
 .printed-page-setup__two-page-summary {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 1.35rem;
+  gap: 2px;
+  width: auto;
   height: 1.35rem;
-  padding: 0;
+  padding: 0 2px;
   border: none;
   background: transparent;
   color: var(--color-text-faint);
   cursor: pointer;
   list-style: none;
+}
+
+.printed-page-setup__two-page-form {
+  font-size: calc(0.68rem * var(--pps-scale));
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .printed-page-setup__two-page-summary::-webkit-details-marker {
@@ -2629,7 +2651,7 @@ html[data-build='prod'] .unify-candidate-find__list {
 .printed-page-match {
   position: relative;
   flex-shrink: 0;
-  z-index: 4;
+  z-index: 50;
 }
 
 .printed-page-match__trigger {
@@ -2663,6 +2685,12 @@ html[data-build='prod'] .unify-candidate-find__list {
   background: var(--color-surface, #fff);
   box-shadow: 0 8px 28px rgba(40, 32, 24, 0.16);
   z-index: 20;
+}
+
+.printed-page-match__popover--moved {
+  position: fixed;
+  right: auto;
+  bottom: auto;
 }
 
 .manuscript-toolbox {
@@ -3195,6 +3223,15 @@ html[data-build='prod'] .unify-candidate-find__list {
 .printed-page-setup--popover .printed-page-setup__title {
   margin: 0 0 8px;
   font-size: 0.9rem;
+}
+
+.printed-page-setup__title--drag {
+  cursor: grab;
+  user-select: none;
+}
+
+.printed-page-setup__title--drag:active {
+  cursor: grabbing;
 }
 
 .printed-page-setup--popover .printed-page-setup__hint-row {

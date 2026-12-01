@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import DetailsChevron from './DetailsChevron.jsx';
+import CriteriaHoverTip from './CriteriaHoverTip.jsx';
 import {
   appendPageLabelSuffix,
   formatSystemPageLabel,
@@ -9,6 +10,7 @@ import {
   TWO_PAGE_LAYOUT_AUTO,
   TWO_PAGE_LAYOUT_SINGLE,
   TWO_PAGE_LAYOUT_SPREAD,
+  layoutModeShortLabel,
 } from '../lib/twoPageView.js';
 
 /**
@@ -17,14 +19,14 @@ import {
  *   active: boolean,
  *   currentPrintedLabel: string,
  *   previewPrintedLabel?: string,
- *   spreadInput: boolean,
- *   onSpreadInputChange: (v: boolean) => void,
  *   firstPageSingle: boolean,
  *   onFirstPageSingleChange: (v: boolean) => void,
  *   onCalibrateFromInput: (raw: string, isSpread: boolean) => void,
  *   onCalibratePress?: () => void,
+ *   onHeaderPointerDown?: (event: import('react').PointerEvent<HTMLElement>) => void,
  *   twoPageViewEnabled?: boolean,
  *   onTwoPageViewChange?: (v: boolean) => void,
+ *   twoPageLayout?: string,
  *   twoPageLayoutOverride?: string,
  *   onTwoPageLayoutOverrideChange?: (v: string) => void,
  *   guideSpotlight?: boolean,
@@ -37,14 +39,14 @@ export default function PrintedPageSetup({
   active,
   currentPrintedLabel,
   previewPrintedLabel = '',
-  spreadInput,
-  onSpreadInputChange,
   firstPageSingle,
   onFirstPageSingleChange,
   onCalibrateFromInput,
   onCalibratePress,
+  onHeaderPointerDown,
   twoPageViewEnabled = false,
   onTwoPageViewChange,
+  twoPageLayout = TWO_PAGE_LAYOUT_SINGLE,
   twoPageLayoutOverride = TWO_PAGE_LAYOUT_AUTO,
   onTwoPageLayoutOverrideChange,
   guideSpotlight = false,
@@ -52,6 +54,10 @@ export default function PrintedPageSetup({
   inputId = 'printed-page-input',
 }) {
   const [draft, setDraft] = useState('');
+  const spreadFile = twoPageLayout === TWO_PAGE_LAYOUT_SPREAD;
+  const viewLocked = spreadFile;
+  const viewChecked = viewLocked || twoPageViewEnabled;
+  const formLabel = layoutModeShortLabel(twoPageLayoutOverride, twoPageLayout);
 
   const displayTarget =
     draft.trim() ||
@@ -72,7 +78,7 @@ export default function PrintedPageSetup({
     onCalibratePress?.();
     const trimmed = draft.trim();
     if (!trimmed) return;
-    onCalibrateFromInput(trimmed, spreadInput);
+    onCalibrateFromInput(trimmed, spreadFile);
   };
 
   const filePageLabel = formatSystemPageLabel(currentSystemPage);
@@ -84,12 +90,29 @@ export default function PrintedPageSetup({
   const isPopover = variant === 'popover';
   const title = isPopover ? '페이지 맞추기' : '파일 - 원고 페이지 맞추기';
   const showTwoPage = typeof onTwoPageViewChange === 'function';
-  const layoutLabel =
-    twoPageLayoutOverride === TWO_PAGE_LAYOUT_SPREAD
-      ? '붙어 온 원고'
-      : twoPageLayoutOverride === TWO_PAGE_LAYOUT_SINGLE
-        ? '한 쪽씩 온 원고'
-        : '자동';
+  const exampleInput = spreadFile ? '6-7' : '6';
+
+  const twoPageCheckbox = (
+    <label
+      className={[
+        'printed-page-setup__inline-opt',
+        viewLocked ? 'printed-page-setup__inline-opt--locked' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <input
+        type="checkbox"
+        checked={viewChecked}
+        disabled={viewLocked}
+        onChange={(e) => {
+          if (viewLocked) return;
+          onTwoPageViewChange(e.target.checked);
+        }}
+      />
+      <span>양면 보기</span>
+    </label>
+  );
 
   return (
     <section
@@ -103,7 +126,17 @@ export default function PrintedPageSetup({
       data-work-guide={isPopover ? undefined : 'page-calibration'}
       aria-label={title}
     >
-      <p className="printed-page-setup__title panel-criteria-heading">{title}</p>
+      <p
+        className={[
+          'printed-page-setup__title panel-criteria-heading',
+          onHeaderPointerDown ? 'printed-page-setup__title--drag' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        onPointerDown={onHeaderPointerDown}
+      >
+        {title}
+      </p>
 
       <div className="printed-page-setup__body">
         <div className="printed-page-setup__hint-row">
@@ -119,8 +152,8 @@ export default function PrintedPageSetup({
             ) : (
               <>
                 현재 파일은 <strong>{filePageLabel}</strong>입니다 화면에서 원고의
-                실제 페이지 (예: <strong>50-51</strong>)를 입력한 뒤 확인을
-                누르세요.
+                실제 페이지 (예: <strong>{exampleInput}</strong>)를 입력한 뒤
+                확인을 누르세요.
               </>
             )}
           </p>
@@ -141,7 +174,7 @@ export default function PrintedPageSetup({
             type="text"
             inputMode="numeric"
             className="printed-page-setup__input"
-            placeholder={spreadInput ? '6-7' : '6'}
+            placeholder={exampleInput}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -159,29 +192,28 @@ export default function PrintedPageSetup({
             />
             <span>1P로 시작</span>
           </label>
-          <label className="printed-page-setup__inline-opt">
-            <input
-              type="checkbox"
-              checked={spreadInput}
-              onChange={(e) => onSpreadInputChange(e.target.checked)}
-            />
-            <span>펼침면 구성(2P)</span>
-          </label>
           {showTwoPage ? (
             <div className="printed-page-setup__two-page">
-              <label className="printed-page-setup__inline-opt">
-                <input
-                  type="checkbox"
-                  checked={twoPageViewEnabled}
-                  onChange={(e) => onTwoPageViewChange(e.target.checked)}
-                />
-                <span>두 쪽 보기</span>
-              </label>
+              {viewLocked ? (
+                <CriteriaHoverTip tip="이미 한 장에 두 쪽">
+                  {twoPageCheckbox}
+                </CriteriaHoverTip>
+              ) : (
+                twoPageCheckbox
+              )}
+              {viewLocked ? (
+                <p className="printed-page-setup__two-page-lock">
+                  이미 한 장에 두 쪽
+                </p>
+              ) : null}
               <details className="printed-page-setup__two-page-menu">
                 <summary
                   className="printed-page-setup__two-page-summary"
-                  aria-label={`두 쪽 보기 원고 형태, 지금 ${layoutLabel}`}
+                  aria-label={`원고 형태, 지금 ${formLabel}`}
                 >
+                  <span className="printed-page-setup__two-page-form">
+                    {formLabel}
+                  </span>
                   <DetailsChevron />
                 </summary>
                 <div
@@ -190,8 +222,8 @@ export default function PrintedPageSetup({
                 >
                   {[
                     [TWO_PAGE_LAYOUT_AUTO, '자동'],
-                    [TWO_PAGE_LAYOUT_SPREAD, '붙어 온 원고'],
-                    [TWO_PAGE_LAYOUT_SINGLE, '한 쪽씩 온 원고'],
+                    [TWO_PAGE_LAYOUT_SINGLE, '단면 원고'],
+                    [TWO_PAGE_LAYOUT_SPREAD, '양면 원고'],
                   ].map(([value, label]) => (
                     <button
                       key={value}

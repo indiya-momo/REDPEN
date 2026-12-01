@@ -11,15 +11,28 @@ export default function PrintedPageMatchControl({
   ...setupProps
 }) {
   const [open, setOpen] = useState(false);
+  const [dragPos, setDragPos] = useState(
+    /** @type {{ left: number, top: number } | null} */ (null),
+  );
   const rootRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const popoverRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const dragRef = useRef(
+    /** @type {{ startX: number, startY: number, origLeft: number, origTop: number } | null} */ (
+      null
+    ),
+  );
   const inputId = useId();
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open) {
+      setDragPos(null);
+      return undefined;
+    }
     const onKey = (e) => {
       if (e.key === 'Escape') setOpen(false);
     };
     const onPointer = (e) => {
+      if (dragRef.current) return;
       const el = rootRef.current;
       if (!el) return;
       if (e.target instanceof Node && !el.contains(e.target)) {
@@ -37,6 +50,43 @@ export default function PrintedPageMatchControl({
   useEffect(() => {
     if (guideSpotlight) setOpen(true);
   }, [guideSpotlight]);
+
+  const handleHeaderPointerDown = (event) => {
+    if (event.button !== 0) return;
+    const pop = popoverRef.current;
+    if (!pop) return;
+    event.preventDefault();
+    const rect = pop.getBoundingClientRect();
+    dragRef.current = {
+      startX: event.clientX,
+      startY: event.clientY,
+      origLeft: rect.left,
+      origTop: rect.top,
+    };
+    const handleId = event.pointerId;
+    event.currentTarget.setPointerCapture?.(handleId);
+
+    const onMove = (ev) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      const left = Math.min(
+        window.innerWidth - 48,
+        Math.max(8, drag.origLeft + (ev.clientX - drag.startX)),
+      );
+      const top = Math.min(
+        window.innerHeight - 40,
+        Math.max(8, drag.origTop + (ev.clientY - drag.startY)),
+      );
+      setDragPos({ left, top });
+    };
+    const onUp = () => {
+      dragRef.current = null;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
 
   return (
     <div
@@ -69,15 +119,31 @@ export default function PrintedPageMatchControl({
       {open ? (
         <div
           id="printed-page-match-popover"
-          className="printed-page-match__popover"
+          ref={popoverRef}
+          className={[
+            'printed-page-match__popover',
+            dragPos ? 'printed-page-match__popover--moved' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
           role="dialog"
           aria-label="페이지 맞추기"
+          style={
+            dragPos
+              ? { left: dragPos.left, top: dragPos.top }
+              : undefined
+          }
         >
           <PrintedPageSetup
             {...setupProps}
             inputId={inputId}
             variant="popover"
             guideSpotlight={false}
+            onHeaderPointerDown={handleHeaderPointerDown}
+            onCalibratePress={() => {
+              setupProps.onCalibratePress?.();
+              setOpen(false);
+            }}
           />
         </div>
       ) : null}
