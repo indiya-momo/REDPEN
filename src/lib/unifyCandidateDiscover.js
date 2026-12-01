@@ -53,7 +53,11 @@ import { stripTrailingJosaFromTokens } from './kiwiMorph/stripTrailingJosa.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
 import { isKiwiReady } from './kiwiMorph/runtime.js';
 import { hangulSyllableCount } from './unifyHangulBasics.js';
-import { isDigitCountUnitKey } from './unifyDigitCountUnit.js';
+import {
+  canonicalDigitKeyForHangulCount,
+  hasHangulDigitNumeralMix,
+  isDigitCountUnitKey,
+} from './unifyDigitCountUnit.js';
 import { lookupStdictPosHits, stdictPosIndexBareKeyCount } from './stdictPosIndex.js';
 import {
   isExcludedUnifyCandidateRaw,
@@ -960,7 +964,7 @@ export function rematerializeConflictOccurrencesFromPageText(
   const variants = Object.keys(occurrencesByVariant ?? {});
   const hasGlued = variants.some((v) => !/\s/.test(normalizeUnifyVariant(v)));
   const hasSpaced = variants.some((v) => /\s/.test(normalizeUnifyVariant(v)));
-  if (!hasGlued || !hasSpaced) return false;
+  if ((!hasGlued || !hasSpaced) && !hasHangulDigitNumeralMix(variants)) return false;
 
   const pageNums = new Set();
   for (const variant of variants) {
@@ -1028,7 +1032,7 @@ export function dedupeConflictOccurrencesByVisualLocus(
   const variants = Object.keys(occurrencesByVariant ?? {});
   const hasGlued = variants.some((v) => !/\s/.test(v));
   const hasSpaced = variants.some((v) => /\s/.test(v));
-  if (!hasGlued || !hasSpaced) return;
+  if ((!hasGlued || !hasSpaced) && !hasHangulDigitNumeralMix(variants)) return;
 
   /** @type {{ variant: string, occ: UnifyVariantOccurrence, pageNum: number, start: number, end: number }[]} */
   const claims = [];
@@ -1288,8 +1292,9 @@ function enrichOneClusterWithItemHits(cluster, pageByNum) {
   // 2차 패턴 mismatch(분위기 경제→분위기경제)처럼 문서에 한쪽만 있어도
   // variants에 붙임·띄움 쌍이 있으면 conflict 유지 (single-form 강등 금지).
   const pairInVariants =
-    (cluster.variants ?? []).some((v) => /\s/.test(String(v))) &&
-    (cluster.variants ?? []).some((v) => !/\s/.test(String(v)));
+    ((cluster.variants ?? []).some((v) => /\s/.test(String(v))) &&
+      (cluster.variants ?? []).some((v) => !/\s/.test(String(v)))) ||
+    hasHangulDigitNumeralMix((cluster.variants ?? []).map(String));
   const keepConflictPair = cluster.kind === 'conflict' && pairInVariants;
   const keepAsSingleForm =
     !keepConflictPair &&
@@ -1825,7 +1830,7 @@ function finalizeConflictOccurrencesOnly(byKey, pageTexts) {
     const variants = [...acc.counts.keys()];
     const hasGlued = variants.some((v) => !/\s/.test(v));
     const hasSpaced = variants.some((v) => /\s/.test(v));
-    if (!hasGlued || !hasSpaced) continue;
+    if ((!hasGlued || !hasSpaced) && !hasHangulDigitNumeralMix(variants)) continue;
     for (const [variant, list] of acc.occurrences) {
       const snapped = snapUnifyOccurrenceIndices(list, pageByNum);
       acc.occurrences.set(variant, snapped);
@@ -1948,6 +1953,28 @@ export function mergeSubjectJosaClusterKeys(byKey) {
 }
 
 /**
+ * 한글 수사 키(`두명`·`두 명`)를 같은 (값, 단위)의 숫자 키(`2명`)가 있을 때 그 키로 합친다.
+ * `두 명`·`두명`·`2명`·`2 명`이 한 클러스터에 모인다. 숫자 키가 없으면 그대로 둔다.
+ * @param {Map<string, ClusterAcc>} byKey
+ */
+export function mergeHangulCountClusterKeys(byKey) {
+  for (const key of [...byKey.keys()]) {
+    const canonical = canonicalDigitKeyForHangulCount(key);
+    if (!canonical || canonical === key) continue;
+    const base = byKey.get(canonical);
+    const acc = byKey.get(key);
+    if (!base || !acc) continue;
+    for (const [variant, count] of acc.counts) {
+      base.counts.set(variant, (base.counts.get(variant) || 0) + count);
+      const list = base.occurrences.get(variant) ?? [];
+      list.push(...(acc.occurrences.get(variant) ?? []));
+      base.occurrences.set(variant, list);
+    }
+    byKey.delete(key);
+  }
+}
+
+/**
  * @param {{ pageNum?: number, text?: string, textLayout?: string }[]} pageTexts
  * @param {{ minHangulSyllables?: number }} [opts]
  * @returns {Map<string, ClusterAcc>}
@@ -1962,6 +1989,7 @@ export function buildUnifyOccurrenceIndex(pageTexts, opts = {}) {
   }
 
   mergeSubjectJosaClusterKeys(byKey);
+  mergeHangulCountClusterKeys(byKey);
   finalizeConflictOccurrencesOnly(byKey, pageTexts ?? []);
   return byKey;
 }
@@ -2070,6 +2098,7 @@ export async function buildUnifyOccurrenceIndexAsync(pageTexts, opts = {}) {
     );
   }
   mergeSubjectJosaClusterKeys(byKey);
+  mergeHangulCountClusterKeys(byKey);
   finalizeConflictOccurrencesOnly(byKey, pages);
   // morphFilterActive: 2차 가능 여부(이미 ready). 1차 스캔은 항상 리스트.
   const morphFilterActive =
@@ -2120,8 +2149,7 @@ export function buildSpacingConflictClustersFromIndex(byKey, opts = {}) {
     const variants = [...acc.counts.keys()];
     const hasGlued = variants.some((v) => !/\s/.test(v));
     const hasSpaced = variants.some((v) => /\s/.test(v));
-    if (!hasGlued || !hasSpaced) continue;
-
+    if ((!hasGlued || !hasSpaced) && !hasHangulDigitNumeralMix(variants)) continue;
     const occurrencesByVariant = {};
     for (const [variant, list] of acc.occurrences) {
       occurrencesByVariant[variant] = list;
@@ -2154,7 +2182,13 @@ export function buildSpacingConflictClustersFromIndex(byKey, opts = {}) {
   clusters.sort((a, b) =>
     a.recommendedUnify.localeCompare(b.recommendedUnify, 'ko'),
   );
-  const trimmed = clusters.slice(0, maxClusters);
+  // 숫자·한글 수사 묶음(단위명사)은 상한과 상관없이 항상 남긴다. 상한은 명사 묶음에만 적용한다.
+  const numeralMix = new Set(
+    clusters.filter((c) => hasHangulDigitNumeralMix(c.variants)),
+  );
+  const nounRows = clusters.filter((c) => !numeralMix.has(c));
+  const keep = new Set([...nounRows.slice(0, maxClusters), ...numeralMix]);
+  const trimmed = clusters.filter((c) => keep.has(c));
 
   return trimmed;
 }

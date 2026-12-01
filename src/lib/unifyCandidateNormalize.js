@@ -17,6 +17,8 @@ import {
   isDigitCountUnitGluedPart,
   isDigitCountUnitKey,
   isDigitCountUnitSpacedPair,
+  isHangulCountGluedPart,
+  isHangulCountSpacedPair,
 } from './unifyDigitCountUnit.js';
 
 /** 인용부호 — 어절 중간에 끼어도 제거 (경제왕국’이기 → 경제왕국이기) */
@@ -44,13 +46,18 @@ export function stripTrailingJosaHeuristic(
     if (!last.endsWith(josa) || last.length <= josa.length) continue;
     const stemLast = last.slice(0, -josa.length);
     // 3명을 · 3 명을 — 셈 단위 1음절 어간은 숫자와 짝일 때만 허용
+    // 두 명을 · 두명을 — 한글 수사 + 셈 단위도 같은 방식
     const countUnitStem =
       isDigitCountUnitKey(stemLast) ||
-      (parts.length >= 2 && isDigitCountUnitSpacedPair(parts[parts.length - 2], stemLast));
+      isHangulCountGluedPart(stemLast) ||
+      (parts.length >= 2 &&
+        (isDigitCountUnitSpacedPair(parts[parts.length - 2], stemLast) ||
+          isHangulCountSpacedPair(parts[parts.length - 2], stemLast)));
     if (hangulSyllableCount(stemLast) < minStemHangul && !countUnitStem) continue;
     // 가·이: 어간 끝 음절과 조사 구분 불가
     // (가치평가·경제분석가·분석가). 휴리스틱은 떼지 않고 Kiwi만 제거.
-    if (josa === '가' || josa === '이') {
+    // 단, 어간이 셈 단위 키(2명·두명·18가구)면 「명이」「가구가」의 조사로 본다.
+    if ((josa === '가' || josa === '이') && !countUnitStem) {
       continue;
     }
     parts[parts.length - 1] = stemLast;
@@ -146,6 +153,9 @@ export function isValidSpacedUnifyVariant(variant) {
     // 18 가구 — 숫자 덩어리·셈 단위 덩어리 (단위는 1음절 가능)
     if (isDigitCountUnitSpacedPair(part, parts[i + 1] ?? '')) return true;
     if (i > 0 && isDigitCountUnitSpacedPair(parts[i - 1], part)) return true;
+    // 두 명 · 세 가지 — 한글 수사 + 셈 단위 (1음절 수사도 단위와 짝이면 허용)
+    if (isHangulCountSpacedPair(part, parts[i + 1] ?? '')) return true;
+    if (i > 0 && isHangulCountSpacedPair(parts[i - 1], part)) return true;
     return hangulSyllableCount(part) >= UNIFY_SPACED_PART_MIN_HANGUL;
   });
 }

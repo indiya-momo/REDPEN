@@ -26,6 +26,17 @@ describe('findDigitUnitSpacingHits — 제43항 digit attach', () => {
     expect(findDigitUnitSpacingHits('25킬로미터')).toEqual([]);
     expect(findDigitUnitSpacingHits('1,500원')).toEqual([]);
   });
+
+  it('줄바꿈으로 나뉜 10·분은 띄어쓰기로 보지 않는다 (PDF 줄바꿈 KEEP)', () => {
+    expect(findDigitUnitSpacingHits('10\n분 만에 잠든다')).toEqual([]);
+    expect(findDigitUnitSpacingHits('3\n명이 왔다')).toEqual([]);
+  });
+
+  it('같은 줄의 띄움은 여전히 잡는다', () => {
+    expect(findDigitUnitSpacingHits('10 분 만에 잠든다')).toEqual([
+      expect.objectContaining({ matchedText: '10 분', suggestedText: '10분' }),
+    ]);
+  });
 });
 
 describe('findDigitUnitSpacingHits — 제43항 hangul-number space', () => {

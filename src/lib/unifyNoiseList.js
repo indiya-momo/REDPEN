@@ -11,6 +11,12 @@
  * @see project-docs/unify-kiwi-noise-filter-b-design-2026-08-04.md
  */
 import {
+  isDigitCountUnitKey,
+  isDigitCountUnitSpacedPair,
+  isHangulCountGluedPart,
+  isHangulCountSpacedPair,
+} from './unifyDigitCountUnit.js';
+import {
   UNIFY_NOISE_BON_BOJO_REFS,
   UNIFY_NOISE_COPULA_TAILS,
   UNIFY_NOISE_DENY_EOJEOLS,
@@ -200,11 +206,31 @@ export function shouldRejectByNoiseList(spacedVariant, clusterKey = '') {
  * @param {string} [clusterKey]
  * @returns {boolean} true면 제외
  */
+/**
+ * 숫자 또는 한글 수사 + 셈 단위 한 덩어리(4가지 · 네가지) 또는 띄움 한 쌍(4 가지 · 네 가지)인지.
+ * @param {string} v
+ */
+function isCountUnitNounPhrase(v) {
+  const parts = v.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) {
+    return isDigitCountUnitKey(parts[0]) || isHangulCountGluedPart(parts[0]);
+  }
+  if (parts.length === 2) {
+    return (
+      isDigitCountUnitSpacedPair(parts[0], parts[1]) ||
+      isHangulCountSpacedPair(parts[0], parts[1])
+    );
+  }
+  return false;
+}
+
 export function shouldRejectUnifyCandidateNoise(variant, clusterKey = '') {
   const v = String(variant ?? '')
     .normalize('NFC')
     .trim();
   if (!v) return false;
+  // 4가지 · 네 가지 — 수사 + 셈 단위 한 쌍은 「가지」 꼬리 잡음으로 막지 않는다.
+  if (isCountUnitNounPhrase(v)) return false;
   if (/\s/.test(v)) {
     return shouldRejectByNoiseList(v, clusterKey);
   }

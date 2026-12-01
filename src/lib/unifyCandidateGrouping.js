@@ -15,6 +15,7 @@ import {
   isExcludedSeriesAffix,
 } from './unifyCandidateSeriesTrend.js';
 import { normalizeSpacingClusters } from './unifyCandidateCollapse.js';
+import { hasHangulDigitNumeralMix } from './unifyDigitCountUnit.js';
 import {
   clusterBelongsToSeriesAffix,
   fillSeriesSatellites,
@@ -91,13 +92,15 @@ export function clusterHasDualFormFindings(cluster) {
   const counts = cluster?.counts ?? {};
   let hasGlued = false;
   let hasSpaced = false;
+  const present = [];
   for (const [variant, n] of Object.entries(counts)) {
     if ((n ?? 0) <= 0) continue;
+    present.push(variant);
     if (/\s/.test(variant)) hasSpaced = true;
     else hasGlued = true;
     if (hasGlued && hasSpaced) return true;
   }
-  return false;
+  return hasHangulDigitNumeralMix(present);
 }
 
 /**
@@ -475,10 +478,13 @@ export function groupSortAndFillSatellites(clusters, rawByKey) {
 export function isRealSpacingConflict(cluster) {
   let glued = 0;
   let spaced = 0;
+  const present = [];
   for (const [variant, count] of Object.entries(cluster.counts ?? {})) {
     if (count <= 0) continue;
+    present.push(variant);
     if (/\s/.test(variant)) spaced += count;
     else glued += count;
   }
-  return glued > 0 && spaced > 0;
+  // 두명·2 명처럼 한글 수사와 숫자가 섞인 셈 단위도 표기 충돌이다.
+  return (glued > 0 && spaced > 0) || hasHangulDigitNumeralMix(present);
 }

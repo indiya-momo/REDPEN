@@ -1137,6 +1137,8 @@ export default function UnifyCandidateFindPanel({
       // 페이지마다 양보 — 동기 discover/enrich 전량 실행은 '응답 없음'을 유발함
       const result = await discoverSpacingUnifyCandidatesAsync(pageTexts, {
         includeRaw: true,
+        // 명사 묶음 상한 없음 — 전체 발견 목록을 모두 보여 준다
+        maxClusters: Infinity,
       });
       bench.mark('1_discover');
       const kiwiDiagAfterDiscover = await snapshotUnifyFindDiag();
@@ -1948,7 +1950,7 @@ export default function UnifyCandidateFindPanel({
           표기 통일 추천
           <span className="loanword-converter__free-badge">BEST</span>
           <span className="loanword-converter__free-badge loanword-converter__free-badge--yellow">
-            V 0.7
+            V 0.8
           </span>
         </span>
       </div>
@@ -1956,7 +1958,7 @@ export default function UnifyCandidateFindPanel({
       <div className="unify-candidate-find__body">
         <div className="unify-candidate-find__intro-row">
           <p className="hint consistency-hint-block unify-candidate-find__hint">
-            표기 통일이 필요한 명사를 자동으로 찾아 제안합니다.
+            표기 통일이 필요한 명사, 단위명사를 자동으로 찾아 제안합니다.
             <br />
             <ConsistencyHintExample>
               <span className="consistency-hint-batang">경제˅학자</span>

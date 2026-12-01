@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canonicalDigitKeyForHangulCount,
+  hasHangulDigitNumeralMix,
   isDigitCountUnitGluedPart,
   isDigitCountUnitKey,
   isDigitCountUnitSpacedPair,
+  parseHangulCountValue,
 } from './unifyDigitCountUnit.js';
 import {
   isValidSpacedUnifyVariant,
@@ -12,8 +15,10 @@ import {
 import {
   buildSpacingConflictClustersFromIndex,
   buildUnifyOccurrenceIndex,
+  mergeHangulCountClusterKeys,
 } from './unifyCandidateDiscover.js';
 import { isUnifyListDroppedMonoSlotCluster } from './unifyListStemTriage.js';
+import { shouldRejectUnifyCandidateNoise } from './unifyNoiseList.js';
 
 describe('unifyDigitCountUnit — 숫자 + 셈 단위', () => {
   it('붙은 덩어리: 숫자+셈 단위(+조사)만 받는다', () => {
@@ -132,5 +137,140 @@ describe('표기 통일 — 숫자+셈 단위 클러스터', () => {
     );
     expect(clusters.find((c) => c.key === '2024년')).toBeUndefined();
     expect(clusters.find((c) => c.key === '3개월')).toBeUndefined();
+  });
+});
+
+describe('표기 통일 — 한글 수사 + 셈 단위 (두 명 · 2명)', () => {
+  function clustersFor(text) {
+    const byKey = buildUnifyOccurrenceIndex([{ pageNum: 1, text }]);
+    mergeHangulCountClusterKeys(byKey);
+    return buildSpacingConflictClustersFromIndex(byKey);
+  }
+
+  it('parseHangulCountValue: 고유어·한자어 수사 + 셈 단위의 값과 단위를 읽는다', () => {
+    expect(parseHangulCountValue('열여덟가구')).toEqual({ value: 18, unit: '가구' });
+    expect(parseHangulCountValue('두 명을')).toEqual({ value: 2, unit: '명' });
+    expect(parseHangulCountValue('세가지')).toEqual({ value: 3, unit: '가지' });
+    expect(parseHangulCountValue('이백오십칠개')).toEqual({ value: 257, unit: '개' });
+  });
+
+  it('parseHangulCountValue: 한편·제N장·오명·구명·사회는 셈 단위가 아니다', () => {
+    expect(parseHangulCountValue('한편')).toBeNull();
+    expect(parseHangulCountValue('제3장')).toBeNull();
+    expect(parseHangulCountValue('오명')).toBeNull();
+    expect(parseHangulCountValue('구명')).toBeNull();
+    expect(parseHangulCountValue('사회')).toBeNull();
+    expect(parseHangulCountValue('두명을 뽑았다')).toBeNull();
+  });
+
+  it('canonicalDigitKeyForHangulCount: 한글 수사 키를 숫자 키로 바꾼다', () => {
+    expect(canonicalDigitKeyForHangulCount('두명')).toBe('2명');
+    expect(canonicalDigitKeyForHangulCount('열여덟가구')).toBe('18가구');
+    expect(canonicalDigitKeyForHangulCount('2명')).toBeNull();
+    expect(canonicalDigitKeyForHangulCount('사회')).toBeNull();
+  });
+
+  it('hasHangulDigitNumeralMix: 한글 수사(붙임·띄움)와 숫자가 함께 있을 때만 참', () => {
+    expect(hasHangulDigitNumeralMix(['두 명', '2명'])).toBe(true);
+    expect(hasHangulDigitNumeralMix(['두명', '2명'])).toBe(true);
+    expect(hasHangulDigitNumeralMix(['두 명', '두명'])).toBe(false);
+    expect(hasHangulDigitNumeralMix(['2명', '2 명'])).toBe(false);
+  });
+
+  it('상한(maxClusters)이 0이어도 숫자·한글 수사가 섞인 단위명사 묶음은 남는다', () => {
+    const byKey = buildUnifyOccurrenceIndex([
+      {
+        pageNum: 1,
+        text: [
+          '세 개 가 있다.', '세 개 가 또 있다.', '3개 가 있다.', '3 개 가 있다.',
+          '세개 도 있다.', '세개 도 또 있다.', '3개 도 있다.',
+          '18가구 가 있다.', '18 가구 가 있다.', '18가구 가 또 있다.', '18 가구 가 또 있다.',
+        ].join('\n'),
+      },
+    ]);
+    mergeHangulCountClusterKeys(byKey);
+    const all = buildSpacingConflictClustersFromIndex(byKey, { maxClusters: 1000 });
+    const capped = buildSpacingConflictClustersFromIndex(byKey, { maxClusters: 0 });
+    expect(all.find((c) => c.key === '18가구')).toBeTruthy();
+    // 숫자만 섞인 18가구 · 18 가구는 명사 묶음이라 상한 0에서 빠진다
+    expect(capped.find((c) => c.key === '18가구')).toBeUndefined();
+    expect(capped.map((c) => c.key)).toEqual(['3개']);
+    expect(new Set(capped[0].variants)).toEqual(new Set(['세 개', '세개', '3개', '3 개']));
+  });
+
+  it('두 명 · 2명은 한 클러스터(키 2명)로 묶여 표기 충돌로 남는다', () => {
+    const clusters = clustersFor(
+      ['두 명이 들어왔다.', '두 명이 또 왔다.', '2명이 있다.', '2명이 또 있다.'].join('\n'),
+    );
+    const cluster = clusters.find((c) => c.key === '2명');
+    expect(cluster).toBeTruthy();
+    expect(new Set(cluster.variants)).toEqual(new Set(['두 명', '2명']));
+    expect(cluster.counts['두 명']).toBe(2);
+    expect(cluster.counts['2명']).toBe(2);
+  });
+
+  it('두명(붙임) · 2명도 한 클러스터(키 2명)로 묶인다', () => {
+    const clusters = clustersFor(
+      ['두명이 들어왔다.', '두명이 또 왔다.', '2명이 있다.', '2명이 또 있다.'].join('\n'),
+    );
+    const cluster = clusters.find((c) => c.key === '2명');
+    expect(cluster).toBeTruthy();
+    expect(new Set(cluster.variants)).toEqual(new Set(['두명', '2명']));
+  });
+
+  it('두 명 · 두명 (한글끼리)은 숫자 혼용이 아니므로 기존 규칙대로 묶인다', () => {
+    const clusters = clustersFor(
+      ['두명이 왔다.', '두명이 또 왔다.', '두 명이 왔다.', '두 명이 또 왔다.'].join('\n'),
+    );
+    const cluster = clusters.find((c) => c.key === '두명');
+    expect(cluster).toBeTruthy();
+    expect(new Set(cluster.variants)).toEqual(new Set(['두명', '두 명']));
+  });
+
+  it('한편·제3장·오명은 숫자 쪽과 묶이지 않는다', () => {
+    const clusters = clustersFor(
+      [
+        '한편 그는 떠났다.',
+        '한편 그는 떠났다.',
+        '제3장을 읽었다.',
+        '제3장을 읽었다.',
+        '5명이 있다.',
+        '오명을 썼다.',
+        '오명을 썼다.',
+      ].join('\n'),
+    );
+    expect(clusters.find((c) => c.key === '5명')).toBeUndefined();
+    expect(clusters.find((c) => c.key === '한편')).toBeUndefined();
+  });
+
+  it('두 명 · 2명 목록 제외 규칙에서 한글 수사 띄움은 빠지지 않는다', () => {
+    expect(
+      isUnifyListDroppedMonoSlotCluster({ key: '2명', variants: ['2명', '두 명'] }),
+    ).toBe(false);
+  });
+});
+
+
+
+
+describe('표기 통일 — 「가지」 셈 단위 (4가지 · 네 가지)', () => {
+  it('잡음 꼬리 「가지」에 막히지 않는다: 수사 + 가지는 통과', () => {
+    expect(shouldRejectUnifyCandidateNoise('4가지', '4가지')).toBe(false);
+    expect(shouldRejectUnifyCandidateNoise('네 가지', '네가지')).toBe(false);
+    expect(shouldRejectUnifyCandidateNoise('4 가지', '4가지')).toBe(false);
+  });
+
+  it('4가지 / 네 가지 — 숫자와 한글 수사가 한 클러스터로 묶인다', () => {
+    const byKey = buildUnifyOccurrenceIndex([
+      {
+        pageNum: 1,
+        text: ['네 가지 일이 있다.', '네 가지 일이 또 있다.', '4가지 유형이 있다.', '4가지 유형이 또 있다.'].join('\n'),
+      },
+    ]);
+    mergeHangulCountClusterKeys(byKey);
+    const cl = buildSpacingConflictClustersFromIndex(byKey, { maxClusters: 1000 });
+    const cluster = cl.find((c) => c.key === '4가지');
+    expect(cluster).toBeTruthy();
+    expect(new Set(cluster.variants)).toEqual(new Set(['네 가지', '4가지']));
   });
 });
