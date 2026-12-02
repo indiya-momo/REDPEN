@@ -237,9 +237,7 @@ describe('12월 캠페인 등록', () => {
     expect(describeDecemberPromo(emptyTrialState(), DEC).hint).toContain(
       '검수 결과 다운로드',
     );
-    expect(describeDecemberPromo(emptyTrialState(), DEC).reregisterNotice).toContain(
-      '다시 입력해 등록해 주세요',
-    );
+    expect(describeDecemberPromo(emptyTrialState(), DEC).reregisterNotice).toBe('');
   });
 
   it('등록한 계정만 12월 31일까지 무제한', () => {
@@ -264,9 +262,7 @@ describe('12월 캠페인 등록', () => {
     expect(isDecemberPromoActive(s, DEC)).toBe(false);
     expect(isTrialUnlimitedNow(s, DEC)).toBe(false);
     expect(describeDecemberPromo(s, DEC).canRegister).toBe(true);
-    expect(describeDecemberPromo(s, DEC).reregisterNotice).toContain(
-      '다시 입력해 등록해 주세요',
-    );
+    expect(describeDecemberPromo(s, DEC).reregisterNotice).toBe('');
   });
 });
 

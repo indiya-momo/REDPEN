@@ -418,8 +418,7 @@ export function describeDecemberPromo(state, nowMs = Date.now()) {
     status: '',
     hint,
     canRegister: true,
-    reregisterNotice:
-      '이 기기에서만 등록된 기록은 쓸 수 없습니다. 코드를 다시 입력해 등록해 주세요.',
+    reregisterNotice: '',
   };
 }
 
