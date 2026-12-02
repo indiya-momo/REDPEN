@@ -36,6 +36,14 @@ export function writeLocalTrialState(uid, state) {
   }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event(TRIAL_STATE_CHANGED_EVENT));
+    try {
+      const opener = window.opener;
+      if (opener && opener !== window && !opener.closed) {
+        opener.dispatchEvent(new Event(TRIAL_STATE_CHANGED_EVENT));
+      }
+    } catch {
+      /* 다른 주소 창이면 알리지 못함 */
+    }
   }
 }
 

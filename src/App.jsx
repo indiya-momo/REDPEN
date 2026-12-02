@@ -530,6 +530,7 @@ export default function App() {
             setScreen('welcome');
           }}
           authUid={authSession?.uid ?? ''}
+          authEmail={resolveQuotaAuthEmail(authSession)}
           focusLatestNotice={roomNoticeFocus}
         />
         <AppDialogHost />

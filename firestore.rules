@@ -322,8 +322,10 @@ service cloud.firestore {
         && request.resource.data.body.size() <= 5000
         && request.resource.data.pinned is bool
         && request.resource.data.createdByUid == request.auth.uid
-        && request.resource.data.createdAt is timestamp
-        && request.resource.data.updatedAt is timestamp;
+        && (request.resource.data.createdAt == request.time
+          || request.resource.data.createdAt is timestamp)
+        && (request.resource.data.updatedAt == request.time
+          || request.resource.data.updatedAt is timestamp);
 
       allow update: if isNoticeAdmin()
         && request.resource.data.keys().hasOnly([
@@ -337,9 +339,16 @@ service cloud.firestore {
         && request.resource.data.pinned is bool
         && request.resource.data.createdByUid == resource.data.createdByUid
         && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.updatedAt is timestamp;
+        && (request.resource.data.updatedAt == request.time
+          || request.resource.data.updatedAt is timestamp);
 
       allow delete: if isNoticeAdmin();
+    }
+
+    /** 공지 관리자 명단 — 콘솔에서 만들고, 본인 문서만 존재 확인에 쓴다 */
+    match /noticeAdmins/{adminId} {
+      allow get: if isSignedIn() && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
     }
 
     /** 위에 명시되지 않은 경로 — 전부 거부 */
