@@ -7,6 +7,7 @@ import {
 } from '../lib/hangulOrthographyArticles.js';
 import { HANGUL_ORTHOGRAPHY_APPENDIX } from '../lib/hangulOrthographyAppendix.js';
 import { HANGUL_ORTHOGRAPHY_URL } from '../lib/koreanNormsLinks.js';
+import { openMyPageWindow } from '../lib/openMyPageWindow.js';
 import './hangul-orthography.css';
 
 /**
@@ -520,17 +521,38 @@ export default function HangulOrthographyScreen() {
     <div className="hangul-ortho">
       <header className="hangul-ortho__header">
         <div className="hangul-ortho__brand">
-          <h1>한글 맞춤법</h1>
+          <div className="hangul-ortho__brand-row">
+            <h1>한글 맞춤법</h1>
+            <button
+              type="button"
+              className="hangul-ortho__brand-back"
+              aria-label="마이페이지로 돌아가기"
+              title="마이페이지로 돌아가기"
+              onClick={() => openMyPageWindow()}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M10 7 5 12l5 5M5 12h14"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
           <p>
             [시행 {HANGUL_ORTHOGRAPHY_SOURCE.enforced}] {HANGUL_ORTHOGRAPHY_SOURCE.notice}
           </p>
         </div>
-        <HangulOrthographySearch />
-        <img
-          className="hangul-ortho__license"
-          src="/hangul-orthography/kogl-open.png"
-          alt="공공누리 출처표시 자유이용허락 마크"
-        />
+        <div className="hangul-ortho__tools">
+          <HangulOrthographySearch />
+          <img
+            className="hangul-ortho__license"
+            src={`${import.meta.env.BASE_URL}hangul-orthography/kogl-open.jpg`}
+            alt="공공누리 공공저작물 자유이용허락 마크"
+          />
+        </div>
       </header>
       <div className="hangul-ortho__shell">
         <aside className="hangul-ortho__nav" aria-label="한글 맞춤법 목차">

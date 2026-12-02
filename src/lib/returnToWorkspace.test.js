@@ -66,12 +66,13 @@ describe('returnToWorkspace', () => {
 
     returnToWorkspace();
 
-    expect(shouldReopenMainWorkspace()).toBe(true);
+    expect(shouldReopenMainWorkspace()).toBe(false);
     expect(focusMock).toHaveBeenCalled();
     expect(closeMock).toHaveBeenCalled();
     expect(replaceMock).not.toHaveBeenCalled();
 
     vi.runAllTimers();
+    expect(shouldReopenMainWorkspace()).toBe(true);
     expect(replaceMock).toHaveBeenCalledWith('http://127.0.0.1:5173/');
   });
 
@@ -88,6 +89,53 @@ describe('returnToWorkspace', () => {
 
     expect(focusMock).not.toHaveBeenCalled();
     expect(window.close).not.toHaveBeenCalled();
+    expect(replaceMock).toHaveBeenCalledWith('http://127.0.0.1:5173/');
+  });
+
+  it('opener가 한글 맞춤법 창이면 focus·close 없이 메인 URL로 replace한다', () => {
+    const focusMock = vi.fn();
+    vi.stubGlobal('opener', {
+      closed: false,
+      focus: focusMock,
+      location: { search: '?window=orthography' },
+    });
+    vi.stubGlobal('close', vi.fn());
+
+    returnToWorkspace();
+
+    expect(focusMock).not.toHaveBeenCalled();
+    expect(window.close).not.toHaveBeenCalled();
+    expect(replaceMock).toHaveBeenCalledWith('http://127.0.0.1:5173/');
+  });
+
+  it('opener가 맞춤법이어도 그 위의 검수 화면이 있으면 그 창을 연다', () => {
+    vi.useFakeTimers();
+    const workspaceFocus = vi.fn();
+    const orthoFocus = vi.fn();
+    const workspace = {
+      closed: false,
+      focus: workspaceFocus,
+      location: { search: '' },
+      opener: null,
+    };
+    vi.stubGlobal('opener', {
+      closed: false,
+      focus: orthoFocus,
+      location: { search: '?window=orthography' },
+      opener: workspace,
+    });
+    vi.stubGlobal('close', vi.fn());
+
+    returnToWorkspace();
+
+    expect(workspaceFocus).toHaveBeenCalled();
+    expect(orthoFocus).not.toHaveBeenCalled();
+    expect(window.close).toHaveBeenCalled();
+    expect(replaceMock).not.toHaveBeenCalled();
+    expect(shouldReopenMainWorkspace()).toBe(false);
+
+    vi.runAllTimers();
+    expect(shouldReopenMainWorkspace()).toBe(true);
     expect(replaceMock).toHaveBeenCalledWith('http://127.0.0.1:5173/');
   });
 
