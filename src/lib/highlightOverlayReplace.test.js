@@ -5,6 +5,7 @@ import {
   markCandidateSpacing,
   isStrikeReplaceHighlight,
   shouldStrikeReplaceOverlay,
+  strikeReplaceAboveLabel,
   strikeReplaceOverlayText,
   spacingMarkPositionsInBox,
   spacingOnlyMarks,
@@ -521,40 +522,107 @@ describe('getHighlightOverlayReplace', () => {
       }),
     ).toBe('∨뿐 ⁀뿐');
   });
+
+  it('수정 리스트 붙임·띄움은 교정 기호, 글자 교체는 화살표다', () => {
+    expect(
+      getHighlightOverlayReplace(
+        {
+          find: '머지 않',
+          matchedText: '머지 않',
+          suggestedText: '머지않',
+          replace: '머지않',
+        },
+        { group: { category: 'manual' } },
+      ),
+    ).toBe('→머지\u2040않');
+    expect(
+      getHighlightOverlayReplace(
+        {
+          find: '할때',
+          matchedText: '할때',
+          suggestedText: '할 때',
+          replace: '할 때',
+        },
+        { group: { category: 'manual' } },
+      ),
+    ).toBe('→할\u2228때');
+    expect(
+      getHighlightOverlayReplace(
+        {
+          find: '연애기법',
+          matchedText: '연애기법',
+          suggestedText: '연예기법',
+          replace: '연예기법',
+        },
+        { group: { category: 'manual' } },
+      ),
+    ).toBe('→ 연예기법');
+    expect(
+      getHighlightOverlayReplace(
+        {
+          find: '뱃속',
+          matchedText: '뱃속',
+          suggestedText: '배 속',
+          replace: '배 속',
+        },
+        { group: { category: 'manual' } },
+      ),
+    ).toBe('→ 배 속');
+  });
 });
 
 describe('shouldStrikeReplaceOverlay', () => {
-  it('수정 리스트 교체만 취소선·위 글자로 본다', () => {
-    expect(shouldStrikeReplaceOverlay('manual', '→ 연예기법')).toBe(true);
-    expect(shouldStrikeReplaceOverlay('manual', '→ 배 속')).toBe(true);
+  it('글자 교체만 취소선·위 글자로 본다', () => {
+    expect(shouldStrikeReplaceOverlay('manual', '→ 연예기법', '연애기법')).toBe(
+      true,
+    );
     expect(shouldStrikeReplaceOverlay('spelling', '→빼곡히')).toBe(false);
     expect(shouldStrikeReplaceOverlay('manual', '')).toBe(false);
   });
 
-  it('검수에서 골라 넣은 하이라이트도 취소선 대상으로 본다', () => {
+  it('붙임·띄움 교체형은 기존 교정 기호로 본다', () => {
+    expect(
+      shouldStrikeReplaceOverlay('manual', '→머지\u2040않', '머지 않'),
+    ).toBe(false);
+    expect(shouldStrikeReplaceOverlay('manual', '→할\u2228때', '할때')).toBe(
+      false,
+    );
+  });
+
+  it('검수에서 골라 넣은 글자 교체만 취소선 대상으로 본다', () => {
     expect(
       isStrikeReplaceHighlight({
-        strikeReplace: true,
-        overlayReplace: '→ 배 속',
+        category: 'manual',
+        overlayReplace: '→ 연예기법',
+        matchedText: '연애기법',
+        editPayload: { category: 'manual', suggestedText: '연예기법' },
       }),
     ).toBe(true);
     expect(
       isStrikeReplaceHighlight({
         category: 'manual',
-        editPayload: { category: 'manual', suggestedText: '연예기법' },
+        overlayReplace: '→머지\u2040않',
+        matchedText: '머지 않',
+        editPayload: { category: 'manual', suggestedText: '머지않' },
       }),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       strikeReplaceOverlayText({
-        editPayload: { suggestedText: '배 속' },
+        editPayload: { suggestedText: '연예기법' },
       }),
-    ).toBe('→ 배 속');
+    ).toBe('→ 연예기법');
     expect(
       isStrikeReplaceHighlight({
         category: 'spelling',
         editPayload: { category: 'spelling' },
       }),
     ).toBe(false);
+  });
+
+  it('글자 교체 위 글자는 화살표·공백을 유지한다', () => {
+    expect(strikeReplaceAboveLabel('→ 배 속')).toBe('→ 배 속');
+    expect(strikeReplaceAboveLabel('→ 연예기법')).toBe('→ 연예기법');
+    expect(strikeReplaceAboveLabel('→ 배 속')).not.toContain('\u2228');
   });
 });
 

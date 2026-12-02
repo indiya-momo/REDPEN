@@ -290,7 +290,10 @@ export function applyHighlightOverlayLayers(highlights) {
         out.push({
           ...primary,
           overlayReplace: manualHit.overlayReplace ?? primary.overlayReplace,
-          strikeReplace: true,
+          overlayLayers: undefined,
+          overlayChoiceSource: undefined,
+          matchedText: manualHit.matchedText ?? primary.matchedText,
+          ...(manualHit.strikeReplace ? { strikeReplace: true } : {}),
           category: 'manual',
           editPayload: {
             ...(primary.editPayload ?? {}),
@@ -334,6 +337,13 @@ export function filterPickedHighlightLayers(highlights, picked) {
   const ids = pickedLayerIds(picked);
   if (!ids.size) return list;
   return list.map((h) => {
+    if (
+      h?.strikeReplace === true ||
+      h?.category === 'manual' ||
+      h?.editPayload?.category === 'manual'
+    ) {
+      return h;
+    }
     const layers = resolveOverlayChoiceLayers(h);
     const found = layers.find((layer) => ids.has(layer.id));
     if (!found) return h;

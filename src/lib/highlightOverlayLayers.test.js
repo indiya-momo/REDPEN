@@ -112,6 +112,61 @@ describe('applyHighlightOverlayLayers', () => {
     expect(next[0].strikeReplace).toBe(true);
     expect(next[0].overlayReplace).toBe('→ 배 속');
     expect(next[0].editPayload.category).toBe('manual');
+    expect(next[0].overlayLayers).toBeUndefined();
+  });
+
+  it('맞춤법 후보 레이어가 수정 리스트 교체 오버레이를 덮지 않는다', () => {
+    const next = applyHighlightOverlayLayers([
+      {
+        id: 'spelling',
+        start: 10,
+        end: 12,
+        primary: true,
+        overlayChoiceSource: '배 속, 뱃속',
+        overlayLayers: [
+          { id: 'spelling#0', overlayReplace: '→ 배\u2228속' },
+          { id: 'spelling#1', overlayReplace: '→ 뱃속' },
+        ],
+        editPayload: { category: 'spelling' },
+      },
+      {
+        id: 'manual',
+        start: 10,
+        end: 12,
+        overlayReplace: '→ 배 속',
+        strikeReplace: true,
+        category: 'manual',
+        matchedText: '뱃속',
+        editPayload: { category: 'manual', suggestedText: '배 속' },
+      },
+    ]);
+    expect(next).toHaveLength(1);
+    expect(next[0].overlayReplace).toBe('→ 배 속');
+    expect(next[0].overlayLayers).toBeUndefined();
+    expect(next[0].strikeReplace).toBe(true);
+  });
+
+  it('붙임 교체형은 취소선을 강제하지 않는다', () => {
+    const next = applyHighlightOverlayLayers([
+      {
+        id: 'spelling',
+        start: 0,
+        end: 4,
+        primary: true,
+        overlayReplace: '→머지\u2040않',
+      },
+      {
+        id: 'manual',
+        start: 0,
+        end: 4,
+        overlayReplace: '→머지\u2040않',
+        category: 'manual',
+        editPayload: { category: 'manual', suggestedText: '머지않' },
+      },
+    ]);
+    expect(next).toHaveLength(1);
+    expect(next[0].strikeReplace).toBeFalsy();
+    expect(next[0].overlayReplace).toBe('→머지\u2040않');
   });
 });
 
@@ -162,6 +217,28 @@ describe('filterPickedHighlightLayers', () => {
     expect(next[0].overlayReplace).toBe('→ 한번');
     expect(next[0].overlayLayers).toBeUndefined();
     expect(next[1].overlayLayers).toHaveLength(2);
+  });
+
+  it('수정 리스트 글자 교체는 고른 맞춤법 레이어로 덮지 않는다', () => {
+    const next = filterPickedHighlightLayers(
+      [
+        {
+          id: 'manual',
+          overlayReplace: '→ 배 속',
+          overlayLayers: [
+            {
+              id: 'spelling#0',
+              overlayReplace: '→ 배\u2228속',
+            },
+          ],
+          strikeReplace: true,
+          category: 'manual',
+          editPayload: { category: 'manual', suggestedText: '배 속' },
+        },
+      ],
+      { manual: 'spelling#0' },
+    );
+    expect(next[0].overlayReplace).toBe('→ 배 속');
   });
 });
 

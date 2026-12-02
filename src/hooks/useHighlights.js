@@ -161,7 +161,11 @@ function buildRulePageHighlights({
           .join(' '),
         category: group.category,
         ...(overlayReplace ? { overlayReplace } : {}),
-        ...(shouldStrikeReplaceOverlay(group.category, overlayReplace)
+        ...(shouldStrikeReplaceOverlay(
+          group.category,
+          overlayReplace,
+          boxText,
+        )
           ? { strikeReplace: true }
           : {}),
         dictLinkable: isDictLinkableHighlight(source, group.category),

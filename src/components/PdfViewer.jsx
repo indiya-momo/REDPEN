@@ -13,6 +13,7 @@ import { syncPdfStageScrollAfterLayout } from '../lib/pdfStageScroll.js';
 import {
   isStrikeReplaceHighlight,
   spacingOnlyMarks,
+  strikeReplaceAboveLabel,
   strikeReplaceOverlayText,
 } from '../lib/highlightOverlayReplace.js';
 import pdfEmptyIcon from '../assets/momo/pdf-empty.png';
@@ -20,7 +21,6 @@ import PdfHighlightTipBubble from './PdfHighlightTipBubble.jsx';
 import {
   filterPickedHighlightLayers,
   highlightToManualEditPayload,
-  overlayChoiceLabel,
   resolveOverlayChoiceLayers,
   stripOverlayArrow,
 } from '../lib/highlightOverlayLayers.js';
@@ -914,9 +914,7 @@ export default function PdfViewer({
                 r.overlayReplace || strikeReplaceOverlayText(live);
               const strike =
                 r.strikeReplace || isStrikeReplaceHighlight(live);
-              const label = overlay
-                ? overlayChoiceLabel(stripOverlayArrow(overlay))
-                : '';
+              const label = strikeReplaceAboveLabel(overlay);
               if (!strike || !label) return null;
               const fontSize = Math.max(10, Math.round(r.height * 0.78));
               return (

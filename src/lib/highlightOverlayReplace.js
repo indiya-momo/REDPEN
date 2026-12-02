@@ -79,29 +79,41 @@ function auxiliarySpacedGlueOverlay(inst) {
 }
 
 /**
- * 수정 리스트 내용 교체 — 원문 취소선, 바꿀 말은 그 위.
- * 띄움/붙임 기호(∨/⁀)를 글자 사이에 넣지 않는다.
+ * 수정 리스트 글자 교체만 취소선·위 글자.
+ * 붙임·띄움만 바꾸는 교체형은 기존 ∨/⁀ 교정 기호를 쓴다.
  *
  * @param {unknown} category
  * @param {unknown} overlayReplace
+ * @param {unknown} [matchedText]
  * @returns {boolean}
  */
-export function shouldStrikeReplaceOverlay(category, overlayReplace) {
-  return (
-    category === 'manual' && Boolean(String(overlayReplace ?? '').trim())
-  );
+export function shouldStrikeReplaceOverlay(
+  category,
+  overlayReplace,
+  matchedText,
+) {
+  if (category !== 'manual') return false;
+  const overlay = String(overlayReplace ?? '').trim();
+  if (!overlay) return false;
+  if (spacingOnlyMarks(String(matchedText ?? ''), overlay)) return false;
+  return true;
 }
 
 /**
- * 검수에서 골라 수정 리스트에 넣은 하이라이트인지.
- * (맞춤법 primary와 겹치면 그쪽 상자만 남을 수 있어 여기서도 본다)
+ * 검수에서 골라 수정 리스트에 넣은 글자 교체인지.
+ * 붙임·띄움만이면 기존 교정 기호를 그린다.
  * @param {object | null | undefined} highlight
  */
 export function isStrikeReplaceHighlight(highlight) {
   if (!highlight) return false;
-  if (highlight.strikeReplace) return true;
   const category = highlight.editPayload?.category ?? highlight.category;
-  return category === 'manual';
+  const overlay =
+    highlight.overlayReplace ?? strikeReplaceOverlayText(highlight);
+  return shouldStrikeReplaceOverlay(
+    category,
+    overlay,
+    highlight.matchedText,
+  );
 }
 
 /**
@@ -119,6 +131,14 @@ export function strikeReplaceOverlayText(highlight) {
   ).trim();
   if (!suggested) return '';
   return suggested.startsWith('→') ? suggested : `→ ${suggested}`;
+}
+
+/**
+ * 글자 교체 위에 둘 말. →와 공백을 유지한다. 붙임·띄움 ∨/⁀로 바꾸지 않는다.
+ * @param {unknown} overlay
+ */
+export function strikeReplaceAboveLabel(overlay) {
+  return String(overlay ?? '').trim();
 }
 
 /**
@@ -223,7 +243,18 @@ export function getHighlightOverlayReplace(inst, options = {}) {
       inst?.suggestedText ?? inst?.replace ?? group.replace ?? '',
     ).trim();
     if (!suggested) return null;
-    if (suggested.startsWith('→')) return suggested;
+    if (suggested.startsWith('→')) suggested = suggested.slice(1).trim();
+    suggested = suggested
+      .replaceAll(SPACE_INSERT_MARK, ' ')
+      .replaceAll(AUX_GLUE_MARK, '');
+    const matched = String(inst?.matchedText ?? inst?.find ?? '')
+      .replaceAll(AUX_GLUE_MARK, ' ')
+      .replaceAll(SPACE_INSERT_MARK, '');
+    // 리스트 데이터는 교체형. 화면만 붙임·띄움 기호로 그린다.
+    const glue =
+      spacingGlueOverlay(matched, suggested) ||
+      spacingInsertOverlay(matched, suggested);
+    if (glue) return glue;
     return `→ ${suggested}`;
   }
   if (!inst?.find) return null;

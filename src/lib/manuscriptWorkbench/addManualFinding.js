@@ -66,10 +66,13 @@ export function manualAddRejectReason(manual, page) {
 export function addManualFinding(groups, manual, page) {
   if (!canAddManualFinding(manual, page)) return groups ?? [];
   const matchedText = String(manual.matchedText ?? '');
+  const replace = String(manual.replace ?? '')
+    .replaceAll('\u2228', ' ')
+    .replaceAll('\u2040', '');
   return addManualFindingToGroups(groups, {
     ...manual,
     matchedText,
-    replace: String(manual.replace ?? ''),
+    replace,
     source: MANUAL_SOURCE,
   });
 }
