@@ -6,6 +6,9 @@
  */
 import { useState, useCallback, useMemo, useEffect, useRef, Fragment, startTransition } from 'react';
 import CriteriaHoverTip from '../CriteriaHoverTip.jsx';
+import StdictCorrectionLink from '../StdictCorrectionLink.jsx';
+import { useStdictLinkIndex } from '../../hooks/useStdictLinkIndex.js';
+import { isUnifyDictGluedForm } from '../../lib/unifyDictHeadword.js';
 import unifyFindPenSrc from '../../assets/momo/unify-find-pen.png';
 import {
   discoverSpacingUnifyCandidatesAsync,
@@ -88,6 +91,28 @@ function formatUnifySingleClusterLabel(cluster) {
   const variants = cluster?.variants ?? [];
   if (!variants.length) return cluster?.key || '';
   return variants.join('-');
+}
+
+/** 붙여 쓴 표기만 사전 밑줄. 띄운 표기·미등재는 글자만. */
+function UnifyDictGluedText({ word, index }) {
+  const text = String(word ?? '');
+  if (!isUnifyDictGluedForm(text)) return text;
+  return (
+    <StdictCorrectionLink word={text} index={index}>
+      {text}
+    </StdictCorrectionLink>
+  );
+}
+
+function UnifyClusterPairLabel({ variants, index }) {
+  const list = Array.isArray(variants) ? variants : [];
+  if (!list.length) return null;
+  return list.map((variant, i) => (
+    <Fragment key={`${i}-${variant}`}>
+      {i > 0 ? '-' : null}
+      <UnifyDictGluedText word={variant} index={index} />
+    </Fragment>
+  ));
 }
 
 /**
@@ -905,6 +930,7 @@ export default function UnifyCandidateFindPanel({
 }) {
   const [finding, setFinding] = useState(false);
   const [slmReviewing, setSlmReviewing] = useState(false);
+  const stdictLinkIndex = useStdictLinkIndex();
   /** confirm·Firestore 대기 중에도 중복 클릭 방지 (finding UI와 분리) */
   const findInFlightRef = useRef(false);
 
@@ -2384,7 +2410,10 @@ export default function UnifyCandidateFindPanel({
                             />
                             <CriteriaHoverTip tip="단어 세트 리스트 보기">
                               <span className="results-category__label">
-                                {itemLabel}
+                                <UnifyClusterPairLabel
+                                  variants={cluster.variants}
+                                  index={stdictLinkIndex}
+                                />
                               </span>
                             </CriteriaHoverTip>
                             <SeriesSpacingBreakdown
@@ -2573,6 +2602,7 @@ function ClusterCard({
   pageChipsEnabled = true,
 }) {
   const isRegistered = !!registeredVariant;
+  const dictIndex = useStdictLinkIndex();
   /** 쪽 칩·레이아웃 측정은 펼침 직후 프레임에 미룸 — 체크·통일 버튼이 먼저 보이게 */
   const [pageChipsReady, setPageChipsReady] = useState(false);
   /** variant별 쪽 칩「더 보기」— 접힌 동안 occ 전체 매핑 안 함 */
@@ -2689,7 +2719,7 @@ function ClusterCard({
                   />
                 )}
                 <span className="unify-candidate-find__variant">
-                  {variant}
+                  <UnifyDictGluedText word={variant} index={dictIndex} />
                 </span>
                 <span className="unify-candidate-find__count">
                   {count}회
