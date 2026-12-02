@@ -107,18 +107,33 @@ export function listNotices(raw) {
   return sortNoticesForBoard(normalizeNotices(raw));
 }
 
+/** 대문 알약에 보여 줄 공지 개수 */
+export const WELCOME_NOTICE_LIMIT = 3;
+
+/**
+ * 대문 알약용: 고정 여부와 관계없이 최신순, 최대 `limit`개.
+ * @param {unknown} raw
+ * @param {number} [limit]
+ */
+export function listLatestNotices(raw, limit = WELCOME_NOTICE_LIMIT) {
+  const notices = normalizeNotices(raw);
+  if (notices.length === 0) return [];
+  const cap = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : WELCOME_NOTICE_LIMIT;
+  return [...notices]
+    .sort((a, b) => {
+      if (a.createdAt !== b.createdAt) return b.createdAt - a.createdAt;
+      if (a.id === b.id) return 0;
+      return a.id < b.id ? 1 : -1;
+    })
+    .slice(0, cap);
+}
+
 /**
  * 대문 알약용: 고정 여부와 관계없이 가장 최신 글.
  * @param {unknown} raw
  */
 export function getLatestNotice(raw) {
-  const notices = normalizeNotices(raw);
-  if (notices.length === 0) return null;
-  return [...notices].sort((a, b) => {
-    if (a.createdAt !== b.createdAt) return b.createdAt - a.createdAt;
-    if (a.id === b.id) return 0;
-    return a.id < b.id ? 1 : -1;
-  })[0];
+  return listLatestNotices(raw, 1)[0] ?? null;
 }
 
 /**

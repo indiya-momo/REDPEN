@@ -17,7 +17,12 @@ import {
   getCurrentUserSession,
   isFirebaseAuthConfigured,
 } from './firebaseAuth.js';
-import { getLatestNotice, normalizeNotices } from './notices.js';
+import {
+  getLatestNotice,
+  listLatestNotices,
+  normalizeNotices,
+  WELCOME_NOTICE_LIMIT,
+} from './notices.js';
 
 const COLLECTION = 'notices';
 const TITLE_MAX = 200;
@@ -139,6 +144,14 @@ export async function fetchNotices() {
  */
 export async function fetchLatestNotice() {
   return getLatestNotice(await fetchNotices());
+}
+
+/**
+ * @param {number} [limit]
+ * @returns {Promise<ReturnType<typeof listLatestNotices>>}
+ */
+export async function fetchLatestNotices(limit = WELCOME_NOTICE_LIMIT) {
+  return listLatestNotices(await fetchNotices(), limit);
 }
 
 /**

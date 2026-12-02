@@ -32,7 +32,7 @@ import {
   updateNoticeCloud,
 } from '../lib/noticesCloud.js';
 
-const TITLE_MAX = 80;
+const TITLE_MAX = 200;
 const BODY_MAX = 4000;
 
 function NoticeBodyText({ body, signedIn, className }) {
@@ -336,24 +336,30 @@ export default function MomoRoomNoticeBoard({
     };
   }, [composerOpen]);
 
+  const titleField = (
+    <input
+      type="text"
+      className="momo-room__notice-form-title"
+      placeholder="제목"
+      value={draftTitle}
+      maxLength={TITLE_MAX}
+      onChange={(event) => setDraftTitle(event.target.value)}
+      disabled={saving || uploading}
+      aria-label="공지 제목"
+      form={editingOpen ? 'momo-room-notice-composer' : undefined}
+    />
+  );
+
   const composerFields = (
     <form
+      id="momo-room-notice-composer"
       className="momo-room__notice-form"
       onSubmit={(event) => {
         event.preventDefault();
         void handleSave();
       }}
     >
-      <input
-        type="text"
-        className="momo-room__notice-form-title"
-        placeholder="제목"
-        value={draftTitle}
-        maxLength={TITLE_MAX}
-        onChange={(event) => setDraftTitle(event.target.value)}
-        disabled={saving || uploading}
-        aria-label="공지 제목"
-      />
+      {editingOpen ? null : titleField}
       <textarea
         ref={bodyRef}
         className="momo-room__notice-form-body"
@@ -473,12 +479,18 @@ export default function MomoRoomNoticeBoard({
               <div className="momo-room__notice-modal-meta">
                 <div className="momo-room__notice-modal-meta-row">
                   <span className="momo-room__notice-modal-meta-label">제목</span>
-                  <span className="momo-room__notice-modal-meta-value">
-                    {isAdmin && openNotice.pinned ? (
-                      <span className="momo-room__notice-pin">고정</span>
-                    ) : null}
-                    {openNotice.title}
-                  </span>
+                  {editingOpen ? (
+                    <div className="momo-room__notice-modal-meta-value momo-room__notice-modal-meta-value--edit">
+                      {titleField}
+                    </div>
+                  ) : (
+                    <span className="momo-room__notice-modal-meta-value">
+                      {isAdmin && openNotice.pinned ? (
+                        <span className="momo-room__notice-pin">고정</span>
+                      ) : null}
+                      {openNotice.title}
+                    </span>
+                  )}
                 </div>
                 <div className="momo-room__notice-modal-meta-row">
                   <span className="momo-room__notice-modal-meta-label">일자</span>

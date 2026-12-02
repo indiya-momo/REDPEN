@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   formatNoticeDate,
   getLatestNotice,
+  listLatestNotices,
   listNotices,
+  WELCOME_NOTICE_LIMIT,
   normalizeNotices,
   parseNoticeBodyLinks,
   toNoticeTimeMs,
@@ -74,6 +76,27 @@ describe('getLatestNotice', () => {
   it('공지가 없으면 알약을 숨길 수 있게 null을 준다', () => {
     expect(getLatestNotice([])).toBeNull();
     expect(getLatestNotice(null)).toBeNull();
+  });
+});
+
+describe('listLatestNotices', () => {
+  it('최신순으로 최대 3개다', () => {
+    const list = listLatestNotices([
+      { id: 'a', title: '1월', createdAt: Date.parse('2026-01-01T00:00:00+09:00') },
+      { id: 'b', title: '2월', createdAt: Date.parse('2026-02-01T00:00:00+09:00') },
+      { id: 'c', title: '3월', createdAt: Date.parse('2026-03-01T00:00:00+09:00') },
+      { id: 'd', title: '4월', createdAt: Date.parse('2026-04-01T00:00:00+09:00') },
+    ]);
+    expect(WELCOME_NOTICE_LIMIT).toBe(3);
+    expect(list.map((n) => n.id)).toEqual(['d', 'c', 'b']);
+  });
+
+  it('3개보다 적으면 있는 만큼만 준다', () => {
+    expect(
+      listLatestNotices([
+        { id: 'a', title: '하나', createdAt: 1 },
+      ]).map((n) => n.id),
+    ).toEqual(['a']);
   });
 });
 
