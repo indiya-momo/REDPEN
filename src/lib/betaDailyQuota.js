@@ -37,6 +37,40 @@ import { getLocalUserPlan } from './userProfileStorage.js';
 
 const LOCAL_QUOTA_PREFIX = 'indiya-beta-quota-v4--';
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const FIRESTORE_WAIT_MS = 2_000;
+
+/**
+ * Firestore가 안 끝나면 fallback으로 진행한다. 다운로드 창이 기다리지 않게.
+ * @template T
+ * @param {Promise<T>} promise
+ * @param {T} fallback
+ * @param {number} [ms]
+ * @returns {Promise<T>}
+ */
+function withWait(promise, fallback, ms = FIRESTORE_WAIT_MS) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve(fallback);
+    }, ms);
+    Promise.resolve(promise).then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(fallback);
+      },
+    );
+  });
+}
 
 /** @typedef {'spelling' | 'consistency' | 'unify'} BetaQuotaTab */
 
@@ -156,10 +190,11 @@ export const PROOFREAD_EXPORT_FORMAT_OPTIONS = [
 async function readProofreadExportRemaining(uid, nowMs = Date.now()) {
   const exportLimit = 1;
   const id = String(uid ?? '').trim();
-  if (!id || !isFirebaseAuthConfigured()) return exportLimit;
+  if (!id || !isFirebaseAuthConfigured) return exportLimit;
   try {
     const dayId = getKstDayId(new Date(nowMs));
-    const snap = await getDoc(dayDocRef(id, dayId));
+    const snap = await withWait(getDoc(dayDocRef(id, dayId)), null);
+    if (!snap) return exportLimit;
     const data = snap.exists() ? snap.data() : {};
     const used = Math.min(
       Math.max(0, Number(data?.combinedExportCount) || 0),
@@ -177,21 +212,16 @@ async function readProofreadExportRemaining(uid, nowMs = Date.now()) {
  * @returns {Promise<'xlsx' | 'proof' | 'indesignReplace' | null>}
  */
 export async function chooseProofreadExportFormat() {
-  const policy = await fetchQuotaPolicy();
+  const nowMs = Date.now();
   const uid = getCurrentUserSession()?.uid ?? '';
   const hideQuota =
     Boolean(uid) &&
-    shouldHideQuotaLines(readLocalTrialState(uid), policy.serverNowMs);
-  const unlimited = hideQuota;
-  const remaining =
-    hideQuota
-      ? 1
-      : await readProofreadExportRemaining(uid, policy.serverNowMs);
+    shouldHideQuotaLines(readLocalTrialState(uid), nowMs);
   const { title, message } = parseBracketTitleMessage(
-    buildProofreadExportConfirmMessage(policy.serverNowMs, {
+    buildProofreadExportConfirmMessage(nowMs, {
       hideQuota,
-      unlimited,
-      remaining,
+      unlimited: hideQuota,
+      remaining: 1,
     }),
   );
   const picked = await showAppChoice({
@@ -1602,22 +1632,29 @@ export async function consumeBetaDailyExport(
 
   try {
     let exportCount = 0;
-    await runTransaction(getFirestore(firebaseApp), async (tx) => {
-      const dayRef = dayDocRef(uid, dayId);
-      const daySnap = await tx.get(dayRef);
-      const data = daySnap.exists() ? daySnap.data() : {};
-      const current = Math.max(0, Number(data?.[countField]) || 0);
-      if (current >= exportLimit) {
-        throw new Error('beta-export-quota-exceeded');
-      }
-      exportCount = current + 1;
-      const update = { [countField]: exportCount, usedAt: serverTimestamp() };
-      if (!daySnap.exists()) {
-        tx.set(dayRef, { ...data, ...update });
-      } else {
-        tx.update(dayRef, update);
-      }
-    });
+    const timedOut = { timeout: true };
+    const txResult = await withWait(
+      runTransaction(getFirestore(firebaseApp), async (tx) => {
+        const dayRef = dayDocRef(uid, dayId);
+        const daySnap = await tx.get(dayRef);
+        const data = daySnap.exists() ? daySnap.data() : {};
+        const current = Math.max(0, Number(data?.[countField]) || 0);
+        if (current >= exportLimit) {
+          throw new Error('beta-export-quota-exceeded');
+        }
+        exportCount = current + 1;
+        const update = { [countField]: exportCount, usedAt: serverTimestamp() };
+        if (!daySnap.exists()) {
+          tx.set(dayRef, { ...data, ...update });
+        } else {
+          tx.update(dayRef, update);
+        }
+      }),
+      timedOut,
+    );
+    if (txResult === timedOut) {
+      return { ok: true, dayId };
+    }
     return { ok: true, dayId, exportCount, exportLimit };
   } catch (error) {
     if (error instanceof Error && error.message === 'beta-export-quota-exceeded') {
@@ -1644,16 +1681,19 @@ export async function assertBetaDailyExportOrAlert(uid, options = {}) {
     return false;
   }
   const email = options.authEmail ?? '';
-  const userPlan = await ensureLocalPlanFromCloud(uid);
-  const remotePolicy = await fetchQuotaPolicy();
-  if (!isBetaDailyQuotaEnforcedForUser(uid, email, userPlan, remotePolicy.serverNowMs)) {
+  const nowMs = Date.now();
+  const userPlan = await withWait(
+    ensureLocalPlanFromCloud(uid),
+    getLocalUserPlan(uid),
+  );
+  if (!isBetaDailyQuotaEnforcedForUser(uid, email, userPlan, nowMs)) {
     return true;
   }
   const result = await consumeBetaDailyExport(
     uid,
     email,
     exportTab,
-    remotePolicy.serverNowMs,
+    nowMs,
   );
   if (!result.ok) {
     await showAppAlert({ title: '안내', message: BETA_DAILY_QUOTA_ALERT_EXPORT });

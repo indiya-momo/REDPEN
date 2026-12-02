@@ -1866,7 +1866,18 @@ export default function MainScreen({
         return;
       }
 
-      const format = await chooseProofreadExportFormat();
+      let format;
+      try {
+        format = await chooseProofreadExportFormat();
+      } catch (err) {
+        console.error('검수 결과 다운로드 형식 선택 오류:', err);
+        void showAppAlert({
+          title: '검수 결과 다운로드',
+          message:
+            '형식을 고르는 중 오류가 났습니다. 잠시 후 다시 시도해 주세요.',
+        });
+        return;
+      }
       if (!format) return;
 
       if (format !== 'xlsx') {
