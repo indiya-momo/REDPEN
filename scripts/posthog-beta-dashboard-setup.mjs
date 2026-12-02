@@ -235,6 +235,32 @@ function insightQuery(source, cohortId = null) {
 function buildInsightSpecs(cohortId, returnUploaderCohortId) {
   return [
   {
+    name: '[베타] 쿠폰 등록',
+    description:
+      'coupon_registered — 12월 무제한 쿠폰 등록 성공. Unique users·Total. 코드·uid 없음. 이벤트 배포 이후부터.',
+    query: insightQuery({
+      kind: 'TrendsQuery',
+      interval: 'day',
+      dateRange: DATE_7D,
+      series: [
+        {
+          kind: 'EventsNode',
+          event: 'coupon_registered',
+          name: '등록 인원 (Unique)',
+          math: 'dau',
+        },
+        {
+          kind: 'EventsNode',
+          event: 'coupon_registered',
+          name: '등록 횟수 (Total)',
+          math: 'total',
+        },
+      ],
+      trendsFilter: {},
+      version: 2,
+    }, cohortId),
+  },
+  {
     name: '[베타] 둘러보기 시작·완료 (일별 Unique)',
     description:
       'Product analytics — guest_browse_started / completed 일별 Unique users. 둘러보기는 익명이라 내부 코호트 필터 없음.',

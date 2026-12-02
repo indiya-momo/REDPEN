@@ -150,6 +150,38 @@ describe('analytics buckets', () => {
   });
 });
 
+describe('trackCouponRegistered', () => {
+  afterEach(() => {
+    vi.doUnmock('posthog-js');
+    vi.unstubAllGlobals();
+    vi.resetModules();
+    delete import.meta.env.VITE_PUBLIC_POSTHOG_KEY;
+  });
+
+  it('coupon_registered를 kind와 함께 보낸다', async () => {
+    const capture = vi.fn();
+    vi.doMock('posthog-js', () => ({
+      default: {
+        init: vi.fn(),
+        identify: vi.fn(),
+        capture,
+        opt_in_capturing: vi.fn(),
+        opt_out_capturing: vi.fn(),
+        reset: vi.fn(),
+      },
+    }));
+    stubAnalyticsHost('indiya.vercel.app');
+    import.meta.env.VITE_PUBLIC_POSTHOG_KEY = 'phc_test';
+    vi.resetModules();
+    const mod = await import('./analytics.js');
+    await mod.initAnalytics();
+    mod.trackCouponRegistered({ kind: 'december_promo' });
+    expect(capture).toHaveBeenCalledWith('coupon_registered', {
+      kind: 'december_promo',
+    });
+  });
+});
+
 describe('trackGuestBrowse', () => {
   afterEach(() => {
     vi.doUnmock('posthog-js');

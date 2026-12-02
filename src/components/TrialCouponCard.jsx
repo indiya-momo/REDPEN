@@ -29,6 +29,7 @@ import {
   refreshTrialState,
 } from '../lib/trialCouponStore.js';
 import { fetchQuotaPolicy } from '../lib/quotaPolicyCloud.js';
+import { trackCouponRegistered } from '../lib/analytics.js';
 import './trial-coupon-card.css';
 
 const CAMPAIGN_COUPON_SKIP_MESSAGE =
@@ -205,6 +206,7 @@ export default function TrialCouponCard({ uid }) {
       };
       writeLocalTrialState(id, next);
       setState(next);
+      trackCouponRegistered({ kind: 'december_promo' });
       const refreshed = await refreshTrialState(id);
       if (refreshed?.decPromoEndDayId) {
         setState(refreshed);

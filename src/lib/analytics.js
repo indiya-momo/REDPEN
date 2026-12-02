@@ -443,6 +443,16 @@ export function trackFeedbackOpened() {
 }
 
 /**
+ * 12월 무제한 쿠폰 등록 성공.
+ * 코드·uid·이메일은 보내지 않음. 사람 수는 PostHog Unique users로 본다.
+ * @param {{ kind?: string }} [input]
+ */
+export function trackCouponRegistered(input = {}) {
+  const kind = String(input.kind ?? 'december_promo').trim() || 'december_promo';
+  captureAnalytics('coupon_registered', { kind });
+}
+
+/**
  * 본조 결과 「합성어」접힌 칸 토글(레거시 · UI는 합 행으로 바뀜).
  * 원고 텍스트는 보내지 않음 — 펼침 여부·건수 버킷만.
  * @param {{ open: boolean, count: number }} input
