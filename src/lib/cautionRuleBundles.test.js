@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CAUTION_GROUPS } from './cautionRules.js';
 import {
   buildCautionRuleBundles,
   cautionItemBundleKey,
@@ -55,5 +56,37 @@ describe('buildCautionRuleBundles', () => {
     expect(bundles[0].entries.map((e) => e.item.id)).toEqual(['mot']);
     expect(bundles[1].label).toBe('틀리기 쉬운 경우');
     expect(bundles[1].ruleCount).toBe(2);
+  });
+
+  it('용언 등 다음에 명사, 그다음 헷갈리기 쉬운 경우', () => {
+    const bundles = buildCautionRuleBundles([
+      group({
+        id: 'mixed',
+        title: '섞임',
+        items: [
+          item('confuse', { groupLabel: '헷갈리기 쉬운 경우' }),
+          item('noun', { groupLabel: '띄어쓰기로 뜻이 달라지는 경우(명사)' }),
+          item('verb', { groupLabel: '띄어쓰기로 뜻이 달라지는 경우(용언 등)' }),
+        ],
+      }),
+    ]);
+
+    expect(bundles.map((b) => b.label)).toEqual([
+      '띄어쓰기로 뜻이 달라지는 경우(용언 등)',
+      '띄어쓰기로 뜻이 달라지는 경우(명사)',
+      '헷갈리기 쉬운 경우',
+    ]);
+  });
+
+  it('실제 시트에서 명사가 용언 등과 헷갈리기 사이에 온다', () => {
+    const labels = buildCautionRuleBundles(CAUTION_GROUPS).map((b) => b.label);
+    expect(labels).toEqual([
+      '붙여 쓰는 경우',
+      '띄어 쓰는 경우',
+      '앞말에 따라 띄어쓰기가 달라지는 경우',
+      '띄어쓰기로 뜻이 달라지는 경우(용언 등)',
+      '띄어쓰기로 뜻이 달라지는 경우(명사)',
+      '헷갈리기 쉬운 경우',
+    ]);
   });
 });
