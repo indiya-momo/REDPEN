@@ -15,6 +15,7 @@ import {
   isFeedbackUsageActive,
   isFreePassActive,
   isTrialUnlimitedNow,
+  shouldHideQuotaLines,
   kstDayIdFromMs,
   normalizeTrialState,
   planTrialGrant,
@@ -233,16 +234,38 @@ describe('12월 캠페인 등록', () => {
     expect(isDecemberPromoActive(emptyTrialState(), DEC)).toBe(false);
     expect(describeDecemberPromo(emptyTrialState(), DEC).canRegister).toBe(true);
     expect(describeDecemberPromo(emptyTrialState(), DEC).status).toBe('');
+    expect(describeDecemberPromo(emptyTrialState(), DEC).hint).toContain(
+      '검수 결과 다운로드',
+    );
+    expect(describeDecemberPromo(emptyTrialState(), DEC).reregisterNotice).toContain(
+      '다시 입력해 등록해 주세요',
+    );
   });
 
   it('등록한 계정만 12월 31일까지 무제한', () => {
-    const s = { ...emptyTrialState(), decPromoRegisteredAtMs: DEC };
+    const s = {
+      ...emptyTrialState(),
+      decPromoRegisteredAtMs: DEC,
+      decPromoEndDayId: '2026-12-31',
+    };
     expect(isDecemberPromoActive(s, DEC)).toBe(true);
     expect(isTrialUnlimitedNow(s, DEC)).toBe(true);
+    expect(shouldHideQuotaLines(s, DEC)).toBe(true);
     expect(isDecemberPromoActive(s, JAN)).toBe(false);
     expect(isTrialUnlimitedNow(s, JAN)).toBe(false);
+    expect(shouldHideQuotaLines(s, JAN)).toBe(false);
     expect(describeDecemberPromo(s, DEC).status).toBe(
       '[26/12/01 ~ 26/12/31(만료일) 무제한 사용 쿠폰이 등록되었습니다]',
+    );
+  });
+
+  it('등록 시각만 있고 종료일이 없으면 로컬 등록으로 보지 않는다', () => {
+    const s = { ...emptyTrialState(), decPromoRegisteredAtMs: DEC };
+    expect(isDecemberPromoActive(s, DEC)).toBe(false);
+    expect(isTrialUnlimitedNow(s, DEC)).toBe(false);
+    expect(describeDecemberPromo(s, DEC).canRegister).toBe(true);
+    expect(describeDecemberPromo(s, DEC).reregisterNotice).toContain(
+      '다시 입력해 등록해 주세요',
     );
   });
 });

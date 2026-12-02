@@ -46,6 +46,7 @@ export const TRIAL_FIELD_USAGE_ELIGIBLE_AT = 'codeCouponEligibleAtMs';
 export const TRIAL_FIELD_USAGE_REGISTERED_AT = 'codeCouponRegisteredAtMs';
 export const TRIAL_FIELD_USAGE_END_DAY = 'codeCouponEndDayId';
 export const TRIAL_FIELD_DEC_PROMO_REGISTERED_AT = 'decPromoRegisteredAtMs';
+export const TRIAL_FIELD_DEC_PROMO_END_DAY = 'decPromoEndDayId';
 
 /** 같은 로드 안에서 로그인 동기화가 겹쳐 돌지 않게 */
 const inflightEnsure = new Map();
@@ -67,6 +68,7 @@ function stateFromDoc(data) {
     codeCouponRegisteredAtMs: data?.[TRIAL_FIELD_USAGE_REGISTERED_AT],
     codeCouponEndDayId: data?.[TRIAL_FIELD_USAGE_END_DAY],
     decPromoRegisteredAtMs: data?.[TRIAL_FIELD_DEC_PROMO_REGISTERED_AT],
+    decPromoEndDayId: data?.[TRIAL_FIELD_DEC_PROMO_END_DAY],
   });
 }
 
@@ -145,16 +147,6 @@ export async function ensureTrialGrantedIfMissing(uid) {
  * @param {string} uid
  * @param {number} nowMs
  */
-function keepLocalDecemberPromo(cloud, uid) {
-  if (cloud?.decPromoRegisteredAtMs != null) return cloud;
-  const local = readLocalTrialState(uid);
-  if (local.decPromoRegisteredAtMs == null) return cloud;
-  return normalizeTrialState({
-    ...cloud,
-    decPromoRegisteredAtMs: local.decPromoRegisteredAtMs,
-  });
-}
-
 async function readWithoutGrant(uid, nowMs) {
   void nowMs;
   if (!isAuthConfigured()) {
@@ -162,11 +154,10 @@ async function readWithoutGrant(uid, nowMs) {
   }
   try {
     const ref = userDocRef(uid);
-    const cloud = await runTransaction(getFirestore(firebaseApp), async (tx) => {
+    const next = await runTransaction(getFirestore(firebaseApp), async (tx) => {
       const snap = await tx.get(ref);
       return stateFromDoc(snap.exists() ? snap.data() : undefined);
     });
-    const next = keepLocalDecemberPromo(cloud, uid);
     writeLocalTrialState(uid, next);
     return next;
   } catch {

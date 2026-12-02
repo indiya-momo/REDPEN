@@ -50,7 +50,7 @@ describe('무료권·쿠폰과 일일 한도 판정', () => {
     vi.resetModules();
   });
 
-  it('무료권 진행 중이면 검수 한도는 적용되지 않지만 내보내기 한도는 그대로', async () => {
+  it('무료권 진행 중이면 검수·내보내기 한도를 같이 푼다', async () => {
     const quota = await import('./betaDailyQuota.js');
     const local = await import('./trialCouponLocal.js');
     const uid = 'uid-trial';
@@ -63,6 +63,9 @@ describe('무료권·쿠폰과 일일 한도 판정', () => {
     });
     expect(quota.isBetaDailyQuotaEnforcedForUser(uid, '', 'free')).toBe(false);
     expect(quota.isBetaQuotaBaseEnforcedForUser(uid, '', 'free')).toBe(true);
+    const exported = await quota.consumeBetaDailyExport(uid, '', 'spelling');
+    expect(exported.ok).toBe(true);
+    expect(exported.exportCount).toBeUndefined();
   });
 
   it('무료권이 24시간 지나면 다시 적용된다', async () => {
@@ -134,12 +137,34 @@ describe('무료권·쿠폰과 일일 한도 판정', () => {
     const janStart = Date.parse('2026-12-31T15:00:00.000Z');
     local.writeLocalTrialState(uid, {
       decPromoRegisteredAtMs: decStart,
+      decPromoEndDayId: '2026-12-31',
     });
     expect(
       quota.isBetaDailyQuotaEnforcedForUser(uid, '', 'free', decStart),
     ).toBe(false);
     expect(
       quota.isBetaDailyQuotaEnforcedForUser(uid, '', 'free', janStart),
+    ).toBe(true);
+    const exported = await quota.consumeBetaDailyExport(
+      uid,
+      '',
+      'spelling',
+      decStart,
+    );
+    expect(exported.ok).toBe(true);
+    expect(exported.exportCount).toBeUndefined();
+  });
+
+  it('등록 시각만 있고 종료일이 없으면 한도를 풀지 않는다', async () => {
+    const quota = await import('./betaDailyQuota.js');
+    const local = await import('./trialCouponLocal.js');
+    const uid = 'uid-dec-local-only';
+    const decStart = Date.parse('2026-11-30T15:00:00.000Z');
+    local.writeLocalTrialState(uid, {
+      decPromoRegisteredAtMs: decStart,
+    });
+    expect(
+      quota.isBetaDailyQuotaEnforcedForUser(uid, '', 'free', decStart),
     ).toBe(true);
   });
 });

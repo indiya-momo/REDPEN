@@ -53,7 +53,7 @@ import {
   showAppAlert,
   showAppConfirm,
 } from './appDialog.js';
-import { hasDecemberPromoRegistered } from './trialCoupon.js';
+import { shouldHideQuotaLines } from './trialCoupon.js';
 import { readLocalTrialState } from './trialCouponLocal.js';
 
 /**
@@ -313,7 +313,7 @@ export async function confirmUnifyCandidateFindBeforeRun(uid, email = '') {
 
   const quotaDisplayEnabled =
     isBetaDailyQuotaEnabled() && Boolean(uid.trim());
-  const hideQuota = hasDecemberPromoRegistered(readLocalTrialState(uid));
+  const hideQuotaLines = shouldHideQuotaLines(readLocalTrialState(uid));
 
   let message;
   /** @type {import('react').ReactNode | undefined} */
@@ -329,7 +329,7 @@ export async function confirmUnifyCandidateFindBeforeRun(uid, email = '') {
       alert(betaQuotaAlertForTab('consistency'));
       return false;
     }
-    if (hideQuota) {
+    if (hideQuotaLines) {
       message = formatUnifyCandidateFindConfirmMessageWithoutQuota();
     } else {
       message = formatUnifyCandidateFindConfirmMessage();
@@ -498,7 +498,7 @@ export async function confirmConsistencyCheckBeforeRun(
 
   const quotaDisplayEnabled =
     isBetaDailyQuotaEnabled() && Boolean(uid.trim());
-  const hideCriteria = hasDecemberPromoRegistered(readLocalTrialState(uid));
+  const hideQuotaLines = shouldHideQuotaLines(readLocalTrialState(uid));
 
   let message;
   /** @type {import('react').ReactElement | null} */
@@ -532,7 +532,7 @@ export async function confirmConsistencyCheckBeforeRun(
       dailyLimit,
       bonusRemaining,
     );
-    message = hideCriteria
+    message = hideQuotaLines
       ? formatConsistencyCheckConfirmMessageWithoutQuota({
           ...criteriaProps,
           literalTotal,
@@ -546,14 +546,14 @@ export async function confirmConsistencyCheckBeforeRun(
           ...criteriaProps,
           literalTotal,
           commonStringTotal,
-          hideCriteria,
+          hideCriteria: hideQuotaLines,
         });
     messageNode = createElement(ConsistencyCheckConfirmContent, {
       remaining,
       dailyRemaining,
       bonusRemaining,
-      showQuota: !hideCriteria,
-      hideCriteria,
+      showQuota: !hideQuotaLines,
+      hideCriteria: hideQuotaLines,
       ...criteriaProps,
     });
   } else {
@@ -561,11 +561,11 @@ export async function confirmConsistencyCheckBeforeRun(
       ...criteriaProps,
       literalTotal,
       commonStringTotal,
-      hideCriteria,
+      hideCriteria: hideQuotaLines,
     });
     messageNode = createElement(ConsistencyCheckConfirmContent, {
       showQuota: false,
-      hideCriteria,
+      hideCriteria: hideQuotaLines,
       ...criteriaProps,
     });
   }
@@ -610,7 +610,7 @@ export async function confirmConsistencyUnifyCheckBeforeRun(
 
   const quotaDisplayEnabled =
     isBetaDailyQuotaEnabled() && Boolean(uid.trim());
-  const hideCriteria = hasDecemberPromoRegistered(readLocalTrialState(uid));
+  const hideQuotaLines = shouldHideQuotaLines(readLocalTrialState(uid));
 
   let message;
   if (quotaDisplayEnabled) {
@@ -632,7 +632,7 @@ export async function confirmConsistencyUnifyCheckBeforeRun(
       dailyLimit,
       bonusRemaining,
     );
-    if (hideCriteria) {
+    if (hideQuotaLines) {
       message = formatConsistencyUnifyCheckConfirmMessageWithoutQuota({
         unifyActive,
         pinnedTailWord,
@@ -645,14 +645,14 @@ export async function confirmConsistencyUnifyCheckBeforeRun(
         bonusRemaining,
         unifyActive,
         pinnedTailWord,
-        hideCriteria,
+        hideCriteria: hideQuotaLines,
       });
     }
   } else {
     message = formatConsistencyUnifyCheckConfirmMessageWithoutQuota({
       unifyActive,
       pinnedTailWord,
-      hideCriteria,
+      hideCriteria: hideQuotaLines,
     });
   }
 

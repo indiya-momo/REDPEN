@@ -22,3 +22,12 @@ public/welcome/m_marks_diff.png
 
 tmp/
 
+# 라이브 Firestore 규칙 사본·최소 패치(관리자 식별 값 포함 — 커밋 금지)
+firestore.rules.live
+firestore.rules.live-*
+firestore.rules.live-plus-dec-promo
+firestore.rules.pre-dec-promo-*
+firestore.rules.live-release.json
+firestore.rules.live-fetch-error.txt
+firebase.live-dec.json
+

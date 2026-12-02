@@ -73,10 +73,51 @@ service cloud.firestore {
         && request.resource.data.trialFreePassStartedAtMs > 0;
     }
 
+    /** 12월 쿠폰 종료일 — 이 값만 허용 */
+    function isDecemberPromoEndDay(v) {
+      return v is string && v == '2026-12-31';
+    }
+
+    /** 등록 시각은 클라 숫자가 아니라 serverTimestamp() == request.time */
+    function decemberPromoTimestampValid() {
+      return request.resource.data.decPromoRegisteredAt is timestamp
+        && request.resource.data.decPromoRegisteredAt == request.time;
+    }
+
+    /** 문서가 없을 때: 종료일·등록 시각 두 칸만 */
+    function decemberPromoFirstCreate() {
+      return isPromoUnlimitedPeriod()
+        && request.resource.data.keys().hasAll([
+          'decPromoEndDayId',
+          'decPromoRegisteredAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'decPromoEndDayId',
+          'decPromoRegisteredAt'
+        ])
+        && isDecemberPromoEndDay(request.resource.data.decPromoEndDayId)
+        && decemberPromoTimestampValid();
+    }
+
+    /** 이미 있는 문서: 두 칸이 없을 때만, 그 두 칸만 변경 */
+    function decemberPromoFirstUpdate() {
+      return isPromoUnlimitedPeriod()
+        && !('decPromoEndDayId' in resource.data)
+        && !('decPromoRegisteredAt' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasAll(['decPromoEndDayId', 'decPromoRegisteredAt'])
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['decPromoEndDayId', 'decPromoRegisteredAt'])
+        && isDecemberPromoEndDay(request.resource.data.decPromoEndDayId)
+        && decemberPromoTimestampValid();
+    }
+
     match /betaDailyUsage/{userId} {
       allow read: if isOwner(userId);
-      allow create: if isOwner(userId)
-        && request.resource.data.keys().hasOnly([
+      allow create: if isOwner(userId) && (
+        decemberPromoFirstCreate()
+        || (
+        request.resource.data.keys().hasOnly([
           'feedbackBonusDayId',
           'signupBonusGranted',
           'signupBonusSpellingRemaining',
@@ -122,9 +163,13 @@ service cloud.firestore {
             && request.resource.data.signupBonusPolicyVersion >= 1
             && request.resource.data.signupBonusPolicyVersion <= 3)
         )
-        && (!isPromoUnlimitedPeriod() || !trialGrantFieldsInCreate());
-      allow update: if isOwner(userId)
-        && request.resource.data.diff(resource.data).affectedKeys()
+        && (!isPromoUnlimitedPeriod() || !trialGrantFieldsInCreate())
+        )
+      );
+      allow update: if isOwner(userId) && (
+        decemberPromoFirstUpdate()
+        || (
+        request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly([
               'feedbackBonusDayId',
               'signupBonusGranted',
@@ -177,7 +222,9 @@ service cloud.firestore {
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['signupBonusConsistencyRemaining'])
           || request.resource.data.signupBonusConsistencyRemaining == 0
         )
-        && (!isPromoUnlimitedPeriod() || !trialGrantFieldsChanged());
+        && (!isPromoUnlimitedPeriod() || !trialGrantFieldsChanged())
+        )
+      );
       allow delete: if false;
     }
 

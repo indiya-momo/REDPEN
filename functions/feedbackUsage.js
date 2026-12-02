@@ -9,6 +9,7 @@ const {
   kstDayIdFromUtcMs,
   FEEDBACK_USAGE_REGISTER_START_UTC_MS,
   QUOTA_PROMO_START_UTC_MS,
+  QUOTA_PROMO_END_DAY_ID,
 } = require('./quotaPolicy.js');
 
 const UNLIMITED_DAYS = 7;
@@ -39,6 +40,7 @@ function readUsageFields(data) {
     registeredAtMs: toPositiveMs(raw.codeCouponRegisteredAtMs),
     endDayId: toDayId(raw.codeCouponEndDayId),
     decPromoRegisteredAtMs: toPositiveMs(raw.decPromoRegisteredAtMs),
+    decPromoEndDayId: toDayId(raw.decPromoEndDayId),
   };
 }
 
@@ -100,14 +102,24 @@ function decideRegister(fields, nowMs) {
 
 /**
  * 12월 캠페인. 이미 등록이면 기간 밖 재시도도 성공.
- * @param {{ decPromoRegisteredAtMs: number | null }} fields
+ * @param {{
+ *   decPromoRegisteredAtMs: number | null,
+ *   decPromoEndDayId?: string | null,
+ * }} fields
  * @param {number} nowMs
  * @param {unknown} code
  */
 function decideRegisterDecember(fields, nowMs, code) {
   const registeredAtMs = fields?.decPromoRegisteredAtMs ?? null;
+  const endDayId = fields?.decPromoEndDayId || QUOTA_PROMO_END_DAY_ID;
   if (registeredAtMs != null) {
-    return { ok: true, already: true, registeredAtMs };
+    return {
+      ok: true,
+      already: true,
+      registeredAtMs,
+      endDayId,
+      backfillEndDay: !fields?.decPromoEndDayId,
+    };
   }
   if (!isDecemberCampaignOpen(nowMs)) {
     const reason =
@@ -119,7 +131,12 @@ function decideRegisterDecember(fields, nowMs, code) {
   if (!isDecemberPromoCode(code)) {
     return { ok: false, reason: 'invalid_code' };
   }
-  return { ok: true, already: false, registeredAtMs: nowMs };
+  return {
+    ok: true,
+    already: false,
+    registeredAtMs: nowMs,
+    endDayId: QUOTA_PROMO_END_DAY_ID,
+  };
 }
 
 module.exports = {

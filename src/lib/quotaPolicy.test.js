@@ -137,6 +137,28 @@ describe('firestore.rules 프로모션 상수가 정책 함수와 같다', () =>
       Date.parse('2026-12-31T15:00:00.000Z'),
     );
   });
+
+  it('12월 첫 쓰기는 종료일·서버 시각 두 칸만, 카운터 +1은 그대로', () => {
+    const rulesPath = join(
+      dirname(fileURLToPath(import.meta.url)),
+      '../../firestore.rules',
+    );
+    const rules = readFileSync(rulesPath, 'utf8');
+    expect(QUOTA_PROMO_END_DAY_ID).toBe('2026-12-31');
+    expect(rules).toMatch(/v == '2026-12-31'/);
+    expect(rules).toMatch(
+      /decPromoRegisteredAt == request\.time/,
+    );
+    expect(rules).toContain('function decemberPromoFirstCreate()');
+    expect(rules).toContain('function decemberPromoFirstUpdate()');
+    expect(rules).toContain("!('decPromoEndDayId' in resource.data)");
+    expect(rules).toMatch(
+      /spellingCount == resource\.data\.get\('spellingCount', 0\) \+ 1/,
+    );
+    expect(rules).toMatch(
+      /match \/betaDailyUsage\/\{userId\}[\s\S]*allow delete: if false;/,
+    );
+  });
 });
 
 describe('isFeedbackUsageRegisterPeriod — 1월 등록 (KST)', () => {
@@ -180,6 +202,7 @@ describe('12월 캠페인 코드', () => {
 
   it('클라·서버 상수가 같다', () => {
     expect(functionsQuotaPolicy.DECEMBER_PROMO_CODE).toBe(DECEMBER_PROMO_CODE);
+    expect(functionsQuotaPolicy.QUOTA_PROMO_END_DAY_ID).toBe(QUOTA_PROMO_END_DAY_ID);
     expect(
       functionsQuotaPolicy.isDecemberCampaignOpen(QUOTA_PROMO_START_UTC_MS),
     ).toBe(true);

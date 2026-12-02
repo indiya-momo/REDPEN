@@ -4,6 +4,8 @@
  * 달력만으로 무제한이 되지 않는다.
  */
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const QUOTA_PROMO_START_DAY_ID = '2026-12-01';
+const QUOTA_PROMO_END_DAY_ID = '2026-12-31';
 const QUOTA_PROMO_START_UTC_MS = Date.parse('2026-11-30T15:00:00.000Z');
 const QUOTA_PROMO_END_UTC_MS = Date.parse('2026-12-31T15:00:00.000Z');
 const FEEDBACK_USAGE_REGISTER_START_UTC_MS = Date.parse(
@@ -61,6 +63,8 @@ module.exports = {
   normalizeDecemberPromoCode,
   isFeedbackUsageRegisterPeriod,
   DECEMBER_PROMO_CODE,
+  QUOTA_PROMO_START_DAY_ID,
+  QUOTA_PROMO_END_DAY_ID,
   QUOTA_PROMO_START_UTC_MS,
   QUOTA_PROMO_END_UTC_MS,
   FEEDBACK_USAGE_REGISTER_START_UTC_MS,

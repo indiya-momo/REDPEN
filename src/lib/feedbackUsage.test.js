@@ -113,6 +113,27 @@ describe('decideRegisterDecember', () => {
       ok: true,
       already: true,
       registeredAtMs: DEC_MS,
+      endDayId: '2026-12-31',
+      backfillEndDay: true,
+    });
+  });
+
+  it('이미 종료일이 있으면 다시 채우지 않는다', () => {
+    expect(
+      decideRegisterDecember(
+        {
+          decPromoRegisteredAtMs: DEC_MS,
+          decPromoEndDayId: '2026-12-31',
+        },
+        FEB1_MS,
+        '2026수고했어',
+      ),
+    ).toEqual({
+      ok: true,
+      already: true,
+      registeredAtMs: DEC_MS,
+      endDayId: '2026-12-31',
+      backfillEndDay: false,
     });
   });
 
@@ -127,6 +148,7 @@ describe('decideRegisterDecember', () => {
       ok: true,
       already: false,
       registeredAtMs: DEC_MS,
+      endDayId: '2026-12-31',
     });
   });
 

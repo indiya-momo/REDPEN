@@ -9,10 +9,7 @@ import {
   registerFeedbackUsage,
 } from '../lib/feedbackUsageCloud.js';
 import { couponInputFromDecemberPromoLink } from '../lib/openMyPageWindow.js';
-import {
-  isDecemberCampaignOpen,
-  isDecemberPromoCode,
-} from '../lib/quotaPolicy.js';
+import { isDecemberCampaignOpen } from '../lib/quotaPolicy.js';
 import {
   TRIAL_POLICY,
   couponActiveEndDayId,
@@ -53,11 +50,26 @@ const REGISTER_FAIL_MESSAGE = {
     '쿠폰 코드가 올바르지 않습니다. 공지 또는 카카오톡에 있는 코드를 확인해 주세요.',
 };
 
+const DECEMBER_REGISTER_FAIL_MESSAGE = {
+  period_before: '12월 사용권은 2026년 12월 1일부터 등록할 수 있습니다.',
+  period_after: '12월 사용권 등록 기간이 지났습니다.',
+  invalid_code:
+    '쿠폰 코드가 올바르지 않습니다. 공지 또는 카카오톡에 있는 코드를 확인해 주세요.',
+};
+
 function isCallableGap(reason, serverMessage) {
   const blob = `${reason ?? ''} ${serverMessage ?? ''}`.toLowerCase();
-  return /internal|not-found|not_found|unavailable|failed-precondition/.test(
-    blob,
-  );
+  return /internal|not-found|not_found|unavailable/.test(blob);
+}
+
+function cleanedServerMessage(serverMessage) {
+  if (typeof serverMessage !== 'string' || !serverMessage.trim()) return '';
+  const cleaned = serverMessage
+    .replace(/^Firebase:\s*/i, '')
+    .replace(/\s*\([^)]*\)\s*$/, '')
+    .trim();
+  if (!cleaned || /^internal$/i.test(cleaned)) return '';
+  return cleaned;
 }
 
 function registerFailMessage(reason, serverMessage) {
@@ -67,14 +79,23 @@ function registerFailMessage(reason, serverMessage) {
   if (isCallableGap(reason, serverMessage)) {
     return '등록하지 못했습니다. 잠시 후 다시 시도해 주세요.';
   }
-  if (typeof serverMessage === 'string' && serverMessage.trim()) {
-    const cleaned = serverMessage
-      .replace(/^Firebase:\s*/i, '')
-      .replace(/\s*\([^)]*\)\s*$/, '')
-      .trim();
-    if (cleaned && !/^internal$/i.test(cleaned)) return cleaned;
+  return (
+    cleanedServerMessage(serverMessage) ||
+    '등록하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.'
+  );
+}
+
+function decemberRegisterFailMessage(reason, serverMessage) {
+  if (reason && DECEMBER_REGISTER_FAIL_MESSAGE[reason]) {
+    return DECEMBER_REGISTER_FAIL_MESSAGE[reason];
   }
-  return '등록하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.';
+  if (isCallableGap(reason, serverMessage)) {
+    return '등록하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+  }
+  return (
+    cleanedServerMessage(serverMessage) ||
+    '등록하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.'
+  );
 }
 
 /** @param {{ uid: string }} props */
@@ -163,38 +184,30 @@ export default function TrialCouponCard({ uid }) {
     const ok = await showAppConfirm({
       title: '쿠폰 등록',
       message:
-        '2026년 12월 31일까지 인디야의 전 기능을 제한 없이 쓸 수 있습니다.\n등록할까요?',
+        '2026년 12월 31일까지 맞춤법·표기 통일 검수와 검수 결과 다운로드를 횟수 제한 없이 쓸 수 있습니다.\n등록할까요?',
       confirmLabel: '등록하기',
     });
     if (!ok) return;
     setBusy(true);
     try {
       const result = await registerDecemberPromo(id, code);
-      const allowLocal =
-        !result.ok &&
-        isDecemberPromoCode(code) &&
-        isCallableGap(result.reason, result.message);
-      if (!result.ok && !allowLocal) {
+      if (!result.ok) {
         await showAppAlert({
           title: '쿠폰 등록',
-          message: registerFailMessage(result.reason, result.message),
+          message: decemberRegisterFailMessage(result.reason, result.message),
         });
         return;
       }
-      const registeredAtMs = result.ok
-        ? result.registeredAtMs
-        : Date.now();
       const next = {
         ...readLocalTrialState(id),
-        decPromoRegisteredAtMs: registeredAtMs,
+        decPromoRegisteredAtMs: result.registeredAtMs,
+        decPromoEndDayId: result.endDayId,
       };
       writeLocalTrialState(id, next);
       setState(next);
-      if (result.ok) {
-        const refreshed = await refreshTrialState(id);
-        if (refreshed?.decPromoRegisteredAtMs != null) {
-          setState(refreshed);
-        }
+      const refreshed = await refreshTrialState(id);
+      if (refreshed?.decPromoEndDayId) {
+        setState(refreshed);
       }
     } finally {
       setBusy(false);
@@ -255,6 +268,9 @@ export default function TrialCouponCard({ uid }) {
       </div>
       {december.status ? (
         <p className="trial-coupon__status">{december.status}</p>
+      ) : null}
+      {december.reregisterNotice ? (
+        <p className="trial-coupon__status">{december.reregisterNotice}</p>
       ) : null}
       <form
         className="trial-coupon__redeem"

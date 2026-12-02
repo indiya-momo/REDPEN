@@ -29,7 +29,7 @@ import {
 import { isPaidPlan } from './userPlan.js';
 import { ensureLocalPlanFromCloud } from './userProfileCloud.js';
 import { isTrialUnlimitedNowLocal, readLocalTrialState } from './trialCouponLocal.js';
-import { hasDecemberPromoRegistered } from './trialCoupon.js';
+import { shouldHideQuotaLines } from './trialCoupon.js';
 import { getQuotaPolicy } from './quotaPolicy.js';
 import { fetchQuotaPolicy } from './quotaPolicyCloud.js';
 import { ensureTrialGrantedIfMissing } from './trialCouponStore.js';
@@ -172,10 +172,6 @@ async function readProofreadExportRemaining(uid, nowMs = Date.now()) {
   }
 }
 
-export async function confirmProofreadExportOrCancel() {
-  return true;
-}
-
 /**
  * Excel / 교정용 PDF / 인디자인용 PDF
  * @returns {Promise<'xlsx' | 'proof' | 'indesignReplace' | null>}
@@ -184,11 +180,11 @@ export async function chooseProofreadExportFormat() {
   const policy = await fetchQuotaPolicy();
   const uid = getCurrentUserSession()?.uid ?? '';
   const hideQuota =
-    Boolean(uid) && hasDecemberPromoRegistered(readLocalTrialState(uid));
-  const unlimited =
-    Boolean(uid) && isTrialUnlimitedNowLocal(uid, policy.serverNowMs);
+    Boolean(uid) &&
+    shouldHideQuotaLines(readLocalTrialState(uid), policy.serverNowMs);
+  const unlimited = hideQuota;
   const remaining =
-    hideQuota || unlimited
+    hideQuota
       ? 1
       : await readProofreadExportRemaining(uid, policy.serverNowMs);
   const { title, message } = parseBracketTitleMessage(
@@ -310,8 +306,8 @@ export function isBetaQuotaBaseEnforcedForUser(
 }
 
 /**
- * 검수 일일 한도를 적용하는가. 24시간 무료권·7일 쿠폰 사용 중이면 적용하지 않는다.
- * 내보내기·피드백 보너스는 무료권과 무관하므로 isBetaQuotaBaseEnforcedForUser 를 쓴다.
+ * 검수·내보내기 일일 한도를 적용하는가. 12월 쿠폰·24시간 무료권·7일 쿠폰 사용 중이면 적용하지 않는다.
+ * 피드백 보너스는 무료권과 무관하므로 isBetaQuotaBaseEnforcedForUser 를 쓴다.
  * @param {string} uid
  * @param {string} [email]
  * @param {unknown} [plan]
@@ -537,7 +533,7 @@ export async function buildCheckResultQuotaConsumedLine(
   if (!isBetaDailyQuotaEnabled() || !uid.trim()) {
     return null;
   }
-  if (hasDecemberPromoRegistered(readLocalTrialState(uid))) {
+  if (shouldHideQuotaLines(readLocalTrialState(uid))) {
     return null;
   }
   const status = await getBetaDailyQuotaStatus(uid, email);
@@ -1597,7 +1593,7 @@ export async function consumeBetaDailyExport(
         : 'spellingExportCount';
   const exportLimit = 1;
 
-  if (!isBetaQuotaBaseEnforcedForUser(uid, email, undefined, nowMs)) {
+  if (!isBetaDailyQuotaEnforcedForUser(uid, email, undefined, nowMs)) {
     if (isLocalDevQuotaRelaxed() && uid.trim()) {
       return { ok: true, dayId, exportCount: 1, exportLimit };
     }
@@ -1644,18 +1640,13 @@ export async function consumeBetaDailyExport(
  */
 export async function assertBetaDailyExportOrAlert(uid, options = {}) {
   const exportTab = options.exportTab ?? 'spelling';
-  if (!options.skipConfirm) {
-    if (!(await confirmProofreadExportOrCancel())) {
-      return false;
-    }
-  }
   if (!assertLoggedInForCheckOrAlert(uid)) {
     return false;
   }
   const email = options.authEmail ?? '';
   const userPlan = await ensureLocalPlanFromCloud(uid);
   const remotePolicy = await fetchQuotaPolicy();
-  if (!isBetaQuotaBaseEnforcedForUser(uid, email, userPlan, remotePolicy.serverNowMs)) {
+  if (!isBetaDailyQuotaEnforcedForUser(uid, email, userPlan, remotePolicy.serverNowMs)) {
     return true;
   }
   const result = await consumeBetaDailyExport(

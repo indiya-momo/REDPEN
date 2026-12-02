@@ -33,6 +33,7 @@ const DAY_ID_RE = /^\d{4}-\d{2}-\d{2}$/;
  *   codeCouponRegisteredAtMs: number | null,
  *   codeCouponEndDayId: string | null,
  *   decPromoRegisteredAtMs: number | null,
+ *   decPromoEndDayId: string | null,
  * }} TrialState
  */
 
@@ -46,6 +47,7 @@ export function emptyTrialState() {
     codeCouponRegisteredAtMs: null,
     codeCouponEndDayId: null,
     decPromoRegisteredAtMs: null,
+    decPromoEndDayId: null,
   };
 }
 
@@ -62,6 +64,7 @@ export function normalizeTrialState(raw) {
   const registered = Number(raw?.codeCouponRegisteredAtMs);
   const usageEnd = raw?.codeCouponEndDayId;
   const decPromo = Number(raw?.decPromoRegisteredAtMs);
+  const decPromoEnd = raw?.decPromoEndDayId;
   return {
     freePassStartedAtMs:
       Number.isFinite(started) && started > 0 ? Math.floor(started) : null,
@@ -81,6 +84,10 @@ export function normalizeTrialState(raw) {
       typeof usageEnd === 'string' && DAY_ID_RE.test(usageEnd) ? usageEnd : null,
     decPromoRegisteredAtMs:
       Number.isFinite(decPromo) && decPromo > 0 ? Math.floor(decPromo) : null,
+    decPromoEndDayId:
+      typeof decPromoEnd === 'string' && DAY_ID_RE.test(decPromoEnd)
+        ? decPromoEnd
+        : null,
   };
 }
 
@@ -134,7 +141,8 @@ export function decemberPromoRegisteredStatus(state) {
   const ms = Number(state?.decPromoRegisteredAtMs);
   if (!Number.isFinite(ms) || ms <= 0) return '';
   const start = formatDayIdSlash(kstDayIdFromMs(ms));
-  const end = formatDayIdSlash(QUOTA_PROMO_END_DAY_ID);
+  const endDayId = resolveDecemberPromoEndDayId(state) || QUOTA_PROMO_END_DAY_ID;
+  const end = formatDayIdSlash(endDayId);
   return `[${start} ~ ${end}(만료일) 무제한 사용 쿠폰이 등록되었습니다]`;
 }
 
@@ -224,18 +232,45 @@ export function isFeedbackUsageActive(state, nowMs = Date.now()) {
 }
 
 /**
- * 12월 캠페인을 이 계정에 등록했고, 아직 12월인가.
+ * 한국 날짜 종료일(포함)까지 무제한인가.
+ * @param {string | null | undefined} endDayId
+ * @param {number} [nowMs]
+ */
+export function isWithinUnlimitedEndDay(endDayId, nowMs = Date.now()) {
+  if (typeof endDayId !== 'string' || !DAY_ID_RE.test(endDayId)) return false;
+  return kstDayIdFromMs(nowMs) <= endDayId;
+}
+
+/**
+ * 서버가 적어 둔 12월 종료일. 로컬만 있는 등록 시각은 쓰지 않는다.
+ * @param {TrialState} state
+ */
+export function resolveDecemberPromoEndDayId(state) {
+  const end = state?.decPromoEndDayId;
+  return typeof end === 'string' && DAY_ID_RE.test(end) ? end : null;
+}
+
+/**
+ * 12월 캠페인을 이 계정에 등록했고, 오늘이 종료일 이전인가.
  * @param {TrialState} state
  * @param {number} [nowMs]
  */
 export function isDecemberPromoActive(state, nowMs = Date.now()) {
-  if (state?.decPromoRegisteredAtMs == null) return false;
-  return isDecemberCampaignOpen(nowMs);
+  return isWithinUnlimitedEndDay(resolveDecemberPromoEndDayId(state), nowMs);
 }
 
-/** 12월 쿠폰 코드를 이 계정에 등록했는가. */
+/** 서버에 12월 쿠폰 종료일이 있는가. */
 export function hasDecemberPromoRegistered(state) {
-  return state?.decPromoRegisteredAtMs != null;
+  return resolveDecemberPromoEndDayId(state) != null;
+}
+
+/**
+ * 확인 창·다운로드 횟수 줄을 숨길지. 무제한 판정과 같다.
+ * @param {TrialState} state
+ * @param {number} [nowMs]
+ */
+export function shouldHideQuotaLines(state, nowMs = Date.now()) {
+  return isTrialUnlimitedNow(state, nowMs);
 }
 
 /**
@@ -353,12 +388,13 @@ export function describeTrialCoupon(state, nowMs = Date.now()) {
  */
 export function describeDecemberPromo(state, nowMs = Date.now()) {
   const hint =
-    '공지 또는 카카오톡에 있는 쿠폰 코드를 입력하면 2026년 12월 31일까지 맞춤법·표기 통일 검수를 횟수 제한 없이 쓸 수 있습니다. 1월부터는 유료입니다.';
-  if (state?.decPromoRegisteredAtMs != null) {
+    '공지 또는 카카오톡에 있는 쿠폰 코드를 입력하면 2026년 12월 31일까지 맞춤법·표기 통일 검수와 검수 결과 다운로드를 횟수 제한 없이 쓸 수 있습니다. 1월부터는 유료입니다.';
+  if (resolveDecemberPromoEndDayId(state)) {
     return {
       status: decemberPromoRegisteredStatus(state),
       hint,
       canRegister: false,
+      reregisterNotice: '',
     };
   }
   if (!isDecemberCampaignOpen(nowMs)) {
@@ -368,18 +404,22 @@ export function describeDecemberPromo(state, nowMs = Date.now()) {
         status: '12월 1일부터 등록할 수 있습니다',
         hint,
         canRegister: false,
+        reregisterNotice: '',
       };
     }
     return {
       status: '12월 사용권 등록 기간이 지났습니다.',
       hint,
       canRegister: false,
+      reregisterNotice: '',
     };
   }
   return {
     status: '',
     hint,
     canRegister: true,
+    reregisterNotice:
+      '이 기기에서만 등록된 기록은 쓸 수 없습니다. 코드를 다시 입력해 등록해 주세요.',
   };
 }
 

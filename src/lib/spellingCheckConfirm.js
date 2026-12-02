@@ -40,7 +40,7 @@ import {
   showAppConfirm,
 } from './appDialog.js';
 import SpellingCheckConfirmContent from '../components/SpellingCheckConfirmContent.jsx';
-import { hasDecemberPromoRegistered } from './trialCoupon.js';
+import { shouldHideQuotaLines } from './trialCoupon.js';
 import { readLocalTrialState } from './trialCouponLocal.js';
 
 /**
@@ -141,7 +141,7 @@ export async function confirmSpellingCheckBeforeRun(
 
   const quotaDisplayEnabled =
     isBetaDailyQuotaEnabled() && Boolean(uid.trim());
-  const hideCriteria = hasDecemberPromoRegistered(readLocalTrialState(uid));
+  const hideQuotaLines = shouldHideQuotaLines(readLocalTrialState(uid));
 
   let message;
   /** @type {import('react').ReactElement | null} */
@@ -178,9 +178,9 @@ export async function confirmSpellingCheckBeforeRun(
       dailyRemaining,
       bonusRemaining,
       ...counts,
-      hideCriteria,
+      hideCriteria: hideQuotaLines,
     });
-    if (hideCriteria) {
+    if (hideQuotaLines) {
       message = formatSpellingCheckConfirmMessageWithoutQuota({
         ...counts,
         hideCriteria: true,
@@ -190,8 +190,8 @@ export async function confirmSpellingCheckBeforeRun(
       remaining,
       dailyRemaining,
       bonusRemaining,
-      showQuota: !hideCriteria,
-      hideCriteria,
+      showQuota: !hideQuotaLines,
+      hideCriteria: hideQuotaLines,
       ...counts,
     });
   } else {
@@ -205,11 +205,11 @@ export async function confirmSpellingCheckBeforeRun(
     };
     message = formatSpellingCheckConfirmMessageWithoutQuota({
       ...counts,
-      hideCriteria,
+      hideCriteria: hideQuotaLines,
     });
     messageNode = createElement(SpellingCheckConfirmContent, {
       showQuota: false,
-      hideCriteria,
+      hideCriteria: hideQuotaLines,
       ...counts,
     });
   }

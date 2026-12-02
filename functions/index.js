@@ -270,15 +270,20 @@ exports.registerDecemberPromo = onCall(CALL_OPTS, async (request) => {
       if (!decision.already) {
         tx.set(
           ref,
-          { decPromoRegisteredAtMs: decision.registeredAtMs },
+          {
+            decPromoRegisteredAtMs: decision.registeredAtMs,
+            decPromoEndDayId: decision.endDayId,
+          },
           { merge: true },
         );
+      } else if (decision.backfillEndDay) {
+        tx.set(ref, { decPromoEndDayId: decision.endDayId }, { merge: true });
       }
       return {
         ok: true,
         already: decision.already,
         registeredAtMs: decision.registeredAtMs,
-        endDayId: '2026-12-31',
+        endDayId: decision.endDayId,
       };
     });
   } catch (err) {
