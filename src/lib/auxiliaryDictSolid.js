@@ -14,6 +14,7 @@ import {
   bonVerbAllowForItemId,
   getBonBojoGroups,
   BON_BOJO_LONG_COMPOUND_SPLIT_ID,
+  isBonBojoRequiredItem,
 } from './bonBojoRules.js';
 import { isBonVerbHeadOnAllowList } from './auxiliaryVerbMatchFilters.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
@@ -336,12 +337,15 @@ export function bonVerbHeadFromAuxInstance(inst, itemId = '') {
 /**
  * 추출본에 있는 3음절+ 복합 본용언은 띄움 필수 칸으로 보내고,
  * 단일어·mixed·미등재와 bon_allow 예외는 붙여쓰기 가능 칸에 남긴다.
+ * 붙여쓰기 필수(지다·하다)는 건드리지 않는다 — `익숙해 지라고`처럼
+ * 앞절이 추출본 활용형이어도 필수 칸에서 지우면 안 된다.
  * @param {import('./ruleEngine.js').GroupedResult[]} groups
  */
 export function pruneCompoundHeadsFromGlueOptional(groups) {
   return (groups ?? []).map((group) => {
     if (group?.patternKind !== 'auxiliary-verb') return group;
     if (group.auxSplitLongCompound || group.auxNonAeoSpace) return group;
+    if (isBonBojoRequiredItem(group.bonBojoItemId)) return group;
     const allow = bonVerbAllowForItemId(group.bonBojoItemId);
     const instances = (group.instances ?? []).filter((inst) => {
       const head = bonVerbHeadFromAuxInstance(inst, group.bonBojoItemId);

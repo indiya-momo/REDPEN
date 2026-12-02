@@ -909,13 +909,13 @@ export default function PdfViewer({
               );
             })}
             {rects.map((r, i) => {
-              const live = liveById.get(r.highlightId);
-              const overlay =
-                r.overlayReplace || strikeReplaceOverlayText(live);
-              const strike =
-                r.strikeReplace || isStrikeReplaceHighlight(live);
+              // 여러 PDF item 박스에 live 하이라이트로 다시 붙이면
+              // 「→과반수」가 박스마다 나와 「→ 과반수 과반수」처럼 보인다.
+              // 박스 만들 때 첫 칸에만 넣은 r.strikeReplace·r.overlayReplace만 쓴다.
+              if (!r.strikeReplace) return null;
+              const overlay = String(r.overlayReplace ?? '').trim();
               const label = strikeReplaceAboveLabel(overlay);
-              if (!strike || !label) return null;
+              if (!label) return null;
               const fontSize = Math.max(10, Math.round(r.height * 0.78));
               return (
                 <span

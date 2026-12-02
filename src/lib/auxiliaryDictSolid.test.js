@@ -613,6 +613,28 @@ describe('auxiliaryDictSolid', () => {
     ).toEqual(['깨뜨려 보았다', '기다려 보았다']);
   });
 
+  it('붙여쓰기 필수 지다는 앞절이 추출본 활용형이어도 익숙해 지라고를 남긴다', async () => {
+    setStdictVerbFormsForTests({
+      lemmas: {
+        익숙하다: ['익숙해'],
+        익숙해지다: ['익숙해져', '익숙해지니', '익숙해지어'],
+      },
+    });
+    const groups = [
+      auxGroup('verb-jida', '(아/어) + 지다', '익숙해 지라고'),
+    ];
+    expect(
+      pruneCompoundHeadsFromGlueOptional(groups).flatMap((g) =>
+        (g.instances ?? []).map((i) => i.matchedText),
+      ),
+    ).toEqual(['익숙해 지라고']);
+    const enriched = await enrichAuxiliaryDictSolid(groups);
+    expect(
+      enriched.flatMap((g) => (g.instances ?? []).map((i) => i.matchedText)),
+    ).toEqual(['익숙해 지라고']);
+    expect(enriched[0].instances[0].suggestedText).toBe('익숙해지라고');
+  });
+
   it.skipIf(
     !fs.existsSync(
       new URL('../../tmp/kiwi-models/models/cong/base/cong.mdl', import.meta.url),
