@@ -45,27 +45,32 @@ function buildMainWorkspaceUrl() {
 }
 
 /**
+ * 보조 창(도움말·맞춤법·마이페이지)을 건너뛰고 검수 화면 opener를 찾는다.
  * @returns {Window | null}
  */
-function getAliveOpener() {
-  const opener = window.opener;
-  if (!opener || opener === window || opener.closed) return null;
-  // 도움말 창에서 「마이페이지로 돌아가기」로 연 마이페이지는 opener가 도움말 창이다. 검수 화면이 아니므로 제외.
-  try {
-    const auxWindow = new URLSearchParams(opener.location?.search ?? '').get('window');
-    if (auxWindow === 'guide' || auxWindow === 'mypage') return null;
-  } catch {
-    /* cross-origin */
+function getAliveWorkspaceOpener() {
+  let current = window.opener;
+  const seen = new Set();
+  while (current && current !== window && !current.closed) {
+    if (seen.has(current)) break;
+    seen.add(current);
+    try {
+      const auxWindow = new URLSearchParams(
+        current.location?.search ?? '',
+      ).get('window');
+      if (!auxWindow) return current;
+      current = current.opener;
+    } catch {
+      return current;
+    }
   }
-  return opener;
+  return null;
 }
 
 /** 마이페이지 → 검수 화면 복귀 (뒤로가기·게스트). 프로젝트 전환은 저장만 — 메인에서 picker+reload */
 export function returnToWorkspace() {
-  markReturnToMainWorkspace();
-
   const mainUrl = buildMainWorkspaceUrl();
-  const opener = getAliveOpener();
+  const opener = getAliveWorkspaceOpener();
 
   if (opener) {
     try {
@@ -83,6 +88,7 @@ export function returnToWorkspace() {
     // close() 성공 여부를 동기적으로 알 수 없음 — 실패·차단 시 같은 탭에서 메인으로 이동
     window.setTimeout(() => {
       if (!window.closed) {
+        markReturnToMainWorkspace();
         window.location.replace(mainUrl.toString());
       }
     }, 0);
@@ -90,5 +96,6 @@ export function returnToWorkspace() {
   }
 
   // opener 없음(단독 탭·메인 창 닫힘): close()만 하면 창 전체가 사라짐 → 메인 URL로 이동
+  markReturnToMainWorkspace();
   window.location.replace(mainUrl.toString());
 }

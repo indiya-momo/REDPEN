@@ -167,11 +167,14 @@ export default function App() {
   }, [authReady, auxWindow, authSession, applyFeedbackThankYouUi]);
 
   const applyReturnToMainWorkspace = useCallback(() => {
-    if (!consumeReturnToMainWorkspace()) return;
+    if (!shouldReopenMainWorkspace()) return;
     if (!shouldAutoEnterMainFromWelcome()) return;
-    if (!isLoginRequiredForChecks() || authSession?.uid) {
+    if (isLoginRequiredForChecks() && !authSession?.uid) {
       setScreen('main');
+      return;
     }
+    consumeReturnToMainWorkspace();
+    setScreen('main');
   }, [authSession]);
 
   useEffect(() => {
@@ -215,6 +218,8 @@ export default function App() {
     ) {
       return;
     }
+    // 마이페이지 「검수 화면으로」 직후 uid가 아직 없어도 대문을 거치지 않는다.
+    if (shouldReopenMainWorkspace()) return;
     setScreen('welcome');
   }, [authReady, auxWindow, screen, authSession]);
 
