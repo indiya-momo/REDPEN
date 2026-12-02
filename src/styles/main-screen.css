@@ -1985,11 +1985,20 @@
   margin: 0;
 }
 
+.pdf-work-pane__topbar-start,
 .pdf-work-pane__topbar > .tooltip-guide-anchor {
   display: block;
   grid-column: 1;
   grid-row: 1;
   min-width: 0;
+}
+
+.pdf-work-pane__topbar-start {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .pdf-work-pane__topbar > .work-guide-anchor--greeting {
@@ -6686,6 +6695,7 @@
     0 1px 3px rgb(42 33 24 / 0.06);
 }
 
+.pdf-work-pane__topbar-start,
 .pdf-work-pane__topbar > .tooltip-guide-anchor,
 .pdf-work-pane__topbar > .work-guide-anchor--greeting,
 .pdf-work-pane__topbar > .pdf-work-pane__greeting {
@@ -6694,6 +6704,23 @@
   justify-self: start;
   min-width: 0;
   max-width: 100%;
+}
+
+.pdf-work-pane__topbar-start > .tooltip-guide-anchor,
+.pdf-work-pane__topbar-start > .work-guide-anchor--greeting,
+.pdf-work-pane__topbar-start > .pdf-work-pane__greeting {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.pdf-work-pane__coupon-notice {
+  flex: 0 0 auto;
+  margin: 0;
+  font-size: calc(0.92rem * 0.6 * 1.2);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--accent-terracotta-deep);
+  white-space: nowrap;
 }
 
 .pdf-work-pane__zoom-axis {

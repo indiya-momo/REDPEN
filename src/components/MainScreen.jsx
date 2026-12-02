@@ -114,6 +114,11 @@ import { useUserProfileSync } from '../hooks/useUserProfileSync.js';
 import { WORK_GUIDE_KEYS } from '../lib/workGuideKeys.js';
 import { useGuestBrowseWorkGuide } from '../hooks/useGuestBrowseWorkGuide.js';
 import { useBetaDailyQuota } from '../hooks/useBetaDailyQuota.js';
+import { isDecemberPromoActive } from '../lib/trialCoupon.js';
+import {
+  readLocalTrialState,
+  subscribeTrialStateChange,
+} from '../lib/trialCouponLocal.js';
 import { useRewardNotice } from '../hooks/useRewardNotice.js';
 import { daysSinceJoin, syncProfileBadges } from '../lib/badgeGrants.js';
 import { isCheckAuthBlocked } from '../lib/checkAuthGate.js';
@@ -469,6 +474,16 @@ export default function MainScreen({
 
   const authUid = authSession?.uid ?? '';
   const authEmail = resolveQuotaAuthEmail(authSession);
+  const [trialTick, setTrialTick] = useState(0);
+  useEffect(
+    () => subscribeTrialStateChange(() => setTrialTick((n) => n + 1)),
+    [],
+  );
+  const showDecemberCouponNotice =
+    Boolean(authUid.trim()) &&
+    !isGuestBrowseActive() &&
+    isDecemberPromoActive(readLocalTrialState(authUid));
+  void trialTick;
   const { profileRev } = useUserProfileSync(authUid);
   const userPlan = useMemo(() => {
     void profileRev;
@@ -3058,7 +3073,14 @@ export default function MainScreen({
         <div className="pdf-work-pane">
           <header className="pdf-work-pane__header">
             <div className="pdf-work-pane__topbar">
-              {greetingParagraph}
+              <div className="pdf-work-pane__topbar-start">
+                {greetingParagraph}
+                {showDecemberCouponNotice ? (
+                  <p className="pdf-work-pane__coupon-notice">
+                    무제한 검수 쿠폰이 반영중입니다
+                  </p>
+                ) : null}
+              </div>
               <GuideClickHand
                 active={
                   guestWorkGuide.showConsistencyGuide &&
