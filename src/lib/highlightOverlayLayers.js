@@ -53,6 +53,16 @@ export function overlayDictLookupWord(overlayReplace, suggestedText) {
 }
 
 /**
+ * 말풍선에 사전 링크를 붙일 강조인가. 결과 카드(맞춤법 탭)와 같은 범위다.
+ * @param {string | undefined} source
+ * @param {string | undefined} category
+ */
+export function isDictLinkableHighlight(source, category) {
+  if (source !== 'spelling') return false;
+  return category !== 'caution' && category !== 'loanword' && category !== 'manual';
+}
+
+/**
  * 공통 `→` 옆에 둘 말. 띄어쓰기는 기존 오버레이와 같이 ∨.
  * @param {string} form
  * @returns {string}

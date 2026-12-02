@@ -85,8 +85,7 @@ import TooltipGuide from './TooltipGuide.jsx';
  *   currentSystemPage?: number,
  *   currentPrintedLabel?: string,
  *   previewPrintedLabel?: string,
- *   spreadInput?: boolean,
- *   onSpreadInputChange?: (v: boolean) => void,
+ *   twoPageLayout?: string,
  *   firstPageSingle?: boolean,
  *   onFirstPageSingleChange?: (v: boolean) => void,
  *   onCalibrateFromInput?: (raw: string, isSpread: boolean) => void,
@@ -156,8 +155,7 @@ export default function ConsistencyPanel({
   currentSystemPage = 1,
   currentPrintedLabel = '',
   previewPrintedLabel = '',
-  spreadInput = false,
-  onSpreadInputChange = () => {},
+  twoPageLayout,
   firstPageSingle = true,
   onFirstPageSingleChange = () => {},
   onCalibrateFromInput = () => {},
@@ -618,7 +616,7 @@ export default function ConsistencyPanel({
             >
               「한글 맞춤법」
             </a>
-            을 기준으로 붙여쓰기 · 띄어쓰기 · 표기 통일을 검사합니다(보조용언이 맞는지 문맥 검토 필요)
+            {'기준 붙여쓰기 · 띄어쓰기 · 표기 통일을 검수하며 사전 등재는 구분해 표기합니다(보조용언의 쓰임이 맞는지 확인 필요)'}
           </p>
           <AuxiliaryVerbBundleChecklist
             customRules={customRules}
@@ -663,8 +661,7 @@ export default function ConsistencyPanel({
           currentSystemPage={currentSystemPage}
           currentPrintedLabel={currentPrintedLabel}
           previewPrintedLabel={previewPrintedLabel}
-          spreadInput={spreadInput}
-          onSpreadInputChange={onSpreadInputChange}
+          twoPageLayout={twoPageLayout}
           firstPageSingle={firstPageSingle}
           onFirstPageSingleChange={onFirstPageSingleChange}
           onCalibrateFromInput={onCalibrateFromInput}

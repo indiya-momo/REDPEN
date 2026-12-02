@@ -267,12 +267,19 @@ export function naturalPrintedLeft(systemPage, firstPageSingle = true) {
 }
 
 /**
+ * 1P로 시작일 때만 맞춘 앞(표지·목차)은 밀지 않는다.
  * @param {number} systemPage
  * @param {number} shift
  * @param {number} anchorPage
+ * @param {boolean} [firstPageSingle]
  */
-export function printedShiftForPage(systemPage, shift, anchorPage) {
-  if (systemPage < anchorPage) return 0;
+export function printedShiftForPage(
+  systemPage,
+  shift,
+  anchorPage,
+  firstPageSingle = true,
+) {
+  if (firstPageSingle && systemPage < anchorPage) return 0;
   return shift;
 }
 
@@ -364,12 +371,65 @@ export function bookPrintedPageNumber(
   if (shift == null) return natural;
 
   const calRef = leftSystemPageInSpread(anchorPage, firstPageSingle);
-  if (systemPage < calRef) return natural;
+  if (firstPageSingle && systemPage < calRef) return natural;
 
   const calSpreadLeft =
     naturalPrintedLeft(anchorPage, firstPageSingle) + shift;
   const naturalRef = naturalBookPrintedPage(calRef, firstPageSingle);
   return calSpreadLeft + (natural - naturalRef);
+}
+
+/**
+ * 단면 n이 들어 있는 펼침. 짝수는 왼쪽, 홀수는 오른쪽. 1은 혼자.
+ * @param {number} folio
+ * @returns {PrintedPageRange | null}
+ */
+export function spreadRangeForFolio(folio) {
+  if (!Number.isFinite(folio) || folio < 1) return null;
+  if (folio <= 1) return { start: 1, end: 1 };
+  if (folio % 2 === 0) return { start: folio, end: folio + 1 };
+  return { start: folio - 1, end: folio };
+}
+
+/**
+ * 맞춘 단면 번호가 있는 파일 장
+ * @param {number} folio
+ * @param {number | null} shift
+ * @param {boolean} enabled
+ * @param {number} numPages
+ * @param {number} [anchorPage]
+ * @param {boolean} [firstPageSingle]
+ * @returns {number | null}
+ */
+export function systemPageFromFolio(
+  folio,
+  shift,
+  enabled,
+  numPages,
+  anchorPage = 1,
+  firstPageSingle = true,
+) {
+  if (!Number.isFinite(folio) || folio < 1 || numPages < 1) return null;
+  if (!enabled) {
+    return Math.min(numPages, Math.max(1, folio));
+  }
+  let beforeAnchor = null;
+  for (let n = 1; n <= numPages; n += 1) {
+    if (
+      bookPrintedPageNumber(
+        n,
+        shift,
+        true,
+        anchorPage,
+        firstPageSingle,
+      ) !== folio
+    ) {
+      continue;
+    }
+    if (n >= anchorPage) return n;
+    if (beforeAnchor == null) beforeAnchor = n;
+  }
+  return beforeAnchor;
 }
 
 /**
@@ -418,7 +478,9 @@ export function displayPageNumber(
   if (systemPage <= 1 && firstPageSingle) return 1;
 
   const pageShift =
-    shift != null ? printedShiftForPage(systemPage, shift, anchorPage) : 0;
+    shift != null
+      ? printedShiftForPage(systemPage, shift, anchorPage, firstPageSingle)
+      : 0;
   return naturalPrintedLeft(systemPage, firstPageSingle) + pageShift;
 }
 
@@ -442,7 +504,9 @@ export function formatPrintedPageText(
   if (systemPage <= 1 && firstPageSingle) return '1';
 
   const pageShift =
-    shift != null ? printedShiftForPage(systemPage, shift, anchorPage) : 0;
+    shift != null
+      ? printedShiftForPage(systemPage, shift, anchorPage, firstPageSingle)
+      : 0;
   const left = naturalPrintedLeft(systemPage, firstPageSingle) + pageShift;
   return `${left}-${left + 1}`;
 }
@@ -485,8 +549,15 @@ export function systemPageFromPrintedLeft(
 ) {
   if (targetLeft <= 1 && firstPageSingle) return 1;
 
-  const naturalAtAnchor = naturalPrintedLeft(anchorPage, firstPageSingle);
-  const bodyPage = (targetLeft - shift) / 2 + 1;
+  const s = shift ?? 0;
+  if (!firstPageSingle) {
+    const n = (targetLeft - s + 1) / 2;
+    if (Number.isInteger(n) && n >= 1) return n;
+    return Math.max(1, Math.round(n));
+  }
+
+  const naturalAtAnchor = naturalPrintedLeft(anchorPage, true);
+  const bodyPage = (targetLeft - s) / 2 + 1;
   if (
     Number.isFinite(bodyPage) &&
     bodyPage >= anchorPage &&
@@ -500,7 +571,7 @@ export function systemPageFromPrintedLeft(
     return frontPage;
   }
 
-  if (targetLeft === naturalAtAnchor + shift) return anchorPage;
+  if (targetLeft === naturalAtAnchor + s) return anchorPage;
 
   return Math.max(1, Math.round(targetLeft / 2 + 1));
 }

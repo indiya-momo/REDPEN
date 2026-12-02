@@ -7,7 +7,10 @@ import {
   isInstanceVisible,
 } from '../lib/checkResultUtils.js';
 import { getHighlightOverlayReplace } from '../lib/highlightOverlayReplace.js';
-import { applyHighlightOverlayLayers } from '../lib/highlightOverlayLayers.js';
+import {
+  applyHighlightOverlayLayers,
+  isDictLinkableHighlight,
+} from '../lib/highlightOverlayLayers.js';
 import { coveredByManualFinding } from '../lib/manuscriptWorkbench/findingsSink.js';
 import { MANUAL_CATEGORY } from '../lib/manuscriptWorkbench/types.js';
 import { manualUserMemo } from '../lib/manuscriptWorkbench/textPartDiff.js';
@@ -31,6 +34,8 @@ import {
  * @param {{
  *   currentPage: number,
  *   currentPageData: import('../lib/pdfService.js').PageData | null,
+ *   alsoPageNum?: number | null,
+ *   alsoPageData?: import('../lib/pdfService.js').PageData | null,
  *   spellingResults: import('../lib/ruleEngine.js').GroupedResult[],
  *   consistencyResults: import('../lib/ruleEngine.js').GroupedResult[],
  *   resultVisibility: Record<string, boolean>,
@@ -42,9 +47,148 @@ import {
  *   manualGroups?: import('../lib/ruleEngine.js').GroupedResult[],
  * }} options
  */
+function buildRulePageHighlights({
+  pageNum,
+  pageData,
+  highlightTab,
+  spellingResults,
+  consistencyResults,
+  resultVisibility,
+  selectedInstance,
+  customRules,
+  compareOnPage,
+  manualGroups,
+}) {
+  if (!pageData || !Number.isFinite(pageNum)) return [];
+  const onPage = [];
+  /** @type {[import('../lib/checkResultUtils.js').ResultSource, import('../lib/ruleEngine.js').GroupedResult[]][]} */
+  const sources =
+    highlightTab === 'spelling'
+      ? [['spelling', spellingResults]]
+      : [['consistency', consistencyResults]];
+  for (const [source, results] of sources) {
+    for (const group of results) {
+      const groupTip =
+        group.category === 'manual'
+          ? manualUserMemo(group.tip)
+          : (group.tip || '').trim() ||
+            (source === 'spelling' &&
+            group.category !== 'caution' &&
+            group.category !== 'manuscript-search'
+              ? getBuiltInTip(group.find, group.replace, group.spellingRuleId)
+              : source === 'consistency'
+                ? getConsistencyHighlightTip(group, customRules)
+                : '');
+      for (const inst of group.instances) {
+        if (inst.pageNum !== pageNum) continue;
+        if (
+          group.category !== MANUAL_CATEGORY &&
+          !inst.manual &&
+          coveredByManualFinding(inst, manualGroups)
+        ) {
+          continue;
+        }
+        if (!isInstanceVisible(resultVisibility, source, group, inst)) continue;
+        const tipText = String(inst.tip ?? '').trim() || groupTip;
+        onPage.push({
+          inst,
+          tip: tipText,
+          isCaution: group.category === 'caution',
+          source,
+          group,
+        });
+      }
+    }
+  }
+  onPage.sort((a, b) => compareOnPage(a.inst, b.inst));
+  const mapped = onPage
+    .map(({ inst, tip, isCaution, source, group }) => {
+      const hasItemIndexes =
+        Array.isArray(inst.itemIndexes) && inst.itemIndexes.length > 0;
+      const range = hasItemIndexes
+        ? {
+            start: inst.index,
+            end:
+              inst.index +
+              Math.max(String(inst.matchedText ?? '').length, 1),
+          }
+        : isCaution
+          ? highlightRangeForCaution(pageData, inst)
+          : highlightRangeForSpelling(pageData, inst);
+      if (!range) return null;
+      const primary = Boolean(
+        selectedInstance != null && instancesMatch(inst, selectedInstance),
+      );
+      const overlayReplace =
+        group.category === 'manuscript-search'
+          ? null
+          : getHighlightOverlayReplace(inst, {
+              customRules,
+              group,
+            });
+      const highlightedText = String(
+        pageData.text ?? pageData.visualText ?? '',
+      ).slice(range.start, range.end);
+      const pillarTone = resultPillarTone(source, group);
+      const badgeTone = resultBadgeTone(source, {
+        category: group.category,
+        patternKind: group.patternKind,
+        isUnify:
+          source === 'consistency' &&
+          (isConsistencyUnifyTailWord(customRules, group.tailWord) ||
+            Boolean(group.overlayReplace)),
+      });
+      const boxText =
+        highlightedText ||
+        String(inst.highlightText ?? '').trim() ||
+        String(inst.matchedText ?? inst.find ?? '');
+      return {
+        ...range,
+        primary,
+        id: `${inst.pageNum}-${inst.index}-${inst.find}`,
+        tip,
+        matchedText: boxText,
+        ...(hasItemIndexes ? { itemIndexes: inst.itemIndexes } : {}),
+        pillarTone,
+        pillarClass: [
+          pdfHighlightPillarClass(pillarTone),
+          pdfHighlightHasOutline(badgeTone) ? 'pdf-highlight--outline' : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+        ...(overlayReplace ? { overlayReplace } : {}),
+        dictLinkable: isDictLinkableHighlight(source, group.category),
+        ...(group.category === 'caution' &&
+        String(group.label ?? '').includes(',')
+          ? { overlayChoiceSource: String(group.label).trim() }
+          : {}),
+        editPayload: {
+          pageNum: inst.pageNum,
+          index: inst.index,
+          start: range.start,
+          end: range.end,
+          matchedText: boxText,
+          find: String(inst.find ?? inst.matchedText ?? ''),
+          suggestedText: String(
+            inst.suggestedText ?? inst.replace ?? group.replace ?? '',
+          ),
+          replace: String(
+            inst.suggestedText ?? inst.replace ?? group.replace ?? '',
+          ),
+          tip,
+          category: group.category,
+        },
+      };
+    })
+    .filter(Boolean);
+  return applyHighlightOverlayLayers(mapped);
+}
+
 export function useHighlights({
   currentPage,
   currentPageData,
+  alsoPageNum = null,
+  alsoPageData = null,
   spellingResults,
   consistencyResults,
   resultVisibility,
@@ -64,144 +208,60 @@ export function useHighlights({
     activeSource === 'spelling' ? spellingResults : consistencyResults;
   const activeGroup = findActiveGroup(activeResults, selectedInstance);
 
-  const pageHighlights = useMemo(() => {
-    if (!currentPageData) return [];
-    const onPage = [];
-    /** @type {[import('../lib/checkResultUtils.js').ResultSource, import('../lib/ruleEngine.js').GroupedResult[]][]} */
-    const sources =
-      highlightTab === 'spelling'
-        ? [['spelling', spellingResults]]
-        : [['consistency', consistencyResults]];
-    for (const [source, results] of sources) {
-      for (const group of results) {
-        const groupTip =
-          group.category === 'manual'
-            ? manualUserMemo(group.tip)
-            : (group.tip || '').trim() ||
-              (source === 'spelling' &&
-              group.category !== 'caution' &&
-              group.category !== 'manuscript-search'
-                ? getBuiltInTip(group.find, group.replace, group.spellingRuleId)
-                : source === 'consistency'
-                  ? getConsistencyHighlightTip(group, customRules)
-                  : '');
-        for (const inst of group.instances) {
-          if (inst.pageNum !== currentPage) continue;
-          if (
-            group.category !== MANUAL_CATEGORY &&
-            !inst.manual &&
-            coveredByManualFinding(inst, manualGroups)
-          ) {
-            continue;
-          }
-          if (!isInstanceVisible(resultVisibility, source, group, inst)) continue;
-          const tipText = String(inst.tip ?? '').trim() || groupTip;
-          onPage.push({
-            inst,
-            tip: tipText,
-            isCaution: group.category === 'caution',
-            source,
-            group,
-          });
-        }
-      }
-    }
-    onPage.sort((a, b) => compareOnPage(a.inst, b.inst));
-    const mapped = onPage
-      .map(({ inst, tip, isCaution, source, group }) => {
-        const hasItemIndexes =
-          Array.isArray(inst.itemIndexes) && inst.itemIndexes.length > 0;
-        const range = hasItemIndexes
-          ? {
-              start: inst.index,
-              end:
-                inst.index +
-                Math.max(String(inst.matchedText ?? '').length, 1),
-            }
-          : isCaution
-            ? highlightRangeForCaution(currentPageData, inst)
-            : highlightRangeForSpelling(currentPageData, inst);
-        if (!range) return null;
-        const primary = Boolean(
-          selectedInstance != null &&
-            instancesMatch(inst, selectedInstance),
-        );
-        const overlayReplace =
-          group.category === 'manuscript-search'
-            ? null
-            : getHighlightOverlayReplace(inst, {
-                customRules,
-                group,
-              });
-        const highlightedText = String(
-          currentPageData.text ?? currentPageData.visualText ?? '',
-        ).slice(range.start, range.end);
-        const pillarTone = resultPillarTone(source, group);
-        const badgeTone = resultBadgeTone(source, {
-          category: group.category,
-          patternKind: group.patternKind,
-          isUnify:
-            source === 'consistency' &&
-            (isConsistencyUnifyTailWord(customRules, group.tailWord) ||
-              Boolean(group.overlayReplace)),
-        });
-        const boxText =
-          highlightedText ||
-          String(inst.highlightText ?? '').trim() ||
-          String(inst.matchedText ?? inst.find ?? '');
-        return {
-          ...range,
-          primary,
-          id: `${inst.pageNum}-${inst.index}-${inst.find}`,
-          tip,
-          // 말풍선·오버레이 기준은 하이라이트 상자 글자 (앞말+stem 전체 matchedText 아님)
-          matchedText: boxText,
-          ...(hasItemIndexes ? { itemIndexes: inst.itemIndexes } : {}),
-          pillarTone,
-          pillarClass: [
-            pdfHighlightPillarClass(pillarTone),
-            pdfHighlightHasOutline(badgeTone) ? 'pdf-highlight--outline' : '',
-          ]
-            .filter(Boolean)
-            .join(' '),
-          ...(overlayReplace ? { overlayReplace } : {}),
-          // 쉼표 이중 후보(얇다, 가늘다) — 레이어 전개 실패해도 말풍선 선택용
-          ...(group.category === 'caution' &&
-          String(group.label ?? '').includes(',')
-            ? { overlayChoiceSource: String(group.label).trim() }
-            : {}),
-          editPayload: {
-            pageNum: inst.pageNum,
-            index: inst.index,
-            start: range.start,
-            end: range.end,
-            matchedText: boxText,
-            find: String(inst.find ?? inst.matchedText ?? ''),
-            suggestedText: String(
-              inst.suggestedText ?? inst.replace ?? group.replace ?? '',
-            ),
-            replace: String(
-              inst.suggestedText ?? inst.replace ?? group.replace ?? '',
-            ),
-            tip,
-            category: group.category,
-          },
-        };
-      })
-      .filter(Boolean);
-    return applyHighlightOverlayLayers(mapped);
-  }, [
+  const highlightArgs = {
     highlightTab,
     spellingResults,
     consistencyResults,
     resultVisibility,
-    currentPage,
-    currentPageData,
     selectedInstance,
     customRules,
     compareOnPage,
     manualGroups,
-  ]);
+  };
+
+  const pageHighlights = useMemo(
+    () =>
+      buildRulePageHighlights({
+        pageNum: currentPage,
+        pageData: currentPageData,
+        ...highlightArgs,
+      }),
+    [
+      highlightTab,
+      spellingResults,
+      consistencyResults,
+      resultVisibility,
+      currentPage,
+      currentPageData,
+      selectedInstance,
+      customRules,
+      compareOnPage,
+      manualGroups,
+    ],
+  );
+
+  const alsoPageHighlights = useMemo(
+    () =>
+      alsoPageNum != null && alsoPageData
+        ? buildRulePageHighlights({
+            pageNum: alsoPageNum,
+            pageData: alsoPageData,
+            ...highlightArgs,
+          })
+        : [],
+    [
+      alsoPageNum,
+      alsoPageData,
+      highlightTab,
+      spellingResults,
+      consistencyResults,
+      resultVisibility,
+      selectedInstance,
+      customRules,
+      compareOnPage,
+      manualGroups,
+    ],
+  );
 
   const sortedFindings = useMemo(() => {
     const all = [];
@@ -246,6 +306,7 @@ export function useHighlights({
   return {
     activeGroup,
     pageHighlights,
+    alsoPageHighlights,
     sortedFindings,
     currentFindingIndex,
   };

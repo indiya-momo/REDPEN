@@ -1712,7 +1712,7 @@
 }
 
 .panel-left .auxiliary-checklist-intro {
-  margin-bottom: var(--panel-gap-group);
+  margin-bottom: var(--panel-gap-block);
 }
 
 .panel-left .tail-list:not(.tail-list--grid) {
@@ -6026,7 +6026,7 @@
 }
 
 .consistency-section-box[data-work-guide-step='auxiliary-box'] .auxiliary-checklist-intro {
-  margin: 8px 0 4px;
+  margin: var(--panel-gap-block) 0 var(--panel-gap-block);
   padding-inline: var(--criteria-check-col-start, calc(14px + 23px))
     var(--criteria-pad-inline, 14px);
   font-size: 0.8125rem;
@@ -6073,7 +6073,7 @@
   .caution-checklist-details[open]
   .auxiliary-checklist {
   margin-top: 0;
-  padding-block: calc(var(--panel-gap-section-list, 10px) * 0.5) 10px;
+  padding-block: 0 calc(10px * 0.7);
   padding-inline: var(--criteria-check-col-start, calc(14px + 23px))
     var(--criteria-pad-inline, 14px);
   box-sizing: border-box;
@@ -6861,6 +6861,28 @@
   overflow: hidden;
 }
 
+.pdf-work-pane .pdf-spread-pair {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  background: var(--pdf-stage-bg);
+  overflow: hidden;
+}
+
+.pdf-work-pane .pdf-spread-pair .pdf-viewer {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.pdf-spread-pair__blank {
+  flex: 1 1 0;
+  min-width: 0;
+  background: var(--pdf-stage-bg);
+}
+
 .pdf-viewer--fit {
   min-height: 0;
 }
@@ -7382,7 +7404,7 @@
 
 .panel-left .consistency-section-box[data-work-guide-step='auxiliary-box'] .auxiliary-checklist-intro {
   font-size: calc(0.8125rem * var(--panel-ui-scale));
-  margin: calc(8px * var(--panel-ui-scale)) 0 calc(4px * var(--panel-ui-scale));
+  margin: var(--panel-gap-block) 0 var(--panel-gap-block);
   padding-inline: var(--criteria-check-col-start) var(--criteria-pad-inline, 14px);
 }
 
@@ -7478,7 +7500,7 @@
   .consistency-section-box[data-work-guide-step='auxiliary-box']
   .caution-checklist-details[open]
   .auxiliary-checklist {
-  padding-block: var(--panel-gap-section-list) calc(10px * var(--panel-ui-scale));
+  padding-block: 0 calc(10px * 0.7);
   padding-inline: var(--criteria-check-col-start) var(--criteria-pad-inline, 14px);
   margin: 0;
   box-sizing: border-box;

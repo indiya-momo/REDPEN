@@ -6,8 +6,24 @@
 /** @typedef {{ item: PdfTextItem, itemIndex: number }} TextEntry */
 
 const MIN_GUTTER_GAP_PT = 28;
-const SPREAD_MIN_WIDTH_PT = 360;
-const SPREAD_WIDTH_HEIGHT_RATIO = 1.15;
+export const SPREAD_MIN_WIDTH_PT = 360;
+export const SPREAD_WIDTH_HEIGHT_RATIO = 1.15;
+
+/**
+ * 파일 장 판형 — 가로가 충분히 넓으면 붙어 온 펼침면으로 본다.
+ * @param {number} [width]
+ * @param {number} [height]
+ */
+export function isSpreadPageShape(width, height) {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || height <= 0) {
+    return false;
+  }
+  return (
+    width >= SPREAD_MIN_WIDTH_PT &&
+    width / height >= SPREAD_WIDTH_HEIGHT_RATIO
+  );
+}
+
 const MIN_SPAN_ITEMS = 8;
 const MIN_SIDE_ITEM_RATIO = 0.12;
 const MAX_GUTTER_BAND_ITEM_RATIO = 0.1;
@@ -59,7 +75,7 @@ export function detectSpreadGutter(sourceItems) {
 
   const width = maxX - minX;
   const height = Math.max(maxY - minY, 1);
-  if (width < SPREAD_MIN_WIDTH_PT || width / height < SPREAD_WIDTH_HEIGHT_RATIO) {
+  if (!isSpreadPageShape(width, height)) {
     return null;
   }
 

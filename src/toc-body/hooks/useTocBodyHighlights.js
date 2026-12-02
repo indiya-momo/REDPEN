@@ -13,14 +13,63 @@ import { TOC_BODY_RESULT_SOURCE } from './useTocBodyCheck.js';
  * @param {{
  *   currentPage: number,
  *   currentPageData: import('../../lib/pdfService.js').PageData | null,
+ *   alsoPageNum?: number | null,
+ *   alsoPageData?: import('../../lib/pdfService.js').PageData | null,
  *   results: import('../lib/tocBodyCheck.js').TocBodyGroup[],
  *   resultVisibility: Record<string, boolean>,
  *   selectedInstance: import('../../lib/ruleEngine.js').MatchInstance | null,
  * }} options
  */
+function buildTocPageHighlights({
+  pageNum,
+  pageData,
+  results,
+  resultVisibility,
+  selectedInstance,
+  activeGroupKey,
+}) {
+  if (!pageData || !Number.isFinite(pageNum)) return [];
+  const onPage = [];
+  for (const group of results) {
+    const tipText = (group.tip || '').trim();
+    const isActiveGroup =
+      activeGroupKey != null && groupKey(group) === activeGroupKey;
+    for (const inst of group.instances) {
+      if (inst.pageNum !== pageNum) continue;
+      if (
+        !isInstanceVisible(resultVisibility, TOC_BODY_RESULT_SOURCE, group, inst)
+      ) {
+        continue;
+      }
+      onPage.push({ inst, tip: tipText, isActiveGroup });
+    }
+  }
+  onPage.sort((a, b) => a.inst.index - b.inst.index);
+  return onPage
+    .map(({ inst, tip, isActiveGroup }) => {
+      const range = highlightRangeForInstance(pageData, inst);
+      if (!range) return null;
+      const primary = Boolean(
+        isActiveGroup &&
+          selectedInstance != null &&
+          instancesMatch(inst, selectedInstance),
+      );
+      return {
+        ...range,
+        primary,
+        id: `${inst.pageNum}-${inst.index}-${inst.find}`,
+        tip,
+        matchedText: inst.matchedText,
+      };
+    })
+    .filter(Boolean);
+}
+
 export function useTocBodyHighlights({
   currentPage,
   currentPageData,
+  alsoPageNum = null,
+  alsoPageData = null,
   results,
   resultVisibility,
   selectedInstance,
@@ -28,50 +77,47 @@ export function useTocBodyHighlights({
   const activeGroup = findActiveGroup(results, selectedInstance);
   const activeGroupKey = activeGroup ? groupKey(activeGroup) : null;
 
-  const pageHighlights = useMemo(() => {
-    if (!currentPageData) return [];
-    const onPage = [];
-    for (const group of results) {
-      const tipText = (group.tip || '').trim();
-      const isActiveGroup =
-        activeGroupKey != null && groupKey(group) === activeGroupKey;
-      for (const inst of group.instances) {
-        if (inst.pageNum !== currentPage) continue;
-        if (
-          !isInstanceVisible(resultVisibility, TOC_BODY_RESULT_SOURCE, group, inst)
-        ) {
-          continue;
-        }
-        onPage.push({ inst, tip: tipText, isActiveGroup });
-      }
-    }
-    onPage.sort((a, b) => a.inst.index - b.inst.index);
-    return onPage
-      .map(({ inst, tip, isActiveGroup }) => {
-        const range = highlightRangeForInstance(currentPageData, inst);
-        if (!range) return null;
-        const primary = Boolean(
-          isActiveGroup &&
-            selectedInstance != null &&
-            instancesMatch(inst, selectedInstance),
-        );
-        return {
-          ...range,
-          primary,
-          id: `${inst.pageNum}-${inst.index}-${inst.find}`,
-          tip,
-          matchedText: inst.matchedText,
-        };
-      })
-      .filter(Boolean);
-  }, [
-    results,
-    resultVisibility,
-    currentPage,
-    currentPageData,
-    selectedInstance,
-    activeGroupKey,
-  ]);
+  const pageHighlights = useMemo(
+    () =>
+      buildTocPageHighlights({
+        pageNum: currentPage,
+        pageData: currentPageData,
+        results,
+        resultVisibility,
+        selectedInstance,
+        activeGroupKey,
+      }),
+    [
+      results,
+      resultVisibility,
+      currentPage,
+      currentPageData,
+      selectedInstance,
+      activeGroupKey,
+    ],
+  );
 
-  return { pageHighlights };
+  const alsoPageHighlights = useMemo(
+    () =>
+      alsoPageNum != null && alsoPageData
+        ? buildTocPageHighlights({
+            pageNum: alsoPageNum,
+            pageData: alsoPageData,
+            results,
+            resultVisibility,
+            selectedInstance,
+            activeGroupKey,
+          })
+        : [],
+    [
+      alsoPageNum,
+      alsoPageData,
+      results,
+      resultVisibility,
+      selectedInstance,
+      activeGroupKey,
+    ],
+  );
+
+  return { pageHighlights, alsoPageHighlights };
 }

@@ -15,8 +15,7 @@ import { hasTocBodyEntries, parseTocBodyEntries } from '../lib/tocBodyCheck.js';
  *   currentSystemPage?: number,
  *   currentPrintedLabel?: string,
  *   previewPrintedLabel?: string,
- *   spreadInput?: boolean,
- *   onSpreadInputChange?: (v: boolean) => void,
+ *   twoPageLayout?: string,
  *   firstPageSingle?: boolean,
  *   onFirstPageSingleChange?: (v: boolean) => void,
  *   onCalibrateFromInput?: (raw: string, isSpread: boolean) => void,
@@ -36,8 +35,7 @@ export default function TocBodySetupPanel({
   currentSystemPage = 1,
   currentPrintedLabel = '',
   previewPrintedLabel = '',
-  spreadInput = false,
-  onSpreadInputChange = () => {},
+  twoPageLayout,
   firstPageSingle = true,
   onFirstPageSingleChange = () => {},
   onCalibrateFromInput = () => {},
@@ -131,8 +129,7 @@ export default function TocBodySetupPanel({
             active={printedPagesActive}
             currentPrintedLabel={currentPrintedLabel}
             previewPrintedLabel={previewPrintedLabel}
-            spreadInput={spreadInput}
-            onSpreadInputChange={onSpreadInputChange}
+            twoPageLayout={twoPageLayout}
             firstPageSingle={firstPageSingle}
             onFirstPageSingleChange={onFirstPageSingleChange}
             onCalibrateFromInput={onCalibrateFromInput}
