@@ -5,7 +5,6 @@
 
 import { prefetchBareunAnalyze } from './bareunMorph/prefetch.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
-import { getRemoteAnalyze } from './kiwiMorph/remoteCache.js';
 import { getKiwiInstance } from './kiwiMorph/runtime.js';
 import { prefetchKiwiAnalyze } from './kiwiMorph/serverRunner.js';
 import { isJosaTag } from './kiwiMorph/tokens.js';
@@ -94,25 +93,55 @@ export function collectAuxiliaryMorphSurfaces(groups) {
 }
 
 /**
- * 로컬 Kiwi가 없으면 서버 prefetch로 remoteCache를 채운다.
+ * 본조 형태소 캐시 — 로컬 Kiwi → Kiwi 서버 → 바른 순.
+ * 로컬이 ready여도 분석이 비면 바른으로 채운다(사전 자동검색과 동일).
  * 테스트가 `analyze`를 넘기면 생략.
  * @param {import('./ruleEngine.js').GroupedResult[]} groups
- * @param {{ analyze?: typeof analyzeLine, morphPrefetchMaxMs?: number }} [opts]
+ * @param {{
+ *   analyze?: typeof analyzeLine,
+ *   morphPrefetchMaxMs?: number,
+ *   prefetchKiwi?: typeof prefetchKiwiAnalyze,
+ *   prefetchBareun?: typeof prefetchBareunAnalyze,
+ * }} [opts]
  */
 export async function warmAuxiliaryMorphCache(groups, opts = {}) {
   if (typeof opts.analyze === 'function') return 0;
-  try {
-    if (getKiwiInstance()?.ready?.()) return 0;
-  } catch {
-    /* prefetch */
-  }
-  const texts = collectAuxiliaryMorphSurfaces(groups);
+  const texts = [
+    ...new Set(
+      collectAuxiliaryMorphSurfaces(groups)
+        .map((t) => String(t ?? '').trim())
+        .filter(Boolean),
+    ),
+  ];
   if (!texts.length) return 0;
+
+  const probe = opts.analyze ?? analyzeLine;
+  /** @param {string} t */
+  const hasTokens = (t) => {
+    const r = probe(t);
+    return Boolean(r && Array.isArray(r.tokens) && r.tokens.length > 0);
+  };
+
+  let localReady = false;
+  try {
+    localReady = Boolean(getKiwiInstance()?.ready?.());
+  } catch {
+    localReady = false;
+  }
+
   const maxMs = opts.morphPrefetchMaxMs ?? 12_000;
-  let stored = await prefetchKiwiAnalyze(texts, { maxMs });
-  const stillMissing = texts.filter((t) => !getRemoteAnalyze(t));
-  if (stillMissing.length) {
-    stored += await prefetchBareunAnalyze(stillMissing, { maxMs });
+  const prefetchKiwi = opts.prefetchKiwi ?? prefetchKiwiAnalyze;
+  const prefetchBareun = opts.prefetchBareun ?? prefetchBareunAnalyze;
+
+  let missing = texts.filter((t) => !hasTokens(t));
+  let stored = 0;
+  if (!localReady && missing.length) {
+    stored += await prefetchKiwi(missing, { maxMs }).catch(() => 0);
+    missing = texts.filter((t) => !hasTokens(t));
+  }
+  if (missing.length) {
+    // remoteCache에만 쌓이므로, 로컬 kiwi가 빈 토큰을 줄 때도 analyzeLine 폴백이 읽는다
+    stored += await prefetchBareun(missing, { maxMs }).catch(() => 0);
   }
   return stored;
 }

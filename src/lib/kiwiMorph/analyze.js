@@ -50,20 +50,28 @@ export function analyzeLine(text, opts = {}) {
     return resultCache.get(input) ?? null;
   }
 
-  const raw = kiwi.analyze(input, KIWI_MATCH_ALL);
-  const tokens = pickPublicTokens(raw?.tokens);
-  const result = {
-    tokens,
-    score: typeof raw?.score === 'number' ? raw.score : undefined,
-    surface1to1: surfaceMatchesTokens(input, tokens),
-  };
-
-  if (!opts.skipCache) {
-    if (resultCache.size >= MAX_CACHE) {
-      const oldest = resultCache.keys().next().value;
-      if (oldest != null) resultCache.delete(oldest);
+  try {
+    const raw = kiwi.analyze(input, KIWI_MATCH_ALL);
+    const tokens = pickPublicTokens(raw?.tokens);
+    // 로컬 분석이 비면 서버·바른 prefetch(remoteCache)로 폴백
+    if (!tokens.length) {
+      return getRemoteAnalyze(input);
     }
-    resultCache.set(input, result);
+    const result = {
+      tokens,
+      score: typeof raw?.score === 'number' ? raw.score : undefined,
+      surface1to1: surfaceMatchesTokens(input, tokens),
+    };
+
+    if (!opts.skipCache) {
+      if (resultCache.size >= MAX_CACHE) {
+        const oldest = resultCache.keys().next().value;
+        if (oldest != null) resultCache.delete(oldest);
+      }
+      resultCache.set(input, result);
+    }
+    return result;
+  } catch {
+    return getRemoteAnalyze(input);
   }
-  return result;
 }

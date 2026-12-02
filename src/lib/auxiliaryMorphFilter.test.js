@@ -1,12 +1,18 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { analyzeLine } from './kiwiMorph/analyze.js';
 import { loadKiwiNode, resolveKiwiNodePaths } from './kiwiMorph/loadNode.js';
-import { clearKiwiInstance } from './kiwiMorph/runtime.js';
+import { clearKiwiInstance, setKiwiInstance } from './kiwiMorph/runtime.js';
+import {
+  clearRemoteAnalyzeCache,
+  getRemoteAnalyze,
+  putRemoteAnalyze,
+} from './kiwiMorph/remoteCache.js';
 import {
   isConfirmedAuxiliaryMorph,
   isDeuldaAuxiliaryGroup,
   isFalseDeuldaAuxiliaryMorph,
   pruneAuxiliaryFalseMorph,
+  warmAuxiliaryMorphCache,
 } from './auxiliaryMorphFilter.js';
 
 const { ready: HAS_KIWI_MODEL } = resolveKiwiNodePaths();
@@ -224,6 +230,48 @@ describe('pruneAuxiliaryFalseMorph', () => {
   it('들다 그룹 판별은 유지', () => {
     expect(isDeuldaAuxiliaryGroup({ bonBojoItemId: 'verb-delda' })).toBe(true);
     expect(isDeuldaAuxiliaryGroup({ bonBojoItemId: 'verb-boda1' })).toBe(false);
+  });
+});
+
+describe('warmAuxiliaryMorphCache — 키위 비면 바른', () => {
+  it('로컬 kiwi가 ready여도 토큰이 비면 prefetchBareun을 호출한다', async () => {
+    clearRemoteAnalyzeCache();
+    setKiwiInstance({
+      ready: () => true,
+      analyze: () => ({ tokens: [] }),
+    });
+    const prefetchBareun = vi.fn(async (texts) => {
+      for (const t of texts) {
+        putRemoteAnalyze(t, {
+          tokens: [
+            { str: '살피', tag: 'VV' },
+            { str: '어', tag: 'EC' },
+            { str: '주', tag: 'VX' },
+            { str: 'ᆯ', tag: 'ETM' },
+          ],
+          surface1to1: true,
+        });
+      }
+      return texts.length;
+    });
+    const groups = [
+      {
+        patternKind: 'auxiliary-verb',
+        bonBojoItemId: 'verb-juda',
+        label: '(아/어) + 주다',
+        instances: [{ matchedText: '살펴 줄', pageNum: 1, index: 0 }],
+      },
+    ];
+    const stored = await warmAuxiliaryMorphCache(groups, {
+      prefetchKiwi: vi.fn(async () => 0),
+      prefetchBareun,
+    });
+    expect(prefetchBareun).toHaveBeenCalledWith(['살펴 줄'], expect.any(Object));
+    expect(stored).toBe(1);
+    expect(getRemoteAnalyze('살펴 줄')?.tokens?.some((t) => t.tag === 'VX')).toBe(true);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('살펴 줄'))).toBe(true);
+    clearKiwiInstance();
+    clearRemoteAnalyzeCache();
   });
 });
 

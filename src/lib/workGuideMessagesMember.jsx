@@ -239,7 +239,7 @@ export function WorkExitMessage() {
         을 보내면
       </span>
       <span className="tooltip-guide__message-line">
-        마이페이지 사용권에 1월 등록이 생긴다냥!
+        검수 쿠폰을 선물한다냥!
       </span>
     </>
   );

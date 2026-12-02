@@ -51,6 +51,32 @@ describe('kiwiMorph remoteCache + analyzeLine', () => {
     clearRemoteAnalyzeCache();
     clearKiwiAnalyzeCache();
   });
+
+  it('로컬 kiwi가 빈 토큰이면 remoteCache(바른·서버)로 폴백한다', () => {
+    clearKiwiAnalyzeCache();
+    clearRemoteAnalyzeCache();
+    putRemoteAnalyze('살펴 줄', {
+      tokens: [
+        { str: '살피', tag: 'VV' },
+        { str: '어', tag: 'EC' },
+        { str: '주', tag: 'VX' },
+        { str: 'ᆯ', tag: 'ETM' },
+      ],
+      surface1to1: true,
+    });
+    const emptyKiwi = {
+      ready: () => true,
+      analyze: () => ({ tokens: [] }),
+    };
+    expect(analyzeLine('살펴 줄', { kiwi: emptyKiwi })?.tokens?.map((t) => t.tag)).toEqual([
+      'VV',
+      'EC',
+      'VX',
+      'ETM',
+    ]);
+    clearRemoteAnalyzeCache();
+    clearKiwiAnalyzeCache();
+  });
 });
 
 describe('collectRuleCheckKiwiPrefetchSurfaces', () => {
