@@ -9,12 +9,8 @@ import { writeAnnotatedPdf } from './writeAnnotatedPdf.js';
 import {
   countExcluded,
   formatIndesignReplaceNotice,
-  prepareIndesignReplaceFindings,
+  planIndesignReplaceExport,
 } from './indesignReplaceFindings.js';
-import {
-  filterLayoutFindingsAgainstTextReplaces,
-  layoutMarksToAnnotFindings,
-} from '../layoutMark/layoutMarkAnnotFindings.js';
 import { ensureGlyphOffsetsForPage } from '../pdfService.js';
 
 /** 라벨 글꼴 — 앱이 이미 싣는 학교안심 바른바탕 R (fontkit 부분집합이 깨지지 않음) */
@@ -80,29 +76,23 @@ export async function exportProofreadPdf({
   let overlapManual = 0;
   let overlapEngine = 0;
   let layoutExcludedOverlap = 0;
+  let reviewExcluded = 0;
 
   if (mode === 'indesignReplace') {
-    const prepared = prepareIndesignReplaceFindings(rawFindings, pageTexts);
-    findings = prepared.included;
-    excluded = prepared.excluded;
-    includedManual = prepared.includedManual ?? 0;
-    overlapManual = prepared.overlapManual ?? 0;
-    overlapEngine = prepared.overlapEngine ?? prepared.excluded.overlap;
-
-    const layoutRaw = layoutMarksToAnnotFindings(layoutMarks, pageTexts);
-    const { kept: layoutKept, excludedOverlap } =
-      filterLayoutFindingsAgainstTextReplaces(layoutRaw, findings);
-    layoutExcludedOverlap = excludedOverlap;
-    findings = [...findings, ...layoutKept];
-
-    notice = formatIndesignReplaceNotice({
-      included: findings.length,
-      includedManual,
-      excluded: prepared.excluded,
-      overlapManual,
-      overlapEngine,
-      layoutExcludedOverlap,
-    });
+    const planned = planIndesignReplaceExport(
+      rawFindings,
+      pageTexts,
+      layoutMarks,
+    );
+    findings = planned.findings;
+    excluded = planned.prepared.excluded;
+    includedManual = planned.prepared.includedManual ?? 0;
+    overlapManual = planned.prepared.overlapManual ?? 0;
+    overlapEngine =
+      planned.prepared.overlapEngine ?? planned.prepared.excluded.overlap;
+    layoutExcludedOverlap = planned.layoutExcludedOverlap;
+    reviewExcluded = planned.reviewExcluded ?? 0;
+    notice = planned.notice;
   }
 
   if (!findings.length) {
@@ -115,17 +105,8 @@ export async function exportProofreadPdf({
         notice ??
         (mode === 'indesignReplace'
           ? formatIndesignReplaceNotice({
-              included: 0,
-              includedManual,
-              excluded: excluded ?? {
-                noReplacement: 0,
-                textMismatch: 0,
-                overlap: 0,
-                reviewOnly: 0,
-              },
-              overlapManual,
-              overlapEngine,
-              layoutExcludedOverlap,
+              listCount: 0,
+              reviewExcluded,
             })
           : undefined),
     };
@@ -195,16 +176,8 @@ export async function exportProofreadPdf({
     notice:
       mode === 'indesignReplace'
         ? formatIndesignReplaceNotice({
-            included: total,
-            includedManual,
-            excluded: excluded ?? {
-              noReplacement: 0,
-              textMismatch: 0,
-              overlap: 0,
-              reviewOnly: 0,
-            },
-            overlapManual,
-            overlapEngine,
+            listCount: total,
+            reviewExcluded,
           })
         : undefined,
     excludedTotal: excluded ? countExcluded(excluded) : 0,

@@ -129,19 +129,21 @@ describe('buildProofreadExportConfirmMessage', () => {
     ).not.toContain('회 가능합니다');
   });
 
-  it('형식 선택은 EXCEL·교정용 PDF다', () => {
+  it('형식 선택은 EXCEL·디자인용 PDF다', () => {
     expect(PROOFREAD_EXPORT_FORMAT_OPTIONS.map((opt) => opt.label)).toEqual([
       'EXCEL',
-      '교정용 PDF',
+      '디자인용 PDF',
     ]);
+    expect(PROOFREAD_EXPORT_FORMAT_OPTIONS[1].id).toBe('indesignReplace');
+    expect(PROOFREAD_EXPORT_FORMAT_OPTIONS.some((opt) => opt.id === 'proof')).toBe(false);
     expect(PROOFREAD_EXPORT_FORMAT_OPTIONS[0].description).toBe(
       '화면의 수정안을 리스트로 만들었습니다. 자주 틀리는 항목을 확인하기 좋습니다.',
     );
     expect(PROOFREAD_EXPORT_FORMAT_OPTIONS[1].description).toBe(
-      '화면에 보이는 것과 동일한 PDF입니다.',
+      '인디자인 교체 주석만 넣은 PDF입니다. 고칠 말만 들어갑니다.',
     );
     expect(PROOFREAD_EXPORT_FORMAT_OPTIONS[1].note).toContain(
-      '인디자인의 [PDF 주석 가져오기]기능을 활용한 디자이너 작업(전달)용으로도 추천합니다',
+      '인디자인의 [PDF 주석 가져오기]기능을 활용한 디자이너 작업(전달)용입니다',
     );
     expect(PROOFREAD_EXPORT_FORMAT_OPTIONS[1].note).toContain(
       '추가 작업은 어크로뱃 리더만 가능합니다.',

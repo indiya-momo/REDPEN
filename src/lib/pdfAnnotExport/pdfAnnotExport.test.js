@@ -27,8 +27,10 @@ import {
 } from './exportProofreadPdf.js';
 import {
   formatIndesignReplaceNotice,
+  planIndesignReplaceExport,
   prepareIndesignReplaceFindings,
   resolveOverlappingFindings,
+  selectManualAnnotFindings,
 } from './indesignReplaceFindings.js';
 import { buildProofreadExportConfirmMessage } from '../betaDailyQuota.js';
 
@@ -65,6 +67,12 @@ describe('annotClassify', () => {
     expect(isEditorReviewFinding({ category: 'spelling' }, { matchedText: '바래', suggestedText: '' })).toBe(true);
     expect(isEditorReviewFinding({ category: 'spelling' }, { matchedText: '바래', suggestedText: '바라/바래' })).toBe(true);
     expect(isEditorReviewFinding({ category: 'spelling' }, { matchedText: '같은', suggestedText: '같은' })).toBe(true);
+    expect(
+      isEditorReviewFinding(
+        { category: 'manual' },
+        { matchedText: '머지않', suggestedText: '머지않' },
+      ),
+    ).toBe(false);
   });
 
   it('주석 모양 분류', () => {
@@ -74,6 +82,15 @@ describe('annotClassify', () => {
     expect(classifyAnnotStyle({ source: 'unify', group: {}, inst: {}, found: '교정 표시', replacement: '교정표시' })).toBe('spacing-mark');
     expect(classifyAnnotStyle({ source: 'unify', group: {}, inst: {}, found: '갯수', replacement: '개수' })).toBe('unify-box');
     expect(classifyAnnotStyle({ source: 'spelling', group: { category: 'caution' }, inst: { matchedText: '데요', suggestedText: '데요' }, found: '데요', replacement: '데요' })).toBe('review');
+    expect(
+      classifyAnnotStyle({
+        source: 'spelling',
+        group: { category: 'manual' },
+        inst: { matchedText: '머지않', suggestedText: '머지않' },
+        found: '머지않',
+        replacement: '머지않',
+      }),
+    ).toBe('strike');
   });
 });
 
@@ -338,6 +355,89 @@ describe('indesignReplace', () => {
     return doc.save();
   }
 
+  it('안내창은 리스트 3건 · 제외(검토) 6건이다', () => {
+    const text = '뱃속으로 한번도 머지않아 윗층';
+    const at = (word) => {
+      const start = text.indexOf(word);
+      return { pageNum: 1, start, end: start + word.length, found: word };
+    };
+    const pages = [
+      {
+        pageNum: 1,
+        text,
+        items: [item(text, 50, 500)],
+        itemRefs: [{ start: 0, end: text.length, itemIndex: 0 }],
+      },
+    ];
+    const manuals = [
+      { ...at('뱃속'), replacement: '배 속', style: 'spacing-mark', fromManual: true },
+      { ...at('한번'), replacement: '한 번', style: 'spacing-mark', fromManual: true },
+      { ...at('머지않'), replacement: '머지않', style: 'strike', fromManual: true },
+    ];
+    const engine = {
+      ...at('윗'),
+      replacement: '위',
+      style: 'strike',
+    };
+    const reviews = Array.from({ length: 6 }, (_, i) => ({
+      pageNum: 1,
+      start: i,
+      end: i + 1,
+      found: text[i],
+      replacement: '',
+      style: 'review',
+    }));
+    const raw = [...manuals, engine, ...reviews];
+    const old = prepareIndesignReplaceFindings(raw, pages);
+    expect(old.included).toHaveLength(4);
+    expect(old.includedManual).toBe(3);
+    expect(old.excluded.reviewOnly).toBe(6);
+
+    const planned = planIndesignReplaceExport(raw, pages, []);
+    expect(planned.findings).toHaveLength(3);
+    expect(planned.findings.every((f) => f.fromManual)).toBe(true);
+    expect(planned.notice).toContain('리스트 3건 · 제외(검토) 6건');
+    expect(planned.notice).not.toContain('포함 4건');
+    expect(planned.notice).not.toContain('수동 3');
+  });
+
+  it('디자인용은 수정 리스트만 고른다', () => {
+    const selected = selectManualAnnotFindings([
+      {
+        pageNum: 1,
+        start: 2,
+        end: 4,
+        found: '할때',
+        replacement: '할 때',
+        style: 'spacing-mark',
+        fromManual: true,
+      },
+      {
+        pageNum: 1,
+        start: 0,
+        end: 1,
+        found: '방',
+        replacement: '위',
+        style: 'strike',
+      },
+      {
+        pageNum: 1,
+        start: 6,
+        end: 10,
+        found: '마음 속',
+        replacement: '마음속',
+        style: 'review',
+      },
+    ]);
+    expect(selected).toHaveLength(1);
+    expect(selected[0].fromManual).toBe(true);
+    const { included, excluded, includedManual } =
+      prepareIndesignReplaceFindings(selected, pageTexts);
+    expect(included).toHaveLength(1);
+    expect(includedManual).toBe(1);
+    expect(excluded.reviewOnly).toBe(0);
+  });
+
   it('자체 점검·고침없음·검토만 제외', () => {
     const findings = [
       { pageNum: 1, start: 2, end: 4, found: '할때', replacement: '할 때', style: 'spacing-mark' },
@@ -442,12 +542,10 @@ describe('indesignReplace', () => {
 
   it('안내 문구는 짧게 · 실제 건수 · Accept 약속 없음', () => {
     const notice = formatIndesignReplaceNotice({
-      included: 2,
-      excluded: { noReplacement: 1, textMismatch: 0, overlap: 1, reviewOnly: 0 },
+      listCount: 3,
+      reviewExcluded: 6,
     });
-    expect(notice).toContain('포함 2건(수동 0)');
-    expect(notice).toContain('제외 2건');
-    expect(notice).toContain('겹침 1(수동 0, 엔진 1)');
+    expect(notice).toContain('리스트 3건 · 제외(검토) 6건');
     expect(notice).toContain('가급적 주석을 수정하지 마세요');
     expect(notice).toContain('인디자인 적용 시 어긋날 수 있습니다');
     expect(notice).toContain('인디자인·원본 PDF에 따라 정확도가 달라질 수 있습니다');
@@ -486,14 +584,10 @@ describe('indesignReplace', () => {
     expect(prepared.overlapManual).toBe(0);
     expect(prepared.overlapEngine).toBe(1);
     const notice = formatIndesignReplaceNotice({
-      included: prepared.included.length,
-      includedManual: prepared.includedManual,
-      excluded: prepared.excluded,
-      overlapManual: prepared.overlapManual,
-      overlapEngine: prepared.overlapEngine,
+      listCount: prepared.includedManual,
+      reviewExcluded: prepared.excluded.reviewOnly,
     });
-    expect(notice).toContain('포함 1건(수동 1)');
-    expect(notice).toContain('겹침 1(수동 0, 엔진 1)');
+    expect(notice).toContain('리스트 1건 · 제외(검토) 0건');
   });
 
   it('쪽 넘김 이음은 앞 교체+뒤 삭제가 둘 다 맞을 때만', () => {

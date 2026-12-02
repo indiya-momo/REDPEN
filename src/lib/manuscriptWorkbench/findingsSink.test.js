@@ -194,6 +194,53 @@ describe('coveredByManualFinding', () => {
     ).toBe(false);
   });
 
+  it('가린 엔진 발견은 주석 목록에 넣지 않는다', () => {
+    const manuals = addManualFinding(
+      [],
+      {
+        pageNum: 1,
+        start: 2,
+        end: 4,
+        matchedText: '할때',
+        replace: '할 때',
+        source: 'manual',
+      },
+      pageTexts[0],
+    );
+    const engineGroup = {
+      category: 'spelling',
+      instances: [
+        {
+          pageNum: 1,
+          index: 2,
+          matchedText: '할때',
+          suggestedText: '할 때',
+        },
+      ],
+    };
+    const isInstanceVisible = (_source, group, inst) => {
+      if (
+        group?.category !== 'manual' &&
+        !inst?.manual &&
+        coveredByManualFinding(inst, manuals)
+      ) {
+        return false;
+      }
+      return true;
+    };
+    const findings = collectAnnotFindings({
+      spellingEntries: [
+        { source: 'spelling', group: engineGroup },
+        ...manuals.map((group) => ({ source: 'spelling', group })),
+      ],
+      pageTexts,
+      isInstanceVisible,
+    });
+    expect(findings).toHaveLength(1);
+    expect(findings[0].fromManual).toBe(true);
+    expect(findings[0].replacement).toBe('할 때');
+  });
+
   it('시작 인덱스가 한 칸 밀려도 같은 구간이면 가린다', () => {
     const groups = addManualFinding(
       [],

@@ -71,6 +71,7 @@ export function spacingEditOps(found, replacement) {
  * @param {{ matchedText?: string, suggestedText?: string } | null | undefined} inst
  */
 export function isEditorReviewFinding(group, inst) {
+  if (group?.category === 'manual') return false;
   if (group?.category === 'caution') return true;
   const sug = String(inst?.suggestedText ?? '').trim();
   const found = String(inst?.matchedText ?? '').trim();

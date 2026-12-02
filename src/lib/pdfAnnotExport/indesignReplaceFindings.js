@@ -7,6 +7,10 @@ import {
   dropIncompletePageBoundaryPairs,
   selectIndesignPageBoundaryPairs,
 } from '../pageBoundaryJoinExport.js';
+import {
+  filterLayoutFindingsAgainstTextReplaces,
+  layoutMarksToAnnotFindings,
+} from '../layoutMark/layoutMarkAnnotFindings.js';
 
 /**
  * @typedef {import('./collectAnnotFindings.js').AnnotFinding} AnnotFinding
@@ -85,6 +89,15 @@ export function resolveOverlappingFindings(items) {
 }
 
 /**
+ * 디자인용 PDF — 수정 리스트(수동 교체)만. 검수 엔진·검토는 넣지 않는다.
+ * @param {AnnotFinding[] | null | undefined} findings
+ * @returns {AnnotFinding[]}
+ */
+export function selectManualAnnotFindings(findings) {
+  return (findings ?? []).filter((f) => f.fromManual);
+}
+
+/**
  * @param {AnnotFinding[]} findings
  * @param {import('../pdfService.js').PageData[]} pageTexts
  * @returns {IndesignReplacePrepareResult}
@@ -151,6 +164,45 @@ export function prepareIndesignReplaceFindings(findings, pageTexts) {
   };
 }
 
+/**
+ * 디자인용 PDF에 실제로 넣을 목록·안내창 문구.
+ * exportProofreadPdf와 안내 테스트를 같은 경로로 쓴다.
+ * @param {AnnotFinding[] | null | undefined} rawFindings
+ * @param {import('../pdfService.js').PageData[]} pageTexts
+ * @param {import('../layoutMark/layoutMarkTypes.js').LayoutMark[] | null | undefined} layoutMarks
+ */
+export function planIndesignReplaceExport(
+  rawFindings,
+  pageTexts,
+  layoutMarks = [],
+) {
+  const prepared = prepareIndesignReplaceFindings(
+    selectManualAnnotFindings(rawFindings),
+    pageTexts,
+  );
+  const layoutRaw = layoutMarksToAnnotFindings(layoutMarks, pageTexts);
+  const { kept: layoutKept, excludedOverlap } =
+    filterLayoutFindingsAgainstTextReplaces(layoutRaw, prepared.included);
+  const findings = [...prepared.included, ...layoutKept];
+  const reviewExcluded = countReviewFindings(rawFindings);
+  const notice = formatIndesignReplaceNotice({
+    listCount: findings.length,
+    reviewExcluded,
+  });
+  return {
+    findings,
+    prepared,
+    notice,
+    reviewExcluded,
+    layoutExcludedOverlap: excludedOverlap,
+  };
+}
+
+/** @param {AnnotFinding[] | null | undefined} findings */
+export function countReviewFindings(findings) {
+  return (findings ?? []).filter((f) => f.style === 'review').length;
+}
+
 /** @param {IndesignReplacePrepareResult['excluded']} excluded */
 export function countExcluded(excluded) {
   return (
@@ -165,42 +217,16 @@ export function countExcluded(excluded) {
 /**
  * 인디자인용 내려받기 안내 (기술 용어·Accept 약속 없음).
  * @param {{
- *   included: number,
- *   excluded: IndesignReplacePrepareResult['excluded'],
+ *   listCount?: number,
+ *   reviewExcluded?: number,
  * }} counts
  */
 export function formatIndesignReplaceNotice({
-  included,
-  includedManual = 0,
-  excluded,
-  overlapManual = 0,
-  overlapEngine,
-  layoutExcludedOverlap = 0,
-}) {
-  const excl = countExcluded(excluded);
-  const overlapEngineN =
-    overlapEngine ?? Math.max(0, (excluded?.overlap ?? 0) - overlapManual);
-  const overlapBit =
-    excluded.overlap > 0
-      ? `겹침 ${excluded.overlap}(수동 ${overlapManual}, 엔진 ${overlapEngineN})`
-      : `겹침 ${excluded.overlap}`;
-  const parts = [
-    `포함 ${included}건(수동 ${includedManual})`,
-    excl
-      ? `제외 ${excl}건(고침 없음 ${excluded.noReplacement}, 검토만 ${excluded.reviewOnly}, 원문 불일치 ${excluded.textMismatch}, ${overlapBit}${
-          excluded.incompleteJoin
-            ? `, 쪽 넘김 이음 ${excluded.incompleteJoin}`
-            : ''
-        })`
-      : '제외 0건',
-  ];
-  if (layoutExcludedOverlap > 0) {
-    parts.push(
-      `조판 기호 ${layoutExcludedOverlap}건 제외(문자 고침과 겹침)`,
-    );
-  }
+  listCount = 0,
+  reviewExcluded = 0,
+} = {}) {
   return (
-    `${parts.join(' · ')}\n\n` +
+    `리스트 ${listCount}건 · 제외(검토) ${reviewExcluded}건\n\n` +
     'PDF를 다운로드한 뒤에는 가급적 주석을 수정하지 마세요.\n' +
     '위치가 변경되어 인디자인 적용 시 어긋날 수 있습니다.\n' +
     'PDF 주석 가져오기를 통한 자동 반영은 인디자인·원본 PDF에 따라 정확도가 달라질 수 있습니다.'

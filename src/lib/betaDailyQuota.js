@@ -158,11 +158,11 @@ export const PROOFREAD_EXPORT_FORMAT_OPTIONS = [
       '화면의 수정안을 리스트로 만들었습니다. 자주 틀리는 항목을 확인하기 좋습니다.',
   },
   {
-    id: 'proof',
-    label: '교정용 PDF',
-    description: '화면에 보이는 것과 동일한 PDF입니다.',
+    id: 'indesignReplace',
+    label: '디자인용 PDF',
+    description: '인디자인 교체 주석만 넣은 PDF입니다. 고칠 말만 들어갑니다.',
     note:
-      '인디자인의 [PDF 주석 가져오기]기능을 활용한 디자이너 작업(전달)용으로도 추천합니다. 추가 작업은 어크로뱃 리더만 가능합니다.',
+      '인디자인의 [PDF 주석 가져오기]기능을 활용한 디자이너 작업(전달)용입니다. 추가 작업은 어크로뱃 리더만 가능합니다.',
   },
 ];
 
@@ -192,7 +192,7 @@ async function readProofreadExportRemaining(uid, nowMs = Date.now()) {
 }
 
 /**
- * Excel / 교정용 PDF
+ * Excel / 디자인용 PDF (인디자인 교체 주석). 교정용 PDF는 당분간 숨김.
  * @returns {Promise<'xlsx' | 'proof' | 'indesignReplace' | null>}
  */
 export async function chooseProofreadExportFormat() {
