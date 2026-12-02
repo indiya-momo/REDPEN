@@ -8,10 +8,16 @@ import { ArrowLeft, Pencil } from 'lucide-react';
 import { returnToWorkspace } from '../lib/returnToWorkspace.js';
 import { openGuideWindow } from '../lib/openGuideWindow.js';
 import { openHangulOrthographyWindow } from '../lib/openHangulOrthographyWindow.js';
+import {
+  readCouponQueryFromSearch,
+  rememberDecemberPromoLinkFromSearch,
+} from '../lib/openMyPageWindow.js';
+import { showAppAlert } from '../lib/appDialog.js';
 import CriteriaHoverTip from './CriteriaHoverTip.jsx';
 import {
   resolveSessionEmail,
   resolveSessionEmailAsync,
+  signInWithGoogle,
   signOutUser,
 } from '../lib/firebaseAuth.js';
 import { getLocalUserPlan, getUserProfile } from '../lib/userProfileStorage.js';
@@ -595,9 +601,11 @@ export default function MyPageWindowScreen({ authSession, authReady }) {
     /** @type {string | null} */ (null),
   );
   const [badgeRev, setBadgeRev] = useState(0);
+  const [guestLoginBusy, setGuestLoginBusy] = useState(false);
   const { profileRev, profileSyncDone, bumpProfileRev } = useUserProfileSync(
     authSession?.uid ?? '',
   );
+  const hasCouponLink = Boolean(readCouponQueryFromSearch());
 
   const quotaEmail = useMemo(
     () => resolveQuotaAuthEmail(authSession),
@@ -731,6 +739,25 @@ export default function MyPageWindowScreen({ authSession, authReady }) {
     returnToWorkspace();
   }, []);
 
+  const handleGuestGoogleSignIn = useCallback(async () => {
+    if (guestLoginBusy) return;
+    rememberDecemberPromoLinkFromSearch();
+    setGuestLoginBusy(true);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      await showAppAlert({
+        title: '로그인',
+        message:
+          typeof err?.message === 'string' && err.message.trim()
+            ? err.message
+            : '로그인에 실패했습니다. 잠시 후 다시 시도해 주세요.',
+      });
+    } finally {
+      setGuestLoginBusy(false);
+    }
+  }, [guestLoginBusy]);
+
   if (!authReady) {
     return (
       <div className="mypage mypage--boot">
@@ -748,17 +775,31 @@ export default function MyPageWindowScreen({ authSession, authReady }) {
       <div className="mypage mypage--guest">
         <main className="mypage__main">
           <div className="mypage__guest-card">
-            <p>로그인 후 마이페이지를 이용할 수 있습니다.</p>
-            <CriteriaHoverTip tip="검수 화면으로">
+            <p>
+              {hasCouponLink
+                ? '로그인하면 쿠폰을 등록할 수 있습니다.'
+                : '로그인 후 마이페이지를 이용할 수 있습니다.'}
+            </p>
+            <div className="mypage__guest-actions">
               <button
                 type="button"
-                className="mypage__back mypage__back--icon"
-                onClick={returnToWorkspace}
-                aria-label="검수 화면으로"
+                className="mypage__guest-login"
+                onClick={() => void handleGuestGoogleSignIn()}
+                disabled={guestLoginBusy}
               >
-                <ArrowLeft size={18} aria-hidden />
+                {guestLoginBusy ? '로그인 중…' : 'Google로 로그인'}
               </button>
-            </CriteriaHoverTip>
+              <CriteriaHoverTip tip="검수 화면으로">
+                <button
+                  type="button"
+                  className="mypage__back mypage__back--icon"
+                  onClick={returnToWorkspace}
+                  aria-label="검수 화면으로"
+                >
+                  <ArrowLeft size={18} aria-hidden />
+                </button>
+              </CriteriaHoverTip>
+            </div>
           </div>
         </main>
       </div>

@@ -802,6 +802,30 @@
   color: var(--color-text-muted);
 }
 
+.mypage__guest-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.mypage__guest-login {
+  padding: 0.45rem 1rem;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent-spelling);
+  color: #fff;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mypage__guest-login:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .mypage__guest-card .mypage__back {
   margin: 0 auto;
 }
