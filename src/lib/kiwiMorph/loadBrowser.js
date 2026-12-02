@@ -4,8 +4,11 @@
  * 로드는 백그라운드에서 이어질 수 있고, 호출측은 maxWaitMs 후 null로 진행 가능.
  */
 import { KiwiBuilder } from 'kiwi-nlp';
+import { KIWI_BROWSER_LOAD_MAX_MS } from './bootLocal.js';
 import { KIWI_DEFAULT_USER_WORDS } from './userDict.js';
 import { setKiwiInstance, getKiwiInstance } from './runtime.js';
+
+export { KIWI_BROWSER_LOAD_MAX_MS };
 
 const MODEL_FILES = [
   'combiningRule.txt',
@@ -17,9 +20,6 @@ const MODEL_FILES = [
   'nounchr.mdl',
   'dialect.dict',
 ];
-
-/** 기본 대기 상한 — 초과 시 heuristic (백그라운드 로드는 계속) */
-export const KIWI_BROWSER_LOAD_MAX_MS = 12_000;
 
 /** @type {Promise<import('kiwi-nlp').Kiwi | null> | null} */
 let loadPromise = null;

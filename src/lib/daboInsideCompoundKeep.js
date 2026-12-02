@@ -4,7 +4,10 @@
  */
 
 import { analyzeLine } from './kiwiMorph/analyze.js';
-import { bootKiwiIfNeeded } from './kiwiMorph/bootLocal.js';
+import {
+  bootKiwiIfNeeded,
+  KIWI_BROWSER_LOAD_MAX_MS,
+} from './kiwiMorph/bootLocal.js';
 import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
 import {
   ensureStdictVerbFormsLoaded,
@@ -183,7 +186,7 @@ export async function enrichSpellingDaboInsideCompoundKeep(groups, pages, opts =
     try {
       await bootKiwiIfNeeded({
         auxMorph: true,
-        maxWaitMs: opts.morphPrefetchMaxMs ?? 12_000,
+        maxWaitMs: opts.morphPrefetchMaxMs ?? KIWI_BROWSER_LOAD_MAX_MS,
       });
     } catch {
       /* extract-only KEEP */

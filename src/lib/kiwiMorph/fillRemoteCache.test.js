@@ -29,7 +29,7 @@ describe('fillMorphRemoteCache', () => {
       prefetchKiwi: vi.fn(async () => 0),
       prefetchBareun,
     });
-    expect(prefetchBareun).toHaveBeenCalledWith(['살펴 줄'], expect.any(Object));
+    expect(prefetchBareun).toHaveBeenCalledWith(['살펴 줄'], {});
     expect(stored).toBe(1);
     expect(getRemoteAnalyze('살펴 줄')?.tokens?.[0]?.tag).toBe('VV');
     expect(analyzeLine('살펴 줄')?.tokens?.[0]?.tag).toBe('VV');

@@ -79,7 +79,10 @@ import {
 import { isLoanwordSpellingRule } from '../lib/loanwordCheckRules.js';
 import { countLoanwordActiveRules } from '../lib/activeRuleCount.js';
 import { markConsistencyCheckStartedForExportGuide } from '../lib/guestBrowsePolicy.js';
-import { bootKiwiIfNeeded } from '../lib/kiwiMorph/bootLocal.js';
+import {
+  bootKiwiIfNeeded,
+  KIWI_BROWSER_LOAD_MAX_MS,
+} from '../lib/kiwiMorph/bootLocal.js';
 import { isSpacingCategoryEnabled } from '../lib/featureFlags.js';
 import {
   isAnySpacingFolderEnabled,
@@ -402,14 +405,14 @@ export function useRuleCheck({
             // 비아/어+보조 findHits는 동기 — 사전 추출본·Kiwi 형태소를 먼저 채운다(본조와 같은 판정).
             await prepareNonAeoAuxSpacing(pageTexts, {
               bootKiwi: () =>
-                bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: 12_000 }),
+                bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS }),
             });
           }
           // 관형사형+의존명사(findHits 동기) — 데 표국 게이트 + Kiwi ETM→NNB.
           if (spacingEnabledMap.dependentRieulKka) {
             await Promise.all([
               ensureDeHeadwordsLoaded(),
-              bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: 12_000 }),
+              bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS }),
             ]);
           }
           // 명사+위치 명사·무렵/녘/때문/동안 표제어 게이트.
@@ -462,7 +465,7 @@ export function useRuleCheck({
           spacingEnabledMap,
         );
         if (boidaRules.length) {
-          await bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: 12_000 });
+          await bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS });
           const { results: boidaGrouped, errors: boidaErrors } =
             await runRuleCheckAsync(pageTexts, boidaRules, {
               globalExcludePhrases,
@@ -502,7 +505,7 @@ export function useRuleCheck({
       }
 
       if (runConsistency) {
-        await bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: 12_000 });
+        await bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS });
         const { results: grouped, errors } = await runRuleCheckAsync(
           pageTexts,
           consistencyCriteriaActiveRules,
@@ -705,7 +708,7 @@ export function useRuleCheck({
       setIsProcessing(true);
       setProgress({ current: 0, total: pageTexts.length, phase: 'check' });
 
-      await bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: 12_000 });
+      await bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS });
       const { results: grouped, errors } = await runRuleCheckAsync(
         pageTexts,
         rules,

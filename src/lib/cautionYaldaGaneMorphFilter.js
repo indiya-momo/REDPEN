@@ -6,7 +6,10 @@
  */
 
 import { analyzeLine } from './kiwiMorph/analyze.js';
-import { bootKiwiIfNeeded } from './kiwiMorph/bootLocal.js';
+import {
+  bootKiwiIfNeeded,
+  KIWI_BROWSER_LOAD_MAX_MS,
+} from './kiwiMorph/bootLocal.js';
 import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
 
 export const YALDA_CAUTION_ID = 'verb-verb-yalda';
@@ -184,7 +187,7 @@ export async function enrichCautionYaldaGaneMorph(groups, pages, opts = {}) {
     try {
       await bootKiwiIfNeeded({
         auxMorph: true,
-        maxWaitMs: opts.morphPrefetchMaxMs ?? 12_000,
+        maxWaitMs: opts.morphPrefetchMaxMs ?? KIWI_BROWSER_LOAD_MAX_MS,
       });
     } catch {
       /* fail-closed prune */

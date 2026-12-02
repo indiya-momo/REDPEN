@@ -17,6 +17,9 @@ import {
   isUnifyKiwiNoiseFilterEnabled,
 } from '../featureFlags.js';
 
+/** 로컬 키위가 켜지기를 기다리는 상한. 콜드 빌드 약 2초. 넘기면 바른으로 넘어간다. */
+export const KIWI_BROWSER_LOAD_MAX_MS = 5_000;
+
 /**
  * Kiwi boot 여부 — 동기/서버 분석이 필요한 플래그만.
  * - VITE_UNIFY_KIWI_JOSA: 표기통일 조사 strip 등

@@ -5,6 +5,7 @@
  */
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { trackPdfOpened } from '../lib/analytics.js';
+import { clearRemoteAnalyzeCache } from '../lib/kiwiMorph/remoteCache.js';
 import {
   extractAllPagesText,
   loadPdfFromBuffer,
@@ -75,6 +76,7 @@ export function usePdfDocument() {
   }, []);
 
   const loadPdfFromFile = useCallback(async (file) => {
+    clearRemoteAnalyzeCache();
     setLoadError(null);
     pdfFileNameRef.current = file.name;
     setPdfFileName(file.name);

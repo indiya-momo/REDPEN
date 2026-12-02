@@ -88,4 +88,12 @@ describe('collectRuleCheckKiwiPrefetchSurfaces', () => {
     expect(surfaces).toContain('경제학을 배운다');
     expect(surfaces).toContain('초콜렛을 먹는다');
   });
+
+  it('800개에서 자른다', () => {
+    const lines = Array.from({ length: 801 }, (_, i) => `가나${i}다`);
+    const surfaces = collectRuleCheckKiwiPrefetchSurfaces([
+      { text: lines.join('\n') },
+    ]);
+    expect(surfaces).toHaveLength(800);
+  });
 });

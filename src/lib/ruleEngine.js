@@ -542,13 +542,15 @@ async function prefetchKiwiBoundaryForRuleCheck(pages) {
   try {
     const { isSpellingKiwiBoundaryEnabled } = await import('./featureFlags.js');
     if (!isSpellingKiwiBoundaryEnabled()) return;
+    const { isKiwiServerMode } = await import('./kiwiMorph/runtime.js');
+    if (!isKiwiServerMode()) return;
     const { collectRuleCheckKiwiPrefetchSurfaces } = await import(
       './kiwiMorph/prefetchSurfaces.js'
     );
-    const { fillMorphRemoteCache } = await import(
-      './kiwiMorph/fillRemoteCache.js'
+    const { prefetchKiwiAnalyze } = await import(
+      './kiwiMorph/serverRunner.js'
     );
-    await fillMorphRemoteCache(collectRuleCheckKiwiPrefetchSurfaces(pages));
+    await prefetchKiwiAnalyze(collectRuleCheckKiwiPrefetchSurfaces(pages));
   } catch {
     /* heuristic 유지 */
   }

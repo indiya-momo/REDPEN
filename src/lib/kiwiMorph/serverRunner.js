@@ -146,8 +146,7 @@ export async function prefetchKiwiAnalyze(texts, opts = {}) {
   const fetchImpl = opts.fetchImpl ?? fetch;
   const timeoutMs = opts.timeoutMs ?? 8_000;
   const concurrency = Math.max(1, Math.min(opts.concurrency ?? 3, 4));
-  // 찾기 경로에서 1200표면×배치가 수분 블로킹하지 않도록 전체 예산
-  const maxMs = opts.maxMs ?? 12_000;
+  const maxMs = Number.isFinite(opts.maxMs) ? opts.maxMs : 12_000;
   const deadline = performance.now() + maxMs;
 
   /** @type {string[][]} */
@@ -160,16 +159,18 @@ export async function prefetchKiwiAnalyze(texts, opts = {}) {
   let consecutiveEmpty = 0;
   for (let i = 0; i < batches.length; i += concurrency) {
     const left = deadline - performance.now();
-    if (left < 400) {
+    if (Number.isFinite(deadline) && left < 400) {
       if (import.meta.env.DEV) {
         console.warn(
-          `[kiwiMorph] prefetch budget ${maxMs}ms — skipped ${batches.length - i}/${batches.length} batches (stored=${stored})`,
+          `[kiwiMorph] prefetch budget ${opts.maxMs}ms — skipped ${batches.length - i}/${batches.length} batches (stored=${stored})`,
         );
       }
       break;
     }
     const slice = batches.slice(i, i + concurrency);
-    const batchTimeout = Math.min(timeoutMs, Math.max(400, Math.floor(left)));
+    const batchTimeout = Number.isFinite(deadline)
+      ? Math.min(timeoutMs, Math.max(400, Math.floor(left)))
+      : timeoutMs;
     const counts = await Promise.all(
       slice.map((batch) =>
         prefetchAnalyzeBatch(endpoint, fetchImpl, batch, batchTimeout),

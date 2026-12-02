@@ -5,12 +5,13 @@
 import { prefetchBareunAnalyze } from './bareunMorph/prefetch.js';
 import { collectDictAutoSearchNounWindows } from './dictAutoSearch.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
-import { bootKiwiIfNeeded } from './kiwiMorph/bootLocal.js';
+import {
+  bootKiwiIfNeeded,
+  KIWI_BROWSER_LOAD_MAX_MS,
+} from './kiwiMorph/bootLocal.js';
 import { getKiwiInstance } from './kiwiMorph/runtime.js';
 import { prefetchKiwiAnalyze } from './kiwiMorph/serverRunner.js';
 
-/** 원고 전체 후보 창 수를 감안한 상한. 바른은 배치 순차 호출이라 시간이 든다. */
-const PREFETCH_MAX_MS = 60_000;
 const CHUNK = 1_500;
 
 /**
@@ -52,7 +53,7 @@ export async function prepareDictAutoSearchMorph(pages, sheetGroups, opts = {}) 
   if (windows.length === 0) return { analyze, stats };
 
   const boot = opts.boot ?? bootKiwiIfNeeded;
-  await boot({ auxMorph: true, maxWaitMs: 12_000 }).catch(() => false);
+  await boot({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS }).catch(() => false);
 
   /** @param {string} w */
   const take = (w) => {
@@ -71,7 +72,7 @@ export async function prepareDictAutoSearchMorph(pages, sheetGroups, opts = {}) 
     localReady = false;
   }
 
-  const maxMs = opts.maxMs ?? PREFETCH_MAX_MS;
+  const prefetchOpts = Number.isFinite(opts.maxMs) ? { maxMs: opts.maxMs } : {};
   const prefetchKiwi = opts.prefetchKiwi ?? prefetchKiwiAnalyze;
   const prefetchBareun = opts.prefetchBareun ?? prefetchBareunAnalyze;
 
@@ -81,12 +82,12 @@ export async function prepareDictAutoSearchMorph(pages, sheetGroups, opts = {}) 
     if (localReady) {
       if (missing.length < chunk.length) stats.engine = 'kiwi-local';
     } else if (missing.length) {
-      await prefetchKiwi(missing, { maxMs }).catch(() => 0);
+      await prefetchKiwi(missing, prefetchOpts).catch(() => 0);
       missing = missing.filter((w) => !take(w));
       if (missing.length < chunk.length) stats.engine = 'kiwi-server';
     }
     if (missing.length) {
-      await prefetchBareun(missing, { maxMs }).catch(() => 0);
+      await prefetchBareun(missing, prefetchOpts).catch(() => 0);
       const before = missing.length;
       missing = missing.filter((w) => !take(w));
       if (missing.length < before && stats.engine === 'none') {

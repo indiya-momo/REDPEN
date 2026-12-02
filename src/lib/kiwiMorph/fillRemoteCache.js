@@ -42,18 +42,19 @@ export async function fillMorphRemoteCache(texts, opts = {}) {
     localReady = false;
   }
 
-  const maxMs = opts.maxMs ?? opts.morphPrefetchMaxMs ?? 12_000;
+  const maxMs = opts.maxMs ?? opts.morphPrefetchMaxMs;
+  const prefetchOpts = Number.isFinite(maxMs) ? { maxMs } : {};
   const prefetchKiwi = opts.prefetchKiwi ?? prefetchKiwiAnalyze;
   const prefetchBareun = opts.prefetchBareun ?? prefetchBareunAnalyze;
 
   let missing = unique.filter((t) => !hasTokens(t));
   let stored = 0;
   if (!localReady && missing.length) {
-    stored += await prefetchKiwi(missing, { maxMs }).catch(() => 0);
+    stored += await prefetchKiwi(missing, prefetchOpts).catch(() => 0);
     missing = unique.filter((t) => !hasTokens(t));
   }
   if (missing.length) {
-    stored += await prefetchBareun(missing, { maxMs }).catch(() => 0);
+    stored += await prefetchBareun(missing, prefetchOpts).catch(() => 0);
   }
   return stored;
 }
