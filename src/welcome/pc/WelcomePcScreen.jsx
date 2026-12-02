@@ -329,7 +329,7 @@ export default function WelcomePcScreen({
     <div className="welcome-pc__cta-group welcome-pc__cta-group--in-top">
       <div className="welcome-pc__perf-ribbon">
         <p className="welcome-pc__perf-l1">
-          기계적인 부담을 줄여, 문장에 깊이를 더하도록
+          반복 작업을 줄여, 문장에 더 집중하도록
         </p>
 
         <p className="welcome-pc__perf-l2">
