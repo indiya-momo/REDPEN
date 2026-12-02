@@ -127,4 +127,27 @@ describe('짝 맞춤 기호 — 경계와 예외', () => {
   it('조사·어미가 뒤에 오는 닫는 모양은 여는 자리로 보지 않는다', () => {
     expect(kinds('그것은 ’의 몫이다.’')).not.toContain(CARD_KIND.SHAPE_CLOSER_AT_OPEN);
   });
+
+  it.each([
+    '1) 방한 외래관광객',
+    '12) 항목',
+    '1)방한',
+    '가) 내용',
+    '나) 다음',
+    'ㄱ) 항목',
+    'A) Title',
+    'a) title',
+  ])('항 번호 닫힘은 짝에서 뺀다: %s', (text) => {
+    expect(kinds(text)).toEqual([]);
+  });
+
+  it('여는 짝이 있는 (1) (가) 는 그대로 맞춘다', () => {
+    expect(kinds('(1) 참고')).toEqual([]);
+    expect(kinds('(가) 조항')).toEqual([]);
+  });
+
+  it('단어 뒤 닫는 괄호는 항 번호가 아니므로 짝 없는 닫힘으로 남긴다', () => {
+    expect(kinds('말했다)')).toEqual([CARD_KIND.UNPAIRED_CLOSE]);
+    expect(kinds('끝)')).toEqual([CARD_KIND.UNPAIRED_CLOSE]);
+  });
 });

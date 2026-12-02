@@ -7,6 +7,7 @@
  *   기호는 종류대로 짝을 세고, 모양 카드와 겹치는 짝 없는 카드는 따로 올리지 않는다.
  *   닫는 모양이 여는 자리에 왔을 때 앞에 열린 기호가 없으면 여는 기호로 보고 뒤의 닫는 기호와 짝을 잇는다.
  * - ASCII " ' 는 판정하지 않는다 (설계 §4). 아포스트로피(’97, 라틴 앞 ’)는 짝에서 뺀다 (r4).
+ * - 목차·조항 번호 닫힘 `1)` `가)` `ㄱ)` `A)` 는 여는 짝이 없을 때만 뺀다. `(1)` `(가)` 는 그대로 짝을 잇는다.
  * - 자동 수정은 하지 않는다. 카드만 돌려준다.
  */
 
@@ -54,6 +55,37 @@ const isLatin = (ch) => /[A-Za-z]/.test(ch || '');
 const isSpace = (ch) => /\s/.test(ch || '');
 const isSentencePunct = (ch) => ch !== undefined && ch !== '' && '.?!…,、'.includes(ch);
 const startsWithJosa = (text, i) => JOSA_ENDING_PREFIX.some((j) => text.startsWith(j, i));
+
+/** 가나다라… 항 번호. 단어 끝 `했다)` 와 구분하려고 앞이 공백·줄 시작일 때만 쓴다. */
+const LIST_HANGUL = '가나다라마바사아자차카타파하';
+const LIST_JAMO = 'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ';
+
+function isListBoundary(ch) {
+  return ch === '' || isSpace(ch);
+}
+
+/**
+ * 여는 `(` 없이 쓰인 항 번호 닫힘인가. `1)` `12)` `가)` `ㄱ)` `A)`.
+ * 앞에 열린 괄호가 있으면 호출하지 않는다 — `(1)` 은 짝으로 남긴다.
+ */
+function isListMarkerCloser(text, i) {
+  if (text[i] !== ')') return false;
+  let k = i - 1;
+  if (k < 0) return false;
+  if (/\d/.test(text[k])) {
+    while (k >= 0 && /\d/.test(text[k])) k -= 1;
+    return true;
+  }
+  if (/[A-Za-z]/.test(text[k])) {
+    while (k >= 0 && /[A-Za-z]/.test(text[k])) k -= 1;
+    const left = k >= 0 ? text[k] : '';
+    return isListBoundary(left);
+  }
+  const label = text[k];
+  if (!LIST_HANGUL.includes(label) && !LIST_JAMO.includes(label)) return false;
+  const left = k > 0 ? text[k - 1] : '';
+  return isListBoundary(left);
+}
 
 function isApostrophe(text, i) {
   if (text[i] !== '’') return false;
@@ -188,6 +220,7 @@ export function checkPunctuationPairs(pages) {
         const pair = pairByClose.get(ch);
         const stack = stacks.get(pair.id);
         const recent = hasRecentOpen(stack, pageIndex);
+        if (!recent && isListMarkerCloser(text, i)) continue;
         if (isCloserAtOpenSlot(text, i, !recent)) {
           // 모양 오류: 여는 자리의 닫는 모양. 앞 1쪽 안에 열린 기호가 있으면 그 짝으로 보고,
           // 없으면 여는 기호로 올려 뒤의 닫는 기호와 짝을 잇는다 (모양 카드 하나만 남긴다).

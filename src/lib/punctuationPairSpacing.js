@@ -7,7 +7,7 @@ import { checkPunctuationPairs, CARD_KIND } from './punctuationPairCheck.js';
 
 export const PUNCT_PAIR_LABEL = '짝 맞춤 (여는·닫는 기호)';
 export const PUNCT_PAIR_TIP =
-  '여는 기호와 닫는 기호가 짝이 맞지 않는 자리. 여는 기호와 닫는 기호는 같은 쪽 또는 다음 1쪽 안에서 닫혀야 함. 자동 수정 없이 편집자가 확인.';
+  '여는 기호와 닫는 기호가 짝이 맞지 않는 경우. 편집자 확인 필요';
 export const PUNCT_SHAPE_LABEL = '기호 모양 (여는 자리의 닫는 모양 등)';
 export const PUNCT_SHAPE_TIP =
   '여는 자리에 닫는 모양이 오거나, 닫는 자리에 여는 모양이 온 자리. 앞뒤가 모두 닫는 기호이거나 모두 여는 기호인 경우 포함. 자동 수정 없이 편집자가 확인.';
