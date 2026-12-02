@@ -79,6 +79,49 @@ function auxiliarySpacedGlueOverlay(inst) {
 }
 
 /**
+ * 수정 리스트 내용 교체 — 원문 취소선, 바꿀 말은 그 위.
+ * 띄움/붙임 기호(∨/⁀)를 글자 사이에 넣지 않는다.
+ *
+ * @param {unknown} category
+ * @param {unknown} overlayReplace
+ * @returns {boolean}
+ */
+export function shouldStrikeReplaceOverlay(category, overlayReplace) {
+  return (
+    category === 'manual' && Boolean(String(overlayReplace ?? '').trim())
+  );
+}
+
+/**
+ * 검수에서 골라 수정 리스트에 넣은 하이라이트인지.
+ * (맞춤법 primary와 겹치면 그쪽 상자만 남을 수 있어 여기서도 본다)
+ * @param {object | null | undefined} highlight
+ */
+export function isStrikeReplaceHighlight(highlight) {
+  if (!highlight) return false;
+  if (highlight.strikeReplace) return true;
+  const category = highlight.editPayload?.category ?? highlight.category;
+  return category === 'manual';
+}
+
+/**
+ * 취소선 위에 둘 바꿀 말. 오버레이가 없으면 수정 리스트 suggested를 쓴다.
+ * @param {object | null | undefined} highlight
+ * @returns {string}
+ */
+export function strikeReplaceOverlayText(highlight) {
+  const overlay = String(highlight?.overlayReplace ?? '').trim();
+  if (overlay) return overlay;
+  const suggested = String(
+    highlight?.editPayload?.suggestedText ??
+      highlight?.editPayload?.replace ??
+      '',
+  ).trim();
+  if (!suggested) return '';
+  return suggested.startsWith('→') ? suggested : `→ ${suggested}`;
+}
+
+/**
  * 잘못된 붙임 → 띄움만 고칠 때 ∨ (`십년`→`십 년` → `→십∨년`).
  * @param {string} matched
  * @param {string} suggested
@@ -174,17 +217,16 @@ export function formatConsistencyUnifyHighlightOverlay(_inst, unifiedRaw) {
  * @returns {string | null}
  */
 export function getHighlightOverlayReplace(inst, options = {}) {
-  if (!inst?.find) return null;
-
   const { customRules = [], group = null } = options;
   if (group?.category === 'manual') {
     let suggested = String(
-      inst.suggestedText ?? inst.replace ?? group.replace ?? '',
+      inst?.suggestedText ?? inst?.replace ?? group.replace ?? '',
     ).trim();
     if (!suggested) return null;
     if (suggested.startsWith('→')) return suggested;
     return `→ ${suggested}`;
   }
+  if (!inst?.find) return null;
   if (group?.patternKind === 'auxiliary-verb') {
     // 4칸 공통: 잘못된 표면에만 기호.
     // 띄어쓰기 필수(3·비아/어) → 잘못 붙인 것만 ∨. 이미 띄운 올바른 표면은 없음.

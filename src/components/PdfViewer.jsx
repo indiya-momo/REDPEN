@@ -10,12 +10,17 @@ import {
   stepPdfZoomFactor,
 } from '../lib/pdfService.js';
 import { syncPdfStageScrollAfterLayout } from '../lib/pdfStageScroll.js';
-import { spacingOnlyMarks } from '../lib/highlightOverlayReplace.js';
+import {
+  isStrikeReplaceHighlight,
+  spacingOnlyMarks,
+  strikeReplaceOverlayText,
+} from '../lib/highlightOverlayReplace.js';
 import pdfEmptyIcon from '../assets/momo/pdf-empty.png';
 import PdfHighlightTipBubble from './PdfHighlightTipBubble.jsx';
 import {
   filterPickedHighlightLayers,
   highlightToManualEditPayload,
+  overlayChoiceLabel,
   resolveOverlayChoiceLayers,
   stripOverlayArrow,
 } from '../lib/highlightOverlayLayers.js';
@@ -340,11 +345,16 @@ export default function PdfViewer({
             // 띄어쓰기만 바꾸는 교정은 라벨 대신 그 자리에 붙임표 ⌒ / 띄움표 ∨만
             // 밑줄과 동일 highlightRects 글자 박스 경계만 사용 (별도 추정 없음)
             const glueMarks = [];
+            const strikeReplace = isStrikeReplaceHighlight(h);
+            const overlayText = strikeReplace
+              ? strikeReplaceOverlayText(h)
+              : h.overlayReplace;
             const glueRuns =
-              Array.isArray(h.overlayLayers) && h.overlayLayers.length > 1
+              strikeReplace ||
+              (Array.isArray(h.overlayLayers) && h.overlayLayers.length > 1)
                 ? null
                 : Number.isFinite(h.start)
-                  ? spacingOnlyMarks(h.matchedText, h.overlayReplace)
+                  ? spacingOnlyMarks(h.matchedText, overlayText)
                   : null;
             if (glueRuns) {
               for (const { type, s, e } of glueRuns) {
@@ -387,8 +397,9 @@ export default function PdfViewer({
                 tip: h.tip ?? '',
                 matchedText: h.matchedText ?? '',
                 overlayReplace:
-                  boxIndex === 0 && !useGlueMarks ? (h.overlayReplace ?? '') : '',
+                  boxIndex === 0 && !useGlueMarks ? (overlayText ?? '') : '',
                 showOverlay: boxIndex === 0 && !useGlueMarks,
+                strikeReplace: strikeReplace && boxIndex === 0 && !useGlueMarks,
                 glueMarks: boxIndex === 0 && useGlueMarks ? glueMarks : null,
                 pillarClass: h.pillarClass ?? '',
                 layoutKind: boxIndex === 0 ? (h.layoutKind ?? null) : null,
@@ -757,6 +768,7 @@ export default function PdfViewer({
       matchedText: String(
         editPayload?.matchedText || matchedText || '',
       ).trim(),
+      suggestText: String(editPayload?.replace || '').trim(),
       choices,
       editPayload,
       left,
@@ -818,6 +830,8 @@ export default function PdfViewer({
                 : [];
               const hasChoices = overlayLayers.length > 1;
               const hasTip = Boolean((r.tip || '').trim());
+              const strikeReplace =
+                r.strikeReplace || isStrikeReplaceHighlight(live);
               const isGuidePdfAnchor =
                 guideHighlightActive &&
                 r.primary &&
@@ -832,6 +846,7 @@ export default function PdfViewer({
                     'pdf-highlight',
                     r.pillarClass || '',
                     r.primary ? 'pdf-highlight--primary' : '',
+                    strikeReplace ? 'pdf-highlight--strike' : '',
                     openTip?.id === r.highlightId ? 'pdf-highlight--tip-open' : '',
                     hasTip || hasChoices ? 'pdf-highlight--has-tip' : '',
                   ]
@@ -891,6 +906,32 @@ export default function PdfViewer({
                     </span>
                   ) : null}
                 </div>
+              );
+            })}
+            {rects.map((r, i) => {
+              const live = liveById.get(r.highlightId);
+              const overlay =
+                r.overlayReplace || strikeReplaceOverlayText(live);
+              const strike =
+                r.strikeReplace || isStrikeReplaceHighlight(live);
+              const label = overlay
+                ? overlayChoiceLabel(stripOverlayArrow(overlay))
+                : '';
+              if (!strike || !label) return null;
+              const fontSize = Math.max(10, Math.round(r.height * 0.78));
+              return (
+                <span
+                  key={`replace-${r.highlightId}-${i}`}
+                  className="pdf-highlight-replace pdf-highlight-replace--layer"
+                  aria-hidden
+                  style={{
+                    left: r.left,
+                    top: r.top - fontSize - 2,
+                    fontSize: `${fontSize}px`,
+                  }}
+                >
+                  {label}
+                </span>
               );
             })}
             {rects.flatMap((r, i) =>
@@ -989,6 +1030,7 @@ export default function PdfViewer({
             <PdfHighlightTipBubble
               tip={openTip.tip}
               matchedText={openTip.matchedText}
+              suggestText={openTip.suggestText}
               left={openTip.left}
               top={openTip.top}
               choices={openTip.choices}

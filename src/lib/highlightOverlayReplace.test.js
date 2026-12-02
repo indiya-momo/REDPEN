@@ -3,6 +3,9 @@ import {
   formatConsistencyUnifyHighlightOverlay,
   getHighlightOverlayReplace,
   markCandidateSpacing,
+  isStrikeReplaceHighlight,
+  shouldStrikeReplaceOverlay,
+  strikeReplaceOverlayText,
   spacingMarkPositionsInBox,
   spacingOnlyMarks,
 } from './highlightOverlayReplace.js';
@@ -517,6 +520,41 @@ describe('getHighlightOverlayReplace', () => {
         },
       }),
     ).toBe('∨뿐 ⁀뿐');
+  });
+});
+
+describe('shouldStrikeReplaceOverlay', () => {
+  it('수정 리스트 교체만 취소선·위 글자로 본다', () => {
+    expect(shouldStrikeReplaceOverlay('manual', '→ 연예기법')).toBe(true);
+    expect(shouldStrikeReplaceOverlay('manual', '→ 배 속')).toBe(true);
+    expect(shouldStrikeReplaceOverlay('spelling', '→빼곡히')).toBe(false);
+    expect(shouldStrikeReplaceOverlay('manual', '')).toBe(false);
+  });
+
+  it('검수에서 골라 넣은 하이라이트도 취소선 대상으로 본다', () => {
+    expect(
+      isStrikeReplaceHighlight({
+        strikeReplace: true,
+        overlayReplace: '→ 배 속',
+      }),
+    ).toBe(true);
+    expect(
+      isStrikeReplaceHighlight({
+        category: 'manual',
+        editPayload: { category: 'manual', suggestedText: '연예기법' },
+      }),
+    ).toBe(true);
+    expect(
+      strikeReplaceOverlayText({
+        editPayload: { suggestedText: '배 속' },
+      }),
+    ).toBe('→ 배 속');
+    expect(
+      isStrikeReplaceHighlight({
+        category: 'spelling',
+        editPayload: { category: 'spelling' },
+      }),
+    ).toBe(false);
   });
 });
 

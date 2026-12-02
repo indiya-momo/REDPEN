@@ -53,6 +53,27 @@ export function overlayDictLookupWord(overlayReplace, suggestedText) {
 }
 
 /**
+ * 맞춤법 수정형 — 붙임(⁀)·띄움(∨)을 뺀 넣을 글자. 후보가 둘이면 빈 문자열.
+ * @param {{ overlayReplace?: string | null } | null | undefined} highlight
+ * @param {{ overlayForm?: string, overlayReplace?: string } | null | undefined} [layer]
+ * @param {{ suggestedText?: string, replace?: string } | null | undefined} [base]
+ */
+export function spellingSuggestedReplace(highlight, layer, base) {
+  if (layer) {
+    return overlayDictLookupWord(
+      layer.overlayReplace || layer.overlayForm,
+      layer.overlayForm,
+    );
+  }
+  const overlay = String(highlight?.overlayReplace ?? '').trim();
+  if (!overlay.startsWith('→')) return '';
+  return overlayDictLookupWord(
+    overlay,
+    base?.suggestedText ?? base?.replace,
+  );
+}
+
+/**
  * 말풍선에 사전 링크를 붙일 강조인가. 결과 카드(맞춤법 탭)와 같은 범위다.
  * @param {string | undefined} source
  * @param {string | undefined} category
@@ -85,7 +106,8 @@ export function formatOverlayAsReplace(form) {
 }
 
 /**
- * 수정 추가 원본 = PDF 하이라이트 상자 구간. 수정·메모는 비운다.
+ * 수정 추가 원본 = PDF 하이라이트 상자 구간.
+ * 맞춤법 수정형은 화면에 제안된 꼴(머지않)을 기본으로 넣는다. 메모는 비운다.
  * @param {{
  *   start?: number,
  *   end?: number,
@@ -117,10 +139,20 @@ export function highlightToManualEditPayload(highlight, pageData, layer) {
       ? text.slice(start, end)
       : '';
   const base = highlight.editPayload ?? {};
-  const matchedText =
+  const fromFind = String(base.find ?? '').trim();
+  let matchedText =
     slice ||
-    String(base.matchedText ?? highlight.matchedText ?? base.find ?? '');
+    String(base.matchedText ?? highlight.matchedText ?? fromFind);
   if (!matchedText) return null;
+  const compact = (value) => String(value).replace(/\s+/g, '');
+  if (
+    fromFind &&
+    compact(fromFind) === compact(matchedText) &&
+    fromFind.includes(' ') &&
+    !String(matchedText).includes(' ')
+  ) {
+    matchedText = fromFind;
+  }
   const pageNum = Number(base.pageNum ?? pageData?.pageNum);
   if (!Number.isFinite(pageNum)) return null;
   const indexRaw = Number(base.index);
@@ -134,16 +166,16 @@ export function highlightToManualEditPayload(highlight, pageData, layer) {
     Number.isFinite(end) && end > rangeStart
       ? end
       : rangeStart + matchedText.length;
-  void layer;
+  const replace = spellingSuggestedReplace(highlight, layer, base);
   return {
     pageNum,
     index: Number.isFinite(indexRaw) ? indexRaw : rangeStart,
     start: rangeStart,
     end: rangeEnd,
     matchedText,
-    find: String(base.find ?? matchedText),
-    suggestedText: '',
-    replace: '',
+    find: String(fromFind || matchedText),
+    suggestedText: replace,
+    replace,
     tip: '',
     fromHighlight: true,
   };
@@ -246,7 +278,31 @@ export function applyHighlightOverlayLayers(highlights) {
       }
     }
     const cluster = clusterIdx.map((ci) => expanded[ci]);
+    const manualHit = cluster.find(
+      (h) =>
+        h.strikeReplace === true ||
+        h.category === 'manual' ||
+        h.editPayload?.category === 'manual',
+    );
     const primary = cluster.find((h) => h.primary);
+    if (manualHit) {
+      if (primary && primary !== manualHit) {
+        out.push({
+          ...primary,
+          overlayReplace: manualHit.overlayReplace ?? primary.overlayReplace,
+          strikeReplace: true,
+          category: 'manual',
+          editPayload: {
+            ...(primary.editPayload ?? {}),
+            ...(manualHit.editPayload ?? {}),
+            category: 'manual',
+          },
+        });
+      } else {
+        out.push(manualHit);
+      }
+      continue;
+    }
     if (primary && cluster.length > 1) {
       out.push(primary);
       continue;

@@ -17,14 +17,39 @@ export function manualGroupKey(find, replace) {
  * @param {{ pageNum?: number, index?: number, manual?: boolean } | null | undefined} inst
  * @param {import('../ruleEngine.js').GroupedResult[] | null | undefined} manualGroups
  */
+function findingSpan(row) {
+  const start = Number(row?.index);
+  if (!Number.isFinite(start)) return null;
+  const len = String(row?.matchedText ?? row?.find ?? '').length;
+  const endRaw = Number(row?.end);
+  const end =
+    Number.isFinite(endRaw) && endRaw > start
+      ? endRaw
+      : start + len;
+  return { start, end, len };
+}
+
 export function coveredByManualFinding(inst, manualGroups) {
   if (!inst || inst.manual) return false;
   const pageNum = Number(inst.pageNum);
   const index = Number(inst.index);
   if (!Number.isFinite(pageNum) || !Number.isFinite(index)) return false;
+  const instSpan = findingSpan(inst);
   for (const group of manualGroups ?? []) {
     for (const row of group.instances ?? []) {
-      if (Number(row.pageNum) === pageNum && Number(row.index) === index) {
+      if (Number(row.pageNum) !== pageNum) continue;
+      const rowIndex = Number(row.index);
+      if (!Number.isFinite(rowIndex)) continue;
+      if (rowIndex === index) return true;
+      const rowSpan = findingSpan(row);
+      if (
+        instSpan &&
+        rowSpan &&
+        instSpan.len > 0 &&
+        rowSpan.len > 0 &&
+        instSpan.start < rowSpan.end &&
+        rowSpan.start < instSpan.end
+      ) {
         return true;
       }
     }

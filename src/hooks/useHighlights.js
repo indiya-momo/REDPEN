@@ -6,7 +6,10 @@ import {
   instancesMatch,
   isInstanceVisible,
 } from '../lib/checkResultUtils.js';
-import { getHighlightOverlayReplace } from '../lib/highlightOverlayReplace.js';
+import {
+  getHighlightOverlayReplace,
+  shouldStrikeReplaceOverlay,
+} from '../lib/highlightOverlayReplace.js';
 import {
   applyHighlightOverlayLayers,
   isDictLinkableHighlight,
@@ -156,7 +159,11 @@ function buildRulePageHighlights({
         ]
           .filter(Boolean)
           .join(' '),
+        category: group.category,
         ...(overlayReplace ? { overlayReplace } : {}),
+        ...(shouldStrikeReplaceOverlay(group.category, overlayReplace)
+          ? { strikeReplace: true }
+          : {}),
         dictLinkable: isDictLinkableHighlight(source, group.category),
         ...(group.category === 'caution' &&
         String(group.label ?? '').includes(',')

@@ -4282,6 +4282,43 @@ html[data-build='prod'] .unify-candidate-find__list {
   background: var(--pdf-highlight-fill-auxiliary-hover);
 }
 
+/* 수정 리스트 내용 교체 — 원문 가운데 취소선, 바꿀 말은 위 */
+.pdf-highlight--strike {
+  overflow: visible;
+  z-index: 2;
+}
+
+.pdf-highlight--strike::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 54%;
+  height: var(--pdf-highlight-red-underline);
+  background: var(--editor-red-ink);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.pdf-highlight-replace {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 1px);
+  color: var(--editor-red-ink);
+  font-family: inherit;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff;
+}
+
+.pdf-highlight-replace--layer {
+  bottom: auto;
+  z-index: 4;
+}
+
 .pdf-highlight--primary::after {
   content: '';
   position: absolute;

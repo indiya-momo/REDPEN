@@ -193,4 +193,25 @@ describe('coveredByManualFinding', () => {
       coveredByManualFinding({ pageNum: 1, index: 2, manual: true }, groups),
     ).toBe(false);
   });
+
+  it('시작 인덱스가 한 칸 밀려도 같은 구간이면 가린다', () => {
+    const groups = addManualFinding(
+      [],
+      {
+        pageNum: 1,
+        start: 2,
+        end: 4,
+        matchedText: '할때',
+        replace: '할 때',
+        source: 'manual',
+      },
+      pageTexts[0],
+    );
+    expect(
+      coveredByManualFinding(
+        { pageNum: 1, index: 3, matchedText: '할때' },
+        groups,
+      ),
+    ).toBe(true);
+  });
 });

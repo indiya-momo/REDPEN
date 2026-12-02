@@ -5,6 +5,7 @@ import {
   filterPickedHighlightLayers,
   formatOverlayAsReplace,
   highlightToManualEditPayload,
+  spellingSuggestedReplace,
   overlayDictLookupWord,
   resolveOverlayChoiceLayers,
   splitOverlayForms,
@@ -85,6 +86,33 @@ describe('applyHighlightOverlayLayers', () => {
     expect(next).toHaveLength(1);
     expect(next[0].overlayLayers).toHaveLength(2);
   });
+
+  it('검수에서 고른 primary와 수정 리스트가 겹치면 취소선 오버레이를 남긴다', () => {
+    const next = applyHighlightOverlayLayers([
+      {
+        id: 'spelling',
+        start: 10,
+        end: 12,
+        primary: true,
+        overlayReplace: null,
+        editPayload: { category: 'spelling' },
+      },
+      {
+        id: 'manual',
+        start: 10,
+        end: 12,
+        primary: false,
+        overlayReplace: '→ 배 속',
+        strikeReplace: true,
+        category: 'manual',
+        editPayload: { category: 'manual', suggestedText: '배 속' },
+      },
+    ]);
+    expect(next).toHaveLength(1);
+    expect(next[0].strikeReplace).toBe(true);
+    expect(next[0].overlayReplace).toBe('→ 배 속');
+    expect(next[0].editPayload.category).toBe('manual');
+  });
 });
 
 describe('resolveOverlayChoiceLayers', () => {
@@ -162,13 +190,13 @@ describe('highlightToManualEditPayload', () => {
       start: 2,
       end: 4,
       matchedText: '가는',
-      replace: '',
+      replace: '가늘다',
       tip: '',
       fromHighlight: true,
     });
   });
 
-  it('수정·메모는 비운다', () => {
+  it('맞춤법 한 수정형은 제안 꼴을 넣고 메모는 비운다', () => {
     const payload = highlightToManualEditPayload(
       {
         start: 0,
@@ -187,7 +215,37 @@ describe('highlightToManualEditPayload', () => {
       { overlayReplace: '→ 마음∨가' },
     );
     expect(payload.matchedText).toBe('마음가');
-    expect(payload.replace).toBe('');
+    expect(payload.replace).toBe('마음 가');
     expect(payload.tip).toBe('');
+  });
+
+  it('붙여 쓴 수정형 머지않을 리스트 기본값으로 넣는다', () => {
+    const pageWithSpace = {
+      pageNum: 1,
+      text: '머지 않아 완치',
+      visualText: '머지 않아 완치',
+    };
+    const payload = highlightToManualEditPayload(
+      {
+        start: 0,
+        end: 4,
+        overlayReplace: '→머지\u2040않',
+        editPayload: {
+          pageNum: 1,
+          index: 0,
+          find: '머지 않',
+          matchedText: '머지않',
+          suggestedText: '머지않',
+        },
+      },
+      pageWithSpace,
+    );
+    expect(payload.matchedText).toBe('머지 않');
+    expect(payload.replace).toBe('머지않');
+    expect(spellingSuggestedReplace(
+      { overlayReplace: '→머지\u2040않' },
+      null,
+      { suggestedText: '머지않' },
+    )).toBe('머지않');
   });
 });

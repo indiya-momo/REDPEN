@@ -78,6 +78,7 @@ function placePdfHighlightTip(el) {
  * @param {{
  *   tip: string,
  *   matchedText?: string,
+ *   suggestText?: string,
  *   left: number,
  *   top: number,
  *   onClose: () => void,
@@ -90,6 +91,7 @@ function placePdfHighlightTip(el) {
 export default function PdfHighlightTipBubble({
   tip,
   matchedText = '',
+  suggestText = '',
   left,
   top,
   onClose,
@@ -104,7 +106,7 @@ export default function PdfHighlightTipBubble({
     const el = ref.current;
     if (!el) return;
     placePdfHighlightTip(el);
-  }, [left, top, tip, matchedText, choices.length]);
+  }, [left, top, tip, matchedText, suggestText, choices.length]);
 
   return (
     <div
@@ -135,7 +137,7 @@ export default function PdfHighlightTipBubble({
             matchedText ? `${matchedText} 수정` : '내용 수정'
           }
         >
-          {matchedText || '내용 수정'}
+          {suggestText || matchedText || '내용 수정'}
         </button>
       ) : matchedText ? (
         <p className="pdf-highlight-tip__match">{matchedText}</p>
