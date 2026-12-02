@@ -184,7 +184,7 @@ export default function TrialCouponCard({ uid }) {
     const ok = await showAppConfirm({
       title: '쿠폰 등록',
       message:
-        '2026년 12월 31일까지 맞춤법·표기 통일 검수와 검수 결과 다운로드를 횟수 제한 없이 쓸 수 있습니다.\n등록할까요?',
+        '2026년 12월 31일까지 인디야 전 기능을 제한 없이 사용할 수 있습니다.\n등록할까요?',
       confirmLabel: '등록하기',
     });
     if (!ok) return;
