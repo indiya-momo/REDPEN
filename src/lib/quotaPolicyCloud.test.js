@@ -61,6 +61,19 @@ describe('fetchQuotaPolicy 캐시·폴백', () => {
     expect(fallback.serverNowMs).toBe(DEC_MS + 30_000);
   });
 
+  it('Callable이 처음부터 없으면 기기 시각을 쓰고 다시 기다리지 않는다', async () => {
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(DEC_MS);
+    callable.mockRejectedValue(new Error('not-found'));
+    const { fetchQuotaPolicy } = await import('./quotaPolicyCloud.js');
+    const first = await fetchQuotaPolicy();
+    expect(first.mode).toBe('limited');
+    expect(first.serverNowMs).toBe(DEC_MS);
+    const second = await fetchQuotaPolicy();
+    expect(second.serverNowMs).toBe(DEC_MS);
+    expect(callable).toHaveBeenCalledTimes(1);
+    nowSpy.mockRestore();
+  });
+
   it('보정이 프로모션 끝(미만)을 넘기면 모름으로 limited', async () => {
     const justBeforeEnd = QUOTA_PROMO_END_UTC_MS - 2_000;
     callable.mockResolvedValueOnce({
