@@ -73,6 +73,10 @@ export default defineConfig(({ mode, command }) => {
   const gitCommit = isDevServer ? readGit(['rev-parse', '--short', 'HEAD']) : '';
   const fileEnv = loadEnv(mode, process.cwd(), '');
   const buildEnv = { ...fileEnv, ...process.env };
+  // Vite는 VITE_만 import.meta.env에 넣음. 바른 프록시는 process.env를 읽는다.
+  if (buildEnv.BAREUN_API_KEY && !process.env.BAREUN_API_KEY) {
+    process.env.BAREUN_API_KEY = buildEnv.BAREUN_API_KEY;
+  }
   const devPort = Number(buildEnv.DEV_PORT) || 5173;
   const josaSlmProxyTarget =
     buildEnv.JOSA_SLM_PROXY_TARGET?.trim() || 'http://127.0.0.1:8000';
@@ -108,7 +112,9 @@ export default defineConfig(({ mode, command }) => {
     // 시나리오 C: POST /api/kiwi/analyze (Node Kiwi, 브라우저에 wasm 미전송)
     kiwiAnalyzeDevPlugin(),
     // Kiwi 폴백: POST /api/bareun/analyze (키는 BAREUN_API_KEY)
-    bareunAnalyzeDevPlugin(),
+    bareunAnalyzeDevPlugin({
+      getApiKey: () => String(buildEnv.BAREUN_API_KEY || '').trim(),
+    }),
   ],
   test: {
     environment: 'node',

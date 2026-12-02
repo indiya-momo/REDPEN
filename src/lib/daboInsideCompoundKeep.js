@@ -5,6 +5,7 @@
 
 import { analyzeLine } from './kiwiMorph/analyze.js';
 import { bootKiwiIfNeeded } from './kiwiMorph/bootLocal.js';
+import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
 import {
   ensureStdictVerbFormsLoaded,
   isSpaceRequiredCompoundLemma,
@@ -187,6 +188,37 @@ export async function enrichSpellingDaboInsideCompoundKeep(groups, pages, opts =
     } catch {
       /* extract-only KEEP */
     }
+    /** @type {Map<number, string>} */
+    const byPage = new Map();
+    for (const page of pages ?? []) {
+      const n = Number(page?.pageNum);
+      if (!Number.isFinite(n)) continue;
+      byPage.set(n, String(page.text ?? page.visualText ?? ''));
+    }
+    const surfaces = [];
+    for (const group of groups ?? []) {
+      for (const inst of group.instances ?? []) {
+        if (!isDaboSpellingInstance(inst)) continue;
+        const pageText = byPage.get(Number(inst.pageNum)) ?? '';
+        const matched = String(
+          inst.matchedText ?? inst.highlightText ?? '',
+        ).trim();
+        const idx =
+          typeof inst.index === 'number'
+            ? inst.index
+            : typeof inst.highlightIndex === 'number'
+              ? inst.highlightIndex
+              : -1;
+        const eojeol =
+          idx >= 0
+            ? eojeolAroundMatch(pageText, idx, matched.length)
+            : hangulOnly(matched);
+        if (eojeol || matched) surfaces.push(eojeol || matched);
+      }
+    }
+    await fillMorphRemoteCache(surfaces, {
+      morphPrefetchMaxMs: opts.morphPrefetchMaxMs,
+    }).catch(() => 0);
   }
   return pruneDaboInsideCompoundHits(groups, pages, opts);
 }

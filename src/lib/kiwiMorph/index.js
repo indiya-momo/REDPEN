@@ -83,5 +83,6 @@ export {
 } from './serverContract.js';
 export { resolveKiwiAnalyzeEndpoint } from './resolveEndpoint.js';
 export { prefetchKiwiAnalyze, pingKiwiAnalyze } from './serverRunner.js';
+export { fillMorphRemoteCache } from './fillRemoteCache.js';
 export { clearRemoteAnalyzeCache } from './remoteCache.js';
 // loadNode / loadBrowser / serverAnalyzeService 는 환경별 직접 import

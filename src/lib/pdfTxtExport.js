@@ -16,6 +16,7 @@ import {
 import {
   applyUncertainSuggestionsToCandidates,
   isTxtLinebreakAnalyzerEnabled,
+  midwordAnalyzeWindow,
   suggestUncertainLinebreakDecisions,
 } from './pdfTxtUncertainAnalyzer.js';
 
@@ -123,6 +124,15 @@ export async function preparePdfTxtReview(file, opts = {}) {
     if (isTxtLinebreakAnalyzerEnabled()) {
       const { bootKiwiIfNeeded } = await import('./kiwiMorph/bootLocal.js');
       await bootKiwiIfNeeded({ auxMorph: true });
+      const { fillMorphRemoteCache } = await import(
+        './kiwiMorph/fillRemoteCache.js'
+      );
+      await fillMorphRemoteCache(
+        candidates
+          .filter((c) => c.reason === 'midword')
+          .map((c) => midwordAnalyzeWindow(c.left, c.right))
+          .filter(Boolean),
+      ).catch(() => 0);
       const analyzed = suggestUncertainLinebreakDecisions(candidates);
       candidates = applyUncertainSuggestionsToCandidates(candidates, analyzed);
     }

@@ -10,7 +10,6 @@ import {
   stripGluedPageNumber,
 } from './pdfTxtBodyClean.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
-import { isKiwiReady } from './kiwiMorph/runtime.js';
 
 /** @see pdfTxtBodyClean BAND_RATIO */
 export const JOIN_BAND_RATIO = 0.12;
@@ -427,10 +426,13 @@ export function collectPageBoundaryJoinCandidates(pages) {
  */
 export function confirmPageBoundaryJoins(candidates, opts = {}) {
   const analyze = opts.analyze ?? analyzeLine;
-  const ready = opts.ready ?? isKiwiReady;
+  const ready = opts.ready;
   return (candidates ?? []).flatMap((c) => {
-    if (!ready()) return [{ ...c, status: 'candidate' }];
+    if (typeof ready === 'function' && !ready()) {
+      return [{ ...c, status: 'candidate' }];
+    }
     const analyzed = analyze(c.joinedText);
+    if (!analyzed?.tokens?.length) return [{ ...c, status: 'candidate' }];
     if (joinHasMorphemeBoundary(c.joinedText, c.leftFrag.length, analyzed)) {
       return [];
     }

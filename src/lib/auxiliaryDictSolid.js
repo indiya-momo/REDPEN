@@ -17,6 +17,7 @@ import {
 } from './bonBojoRules.js';
 import { isBonVerbHeadOnAllowList } from './auxiliaryVerbMatchFilters.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
+import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
 import {
   citationHasCompoundHyphen,
   clearStdictVerbFormsCache,
@@ -407,6 +408,12 @@ export async function enrichAuxiliaryDictSolid(groups, opts = {}) {
       });
     });
   });
+
+  if (pendingSplit.length && typeof opts.analyze !== 'function') {
+    await fillMorphRemoteCache(
+      pendingSplit.map((row) => splitHead(row.suggestedText)),
+    ).catch(() => 0);
+  }
 
   if (pendingSplit.length && !hasCompoundHyphenIndex()) {
     console.warn(

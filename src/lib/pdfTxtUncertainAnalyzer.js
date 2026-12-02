@@ -7,10 +7,11 @@
  *   - Kiwi가 이음 지점을 가로지르면 A(붙임 유지)
  *   - 어절 경계(Y)면 space
  *   - 단·표 어긋남·다른 문장(K)이면 keep
- * - 로컬 Kiwi만 사용 (바른·원격 전송 없음).
+ * - Kiwi가 없으면 바른 prefetch(remoteCache)로 폴백.
  */
 import { isTxtLinebreakAnalyzerEnabled } from './featureFlags.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
+import { getRemoteAnalyze } from './kiwiMorph/remoteCache.js';
 import { getKiwiInstance } from './kiwiMorph/runtime.js';
 import { isHangulSyllableChar } from './pdfPageText.js';
 
@@ -61,9 +62,23 @@ export function isLikelyLayoutBreakPair(left, right) {
 /**
  * @param {string} left
  * @param {string} right
+ * @returns {string | null}
+ */
+export function midwordAnalyzeWindow(left, right) {
+  const L = String(left ?? '').replace(/\s+$/u, '');
+  const R = String(right ?? '').replace(/^\s+/u, '');
+  if (!L || !R) return null;
+  const last = L[L.length - 1];
+  const first = R[0];
+  if (!isHangulSyllableChar(last) || !isHangulSyllableChar(first)) return null;
+  return L.slice(Math.max(0, L.length - 12)) + R.slice(0, 12);
+}
+
+/**
+ * @param {string} left
+ * @param {string} right
  * @param {(text: string) => { tokens?: { position: number, length: number }[] } | null} [analyze]
  * @returns {'A' | 'Y' | 'K' | 'skip'}
- *   A=형태소 중간(붙임), Y=어절 경계(띄움), K=단·문장 어긋남(유지)
  */
 export function labelMidwordJoin(left, right, analyze = analyzeLine) {
   const L = String(left ?? '').replace(/\s+$/u, '');
@@ -75,10 +90,9 @@ export function labelMidwordJoin(left, right, analyze = analyzeLine) {
 
   if (isLikelyLayoutBreakPair(L, R)) return 'K';
 
-  const leftTail = L.slice(Math.max(0, L.length - 12));
-  const rightHead = R.slice(0, 12);
-  const window = leftTail + rightHead;
-  const at = leftTail.length;
+  const window = midwordAnalyzeWindow(L, R);
+  if (!window) return 'skip';
+  const at = Math.min(12, L.length);
   let analyzed;
   try {
     analyzed = analyze(window);
@@ -127,7 +141,13 @@ export function suggestUncertainLinebreakDecisions(candidates = [], opts = {}) {
 
   const analyze = opts.analyze ?? analyzeLine;
   const kiwi = getKiwiInstance();
-  const kiwiReady = Boolean(opts.analyze) || Boolean(kiwi?.ready?.());
+  const hasRemote = list.some((c) => {
+    if (c.reason !== 'midword') return false;
+    const window = midwordAnalyzeWindow(c.left, c.right);
+    return Boolean(window && getRemoteAnalyze(window)?.tokens?.length);
+  });
+  const kiwiReady =
+    Boolean(opts.analyze) || Boolean(kiwi?.ready?.()) || hasRemote;
   if (!kiwiReady) {
     return {
       enabled: true,

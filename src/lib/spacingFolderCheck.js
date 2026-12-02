@@ -3,6 +3,9 @@
  * @see docs/superpowers/specs/2026-11-19-spacing-folder-in-spelling-tab-design.md
  */
 
+import { collectAdnominalMorphSurfaces } from './adnominalDependentNoun.js';
+import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
+import { collectPunctMorphWindows } from './punctSpacing.js';
 import { SPACING_CATEGORY_DEFS } from './spacingCategoryRegistry.js';
 import {
   isAnySpacingFolderEnabled,
@@ -12,6 +15,31 @@ import {
 } from './spacingFolderBundles.js';
 
 const SPACING_SOURCE_TIP = '띄어쓰기 · 앱 내장';
+
+/**
+ * 띄어쓰기 폴더 중 형태소가 필요한 모듈만 바른 폴백까지 채운다.
+ * @param {import('./pdfService.js').PageData[]} pageTexts
+ * @param {Record<string, boolean> | null | undefined} spacingFolderEnabled
+ */
+export async function prepareSpacingFolderMorphCache(
+  pageTexts,
+  spacingFolderEnabled,
+) {
+  const enabled = normalizeSpacingFolderEnabled(spacingFolderEnabled);
+  /** @type {string[]} */
+  const texts = [];
+  for (const page of pageTexts ?? []) {
+    const text = String(page?.text ?? '');
+    if (enabled.dependentRieulKka) {
+      texts.push(...collectAdnominalMorphSurfaces(text));
+    }
+    if (enabled.punct) {
+      texts.push(...collectPunctMorphWindows(text));
+    }
+  }
+  if (!texts.length) return 0;
+  return fillMorphRemoteCache(texts);
+}
 
 /**
  * @param {number} a0

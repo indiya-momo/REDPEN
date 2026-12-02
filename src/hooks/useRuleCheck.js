@@ -85,7 +85,10 @@ import {
   isAnySpacingFolderEnabled,
   normalizeSpacingFolderEnabled,
 } from '../lib/spacingFolderBundles.js';
-import { mergeSpacingFolderIntoSpellingResults } from '../lib/spacingFolderCheck.js';
+import {
+  mergeSpacingFolderIntoSpellingResults,
+  prepareSpacingFolderMorphCache,
+} from '../lib/spacingFolderCheck.js';
 import { mergePageBoundaryJoinsIntoSpellingResults } from '../lib/pageBoundaryJoinCheck.js';
 import { pruneSpellingHitsOnNonBodyLines } from '../lib/spellingNonBodyLineFilter.js';
 import { pruneSpellingHitsCutMidEojeol } from '../lib/spellingMidEojeolFilter.js';
@@ -417,6 +420,10 @@ export function useRuleCheck({
           ) {
             await ensureStdictPosIndexLoaded();
           }
+          await prepareSpacingFolderMorphCache(
+            pageTexts,
+            spacingEnabledMap,
+          ).catch(() => 0);
           const spacingGroups = mergeSpacingFolderIntoSpellingResults(
             pageTexts,
             grouped,

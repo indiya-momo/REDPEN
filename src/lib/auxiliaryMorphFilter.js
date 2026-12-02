@@ -3,10 +3,8 @@
  * 1차 찾기는 그대로. 분석 실패·토큰 없음은 버린다(fail-closed).
  */
 
-import { prefetchBareunAnalyze } from './bareunMorph/prefetch.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
-import { getKiwiInstance } from './kiwiMorph/runtime.js';
-import { prefetchKiwiAnalyze } from './kiwiMorph/serverRunner.js';
+import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
 import { isJosaTag } from './kiwiMorph/tokens.js';
 
 /** @param {string | undefined} tag */
@@ -100,50 +98,15 @@ export function collectAuxiliaryMorphSurfaces(groups) {
  * @param {{
  *   analyze?: typeof analyzeLine,
  *   morphPrefetchMaxMs?: number,
- *   prefetchKiwi?: typeof prefetchKiwiAnalyze,
- *   prefetchBareun?: typeof prefetchBareunAnalyze,
+ *   prefetchKiwi?: Function,
+ *   prefetchBareun?: Function,
  * }} [opts]
  */
 export async function warmAuxiliaryMorphCache(groups, opts = {}) {
   if (typeof opts.analyze === 'function') return 0;
-  const texts = [
-    ...new Set(
-      collectAuxiliaryMorphSurfaces(groups)
-        .map((t) => String(t ?? '').trim())
-        .filter(Boolean),
-    ),
-  ];
+  const texts = collectAuxiliaryMorphSurfaces(groups);
   if (!texts.length) return 0;
-
-  const probe = opts.analyze ?? analyzeLine;
-  /** @param {string} t */
-  const hasTokens = (t) => {
-    const r = probe(t);
-    return Boolean(r && Array.isArray(r.tokens) && r.tokens.length > 0);
-  };
-
-  let localReady = false;
-  try {
-    localReady = Boolean(getKiwiInstance()?.ready?.());
-  } catch {
-    localReady = false;
-  }
-
-  const maxMs = opts.morphPrefetchMaxMs ?? 12_000;
-  const prefetchKiwi = opts.prefetchKiwi ?? prefetchKiwiAnalyze;
-  const prefetchBareun = opts.prefetchBareun ?? prefetchBareunAnalyze;
-
-  let missing = texts.filter((t) => !hasTokens(t));
-  let stored = 0;
-  if (!localReady && missing.length) {
-    stored += await prefetchKiwi(missing, { maxMs }).catch(() => 0);
-    missing = texts.filter((t) => !hasTokens(t));
-  }
-  if (missing.length) {
-    // remoteCache에만 쌓이므로, 로컬 kiwi가 빈 토큰을 줄 때도 analyzeLine 폴백이 읽는다
-    stored += await prefetchBareun(missing, { maxMs }).catch(() => 0);
-  }
-  return stored;
+  return fillMorphRemoteCache(texts, opts);
 }
 
 /**

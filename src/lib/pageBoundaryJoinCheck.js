@@ -2,6 +2,7 @@
  * 확정된 쪽 넘김 이음을 맞춤법 결과에 붙인다. 1차 찾기 핫패스는 그대로 두고
  * 합친 말 짧은 문자열만 규칙에 넣는다.
  */
+import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
 import { runRuleCheckAsync } from './ruleEngine.js';
 import {
   collectPageBoundaryJoinCandidates,
@@ -57,10 +58,13 @@ export async function mergePageBoundaryJoinsIntoSpellingResults(
   rules,
   opts = {},
 ) {
-  const joins = confirmPageBoundaryJoins(
-    collectPageBoundaryJoinCandidates(pageTexts),
-    opts.confirm,
-  );
+  const candidates = collectPageBoundaryJoinCandidates(pageTexts);
+  if (typeof opts.confirm?.analyze !== 'function') {
+    await fillMorphRemoteCache(candidates.map((c) => c.joinedText)).catch(
+      () => 0,
+    );
+  }
+  const joins = confirmPageBoundaryJoins(candidates, opts.confirm);
   if (!joins.length || !Array.isArray(rules) || !rules.length) {
     return grouped ?? [];
   }

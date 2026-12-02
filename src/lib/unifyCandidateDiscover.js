@@ -2068,17 +2068,15 @@ export async function buildUnifyOccurrenceIndexAsync(pageTexts, opts = {}) {
         const { isKiwiServerMode, setKiwiServerMode } = await import(
           './kiwiMorph/runtime.js'
         );
-        if (isKiwiServerMode()) {
-          const { prefetchKiwiAnalyze } = await import(
-            './kiwiMorph/serverRunner.js'
-          );
-          const stored = await prefetchKiwiAnalyze(
-            collectUnifyKiwiPrefetchSurfaces(pages),
-            { maxMs: 10_000, timeoutMs: 6_000 },
-          );
-          if (stored === 0 && import.meta.env.DEV) {
-            setKiwiServerMode(false);
-          }
+        const { fillMorphRemoteCache } = await import(
+          './kiwiMorph/fillRemoteCache.js'
+        );
+        const stored = await fillMorphRemoteCache(
+          collectUnifyKiwiPrefetchSurfaces(pages),
+          { maxMs: 10_000 },
+        );
+        if (stored === 0 && import.meta.env.DEV && isKiwiServerMode()) {
+          setKiwiServerMode(false);
         }
       }
     }
@@ -2120,14 +2118,12 @@ export async function prefetchUnifyKiwiSurfaces(pageTexts) {
     if (!shouldBootKiwi()) return 0;
     // PDF 준비 백그라운드 — UI 클릭과 무관하지만 wasm에 무기한 묶이지 않음
     await bootKiwiIfNeeded({ maxWaitMs: 12_000 });
-    const { isKiwiServerMode } = await import('./kiwiMorph/runtime.js');
-    if (!isKiwiServerMode()) return 0;
-    const { prefetchKiwiAnalyze } = await import(
-      './kiwiMorph/serverRunner.js'
+    const { fillMorphRemoteCache } = await import(
+      './kiwiMorph/fillRemoteCache.js'
     );
-    return await prefetchKiwiAnalyze(
+    return await fillMorphRemoteCache(
       collectUnifyKiwiPrefetchSurfaces(pageTexts ?? []),
-      { maxMs: 15_000, timeoutMs: 6_000 },
+      { maxMs: 15_000 },
     );
   } catch {
     return 0;

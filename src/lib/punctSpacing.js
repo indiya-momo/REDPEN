@@ -55,6 +55,28 @@ function defaultAnalyzeTokens(s) {
 }
 
 /**
+ * 닫는 부호 뒤 띄어 쓴 「이」 판정에 쓰는 창만 모은다.
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function collectPunctMorphWindows(text) {
+  const s = String(text ?? '');
+  /** @type {string[]} */
+  const out = [];
+  const re = new RegExp(
+    `(${CLOSE_MARK_CLASS})[ \\t]+(${AFTER_CLOSE_ALT})(?![가-힣])`,
+    'g',
+  );
+  let m;
+  while ((m = re.exec(s)) !== null) {
+    if (m[2] !== '이') continue;
+    const iStart = m.index + m[0].length - m[2].length;
+    out.push(s.slice(iStart, iStart + DETACHED_I_WINDOW));
+  }
+  return out;
+}
+
+/**
  * @param {string} text
  * @returns {{ index: number, matchedText: string, suggestedText: string, kind: string }[]}
  */

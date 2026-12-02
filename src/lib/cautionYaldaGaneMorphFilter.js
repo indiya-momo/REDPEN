@@ -5,12 +5,9 @@
  * 가다(VV)·분석 실패는 버린다(fail-closed).
  */
 
-import { prefetchBareunAnalyze } from './bareunMorph/prefetch.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
 import { bootKiwiIfNeeded } from './kiwiMorph/bootLocal.js';
-import { getRemoteAnalyze } from './kiwiMorph/remoteCache.js';
-import { getKiwiInstance } from './kiwiMorph/runtime.js';
-import { prefetchKiwiAnalyze } from './kiwiMorph/serverRunner.js';
+import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
 
 export const YALDA_CAUTION_ID = 'verb-verb-yalda';
 export const GANE_STEM = '가는';
@@ -141,20 +138,9 @@ export function collectYaldaGaneSurfaces(groups, pages) {
  */
 export async function warmYaldaGaneMorphCache(groups, pages, opts = {}) {
   if (typeof opts.analyze === 'function') return 0;
-  try {
-    if (getKiwiInstance()?.ready?.()) return 0;
-  } catch {
-    /* prefetch */
-  }
   const texts = collectYaldaGaneSurfaces(groups, pages);
   if (!texts.length) return 0;
-  const maxMs = opts.morphPrefetchMaxMs ?? 12_000;
-  let stored = await prefetchKiwiAnalyze(texts, { maxMs });
-  const stillMissing = texts.filter((t) => !getRemoteAnalyze(t));
-  if (stillMissing.length) {
-    stored += await prefetchBareunAnalyze(stillMissing, { maxMs });
-  }
-  return stored;
+  return fillMorphRemoteCache(texts, opts);
 }
 
 /**

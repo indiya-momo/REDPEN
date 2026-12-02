@@ -41,10 +41,14 @@ function sendJson(res, status, body) {
   res.end(payload);
 }
 
-export function bareunAnalyzeDevPlugin() {
+export function bareunAnalyzeDevPlugin(opts = {}) {
   return {
     name: 'bareun-analyze-dev',
     configureServer(server) {
+      const fromOpts = String(opts.getApiKey?.() ?? '').trim();
+      if (fromOpts && !process.env.BAREUN_API_KEY) {
+        process.env.BAREUN_API_KEY = fromOpts;
+      }
       server.middlewares.use(async (req, res, next) => {
         const url = req.url?.split('?')[0] ?? '';
         if (url !== BAREUN_ANALYZE_PATH && url !== `${BAREUN_ANALYZE_PATH}/`) {

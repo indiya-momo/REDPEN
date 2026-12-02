@@ -103,6 +103,21 @@ export function looksLikeGluedAdnominalNnb(surface) {
 }
 
 /**
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function collectAdnominalMorphSurfaces(text) {
+  /** @type {string[]} */
+  const out = [];
+  const re = /[\uAC00-\uD7A3]+/g;
+  let m;
+  while ((m = re.exec(String(text ?? ''))) !== null) {
+    if (looksLikeGluedAdnominalNnb(m[0])) out.push(m[0]);
+  }
+  return out;
+}
+
+/**
  * @param {{ str?: string, tag?: string }[]} tokens
  * @param {number} etmIndex
  */
@@ -214,8 +229,8 @@ export function decideAdnominalDependentSplit(surface, analyzed) {
  */
 export function findAdnominalDependentNounHits(text, opts = {}) {
   if (!text) return [];
+  if (opts.kiwi === null) return [];
   const kiwi = opts.kiwi !== undefined ? opts.kiwi : getKiwiInstance();
-  if (!kiwi?.ready?.()) return [];
 
   /** @type {{ index: number, matchedText: string, suggestedText: string, kind: string }[]} */
   const hits = [];

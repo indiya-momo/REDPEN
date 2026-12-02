@@ -65,11 +65,9 @@ export async function callBareunAnalyzeSyntaxList(texts, opts = {}) {
     method: 'POST',
     headers,
     body: JSON.stringify({
-      document: {
-        sentences: texts,
-        language: 'ko_KR',
-      },
-      encoding_type: 'UTF8',
+      sentences: texts,
+      language: 'ko-KR',
+      encoding_type: 'UTF16',
       auto_spacing: false,
       auto_jointing: false,
     }),
