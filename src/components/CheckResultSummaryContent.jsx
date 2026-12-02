@@ -5,7 +5,6 @@
 
 import { AppDialogCriteriaLabel } from './AppDialogCriteriaLabel.jsx';
 import { formatCategoryFindingCount } from '../lib/checkResultSummaryFormat.js';
-import AppDialogQuotaConsumedLine from './AppDialogQuotaConsumedLine.jsx';
 
 /**
  * @param {{ count: number, className?: string, ariaLabel?: string }} props
@@ -70,13 +69,11 @@ function chunkRows(cells, perRow = 2) {
  *     tone?: import('../lib/resultPillarTone.js').ResultBadgeTone,
  *   }>,
  *   totalFindings: number,
- *   quotaConsumedLine?: string | null,
  * }} props
  */
 export default function CheckResultSummaryContent({
   stats,
   totalFindings,
-  quotaConsumedLine = null,
 }) {
   const totalRow = (
     <span
@@ -104,7 +101,6 @@ export default function CheckResultSummaryContent({
 
   return (
     <div className="results-header app-dialog__results-summary">
-      <AppDialogQuotaConsumedLine line={quotaConsumedLine} />
       <div className="app-dialog__results-summary-row app-dialog__results-summary-row--total">
         {totalRow}
       </div>

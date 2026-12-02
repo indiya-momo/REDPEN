@@ -399,12 +399,14 @@
   text-align: start;
 }
 
-.app-dialog__choice-btn {
+button.btn-run.app-dialog__choice-btn {
   flex: 0 0 auto;
   min-width: 7.5rem;
   width: max-content;
   max-width: 100%;
+  height: auto;
   white-space: nowrap;
+  padding: 6px 10px;
 }
 
 .app-dialog__choice-meta {

@@ -137,7 +137,7 @@ export const BETA_DAILY_QUOTA_ALERT_EXPORT =
   '내일 0시 이후 다시 시도해 주세요.';
 
 /**
- * 검수 결과 다운로드 — 횟수 안내와 형식 선택을 한 창에 둔다.
+ * 검수 결과 다운로드 — 형식 선택만 안내한다.
  * @param {number} [nowMs]
  * @param {{
  *   unlimited?: boolean,
@@ -145,19 +145,8 @@ export const BETA_DAILY_QUOTA_ALERT_EXPORT =
  *   remaining?: number,
  * }} [opts]
  */
-export function buildProofreadExportConfirmMessage(nowMs = Date.now(), opts = {}) {
-  const remaining = Number.isFinite(Number(opts.remaining))
-    ? Math.max(0, Math.floor(Number(opts.remaining)))
-    : 1;
-  const question = '어떤 형식으로 다운로드할까요?';
-  if (opts.hideQuota === true || opts.unlimited === true) {
-    return `[검수 결과 다운로드]\n\n${question}`;
-  }
-  return (
-    '[검수 결과 다운로드]\n' +
-    `오늘 검수 결과 다운로드는 ${remaining}회 가능합니다.\n\n` +
-    question
-  );
+export function buildProofreadExportConfirmMessage(_nowMs = Date.now(), _opts = {}) {
+  return '[검수 결과 다운로드]\n\n어떤 형식으로 다운로드할까요?';
 }
 
 /** 검수 결과 다운로드 — 형식 선택 */
@@ -165,20 +154,15 @@ export const PROOFREAD_EXPORT_FORMAT_OPTIONS = [
   {
     id: 'xlsx',
     label: 'EXCEL',
-    description: '화면의 수정안을 리스트로 만들었습니다',
+    description:
+      '화면의 수정안을 리스트로 만들었습니다. 자주 틀리는 항목을 확인하기 좋습니다.',
   },
   {
     id: 'proof',
     label: '교정용 PDF',
-    description: '화면의 수정안을 PDF로 만들었습니다',
-    note: '※교정 작업이 알아보기 쉽게 반영되어, 추가 작업용으로도 추천합니다',
-  },
-  {
-    id: 'indesignReplace',
-    label: '인디자인용 PDF',
-    description: '화면의 수정안을 인디자인용으로 만들었습니다',
+    description: '화면에 보이는 것과 동일한 PDF입니다.',
     note:
-      '※인디자인의 [PDF 주석 가져오기]기능이 자동 적용되므로, 디자이너 작업(전달)용으로 추천합니다. 추가 작업은 어크로뱃 리더만 가능합니다.',
+      '인디자인의 [PDF 주석 가져오기]기능을 활용한 디자이너 작업(전달)용으로도 추천합니다. 추가 작업은 어크로뱃 리더만 가능합니다.',
   },
 ];
 
@@ -208,7 +192,7 @@ async function readProofreadExportRemaining(uid, nowMs = Date.now()) {
 }
 
 /**
- * Excel / 교정용 PDF / 인디자인용 PDF
+ * Excel / 교정용 PDF
  * @returns {Promise<'xlsx' | 'proof' | 'indesignReplace' | null>}
  */
 export async function chooseProofreadExportFormat() {

@@ -36,7 +36,6 @@ import {
 import {
   BETA_TAB_LIMIT_DEFAULT,
   betaQuotaAlertForTab,
-  buildCheckResultQuotaConsumedLine,
   canRunTabCheck,
   formatConsistencyCheckQuotaAvailabilityLine,
   getBetaDailyQuotaStatus,
@@ -781,7 +780,7 @@ export async function alertConsistencyCheckAfterRun(
   totalFindings = 0,
   customRules = [],
   criteriaSelection = {},
-  quotaContext = {},
+  _quotaContext = {},
 ) {
   const {
     literalSelected = true,
@@ -789,7 +788,6 @@ export async function alertConsistencyCheckAfterRun(
     commonStringSelected = true,
     auxiliarySelected = true,
   } = criteriaSelection;
-  const { uid = '', email = '', tab = 'consistency' } = quotaContext;
   const withFindings = countConsistencyGroupsWithFindings(
     groups,
     customRules,
@@ -815,12 +813,6 @@ export async function alertConsistencyCheckAfterRun(
     auxiliaryFindings: findingsByType.bonBojo,
   });
 
-  const quotaConsumedLine = await buildCheckResultQuotaConsumedLine(
-    uid,
-    email,
-    tab,
-  );
-
   await finishGuestBrowseConsistencyResultThenUnlockExportGuide(
     async (extra = {}) => {
       await showAppAlert({
@@ -829,7 +821,6 @@ export async function alertConsistencyCheckAfterRun(
         messageNode: createElement(CheckResultSummaryContent, {
           stats,
           totalFindings,
-          quotaConsumedLine,
         }),
         ...extra,
       });

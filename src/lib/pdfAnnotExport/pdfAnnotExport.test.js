@@ -147,12 +147,12 @@ describe('pdf 문자열·파일 쓰기', () => {
     expect(PDFHexString.of(s.slice(1, -1)).decodeText()).toBe('인디야');
   });
 
-  it('하루 다운로드 확인 문구 — 형식 공통 1회', () => {
+  it('하루 다운로드 확인 문구 — 횟수 없이 형식만', () => {
     const msg = buildProofreadExportConfirmMessage(
       Date.parse('2026-06-15T03:00:00.000Z'),
     );
     expect(msg.startsWith('[검수 결과 다운로드]')).toBe(true);
-    expect(msg).toContain('1회');
+    expect(msg).not.toContain('회 가능합니다');
     expect(msg).toContain('어떤 형식으로 다운로드할까요?');
     expect(msg).not.toContain('준비중');
   });

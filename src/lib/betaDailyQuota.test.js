@@ -117,62 +117,35 @@ describe('getTabAvailableChecks / normalizeBetaQuotaTab', () => {
 });
 
 describe('buildProofreadExportConfirmMessage', () => {
-  it('탭 이름 없이 검수 결과 다운로드 횟수만 안내한다', () => {
+  it('횟수 안내 없이 형식만 묻는다', () => {
     expect(buildProofreadExportConfirmMessage(JUNE_MS)).toBe(
-      '[검수 결과 다운로드]\n' +
-        '오늘 검수 결과 다운로드는 1회 가능합니다.\n\n' +
-        '어떤 형식으로 다운로드할까요?',
+      '[검수 결과 다운로드]\n\n어떤 형식으로 다운로드할까요?',
     );
-  });
-
-  it('남은 횟수 N을 그대로 넣는다', () => {
-    expect(buildProofreadExportConfirmMessage(JUNE_MS, { remaining: 2 })).toBe(
-      '[검수 결과 다운로드]\n' +
-        '오늘 검수 결과 다운로드는 2회 가능합니다.\n\n' +
-        '어떤 형식으로 다운로드할까요?',
-    );
-  });
-
-  it('등록한 무제한 사용권이 있으면 횟수 안내를 빼 둔다', () => {
-    expect(
-      buildProofreadExportConfirmMessage(
-        Date.parse('2026-11-30T15:00:00.000Z'),
-        { unlimited: true },
-      ),
-    ).toBe(
-      '[검수 결과 다운로드]\n' +
-        '\n' +
-        '어떤 형식으로 다운로드할까요?',
-    );
-  });
-
-  it('12월 쿠폰 등록인은 다운로드 횟수 안내를 빼 둔다', () => {
-    expect(
-      buildProofreadExportConfirmMessage(JUNE_MS, { hideQuota: true }),
-    ).toBe(
-      '[검수 결과 다운로드]\n' +
-        '\n' +
-        '어떤 형식으로 다운로드할까요?',
+    expect(buildProofreadExportConfirmMessage(JUNE_MS, { remaining: 2 })).not.toContain(
+      '회 가능합니다',
     );
     expect(
-      buildProofreadExportConfirmMessage(JUNE_MS, {
-        hideQuota: true,
-        unlimited: true,
-      }),
+      buildProofreadExportConfirmMessage(JUNE_MS, { hideQuota: true, unlimited: true }),
     ).not.toContain('회 가능합니다');
   });
 
-  it('형식 선택 문구는 EXCEL·교정용 PDF·인디자인용 PDF다', () => {
+  it('형식 선택은 EXCEL·교정용 PDF다', () => {
     expect(PROOFREAD_EXPORT_FORMAT_OPTIONS.map((opt) => opt.label)).toEqual([
       'EXCEL',
       '교정용 PDF',
-      '인디자인용 PDF',
     ]);
     expect(PROOFREAD_EXPORT_FORMAT_OPTIONS[0].description).toBe(
-      '화면의 수정안을 리스트로 만들었습니다',
+      '화면의 수정안을 리스트로 만들었습니다. 자주 틀리는 항목을 확인하기 좋습니다.',
     );
-    expect(PROOFREAD_EXPORT_FORMAT_OPTIONS[1].note).toContain('추가 작업용으로도 추천합니다');
-    expect(PROOFREAD_EXPORT_FORMAT_OPTIONS[2].note).toContain('어크로뱃 리더만 가능합니다');
+    expect(PROOFREAD_EXPORT_FORMAT_OPTIONS[1].description).toBe(
+      '화면에 보이는 것과 동일한 PDF입니다.',
+    );
+    expect(PROOFREAD_EXPORT_FORMAT_OPTIONS[1].note).toContain(
+      '인디자인의 [PDF 주석 가져오기]기능을 활용한 디자이너 작업(전달)용으로도 추천합니다',
+    );
+    expect(PROOFREAD_EXPORT_FORMAT_OPTIONS[1].note).toContain(
+      '추가 작업은 어크로뱃 리더만 가능합니다.',
+    );
   });
 });
 

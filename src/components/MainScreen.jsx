@@ -2238,7 +2238,7 @@ export default function MainScreen({
                 manuscript.manualGroups.length > 0
               ) || proofreadPdfBusy
             }
-            title="엑셀·교정용 PDF·인디자인용 PDF 중 형식을 골라 받습니다"
+            title="엑셀·교정용 PDF 중 형식을 골라 받습니다"
           >
             {proofreadPdfBusy
               ? 'PDF 만드는 중…'
@@ -2795,7 +2795,7 @@ export default function MainScreen({
                       !ruleCheck.consistencyCheckDone &&
                       !unifySessionActive
                         ? '표기 통일 추천 찾기 또는 기준 검수 후 받을 수 있습니다'
-                        : '엑셀·교정용 PDF·인디자인용 PDF 중 형식을 골라 받습니다'
+                        : '엑셀·교정용 PDF 중 형식을 골라 받습니다'
                     }
                   >
                     {proofreadPdfBusy
