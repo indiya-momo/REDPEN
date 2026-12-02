@@ -56,7 +56,6 @@ import ProjectHubEditorShell from './projectHub/ProjectHubEditorShell.jsx';
 import ProjectHubLibraryPanel from './projectHub/ProjectHubLibraryPanel.jsx';
 import { isMyPageProjectHubEnabled, isIndiyaGuidebookNavEnabled } from '../lib/featureFlags.js';
 import { FAQ_ITEMS } from '../lib/faqItems.js';
-import { rememberDecemberPromoLinkFromSearch } from '../lib/openMyPageWindow.js';
 import { isTrialUnlimitedNowLocal } from '../lib/trialCouponLocal.js';
 import './my-page.css';
 import './project-hub-settings.css';
