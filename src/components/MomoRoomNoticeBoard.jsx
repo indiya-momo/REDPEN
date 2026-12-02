@@ -9,10 +9,20 @@ import { X } from 'lucide-react';
 import { isBetaQuotaAdminExempt } from '../lib/betaDailyQuota.js';
 import { showAppAlert, showAppConfirm } from '../lib/appDialog.js';
 import {
+  buildNoticeImageMarkdown,
+  insertNoticeSnippet,
+} from '../lib/noticeImageInsert.js';
+import {
+  formatNoticeImageError,
+  uploadNoticeImage,
+  validateNoticeImageFile,
+} from '../lib/noticeImageUpload.js';
+import {
   formatNoticeDate,
   getLatestNotice,
   listNotices,
   parseNoticeBodyLinks,
+  toSafeNoticeImageSrc,
 } from '../lib/notices.js';
 import {
   createNoticeCloud,
@@ -96,8 +106,12 @@ export default function MomoRoomNoticeBoard({
   const [draftTitle, setDraftTitle] = useState('');
   const [draftBody, setDraftBody] = useState('');
   const [draftPinned, setDraftPinned] = useState(false);
+  const [draftImageUrl, setDraftImageUrl] = useState('');
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const dialogRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const bodyRef = useRef(/** @type {HTMLTextAreaElement | null} */ (null));
+  const fileRef = useRef(/** @type {HTMLInputElement | null} */ (null));
 
   const notices = useMemo(() => listNotices(noticesRaw), [noticesRaw]);
   const openIndex = notices.findIndex((notice) => notice.id === openNoticeId);
@@ -164,12 +178,17 @@ export default function MomoRoomNoticeBoard({
     };
   }, [openNotice?.id]);
 
-  function openCreate() {
-    setOpenNoticeId(null);
-    setComposer('create');
+  function resetDraft() {
     setDraftTitle('');
     setDraftBody('');
     setDraftPinned(false);
+    setDraftImageUrl('');
+  }
+
+  function openCreate() {
+    setOpenNoticeId(null);
+    setComposer('create');
+    resetDraft();
   }
 
   function openEdit(notice) {
@@ -177,14 +196,71 @@ export default function MomoRoomNoticeBoard({
     setDraftTitle(notice.title);
     setDraftBody(notice.body);
     setDraftPinned(notice.pinned);
+    setDraftImageUrl('');
     setOpenNoticeId(notice.id);
   }
 
   function closeComposer() {
     setComposer(null);
-    setDraftTitle('');
-    setDraftBody('');
-    setDraftPinned(false);
+    resetDraft();
+  }
+
+  /**
+   * @param {string} src
+   * @param {string} [alt]
+   */
+  function insertImageAtCursor(src, alt = '이미지') {
+    const field = bodyRef.current;
+    const start = field?.selectionStart ?? draftBody.length;
+    const end = field?.selectionEnd ?? draftBody.length;
+    const next = insertNoticeSnippet(
+      draftBody,
+      buildNoticeImageMarkdown(alt, src),
+      start,
+      end,
+      BODY_MAX,
+    );
+    if (!next.ok) {
+      void showAppAlert(next.message);
+      return false;
+    }
+    setDraftBody(next.text);
+    requestAnimationFrame(() => {
+      const node = bodyRef.current;
+      if (!node) return;
+      node.focus();
+      node.setSelectionRange(next.selectionStart, next.selectionEnd);
+    });
+    return true;
+  }
+
+  async function handleInsertImageUrl() {
+    const src = toSafeNoticeImageSrc(draftImageUrl);
+    if (!src) {
+      await showAppAlert('https 주소나 /notices/ 경로를 넣어 주세요.');
+      return;
+    }
+    if (insertImageAtCursor(src)) setDraftImageUrl('');
+  }
+
+  async function handleUploadImage(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const checked = validateNoticeImageFile(file);
+    if (!checked.ok) {
+      await showAppAlert(checked.message);
+      return;
+    }
+    setUploading(true);
+    try {
+      const uploaded = await uploadNoticeImage(file);
+      insertImageAtCursor(uploaded.url, uploaded.alt);
+    } catch (err) {
+      await showAppAlert(formatNoticeImageError(err));
+    } finally {
+      setUploading(false);
+    }
   }
 
   function openNoticeRow(notice) {
@@ -275,25 +351,67 @@ export default function MomoRoomNoticeBoard({
         value={draftTitle}
         maxLength={TITLE_MAX}
         onChange={(event) => setDraftTitle(event.target.value)}
-        disabled={saving}
+        disabled={saving || uploading}
         aria-label="공지 제목"
       />
       <textarea
+        ref={bodyRef}
         className="momo-room__notice-form-body"
         placeholder="본문"
         value={draftBody}
         maxLength={BODY_MAX}
         onChange={(event) => setDraftBody(event.target.value)}
-        disabled={saving}
+        disabled={saving || uploading}
         aria-label="공지 본문"
       />
-      <p className="momo-room__notice-form-hint">링크: [다운받기](주소)</p>
+      <div className="momo-room__notice-form-media">
+        <input
+          type="text"
+          className="momo-room__notice-form-image-url"
+          placeholder="이미지 주소"
+          value={draftImageUrl}
+          onChange={(event) => setDraftImageUrl(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            void handleInsertImageUrl();
+          }}
+          disabled={saving || uploading}
+          aria-label="이미지 주소"
+        />
+        <button
+          type="button"
+          className="momo-room__notice-form-insert"
+          onClick={() => void handleInsertImageUrl()}
+          disabled={saving || uploading}
+        >
+          넣기
+        </button>
+        <button
+          type="button"
+          className="momo-room__notice-form-upload"
+          onClick={() => fileRef.current?.click()}
+          disabled={saving || uploading}
+        >
+          {uploading ? '올리는 중…' : '올리기'}
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
+          hidden
+          onChange={(event) => void handleUploadImage(event)}
+        />
+      </div>
+      <p className="momo-room__notice-form-hint">
+        링크: [다운받기](주소) · 그림은 넣기 또는 올리기
+      </p>
       <label className="momo-room__notice-form-pin">
         <input
           type="checkbox"
           checked={draftPinned}
           onChange={(event) => setDraftPinned(event.target.checked)}
-          disabled={saving}
+          disabled={saving || uploading}
         />
         고정
       </label>
@@ -301,15 +419,15 @@ export default function MomoRoomNoticeBoard({
         <button
           type="button"
           className="momo-room__notice-form-cancel"
-          onClick={editingOpen ? closeComposer : closeComposer}
-          disabled={saving}
+          onClick={closeComposer}
+          disabled={saving || uploading}
         >
           취소
         </button>
         <button
           type="submit"
           className="momo-room__notice-form-save"
-          disabled={saving}
+          disabled={saving || uploading}
         >
           {saving ? '저장 중…' : '저장'}
         </button>

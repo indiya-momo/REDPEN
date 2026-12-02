@@ -6357,6 +6357,8 @@ html[data-build='prod'] .unify-candidate-find__list {
 .momo-room__notice-write,
 .momo-room__notice-form-cancel,
 .momo-room__notice-form-save,
+.momo-room__notice-form-insert,
+.momo-room__notice-form-upload,
 .momo-room__notice-item-edit,
 .momo-room__notice-item-delete {
   appearance: none;
@@ -6378,9 +6380,13 @@ html[data-build='prod'] .unify-candidate-find__list {
 
 .momo-room__notice-write:hover,
 .momo-room__notice-form-save:hover,
+.momo-room__notice-form-insert:hover,
+.momo-room__notice-form-upload:hover,
 .momo-room__notice-item-edit:hover,
 .momo-room__notice-write:focus-visible,
 .momo-room__notice-form-save:focus-visible,
+.momo-room__notice-form-insert:focus-visible,
+.momo-room__notice-form-upload:focus-visible,
 .momo-room__notice-item-edit:focus-visible {
   border-color: rgba(221, 180, 108, 0.7);
   color: var(--momo-room-text);
@@ -6395,6 +6401,8 @@ html[data-build='prod'] .unify-candidate-find__list {
 .momo-room__notice-write:disabled,
 .momo-room__notice-form-cancel:disabled,
 .momo-room__notice-form-save:disabled,
+.momo-room__notice-form-insert:disabled,
+.momo-room__notice-form-upload:disabled,
 .momo-room__notice-item-edit:disabled,
 .momo-room__notice-item-delete:disabled {
   opacity: 0.55;
@@ -6431,6 +6439,31 @@ html[data-build='prod'] .unify-candidate-find__list {
 .momo-room__notice-form-body {
   min-height: 4.2rem;
   resize: vertical;
+}
+
+.momo-room__notice-form-media {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.momo-room__notice-form-image-url {
+  box-sizing: border-box;
+  flex: 1 1 8rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--momo-room-border);
+  border-radius: var(--radius-ui-sm);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--momo-room-text);
+  font-family: inherit;
+  font-size: calc(0.76rem * var(--momo-room-scale));
+}
+
+.momo-room__notice-form-image-url::placeholder {
+  color: var(--momo-room-muted);
 }
 
 .momo-room__notice-form-hint {

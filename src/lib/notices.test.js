@@ -6,6 +6,7 @@ import {
   normalizeNotices,
   parseNoticeBodyLinks,
   toNoticeTimeMs,
+  toSafeNoticeImageSrc,
 } from './notices.js';
 
 describe('normalizeNotices / listNotices', () => {
@@ -164,5 +165,13 @@ describe('parseNoticeBodyLinks', () => {
     expect(parseNoticeBodyLinks('![상위](/notices/../secret.png)')).toEqual([
       { type: 'text', value: '![상위](/notices/../secret.png)' },
     ]);
+  });
+
+  it('https와 /notices/ 경로만 그림 주소로 받는다', () => {
+    expect(toSafeNoticeImageSrc('https://example.com/a.png')).toBe(
+      'https://example.com/a.png',
+    );
+    expect(toSafeNoticeImageSrc('/notices/a.png')).toBe('/notices/a.png');
+    expect(toSafeNoticeImageSrc('javascript:alert(1)')).toBeNull();
   });
 });

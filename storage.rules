@@ -1,0 +1,19 @@
+rules_version = '2';
+/**
+ * 공지 그림. 누구나 읽고, 로그인한 본인 uid 폴더에 이미지만 올린다.
+ * 공지 본문에 넣는 UI는 관리자 글쓰기 창만 연다.
+ */
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /notice-images/{userId}/{fileName} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.size > 0
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(png|jpeg|gif|webp)');
+      allow update, delete: if request.auth != null
+        && request.auth.uid == userId;
+    }
+  }
+}

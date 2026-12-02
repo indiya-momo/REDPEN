@@ -195,7 +195,7 @@ export function parseNoticeBodyLinks(raw) {
     if (ch === '!') {
       const img = /^!\[([^\]]*)\]\(([^)\s]+)\)/.exec(text.slice(index));
       if (img) {
-        const src = toSafeImageSrc(img[2]);
+        const src = toSafeNoticeImageSrc(img[2]);
         if (src) {
           flush();
           parts.push({ type: 'image', src, alt: img[1] });
@@ -240,7 +240,7 @@ export function parseNoticeBodyLinks(raw) {
  * @param {unknown} raw
  * @returns {string | null}
  */
-function toSafeImageSrc(raw) {
+export function toSafeNoticeImageSrc(raw) {
   const src = typeof raw === 'string' ? raw.trim() : '';
   if (!src || /\s/.test(src)) return null;
   if (src.startsWith('/') && !src.startsWith('//') && !src.includes('..')) return src;
