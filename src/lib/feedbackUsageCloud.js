@@ -4,6 +4,7 @@
  */
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { firebaseApp, isFirebaseAuthConfigured } from './firebaseAuth.js';
+import { registerDecemberPromoInFirestore } from './trialCouponStore.js';
 
 const FUNCTIONS_REGION = 'us-central1';
 
@@ -26,6 +27,11 @@ function callableError(err, fallbackReason = 'error') {
     reason,
     message: typeof err?.message === 'string' ? err.message : '',
   };
+}
+
+function isCallableMissing(reason, message) {
+  const blob = `${reason ?? ''} ${message ?? ''}`.toLowerCase();
+  return /not-found|not_found|unavailable|internal/.test(blob);
 }
 
 /**
@@ -68,7 +74,7 @@ export async function registerDecemberPromo(uid, code) {
   if (!id) return { ok: false, reason: 'error' };
   const fns = functionsClient();
   if (!fns) {
-    return { ok: false, reason: 'unavailable' };
+    return registerDecemberPromoInFirestore(id, code);
   }
   try {
     const fn = httpsCallable(fns, 'registerDecemberPromo');
@@ -82,7 +88,11 @@ export async function registerDecemberPromo(uid, code) {
       endDayId: typeof data.endDayId === 'string' ? data.endDayId : null,
     };
   } catch (err) {
-    return callableError(err);
+    const failed = callableError(err);
+    if (isCallableMissing(failed.reason, failed.message)) {
+      return registerDecemberPromoInFirestore(id, code);
+    }
+    return failed;
   }
 }
 

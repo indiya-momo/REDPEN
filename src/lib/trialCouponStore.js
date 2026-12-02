@@ -7,8 +7,18 @@
  *   trialCouponGrantedDayId   쿠폰 받은 날(한국 날짜)
  *   trialCouponActivatedDayId 쿠폰 실행한 날(한국 날짜)
  */
-import { doc, getFirestore, runTransaction } from 'firebase/firestore';
+import {
+  doc,
+  getFirestore,
+  runTransaction,
+  serverTimestamp,
+} from 'firebase/firestore';
 import { firebaseApp, isFirebaseAuthConfigured } from './firebaseAuth.js';
+import {
+  decideDecemberPromoClientRegister,
+  decemberPromoRuleWrite,
+  timestampToMs,
+} from './decemberPromoRegister.js';
 import {
   canActivateCoupon,
   kstDayIdFromMs,
@@ -67,7 +77,9 @@ function stateFromDoc(data) {
     codeCouponEligibleAtMs: data?.[TRIAL_FIELD_USAGE_ELIGIBLE_AT],
     codeCouponRegisteredAtMs: data?.[TRIAL_FIELD_USAGE_REGISTERED_AT],
     codeCouponEndDayId: data?.[TRIAL_FIELD_USAGE_END_DAY],
-    decPromoRegisteredAtMs: data?.[TRIAL_FIELD_DEC_PROMO_REGISTERED_AT],
+    decPromoRegisteredAtMs:
+      data?.[TRIAL_FIELD_DEC_PROMO_REGISTERED_AT] ??
+      timestampToMs(data?.decPromoRegisteredAt),
     decPromoEndDayId: data?.[TRIAL_FIELD_DEC_PROMO_END_DAY],
   });
 }
@@ -229,4 +241,55 @@ export async function activateTrialCoupon(uid, nowMs = Date.now()) {
  */
 export async function refreshTrialState(uid) {
   return ensureTrialGranted(uid);
+}
+
+/**
+ * 12월 쿠폰 — Functions가 없을 때 규칙이 허용하는 두 칸만 서버 시각으로 쓴다.
+ * @param {string} uid
+ * @param {string} code
+ * @param {number} [nowMs]
+ * @returns {Promise<{ ok: true, already: boolean, registeredAtMs: number, endDayId: string } | { ok: false, reason: string }>}
+ */
+export async function registerDecemberPromoInFirestore(
+  uid,
+  code,
+  nowMs = Date.now(),
+) {
+  const id = String(uid ?? '').trim();
+  if (!id) return { ok: false, reason: 'error' };
+  if (!isAuthConfigured()) return { ok: false, reason: 'unavailable' };
+
+  try {
+    const ref = userDocRef(id);
+    return await runTransaction(getFirestore(firebaseApp), async (tx) => {
+      const snap = await tx.get(ref);
+      const data = snap.exists() ? snap.data() : undefined;
+      const decided = decideDecemberPromoClientRegister(data, code, nowMs);
+      if (!decided.ok) {
+        return { ok: false, reason: decided.reason };
+      }
+      if (decided.already) {
+        return {
+          ok: true,
+          already: true,
+          registeredAtMs: decided.registeredAtMs || nowMs,
+          endDayId: decided.endDayId,
+        };
+      }
+      const write = decemberPromoRuleWrite(decided.fields, serverTimestamp());
+      if (snap.exists()) {
+        tx.set(ref, write, { merge: true });
+      } else {
+        tx.set(ref, write);
+      }
+      return {
+        ok: true,
+        already: false,
+        registeredAtMs: nowMs,
+        endDayId: decided.endDayId,
+      };
+    });
+  } catch {
+    return { ok: false, reason: 'unavailable' };
+  }
 }
