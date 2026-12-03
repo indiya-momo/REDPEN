@@ -12,4 +12,4 @@ alwaysApply: true
   - HWP 텍스트 추출: `python scripts/proofreading-skill/scripts/hwp_text.py "<파일.hwp|hwpx>" -o tmp/<이름>.md` (skill: `hwp-reader`)
   - PDF 검수전 TXT: `npm run txt:export -- "<pdf>" [outDir]` (`scripts/_export_indiya_txt.mjs`)
   - PDF 최종용 TXT(낱말 중간 줄바꿈 이음): 검수전 결과 → `node scripts/_join_txt_linebreak_morph.mjs "<검수전.txt>" [out.txt]` (제품 `kiwiMorph`). `runTxtPipeline` analyzer-off만으로 대체하지 말 것
-  - 형태소(검사 보조): `python scripts/proofreading-skill/scripts/morph.py "문장" …` (kiwipiepy→바른; 제품은 `src/lib/kiwiMorph/analyze.js` — 엔진이 다름)
+  - 형태소(검사 보조): `node scripts/morph-lookup.mjs "문장" …` (제품 `kiwiMorph`). `morph.py`(kiwipiepy→바른)는 배포판 전용이므로 저장소에서는 쓰지 말 것
