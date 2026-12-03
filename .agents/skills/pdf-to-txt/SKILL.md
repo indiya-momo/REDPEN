@@ -2,9 +2,10 @@
 name: pdf-to-txt
 description: >-
   Convert a PDF manuscript to TXT with 인디야's own engine (txt:export, then
-  _join_txt_linebreak_morph). Use when the user wants PDF text extracted for
-  proofreading, spell/spacing checks, or pasting, or mentions PDF→TXT, 검수전,
-  txt:export, 형태소줄붙임. Never use pypdf or other ad-hoc extractors.
+  _join_txt_linebreak_morph). Use whenever a PDF's text must be read,
+  extracted, or proofread: 'PDF 읽어줘', 'PDF 텍스트 뽑기', '원고 PDF 교정',
+  'PDF 맞춤법·띄어쓰기 검사', PDF→TXT, 검수전, txt:export, 형태소줄붙임.
+  Never use pypdf, pdftotext, or other ad-hoc extractors.
 ---
 
 # PDF → TXT (인디야 엔진)
