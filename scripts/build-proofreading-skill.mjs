@@ -5,12 +5,13 @@
  * 쓰기: node scripts/build-proofreading-skill.mjs --out "<바탕화면>/korean-proofreading"
  *
  * - references/articles.md, spelling.md, spacing.md, review.md, NOTICE.md 는 매번 새로 쓴다(손으로 고치지 않는다).
- * - SKILL.md, references/consistency.md 는 scripts/proofreading-skill/ 의 손글 원본을 복사한다.
+ * - SKILL.md, references/consistency.md, scripts/*.py 는 scripts/proofreading-skill/ 의 원본을 복사한다.
+ * - scripts/loanword.mjs 는 src/lib/loanword/ 엔진 + 용례집 + CMU 발음 사전을 esbuild로 한 파일로 묶는다.
  * - 꺼진 시트 행(enabled:false)은 맞춤법 목록에 싣지 않는다. 편집자 검토 항목은 켜짐·꺼짐과 무관하게 싣는다.
  * - 외래어 표기법(C·C1·C2)과 교육부 개정 용어(F)는 싣지 않는다.
  * - 조문은 고시 문장·용례만 싣고 해설(commentary)은 싣지 않는다.
  */
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -148,6 +149,27 @@ function renderBonBojo(bonBojo) {
   return out.join('\n');
 }
 
+/* ---------- 외래어 표기 엔진 묶기 ---------- */
+
+async function bundleLoanword(outfile) {
+  const { build } = await import('esbuild');
+  await build({
+    entryPoints: [join(HAND_DIR, 'loanword-entry.mjs')],
+    outfile,
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node18',
+    legalComments: 'inline',
+    banner: {
+      js:
+        '// 인디야 외래어 표기 엔진 묶음. 원본: src/lib/loanword/. 손으로 고치지 않는다.\n' +
+        '// 포함: 국립국어원 외래어 표기 용례, cmu-pronouncing-dictionary(ISC).',
+    },
+    logLevel: 'warning',
+  });
+}
+
 /* ---------- 파일 쓰기 ---------- */
 
 async function main() {
@@ -224,6 +246,8 @@ async function main() {
     `- 「${src.title}」: 국립국어원, ${src.notice}. 조문과 용례를 실었다.`,
     `- 『표준국어대사전』: 국립국어원. 사전 표제어를 바탕으로 만든 목록(references/spacing.md 제4절, references/review.md의 「지적하지 않는 말」 등)은 CC BY-SA 2.0 KR을 따른다. 이 목록을 고쳐 다시 배포할 때도 같은 조건과 출처 표시를 유지한다.`,
     '- 그 밖의 규칙 행과 설명: 인디야(indiya.vercel.app) 편집 기준.',
+    '- scripts/: 『표준국어대사전』 오픈 API(국립국어원), Kiwi(kiwipiepy), 바른(bareun.ai) API를 부른다. 각 서비스의 이용 약관과 키 발급 조건은 사용자가 따른다.',
+    '- scripts/loanword.mjs: 국립국어원 「외래어 표기법」 용례 목록과 CMU 발음 사전(cmu-pronouncing-dictionary, ISC 라이선스, Copyright (c) 2015 Zeke Sikelianos)을 묶었다.',
     '',
   ].join('\n');
 
@@ -234,7 +258,13 @@ async function main() {
   writeFileSync(join(out, 'NOTICE.md'), noticeMd);
   copyFileSync(join(HAND_DIR, 'SKILL.md'), join(out, 'SKILL.md'));
   copyFileSync(join(HAND_DIR, 'consistency.md'), join(refDir, 'consistency.md'));
+  const toolDir = join(out, 'scripts');
+  mkdirSync(toolDir, { recursive: true });
+  for (const f of readdirSync(join(HAND_DIR, 'scripts')).filter((n) => n.endsWith('.py'))) {
+    copyFileSync(join(HAND_DIR, 'scripts', f), join(toolDir, f));
+  }
 
+  await bundleLoanword(join(toolDir, 'loanword.mjs'));
   console.log(`만듦: ${out}`);
 }
 
