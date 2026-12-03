@@ -124,7 +124,7 @@ describe.skipIf(!HAS_KIWI_MODEL)('표기통일 enrich Kiwi 경계 (Node 모델)'
     import.meta.env.VITE_SPELLING_KIWI_BOUNDARY = undefined;
   });
 
-  it('경제학 안 경제 출현은 enrich 칩에서 제외', async () => {
+  it('1차 enrich는 Kiwi 경계를 돌리지 않는다', async () => {
     import.meta.env.VITE_SPELLING_KIWI_BOUNDARY = 'true';
     const { enrichOccurrencesWithItemHits } = await import(
       '../unifyCandidateDiscover.js'
@@ -145,7 +145,7 @@ describe.skipIf(!HAS_KIWI_MODEL)('표기통일 enrich Kiwi 경계 (Node 모델)'
       [{ pageNum: 1, index: 0, matchedText: '경제' }],
       buildPageByNum([page]),
     );
-    expect(kept).toHaveLength(0);
+    expect(kept).toHaveLength(1);
   });
 });
 

@@ -26,6 +26,7 @@ import {
   buildProofreadPdfFilename,
 } from './exportProofreadPdf.js';
 import {
+  applyUnifyGroupAnnotPolicy,
   formatIndesignReplaceNotice,
   planIndesignReplaceExport,
   prepareIndesignReplaceFindings,
@@ -436,6 +437,80 @@ describe('indesignReplace', () => {
     expect(included).toHaveLength(1);
     expect(includedManual).toBe(1);
     expect(excluded.reviewOnly).toBe(0);
+  });
+
+  it('같은 말 묶음은 첫 등장만 주석 메모, 나머지는 표기만', async () => {
+    const text = '퇴근 시간aa퇴근 시간bb퇴근 시간';
+    const pages = [
+      {
+        pageNum: 1,
+        text,
+        items: [item(text, 50, 500)],
+        itemRefs: [{ start: 0, end: text.length, itemIndex: 0 }],
+      },
+    ];
+    const starts = [];
+    let from = 0;
+    while (from < text.length) {
+      const i = text.indexOf('퇴근 시간', from);
+      if (i < 0) break;
+      starts.push(i);
+      from = i + 1;
+    }
+    expect(starts).toHaveLength(3);
+    const raw = starts.map((start) => ({
+      pageNum: 1,
+      start,
+      end: start + 5,
+      found: '퇴근 시간',
+      replacement: '퇴근시간',
+      style: 'spacing-mark',
+      fromManual: true,
+    }));
+    const planned = planIndesignReplaceExport(raw, pages, []);
+    expect(planned.findings).toHaveLength(3);
+    expect(planned.findings[0].unifyGroupMemo).toBe('표기 통일 3개');
+    expect(planned.findings[0].markOnly).toBeUndefined();
+    expect(planned.findings[1].markOnly).toBe(true);
+    expect(planned.findings[2].markOnly).toBe(true);
+    expect(planned.findings[1].unifyGroupMemo).toBeUndefined();
+
+    const tagged = applyUnifyGroupAnnotPolicy([
+      { found: '퇴근\n시간', replacement: '퇴근시간', pageNum: 1, start: 0 },
+      { found: '퇴근 시간', replacement: '퇴근시간', pageNum: 1, start: 10 },
+      { found: '할때', replacement: '할 때', pageNum: 1, start: 20 },
+    ]);
+    expect(tagged[0].unifyGroupMemo).toBe('표기 통일 2개');
+    expect(tagged[1].markOnly).toBe(true);
+    expect(tagged[2].unifyGroupMemo).toBe('표기 통일 1개');
+
+    const { bytes, counts } = await writeAnnotatedPdf({
+      pdfBytes: await samplePdf(),
+      findings: planned.findings,
+      pageTexts: pages,
+      charEm: fallbackCharEm,
+      mode: 'indesignReplace',
+    });
+    expect(counts.replace).toBe(3);
+    const out = await PDFDocument.load(bytes);
+    const annots = out.getPages()[0].node.lookup(PDFName.of('Annots'), PDFArray);
+    expect(annots.size()).toBe(4);
+    const caret = out.context.lookup(annots.get(0));
+    const firstStrike = out.context.lookup(annots.get(1));
+    const restStrikeA = out.context.lookup(annots.get(2));
+    const restStrikeB = out.context.lookup(annots.get(3));
+    expect(caret.get(PDFName.of('Subtype')).toString()).toBe('/Caret');
+    expect(caret.get(PDFName.of('IT')).toString()).toBe('/Replace');
+    expect(caret.lookup(PDFName.of('Contents')).decodeText()).toBe('퇴근시간');
+    expect(firstStrike.get(PDFName.of('Subtype')).toString()).toBe('/StrikeOut');
+    expect(firstStrike.lookup(PDFName.of('Contents')).decodeText()).toBe(
+      '표기 통일 3개',
+    );
+    expect(restStrikeA.get(PDFName.of('Subtype')).toString()).toBe('/StrikeOut');
+    expect(restStrikeA.get(PDFName.of('IT'))).toBeUndefined();
+    expect(restStrikeA.lookup(PDFName.of('Contents')).decodeText()).toBe('');
+    expect(restStrikeB.get(PDFName.of('IT'))).toBeUndefined();
+    expect(restStrikeB.lookup(PDFName.of('Contents')).decodeText()).toBe('');
   });
 
   it('자체 점검·고침없음·검토만 제외', () => {

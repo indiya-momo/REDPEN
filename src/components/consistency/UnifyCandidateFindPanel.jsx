@@ -1605,15 +1605,7 @@ export default function UnifyCandidateFindPanel({
     try {
       const chosen = mergeUnifyChosenMaps(registeredVariants, preSelected);
 
-      try {
-        const { bootKiwiIfNeeded } = await import(
-          '../../lib/kiwiMorph/bootLocal.js'
-        );
-        await bootKiwiIfNeeded({ phase2: true, maxWaitMs: 60_000 });
-      } catch {
-        /* fail-open — POS는 ready일 때만 */
-      }
-
+      // 2차 패턴 수집은 리스트·정규식만. Kiwi boot(최대 60초)·전량 POS는 로딩 문에 넣지 않는다.
       const candidates = await collectPatternRuleCandidatesAsync(
         chosen,
         clusters,
@@ -1642,6 +1634,7 @@ export default function UnifyCandidateFindPanel({
           {
             rawByKey,
             witnessGroups: [...primaryGroups, ...nextGroups],
+            yieldEveryPages: 8,
           },
         );
         if (

@@ -31,7 +31,7 @@ describe('사전에 없는 명사+위치 명사', () => {
     );
     setStdictPosIndexForTests(posIndexData);
     expect(stdictPosIndexBareKeyCount()).toBeGreaterThan(1000);
-  });
+  }, 30_000);
 
   afterAll(() => {
     clearStdictPosIndexCache();

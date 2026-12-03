@@ -165,6 +165,45 @@ export function prepareIndesignReplaceFindings(findings, pageTexts) {
 }
 
 /**
+ * 같은 찾은 말→고침 묶음. 공백·줄바꿈만 다른 원문은 한 묶음.
+ * @param {AnnotFinding} f
+ */
+export function unifyGroupKey(f) {
+  const found = String(f.found ?? '').replace(/\s+/g, '');
+  const rep = String(f.replacement ?? '').trim();
+  return `${found}\0${rep}`;
+}
+
+/**
+ * 디자이너는 같은 말을 한 번에 일괄한다.
+ * 읽기 순 첫 등장만 Replace 주석 + 메모 「표기 통일 N개」, 나머지는 표기만.
+ * 조판 기호는 묶지 않는다.
+ * @param {AnnotFinding[]} findings
+ * @returns {AnnotFinding[]}
+ */
+export function applyUnifyGroupAnnotPolicy(findings) {
+  const list = findings ?? [];
+  const counts = new Map();
+  const firstIndex = new Map();
+  for (let i = 0; i < list.length; i += 1) {
+    if (list[i].fromLayoutMark) continue;
+    const k = unifyGroupKey(list[i]);
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+    if (!firstIndex.has(k)) firstIndex.set(k, i);
+  }
+  return list.map((f, i) => {
+    if (f.fromLayoutMark) return f;
+    const k = unifyGroupKey(f);
+    const n = counts.get(k) ?? 1;
+    const memo = `표기 통일 ${n}개`;
+    if (firstIndex.get(k) === i) {
+      return { ...f, unifyGroupMemo: memo, unifyGroupCount: n };
+    }
+    return { ...f, markOnly: true, unifyGroupCount: n };
+  });
+}
+
+/**
  * 디자인용 PDF에 실제로 넣을 목록·안내창 문구.
  * exportProofreadPdf와 안내 테스트를 같은 경로로 쓴다.
  * @param {AnnotFinding[] | null | undefined} rawFindings
@@ -180,10 +219,11 @@ export function planIndesignReplaceExport(
     selectManualAnnotFindings(rawFindings),
     pageTexts,
   );
+  const tagged = applyUnifyGroupAnnotPolicy(prepared.included);
   const layoutRaw = layoutMarksToAnnotFindings(layoutMarks, pageTexts);
   const { kept: layoutKept, excludedOverlap } =
-    filterLayoutFindingsAgainstTextReplaces(layoutRaw, prepared.included);
-  const findings = [...prepared.included, ...layoutKept];
+    filterLayoutFindingsAgainstTextReplaces(layoutRaw, tagged);
+  const findings = [...tagged, ...layoutKept];
   const reviewExcluded = countReviewFindings(rawFindings);
   const notice = formatIndesignReplaceNotice({
     listCount: findings.length,

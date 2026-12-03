@@ -35,10 +35,8 @@ import {
 import { isUnifyHangulMidWordSoftWrap } from './pdfPageText.js';
 import {
   isSpellingKiwiBoundaryEnabled,
-  isUnifyKiwiJosaEnabled,
   isUnifyKiwiNoiseFilterEnabled,
 } from './featureFlags.js';
-import { shouldSkipMatchByKiwiBoundary } from './kiwiMorph/boundaryGate.js';
 import {
   isKiwiCopulaEndingSurface,
   isKiwiEnumerationSurface,
@@ -49,9 +47,6 @@ import {
   isUnifyKiwiLocalAnalyzeReady,
   isUnifyKiwiNoiseMorphActive,
 } from './kiwiMorph/noiseFilterGate.js';
-import { stripTrailingJosaFromTokens } from './kiwiMorph/stripTrailingJosa.js';
-import { analyzeLine } from './kiwiMorph/analyze.js';
-import { isKiwiReady } from './kiwiMorph/runtime.js';
 import { hangulSyllableCount } from './unifyHangulBasics.js';
 import {
   canonicalDigitKeyForHangulCount,
@@ -97,17 +92,6 @@ export {
 /** 찾기 UI — 이 ms 동안 sync 작업하면 이벤트 루프에 양보 (ops 횟수 양보는 대형 PDF에서 사실상 무한 대기) */
 const UNIFY_FIND_YIELD_MS = 40;
 
-/**
- * 출현 누적에서 Kiwi analyze가 필요할 때만 — 플래그 없이 ready만으로 전량 분석하지 않음.
- * (NOISE_FILTER DEV 기본 ON → wasm 웜업 후 찾기 무한 체감의 주원인)
- */
-function shouldAnalyzeUnifyOccurrenceWithKiwi() {
-  return (
-    isUnifyKiwiJosaEnabled() ||
-    isSpellingKiwiBoundaryEnabled() ||
-    isUnifyKiwiNoiseMorphActive()
-  );
-}
 
 /**
  * @typedef {{
@@ -284,30 +268,12 @@ function prepareUnifyOccurrenceCandidate(rawMatched, minHangul) {
   if (/\s/.test(withPunctStripped) && spacedPartIsBareJosa(withPunctStripped)) {
     return null;
   }
-  // 끝 조사: JOSA/BOUNDARY/NOISE morph 활성일 때만 Kiwi (플래그 없이 ready만으로 전량 금지).
-  // 동일 표면 analyze 1회로 strip·이다·동사화 게이트에 재사용.
+  // 1차 스캔 = 휴리스틱만. Kiwi analyze는 웜업돼 있어도 여기서 돌리지 않는다
+  // (n-gram마다 wasm → 찾기 로딩이 비정상적으로 김).
   let variant = stripTrailingJosaHeuristic(withPunctStripped, minHangul);
   variant = stripSubjectJosaIByDict(variant, minHangul);
   /** @type {import('./kiwiMorph/tokens.js').KiwiToken[] | null} */
-  let punctTokens = null;
-  if (shouldAnalyzeUnifyOccurrenceWithKiwi() && isKiwiReady()) {
-    try {
-      const analyzed = analyzeLine(withPunctStripped);
-      if (analyzed?.tokens?.length) {
-        punctTokens = analyzed.tokens;
-        if (analyzed.surface1to1) {
-          const kiwiStem = stripTrailingJosaFromTokens(
-            withPunctStripped,
-            punctTokens,
-            minHangul,
-          );
-          if (kiwiStem != null) variant = kiwiStem;
-        }
-      }
-    } catch {
-      /* heuristic 유지 */
-    }
-  }
+  const punctTokens = null;
   if (!variant) return null;
   if (/\s/.test(variant) && !isValidSpacedUnifyVariant(variant)) return null;
   // 결국 시장·보통 시장 — 명사+명사/동사+동사 아니면 발견 단계에서도 제외
@@ -799,39 +765,15 @@ export function assignUniqueUnifyHighlightIndices(occs, page) {
 }
 
 /**
- * 칩·하이라이트용 — 맞춤법과 같은 Kiwi 경계 게이트.
- * 발견 스캔(raw 횟수)은 그대로 두고, enrich 직전(텍스트 index 유효할 때)만 적용.
+ * 1차 enrich는 Kiwi 페이지 분석을 돌리지 않는다. (찾기 로딩 문)
+ * 맞춤법 매칭 BOUNDARY는 ruleEngine 경로에 그대로 있다.
  * @param {UnifyVariantOccurrence[]} occs
- * @param {{ text?: string } | null | undefined} page
+ * @param {{ text?: string } | null | undefined} [_page]
  * @returns {UnifyVariantOccurrence[]}
  */
-export function filterUnifyOccurrencesByKiwiBoundary(occs, page) {
+export function filterUnifyOccurrencesByKiwiBoundary(occs, _page) {
   if (!occs?.length) return [];
-  if (!isSpellingKiwiBoundaryEnabled() || !isKiwiReady()) {
-    return [...occs];
-  }
-  const source = prepareUnifyScanText(page?.text ?? '');
-  if (!source) return [...occs];
-
-  return occs.filter((occ) => {
-    const matched = String(occ.matchedText ?? '');
-    if (!matched) return true;
-    const index = Number(occ.index);
-    if (
-      !Number.isFinite(index) ||
-      index < 0 ||
-      index + matched.length > source.length ||
-      source.slice(index, index + matched.length) !== matched
-    ) {
-      // rebase 후 합성 index 등 — 판정 불가면 현행 유지
-      return true;
-    }
-    try {
-      return !shouldSkipMatchByKiwiBoundary(matched, source, index);
-    } catch {
-      return true;
-    }
-  });
+  return [...occs];
 }
 
 /**
@@ -2056,35 +1998,8 @@ export async function buildUnifyOccurrenceIndexAsync(pageTexts, opts = {}) {
   const byKey = new Map();
   const pages = pageTexts ?? [];
 
-  // 오픈베타: 찾기에서 Kiwi boot/대기·동기 morph 생략 (웜업돼 있어도 전량 analyze 동결 방지).
-  // BOUNDARY prefetch만 필요할 때 boot (서버 배치).
-  try {
-    if (isSpellingKiwiBoundaryEnabled()) {
-      const { shouldBootKiwi, bootKiwiIfNeeded } = await import(
-        './kiwiMorph/bootLocal.js'
-      );
-      if (shouldBootKiwi()) {
-        await bootKiwiIfNeeded({ maxWaitMs: 2_500 });
-        const { isKiwiServerMode, setKiwiServerMode } = await import(
-          './kiwiMorph/runtime.js'
-        );
-        const { prefetchKiwiAnalyze } = await import(
-          './kiwiMorph/serverRunner.js'
-        );
-        const stored = await prefetchKiwiAnalyze(
-          collectUnifyKiwiPrefetchSurfaces(pages),
-          { maxMs: 10_000 },
-        );
-        if (stored === 0 && import.meta.env.DEV && isKiwiServerMode()) {
-          setKiwiServerMode(false);
-        }
-      }
-    }
-  } catch {
-    /* heuristic */
-  }
-
-  // 1차 = 정적 리스트만. 동기 Kiwi morph 없음.
+  // 1차 = 정적 리스트만. 찾기 클릭에서 Kiwi boot·prefetch를 기다리지 않는다.
+  // (PDF 준비 후 prefetchUnifyKiwiSurfaces가 백그라운드로 돈다.)
   const yieldState = { last: performance.now(), sinceCheck: 0 };
   for (let i = 0; i < pages.length; i += 1) {
     await accumulateUnifyPageOccurrencesAsync(

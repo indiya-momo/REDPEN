@@ -253,7 +253,8 @@ export async function writeAnnotatedPdf({
       const replacement = f.fromLayoutMark ? rawRep : rawRep.trim();
       const isJoinTail =
         f.pageBoundaryJoin?.role === 'tail' || f.deleteOnly === true;
-      if (!replacement && !isJoinTail) {
+      const isMarkOnly = f.markOnly === true;
+      if (!replacement && !isJoinTail && !isMarkOnly) {
         counts.skipped += 1;
         continue;
       }
@@ -274,7 +275,7 @@ export async function writeAnnotatedPdf({
         }
         return body;
       })();
-      if (isJoinTail) {
+      if (isJoinTail || isMarkOnly) {
         addAnnot(page, {
           ...common(page, '취소선', ''),
           Subtype: 'StrikeOut',
@@ -303,7 +304,7 @@ export async function writeAnnotatedPdf({
         AP: { N: formXObject(caretApBody, caretR) },
       });
       addAnnot(page, {
-        ...common(page, '취소선', ''),
+        ...common(page, '취소선', String(f.unifyGroupMemo ?? '')),
         Subtype: 'StrikeOut',
         Rect: strikeRect,
         QuadPoints: quadPointsAcrobatOrder(segs),

@@ -24,8 +24,6 @@ import {
   shouldRejectUnifyCandidateNoise,
 } from './unifyNoiseList.js';
 import { isSpacedLeftAdnominalNoiseEojeol } from './unifyNoiseListAdnominalHeuristic.js';
-import { shouldRejectUnifySatelliteSpacedByPos } from './kiwiMorph/unifyExclude.js';
-import { isUnifyKiwiNoisePhase2Available } from './kiwiMorph/noiseFilterGate.js';
 
 /** 관형·수식·용언형 앞말 — 접미(@affix) 패턴의 변수(head)에서 제외 (닫힌 낱말) */
 export const PATTERN_RULE_HEAD_BLACKLIST = new Set([
@@ -196,35 +194,19 @@ export function passesPatternRuleUnifyFilter(matchedText) {
 }
 
 /**
- * 2차 패턴 mismatch — 1차와 동일 잡음 경로 + (Kiwi ready 시) 명사+명사/동사+동사만.
+ * 2차 패턴 mismatch — 1차와 동일 정적 잡음 리스트만.
+ * Kiwi POS는 수집 핫패스에 넣지 않는다 (boot·전량 analyze가 2차 로딩을 막음).
  * @param {string} from
  * @param {string} to
  * @param {string} key
  * @returns {boolean} true면 제외
  */
 export function shouldRejectPatternMismatchByNoiseAndCompound(from, to, key) {
-  const surfaces = [from, to, key]
-    .map((s) => String(s ?? '').trim())
-    .filter(Boolean);
-  const spaced = surfaces.find((s) => /\s/.test(s)) || '';
   const pairKey = String(key ?? '').trim();
 
   if (from && shouldRejectUnifyCandidateNoise(from, pairKey)) return true;
   if (to && shouldRejectUnifyCandidateNoise(to, pairKey)) return true;
   if (pairKey && shouldRejectUnifyCandidateNoise(pairKey, pairKey)) return true;
-
-  if (spaced) {
-    // boot 없이 이미 ready일 때만 POS — 명사+명사·동사+동사 아니면 제외
-    if (isUnifyKiwiNoisePhase2Available()) {
-      try {
-        if (shouldRejectUnifySatelliteSpacedByPos(spaced, undefined)) {
-          return true;
-        }
-      } catch {
-        /* fail-open for POS only; list already applied */
-      }
-    }
-  }
   return false;
 }
 
