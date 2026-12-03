@@ -1,6 +1,6 @@
 ---
 description: Vite 플래그는 .env.local 수동 편집 안내 금지 — 명령어만
-alwaysApply: true
+alwaysApply: false
 ---
 
 # Vite 플래그 — 명령어로만

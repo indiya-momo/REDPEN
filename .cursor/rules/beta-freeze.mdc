@@ -1,6 +1,7 @@
 ---
 description: 베타 freeze — 엔진·dead props·대규모 리팩터 금지
-alwaysApply: true
+globs: src/lib/ruleEngine.js,src/lib/cautionRules.js,src/components/MainScreen.jsx,src/App.jsx,src/index.css,docs/**
+alwaysApply: false
 ---
 
 # 베타 freeze (사용자 승인 없이 금지)

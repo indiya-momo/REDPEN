@@ -1,6 +1,6 @@
 ---
 description: 「/카」「카나나 켜기」— 로컬 SLM 서버 기동
-alwaysApply: true
+alwaysApply: false
 ---
 
 # /카 — 카나나 로컬

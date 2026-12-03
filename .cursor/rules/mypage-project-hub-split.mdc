@@ -1,3 +1,9 @@
+---
+description: 마이페이지 프로젝트 허브 그리드는 ProjectHubLibraryPanel 한 곳만 — 이중 구현 금지
+globs: src/components/projectHub/**,src/components/MyPageWindowScreen.jsx,src/hooks/useProjectHub*.js,src/lib/projectHubCriteriaSections.js,src/lib/consistencyCriteriaEntries.js,src/mock/mypagePrototype/mypage-prototype.css
+alwaysApply: false
+---
+
 # 마이페이지 프로젝트 허브 — 단일 그리드
 
 `?window=mypage` 프로젝트 **그리드 UI는 파일 하나**만 쓴다.

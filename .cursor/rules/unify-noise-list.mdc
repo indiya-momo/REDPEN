@@ -28,7 +28,7 @@ alwaysApply: false
 | **1차 noise-list 매칭** | 안 씀 (이 모듈 한정) | `unify-noise-list.json` + 본보조·조사·관형형(는/던)·서수(-째)·관형 -적(어간≥2) 등 휴리스틱. 찾기 흐름의 조사/경계 Kiwi와는 별개 |
 | **수확** (`npm run kiwi:harvest-noise-list`) | 씀 | 예외 어절·verbal/copula 꼬리를 JSON에 반영 |
 | **시트 sync** (`npm run sync-unify-noise-list`) | 안 씀 | 구글 시트/엑셀/CSV → `unify-noise-list.json` (사람 확정 목록). export 시드에 `kiwi_pattern`·`kiwi_morph`·`kiwi_role` 참고 열 포함(sync는 kind/surface/enabled만) |
-| **2차** (목록 후) | ready일 때만 | N+N/V+V POS — `가진`(종성ㄴ) 등 리스트 밖 관형. **`JOSA`/`BOUNDARY`/`NOISE_FILTER` 기본 OFF면 boot 안 되어 2차 사실상 비활성** → 1차 리스트가 주 안전망 |
+| **2차** (목록 후) | ready일 때만 | N+N/V+V POS — `가진`(종성ㄴ) 등 리스트 밖 관형. 방침(2026-11-30 D1): Kiwi는 켜 두고 형태소 분석을 판정에 적극 활용한다. 코드 기본값(`featureFlags.js`): `VITE_UNIFY_KIWI_JOSA`·`VITE_SPELLING_KIWI_BOUNDARY`는 `true`일 때만 켜지고(`.env.local`은 현재 true), `NOISE_FILTER`는 로컬 dev에서 기본 ON·그 밖에는 `VITE_UNIFY_KIWI_NOISE_FILTER=true`일 때만 ON. 꺼져 있으면 boot 안 되어 2차가 비활성이므로 그 경우 1차 리스트가 안전망 |
 
 ## 변경 전 체크 (필수)
 

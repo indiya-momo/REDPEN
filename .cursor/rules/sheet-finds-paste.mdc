@@ -1,6 +1,6 @@
 ---
 description: 맞춤법 시트 finds를 사용자에게 줄 때 한 줄에 하나, 행마다 txt
-alwaysApply: true
+alwaysApply: false
 ---
 
 # 시트 finds 붙여넣기
