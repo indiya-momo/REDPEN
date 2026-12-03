@@ -100,13 +100,14 @@ export async function convertWordAsync(word, dictionary, ipaProvider = null) {
 /** 캐스케이드에서 단어 하나의 대표 표기를 고른다 (용례집 → 엔진) */
 function pickWordRepresentation(part, engine, yongrye) {
   const official = yongrye ? lookupYongrye(part, yongrye) : [];
+  const wordEntries = official.filter((e) => !String(e.m ?? '').includes('[전체 표기:'));
   let hangul = '?';
   let source = 'none'; // 'yongrye' | 'dict' | 'g2p' | 'none'
   let officialForms = [];
 
-  if (official.length > 0) {
+  if (wordEntries.length > 0) {
     const counts = new Map();
-    for (const e of official) counts.set(e.h, (counts.get(e.h) ?? 0) + 1);
+    for (const e of wordEntries) counts.set(e.h, (counts.get(e.h) ?? 0) + 1);
     officialForms = [...counts.keys()];
     hangul = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
     source = 'yongrye';

@@ -239,6 +239,11 @@ describe.skipIf(!hasYongrye)('여러 단어 캐스케이드 — 단어별 용례
     expect(r.words[1].source).toBe('yongrye');
     expect(r.hangul).toBe('브릭스워스 클럽');
   });
+
+  it('성 색인 항목은 낱말 대표 표기로 쓰지 않는다 (margaret thatcher)', () => {
+    const r = convertPhrase('margaret thatcher', dictionary, yongrye);
+    expect(r.hangul).not.toContain('휘트먼');
+  });
 });
 
 describe('정규화 회귀 — 구글 시트 외래어 목록 테스트에서 발견된 버그', () => {
