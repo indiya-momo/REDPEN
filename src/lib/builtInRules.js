@@ -12,6 +12,7 @@ import {
 } from './spellingFindReplaces.js';
 import { computeSpellingRulesFingerprint } from './spellingRulesFingerprint.js';
 import {
+  DICT_AUTO_SEARCH_RULES,
   applyDictAutoSearchEnabled,
   insertDictAutoSearchRules,
 } from './dictAutoSearch.js';
@@ -112,6 +113,15 @@ export const LOANWORD_QUOTA_RULES_UI = LOANWORD_QUOTA_RULES.filter(
 export const SPELLING_QUOTA_RULES_UI = insertDictAutoSearchRules(
   SPELLING_QUOTA_RULES.filter(isBuiltInRuleVisible),
 );
+
+/**
+ * 맞춤법 탭 기준 전부(시트 맞춤법 + 사전 자동 검색).
+ * 활성 수·검수 확인창이 같이 쓴다. 검사 엔진 입력(spellingActiveRules)에는 넣지 않는다.
+ */
+export const SPELLING_CRITERIA_RULES = [...SPELLING_QUOTA_RULES, ...DICT_AUTO_SEARCH_RULES];
+
+/** 내장 기준 전부(맞춤법 + 외래어 + 사전 자동 검색). 활성 수·프로젝트 표시·마이페이지 목록이 같이 쓴다. */
+export const BUILT_IN_CRITERIA_RULES = [...BUILT_IN_QUOTA_RULES, ...DICT_AUTO_SEARCH_RULES];
 
 export const SPELLING_RULES_FP = spellingRulesFingerprint();
 

@@ -23,6 +23,7 @@ import {
   highlightToManualEditPayload,
   resolveOverlayChoiceLayers,
   stripOverlayArrow,
+  tipDictLinkWord,
 } from '../lib/highlightOverlayLayers.js';
 import { LayoutMarkGlyph } from '../lib/layoutMark/layoutMarkGlyphs.jsx';
 import { indentMarkGeometryFromPage } from '../lib/layoutMark/indentMarkGeometry.js';
@@ -754,6 +755,14 @@ export default function PdfViewer({
         live,
         layers.length === 1 ? layers[0] : null,
       ) || tipEditFallbackPayload(matchedText);
+    const dictLinkable = Boolean(live?.dictLinkable ?? rect.dictLinkable);
+    const dictWord = dictLinkable
+      ? tipDictLinkWord({
+          overlayReplace: live?.overlayReplace ?? rect.overlayReplace ?? '',
+          suggestedText: live?.editPayload?.suggestedText,
+          matchedText,
+        })
+      : '';
 
     if (openTip?.id === rect.highlightId) {
       tipEditPayloadRef.current = null;
@@ -769,6 +778,7 @@ export default function PdfViewer({
         editPayload?.matchedText || matchedText || '',
       ).trim(),
       suggestText: String(editPayload?.replace || '').trim(),
+      dictWord,
       choices,
       editPayload,
       left,
@@ -1029,6 +1039,7 @@ export default function PdfViewer({
               tip={openTip.tip}
               matchedText={openTip.matchedText}
               suggestText={openTip.suggestText}
+              dictWord={openTip.dictWord}
               left={openTip.left}
               top={openTip.top}
               choices={openTip.choices}

@@ -14,10 +14,12 @@ describe('migrateBuiltInEnabled', () => {
     const saved = {
       '과반수 이상': false,
       '봄 비': false,
+      '봄 날': false,
     };
     const merged = migrateBuiltInEnabled(saved, SPELLING_RULES_FP);
     expect(merged['과반수 이상']).toBe(false);
     expect(merged['봄 비']).toBe(false);
+    expect(merged['봄 날']).toBe(false);
   });
 
   it('finds 규칙은 예전 find 키가 켜져 있으면 ruleId로 이전한다', () => {

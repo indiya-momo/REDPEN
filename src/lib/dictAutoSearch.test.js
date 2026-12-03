@@ -5,6 +5,7 @@ import {
   DICT_AUTO_SEARCH_NOUN_ID,
   DICT_AUTO_SEARCH_PRONOUN_ID,
   DICT_AUTO_SEARCH_SPLIT_ID,
+  isAnyDictAutoSearchEnabled,
 } from './dictAutoSearch.js';
 import {
   applyDictAutoSearchEnabled,
@@ -13,6 +14,11 @@ import {
   findDictAutoSearchHits,
   insertDictAutoSearchRules,
 } from './dictAutoSearch.js';
+import {
+  countActiveRules,
+  countBuiltInActiveRules,
+  countSpellingRuleActiveRules,
+} from './activeRuleCount.js';
 import { clearStdictPosIndexCache, setStdictPosIndexForTests } from './stdictPosIndex.js';
 
 function nngRuns(window) {
@@ -73,6 +79,19 @@ describe('dictAutoSearch', () => {
     expect(DICT_AUTO_SEARCH_SPLIT_ID in map).toBe(false);
   });
 
+  it('사전 자동 검색만 켜도 맞춤법 활성 수·검사 가능 여부에 잡힌다', () => {
+    const only = { [DICT_AUTO_SEARCH_NOUN_ID]: true };
+    expect(isAnyDictAutoSearchEnabled(only)).toBe(true);
+    expect(isAnyDictAutoSearchEnabled({ [DICT_AUTO_SEARCH_NOUN_ID]: false })).toBe(
+      false,
+    );
+    expect(countSpellingRuleActiveRules({ builtInEnabled: only })).toBe(1);
+    expect(countBuiltInActiveRules({ builtInEnabled: only })).toBe(1);
+    expect(
+      countActiveRules({ builtInEnabled: only, cautionEnabled: {} }),
+    ).toBeGreaterThanOrEqual(1);
+  });
+
   it('A1·A2 뒤에 자동 검색 규칙을 끼운다', () => {
     const rules = insertDictAutoSearchRules([
       { ruleId: 'a1', dividerGroup: 'A1' },
@@ -117,6 +136,19 @@ describe('dictAutoSearch', () => {
     ).filter((hit) => hit.dest !== 'split');
     expect(hits.map((hit) => hit.suggestedText)).toEqual(['마음속', '전통문화', '발행일']);
     expect(hits.every((hit) => hit.dest === 'spelling')).toBe(true);
+  });
+
+  it('어절 한가운데와 문장부호에 붙은 자리는 건너뛰고, 여는 괄호 뒤는 남긴다', () => {
+    const spelling = (text) =>
+      findDictAutoSearchHits(text, 'noun')
+        .filter((hit) => hit.dest !== 'split')
+        .map((hit) => hit.suggestedText);
+    expect(spelling('하면 안 되다')).toEqual([]);
+    expect(spelling('다.전통 문화')).toEqual([]);
+    expect(spelling('다. 전통 문화')).toEqual(['전통문화']);
+    expect(spelling('(전통 문화)')).toEqual(['전통문화']);
+    expect(spelling('「전통 문화」')).toEqual(['전통문화']);
+    expect(spelling('“전통 문화”')).toEqual(['전통문화']);
   });
 
   it('앞 조각이 색인에 없으면 맞춤법으로는 건너뛴다', () => {

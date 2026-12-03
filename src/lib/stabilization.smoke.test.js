@@ -32,7 +32,7 @@ describe('toggle persistence smoke', () => {
     const before = normalizeRuleSet({
       id: 'set_1',
       name: '테스트',
-      builtInEnabled: { '봄 비': false },
+      builtInEnabled: { '봄 비': false, '봄 날': false },
       spellingRulesFingerprint: SPELLING_RULES_FP,
       customRules: [],
     });
@@ -41,6 +41,7 @@ describe('toggle persistence smoke', () => {
     const loaded = loadRuleSets()[0];
     const after = normalizeRuleSet(loaded);
     expect(after.builtInEnabled['봄 비']).toBe(false);
+    expect(after.builtInEnabled['봄 날']).toBe(false);
     expect(after.spellingRulesFingerprint).toBe(SPELLING_RULES_FP);
   });
 

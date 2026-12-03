@@ -9,6 +9,8 @@
  * 수 관형사·수사 앞 조각과, 관형형 뒤 의존 명사·때 명사(후·때·전·뒤·동안·다음)는 내지 않는다.
  * 이·그·저·첫은 그대로 둔다.
  * 앞 조각이 색인에 없고 뜻 갈림에도 안 맞으면 건너뛴다. 바로 앞이 숫자여도 건너뛴다.
+ * 바로 앞이 공백·줄 시작·여는 괄호·여는 따옴표가 아니면 건너뛴다(하면 안 → 면 안, 다.전통 문화).
+ * 여는 괄호·따옴표 뒤((전통 문화))는 어절 시작으로 본다.
  * 붙여 쓰기 후보만, 마지막 조각이 명사이고 조각 끝에서 끝날 때 제안한다(Kiwi, 없으면 바른).
  * 뜻 갈림 검토에도 마지막 조각 형태소 조건을 건다. 분석이 없으면 지금처럼 버린다.
  * 마지막 조각이 줄 끝이면 다음 줄 첫 조각을 붙여 다시 보고, 한 말로 이어지면 내지 않는다.
@@ -92,6 +94,14 @@ export const DICT_AUTO_SEARCH_PRONOUN_RULE = {
   tip: PRONOUN_TIP,
 };
 
+/** 기준 목록·활성 수·마이페이지 표시에 넣는 두 항목. 정규식 엔진 규칙이 아니라 검사 뒤에 붙는다. */
+export const DICT_AUTO_SEARCH_RULES = [DICT_AUTO_SEARCH_NOUN_RULE, DICT_AUTO_SEARCH_PRONOUN_RULE];
+
+/** @param {Record<string, boolean> | null | undefined} builtInEnabled */
+export function isAnyDictAutoSearchEnabled(builtInEnabled) {
+  return DICT_AUTO_SEARCH_RULES.some((rule) => builtInEnabled?.[rule.ruleId] === true);
+}
+
 const HANGUL_RUN = /[\uAC00-\uD7A3]+/g;
 const HORIZONTAL_GAP = /^[ \t\u00A0\u3000]+$/;
 const ASCII_DIGIT = /[0-9]/;
@@ -125,8 +135,25 @@ function digitImmediatelyBefore(text, index) {
   return ASCII_DIGIT.test(text[index - 1]);
 }
 
+/** 여는 괄호·여는 따옴표. 이 뒤의 말은 어절의 시작이다. */
+const OPENING_MARK = /[([{「『“‘〈《]/;
+
+/**
+ * 찾은 자리 바로 앞이 공백·줄 시작·여는 괄호·여는 따옴표가 아니면 앞이 잘린 조각이다.
+ * (하면 안 → 면 안, 다.전통 문화 → 건너뜀. (전통 문화) → 어절 시작으로 본다.)
+ * @param {string} text
+ * @param {number} index
+ */
+function notAtEojeolStart(text, index) {
+  if (index <= 0) return false;
+  const prev = text[index - 1];
+  if (/\s/.test(prev)) return false;
+  return !OPENING_MARK.test(prev);
+}
+
 /**
  * 명사만. 조각이 둘이고 둘 다 한 글자면 자동 검색에서 뺀다.
+ * 대명사는 한 글자+한 글자(그 편)를 여기 두지 않는다. 시트 A1이 잡는다.
  * @param {string[]} tokens
  */
 function isTwoSingleHangulTokens(tokens) {
@@ -293,6 +320,7 @@ export function findDictAutoSearchHits(text, kind) {
         if (MEANING_CHANGE_SPACED.has(surface)) continue;
         if (numberJoinBlocked(tokenTexts)) continue;
         if (digitImmediatelyBefore(text, slice[0].index)) continue;
+        if (notAtEojeolStart(text, slice[0].index)) continue;
         if (kind === 'noun' && isTwoSingleHangulTokens(tokenTexts)) {
           tryPushMeaningSplit(hits, text, slice, tokenTexts);
           continue;

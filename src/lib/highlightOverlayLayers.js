@@ -75,12 +75,26 @@ export function spellingSuggestedReplace(highlight, layer, base) {
 
 /**
  * 말풍선에 사전 링크를 붙일 강조인가. 결과 카드(맞춤법 탭)와 같은 범위다.
- * @param {string | undefined} source
- * @param {string | undefined} category
+ * 일관성·편집자 검토·외래어·직접 입력은 카드에서도 링크가 없으므로 말풍선에도 붙이지 않는다.
+ * @param {string | undefined} source 'spelling' | 'consistency'
+ * @param {string | undefined} category 결과 그룹의 category
  */
 export function isDictLinkableHighlight(source, category) {
   if (source !== 'spelling') return false;
   return category !== 'caution' && category !== 'loanword' && category !== 'manual';
+}
+
+/**
+ * 말풍선 옆 사전 링크에 쓸 표제어. 큰 소리 → 큰소리처럼 고칠 말을 붙인 형태.
+ * @param {{ overlayReplace?: string, suggestedText?: string, matchedText?: string }} parts
+ */
+export function tipDictLinkWord(parts) {
+  const fromLookup = overlayDictLookupWord(
+    parts?.overlayReplace,
+    parts?.suggestedText,
+  );
+  if (fromLookup) return fromLookup;
+  return String(parts?.matchedText ?? '').replace(/\s+/g, '').trim();
 }
 
 /**

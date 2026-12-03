@@ -4,7 +4,7 @@ import {
   maxRulesExceededMessage,
 } from './activeRuleCount.js';
 import {
-  BUILT_IN_QUOTA_RULES,
+  BUILT_IN_CRITERIA_RULES,
   builtInEnabledFromSheet,
   builtInEnabledKey,
   isBuiltInRuleEnabled,
@@ -36,7 +36,7 @@ export function listSpellingCriteriaEntries(ruleSet) {
   /** @type {SpellingCriteriaEntry[]} */
   const entries = [];
 
-  for (const rule of BUILT_IN_QUOTA_RULES) {
+  for (const rule of BUILT_IN_CRITERIA_RULES) {
     const ruleKey = builtInEnabledKey(rule);
     entries.push({
       id: `built-in:${ruleKey}`,
@@ -73,7 +73,7 @@ export function isSpellingCriteriaEntryEnabled(ruleSet, row) {
     return cautionEnabled[row.cautionId] === true;
   }
   if (row.kind === 'built-in' && row.ruleKey) {
-    const builtInRule = BUILT_IN_QUOTA_RULES.find(
+    const builtInRule = BUILT_IN_CRITERIA_RULES.find(
       (rule) => builtInEnabledKey(rule) === row.ruleKey,
     );
     return builtInRule

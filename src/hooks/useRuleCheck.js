@@ -103,6 +103,7 @@ import {
   DICT_AUTO_SEARCH_PRONOUN_ID,
   DICT_AUTO_SEARCH_SPLIT_ID,
   buildDictAutoSearchGroups,
+  isAnyDictAutoSearchEnabled,
 } from '../lib/dictAutoSearch.js';
 import { prepareDictAutoSearchMorph } from '../lib/dictAutoSearchMorphPrepare.js';
 import {
@@ -318,7 +319,8 @@ export function useRuleCheck({
       if (
         runSpelling &&
         spellingActiveRules.length === 0 &&
-        !spacingModulesMayRun
+        !spacingModulesMayRun &&
+        !isAnyDictAutoSearchEnabled(builtInEnabled)
       ) {
         alert('맞춤법 검수를 진행할 기준을 등록해주세요');
         return;
@@ -445,14 +447,14 @@ export function useRuleCheck({
         if (dictNounOn || dictPronounOn || dictSplitOn) {
           await ensureStdictPosIndexLoaded();
           const morph = dictNounOn || dictSplitOn
-            ? await prepareDictAutoSearchMorph(pageTexts, grouped, {
+            ? await prepareDictAutoSearchMorph(pageTexts, merged, {
                 spelling: dictNounOn,
                 split: dictSplitOn,
               })
             : null;
           const autoGroups = buildDictAutoSearchGroups(
             pageTexts,
-            grouped,
+            merged,
             { noun: dictNounOn, pronoun: dictPronounOn, meaningSplit: dictSplitOn },
             morph ? { analyze: morph.analyze } : {},
           );
@@ -1017,6 +1019,7 @@ export function useRuleCheck({
 
   const hasBuiltInActive =
     BUILT_IN_RULES.some((r) => isBuiltInRuleEnabled(builtInEnabled, r)) ||
+    isAnyDictAutoSearchEnabled(builtInEnabled) ||
     buildCautionCheckRules(cautionEnabled).length > 0;
   const hasConsistencyRulesActive = consistencyActiveRules.length > 0;
 

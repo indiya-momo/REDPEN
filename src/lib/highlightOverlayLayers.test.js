@@ -5,11 +5,25 @@ import {
   filterPickedHighlightLayers,
   formatOverlayAsReplace,
   highlightToManualEditPayload,
+  isDictLinkableHighlight,
   spellingSuggestedReplace,
   overlayDictLookupWord,
   resolveOverlayChoiceLayers,
+  tipDictLinkWord,
   splitOverlayForms,
 } from './highlightOverlayLayers.js';
+
+describe('isDictLinkableHighlight', () => {
+  it('맞춤법 탭 결과 카드와 같은 범위에만 사전 링크를 붙인다', () => {
+    expect(isDictLinkableHighlight('spelling', 'spelling')).toBe(true);
+    expect(isDictLinkableHighlight('spelling', 'spacing-folder')).toBe(true);
+    expect(isDictLinkableHighlight('spelling', 'caution')).toBe(false);
+    expect(isDictLinkableHighlight('spelling', 'loanword')).toBe(false);
+    expect(isDictLinkableHighlight('spelling', 'manual')).toBe(false);
+    expect(isDictLinkableHighlight('consistency', 'consistency')).toBe(false);
+    expect(isDictLinkableHighlight('consistency', 'custom')).toBe(false);
+  });
+});
 
 describe('splitOverlayForms', () => {
   it('쉼표로 고칠 말 둘을 나눈다', () => {
@@ -35,6 +49,22 @@ describe('overlayDictLookupWord', () => {
 
   it('쉼표 후보면 지금 보이는 오버레이 글자를 쓴다', () => {
     expect(overlayDictLookupWord('가늘다', '얇다, 가늘다')).toBe('가늘다');
+  });
+});
+
+describe('tipDictLinkWord', () => {
+  it('고칠 말이 있으면 그 말을 쓴다', () => {
+    expect(
+      tipDictLinkWord({
+        overlayReplace: '→큰소리',
+        suggestedText: '큰소리',
+        matchedText: '큰 소리',
+      }),
+    ).toBe('큰소리');
+  });
+
+  it('고칠 말이 없으면 찾은 말의 공백을 붙여 사전 표제어로 쓴다', () => {
+    expect(tipDictLinkWord({ matchedText: '큰 소리' })).toBe('큰소리');
   });
 });
 

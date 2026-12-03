@@ -1,6 +1,6 @@
 import { buildCautionCheckRules, defaultCautionEnabled } from '../lib/cautionRules.js';
 import {
-  BUILT_IN_QUOTA_RULES,
+  BUILT_IN_CRITERIA_RULES,
   builtInEnabledFromSheet,
   isBuiltInRuleEnabled,
 } from '../lib/builtInRules.js';
@@ -38,7 +38,7 @@ function buildSpellingChips(set) {
   /** @type {import('./projectCardViewModel.js').ProjectCardChip[]} */
   const chips = [];
   const builtInEnabled = set.builtInEnabled ?? builtInEnabledFromSheet();
-  for (const rule of BUILT_IN_QUOTA_RULES) {
+  for (const rule of BUILT_IN_CRITERIA_RULES) {
     if (!isBuiltInRuleEnabled(builtInEnabled, rule)) continue;
     chips.push({ label: spellingRuleDisplayLabel(rule), active: true });
   }

@@ -24,7 +24,9 @@ let hyphenOutsideKSet = null;
 /** @type {Promise<void> | null} */
 let loadPromise = null;
 
-const DATA_URL = '/data/stdict-verb-forms.json';
+import { publicAssetUrl } from './publicAssetUrl.js';
+
+const DATA_PATH = 'data/stdict-verb-forms.json';
 
 /**
  * @param {StdictVerbFormsData | null | undefined} data
@@ -101,7 +103,7 @@ export async function ensureStdictVerbFormsLoaded(opts = {}) {
         applyData({ lemmas: {} });
         return;
       }
-      const url = opts.dataUrl || DATA_URL;
+      const url = opts.dataUrl || publicAssetUrl(DATA_PATH);
       const res = await fetchFn(url);
       if (!res?.ok) {
         applyData({ lemmas: {} });
