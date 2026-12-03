@@ -1,0 +1,6 @@
+---
+description: 맞춤법·띄어·시트 규칙을 고치기 전에 rule-map을 읽는다
+alwaysApply: true
+---
+
+맞춤법·띄어·시트 규칙을 고치기 전에 `.agents/skills/korean-proofreading/rule-map.md`를 읽는다. 설계 문서는 `docs/`가 아니라 `project-docs/`에 둔다.

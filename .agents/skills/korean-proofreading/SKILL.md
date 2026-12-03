@@ -1,0 +1,37 @@
+---
+name: korean-proofreading
+description: >-
+  Index for Hangul orthography, spacing, and sheet rules in 인디야.
+  Read rule-map.md before changing spelling/spacing/caution/sheet matching.
+  Use when the user mentions 맞춤법, 띄어쓰기, 조항, 시트 규칙, 편집자 검토,
+  표준국어대사전 등재, spacingFolderBundles, dictAutoSearch, or rule-map.
+---
+
+# 한글 맞춤법 · 띄어쓰기 — 색인
+
+규정 전문·시트 행·판정 코드를 이 파일에 옮겨 적지 않는다. 원본은 아래 네 곳이고, 이음은 `rule-map.md` 하나다.
+
+맞춤법·띄어·시트 규칙을 고치기 전에 **`rule-map.md`를 읽는다.**
+
+## 원본 네 종
+
+| 성격 | 원본 | 하지 말 것 |
+|------|------|------------|
+| 데이터 | `src/data/spelling-rules.json`, `src/data/caution-rules.json`, `src/lib/listedNounJoinExcept.js` | 시트 행을 skill에 복제 |
+| 조문 | `src/lib/hangulOrthographyArticles.js` (한글 맞춤법만) | 세종 표기법을 제품 근거로 끌어오기 |
+| 판정 | `src/lib/spacingFolderBundles.js` (띄어쓰기 묶음 단일 원본)과 표가 가리키는 모듈 | 묶음 목록을 표에 다시 베끼기 |
+| 결정 | `project-docs/` 설계 문서 | 베타 freeze를 이 파일에 복제 (`.cursor/rules/beta-freeze.mdc`) |
+
+## 설계 문서 위치
+
+설계 문서는 **`project-docs/`** 에 둔다. **`docs/`에 두지 않는다.** `docs/`는 GitHub Pages 배포 산출물이라, 배포 커밋이 비우면 설계 문서가 함께 지워진다.
+
+## 이번 `rule-map.md` 범위
+
+띄어쓰기 폴더 모듈과 시트 폴더만 확정했다. 표기 통일(`unifyCandidateDiscover.js` 등), 형태소(`kiwiMorph/`), 사전 색인(`stdictPosIndex.js`), 본조(`bon-bojo-rules.json`)는 아직 표에 없다.
+
+## 갱신
+
+조항·기능·상태 칸의 분류는 설계 결정이다. 모듈·경로 칸을 코드와 같은 커밋에서 고치는 예외는 **아직 적용하지 않는다** (모모집사 승인 전).
+
+코드와 화면 라벨이 어긋난 곳은 코드를 맞추지 말고 표에 기록한다.
