@@ -21,11 +21,13 @@ export function formatReplaceDiff(original, next) {
 }
 
 const LEGACY_MANUAL_TIP = '직접 추가한 수정';
+const AUTO_UNIFY_TIP = /^「.+」으로 통일$/;
 
-/** 사용자가 적은 메모만. 기본 안내·글자수 줄은 메모가 아님. */
+/** 사용자가 적은 메모만. 기본 안내·글자수 줄·자동 「…」으로 통일은 메모가 아님. */
 export function manualUserMemo(tip) {
   const text = String(tip ?? '').trim();
   if (!text || text === LEGACY_MANUAL_TIP) return '';
+  if (AUTO_UNIFY_TIP.test(text)) return '';
   return text;
 }
 

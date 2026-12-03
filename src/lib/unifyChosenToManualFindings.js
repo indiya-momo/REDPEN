@@ -51,7 +51,6 @@ export function collectUnifyChosenManualFindings(
           end,
           matchedText,
           replace: chosen,
-          tip: `「${chosen}」으로 통일`,
         };
         const page = pageByNum.get(pageNum);
         if (!canAddManualFinding(manual, page)) continue;

@@ -1,6 +1,7 @@
 import { addManualFinding, canAddManualFinding } from './addManualFinding.js';
 import { removeManualInstance } from './findingsSink.js';
 import { MANUAL_SOURCE } from './types.js';
+import { manualUserMemo } from './textPartDiff.js';
 
 /**
  * 리스트 카드 → 입력창에 채울 초안.
@@ -43,7 +44,7 @@ export function instanceToEditDraft(inst) {
       ...(inst?.fromHighlight ? { fromHighlight: true } : {}),
     },
     replace: String(inst?.suggestedText ?? inst?.replace ?? ''),
-    tip: String(inst?.tip ?? ''),
+    tip: manualUserMemo(inst?.tip),
     editingTarget: { pageNum, index: findingIndex },
   };
 }

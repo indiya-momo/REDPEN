@@ -73,6 +73,20 @@ describe('editManualFinding', () => {
     });
   });
 
+  it('자동 「…」으로 통일 메모는 입력창에 넣지 않는다', () => {
+    expect(
+      instanceToEditDraft({
+        pageNum: 4,
+        index: 0,
+        start: 0,
+        end: 4,
+        matchedText: '18 가구',
+        suggestedText: '18가구',
+        tip: '「18가구」으로 통일',
+      })?.tip,
+    ).toBe('');
+  });
+
   it('고친 내용으로 그 카드만 덮어쓴다', () => {
     const groups = addOnce();
     const next = commitEditedManual(

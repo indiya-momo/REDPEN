@@ -27,7 +27,6 @@ describe('collectUnifyChosenManualFindings', () => {
         end: 5,
         matchedText: '조선 시대',
         replace: '조선시대',
-        tip: '「조선시대」으로 통일',
       },
     ]);
   });
@@ -57,7 +56,6 @@ describe('addUnifyChosenManualFindings', () => {
       end: 5,
       matchedText: '조선 시대',
       replace: '조선시대',
-      tip: '「조선시대」으로 통일',
     };
     const once = addUnifyChosenManualFindings([], [manual], [page]);
     const twice = addUnifyChosenManualFindings(once, [manual], [page]);

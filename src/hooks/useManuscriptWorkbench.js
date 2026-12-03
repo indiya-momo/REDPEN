@@ -30,6 +30,7 @@ import {
   MAX_MANUAL_FINDINGS,
 } from '../lib/manuscriptWorkbench/persistManualFindings.js';
 import { addUnifyChosenManualFindings } from '../lib/unifyChosenToManualFindings.js';
+import { manualUserMemo } from '../lib/manuscriptWorkbench/textPartDiff.js';
 import {
   appendLayoutMark,
   removeLayoutMarkById,
@@ -285,7 +286,7 @@ export function useManuscriptWorkbench({
             fromHighlight: true,
           },
           replace: String(inst?.suggestedText ?? inst?.replace ?? ''),
-          tip: String(inst?.tip ?? ''),
+          tip: manualUserMemo(inst?.tip),
           editingTarget: {
             pageNum,
             index: Number.isFinite(Number(inst?.index))
