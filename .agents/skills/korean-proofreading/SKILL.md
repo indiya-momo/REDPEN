@@ -1,10 +1,13 @@
 ---
 name: korean-proofreading
 description: >-
-  Index for Hangul orthography, spacing, and sheet rules in 인디야.
-  Read rule-map.md before changing spelling/spacing/caution/sheet matching.
+  Index for Hangul orthography, spacing, sheet rules, spelling unification,
+  auxiliary verbs, and morph (Kiwi / Bareun) in 인디야.
+  Read rule-map.md before changing spelling/spacing/caution/sheet matching,
+  unify, bon-bojo, or morph.
   Use when the user mentions 맞춤법, 띄어쓰기, 조항, 시트 규칙, 편집자 검토,
-  표준국어대사전 등재, spacingFolderBundles, dictAutoSearch, or rule-map.
+  표준국어대사전 등재, 표기 통일, 본조, 보조용언, 형태소, Kiwi, 바른,
+  spacingFolderBundles, dictAutoSearch, or rule-map.
 ---
 
 # 한글 맞춤법 · 띄어쓰기 — 색인
@@ -17,7 +20,7 @@ description: >-
 
 | 성격 | 원본 | 하지 말 것 |
 |------|------|------------|
-| 데이터 | `src/data/spelling-rules.json`, `src/data/caution-rules.json`, `src/lib/listedNounJoinExcept.js` | 시트 행을 skill에 복제 |
+| 데이터 | `src/data/spelling-rules.json`, `src/data/caution-rules.json`, `src/data/bon-bojo-rules.json`, `src/lib/listedNounJoinExcept.js`, `public/data/stdict-pos-index.json` | 시트 행을 skill에 복제 |
 | 조문 | `src/lib/hangulOrthographyArticles.js` (한글 맞춤법만) | 세종 표기법을 제품 근거로 끌어오기 |
 | 판정 | `src/lib/spacingFolderBundles.js` (띄어쓰기 묶음 단일 원본)과 표가 가리키는 모듈 | 묶음 목록을 표에 다시 베끼기 |
 | 결정 | `project-docs/` 설계 문서 | 베타 freeze를 이 파일에 복제 (`.cursor/rules/beta-freeze.mdc`) |
@@ -28,7 +31,7 @@ description: >-
 
 ## 이번 `rule-map.md` 범위
 
-띄어쓰기 폴더 모듈과 시트 폴더만 확정했다. 표기 통일(`unifyCandidateDiscover.js` 등), 형태소(`kiwiMorph/`), 사전 색인(`stdictPosIndex.js`), 본조(`bon-bojo-rules.json`)는 아직 표에 없다.
+띄어쓰기 폴더, 시트 폴더, 표기 통일(검수 모듈), 형태소 진입(Kiwi·바른 두 행), 본조(검수 모듈), 사전 색인(`stdictPosIndex.js`)까지 두었다. 형태소는 파일마다 행을 두지 않는다.
 
 ## 갱신
 

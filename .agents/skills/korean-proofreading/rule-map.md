@@ -2,11 +2,13 @@
 
 맞춤법·띄어쓰기 규칙을 고치기 전에 이 표를 본다. 조항 전문은 `src/lib/hangulOrthographyArticles.js`, 묶음 목록은 `src/lib/spacingFolderBundles.js`.
 
-**범위:** 띄어쓰기 폴더 + 시트 쪽만. 표기 통일·형태소·본조는 아직 없음.
+**범위:** 띄어쓰기 폴더 + 시트 + 표기 통일(검수 모듈) + 형태소 진입(Kiwi·바른) + 본조(검수 모듈) + 사전 색인(`stdictPosIndex`).
 
-**칸:** 모듈마다 한 행. 묶음 id는 칸 하나(`spacingFolderBundles.js`를 베끼지 않고 가리키기만 함). 기능 = 화면 탭·폴더. 조항 = 파일에 적힌 것만(없으면 미확인). 상태 = 검수에 쓰임 / 안 쓰임. 띄어쓰기 표는 기능 칸 대신 머리 줄로 적음.
+**칸:** 모듈마다 한 행. 묶음 id는 칸 하나(`spacingFolderBundles.js`를 베끼지 않고 가리키기만 함). 기능 = 화면 탭·폴더. 조항 = 파일에 적힌 것만(없으면 미확인). 표기 통일은 해당 없음. 상태 = 검수에 쓰임 / 안 쓰임. 띄어쓰기 표는 기능 칸 대신 머리 줄로 적음.
 
 코드와 화면 라벨이 어긋난 곳은 **고치지 않고 비고에 기록**한다.
+
+형태소(kiwiMorph, bareunMorph)는 판정 규칙이 아니라 도구다. 파일마다 행을 두지 않고 진입점 두 행만 둔다. 형태소를 쓰는 판정 모듈은 연관 칸에서 그 두 행을 가리킨다.
 
 ---
 
@@ -19,15 +21,15 @@
 | numeral | `src/lib/numeralSpacing.js` | numberUnit | 44 | 쓰임 | | 묶음 라벨 「수·단위 [43항]」에 44항이 없음. 기록만. |
 | man-eok-jo | `src/lib/manEokJoSpacing.js` | numberUnit | 44 | 쓰임 | | 위와 같음. |
 | digit-unit | `src/lib/digitUnitSpacing.js` | numberUnit | 43 | 쓰임 | | 깨진 참조: 파일 `@see docs/superpowers/specs/2026-11-19-digit-unit-hangul-guard-design.md`. 주석은 지금 고치지 않음. |
-| adnominal-dep | `src/lib/adnominalDependentNoun.js` | dependentRieulKka | 42 | 쓰임 | | |
+| adnominal-dep | `src/lib/adnominalDependentNoun.js` | dependentRieulKka | 42 | 쓰임 | kiwi, 바른, stdictPosIndex | |
 | n-ji | `src/lib/nJiDurationSpacing.js` | dependentRieulKka | 미확인 | 쓰임 | | 파일에 항 번호 없음. |
 | n-ba | `src/lib/nBaDependentNoun.js` | dependentRieulKka | 미확인 | 쓰임 | | 파일에 항 번호 없음. |
 | rieul-kka | `src/lib/rieulKkaBodaSpacing.js` | dependentRieulKka | 47(파일) / 42(묶음 라벨) 불일치 | 쓰임 | | 어느 쪽이 맞는지는 `hangulOrthographyArticles.js` 원문으로 확인하기 전. 고치지 않음. |
-| punct | `src/lib/punctSpacing.js` | punct | 부록 | 쓰임 | | 「한글 맞춤법」 부록(문장 부호). |
+| punct | `src/lib/punctSpacing.js` | punct | 부록 | 쓰임 | kiwi, 바른 | 「한글 맞춤법」 부록(문장 부호). |
 | punct-pair | `src/lib/punctuationPairSpacing.js` | punct | 미확인 | 쓰임 | | 같은 파일. 짝 맞춤. |
 | punct-shape | `src/lib/punctuationPairSpacing.js` | punct | 미확인 | 쓰임 | | 같은 파일. 기호 모양. |
-| non-aeo-aux | `src/lib/nonAeoAuxSpacing.js` | nonAeoAux | 47 | 쓰임 | | |
-| unlisted-noun-noun | `src/lib/unlistedPosNounSpacing.js` | unlistedNounNoun | 2 | 쓰임 | | 제2항 세 모듈 중 하나. 아래 dictAutoSearch·determinerNounSpacing과 조항이 같음. |
+| non-aeo-aux | `src/lib/nonAeoAuxSpacing.js` | nonAeoAux | 47 | 쓰임 | kiwi, 바른, auxiliaryNonAeoSpace | |
+| unlisted-noun-noun | `src/lib/unlistedPosNounSpacing.js` | unlistedNounNoun | 2 | 쓰임 | stdictPosIndex | 제2항 세 모듈 중 하나. 아래 dictAutoSearch·determinerNounSpacing과 조항이 같음. |
 
 묶음 밖 레지스트리(`spacingCategoryRegistry.js`)에만 있는 모듈:
 
@@ -46,8 +48,80 @@
 
 | 모듈 | 경로 | 묶음 | 조항 | 기능 | 상태 | 연관 | 비고 |
 |------|------|------|------|------|------|------|------|
-| dictAutoSearch | `src/lib/dictAutoSearch.js` | (없음) | 2 | 맞춤법 탭 · 맞춤법 규칙 · 표준국어대사전 등재(명사) | 쓰임 | 시트 「표준국어대사전 등재(명사)」 | 화면이 세 곳이라 자세한 위치는 이 칸. (1) 맞춤법 규칙 · 표준국어대사전 등재(명사) 「사전 자동 검색(명사)」 (2) 같은 탭 · 표준국어대사전 등재(대명사) 「사전 자동 검색(대명사)」 (3) 편집자 검토 필요 · 띄어쓰기로 뜻이 달라지는 경우(명사) 「사전 자동 검색(뜻 갈림)」 |
+| dictAutoSearch | `src/lib/dictAutoSearch.js` | (없음) | 2 | 맞춤법 탭 · 맞춤법 규칙 · 표준국어대사전 등재(명사) | 쓰임 | 시트 「표준국어대사전 등재(명사)」, kiwi, 바른, stdictPosIndex | 화면이 세 곳이라 자세한 위치는 이 칸. (1) 맞춤법 규칙 · 표준국어대사전 등재(명사) 「사전 자동 검색(명사)」 (2) 같은 탭 · 표준국어대사전 등재(대명사) 「사전 자동 검색(대명사)」 (3) 편집자 검토 필요 · 띄어쓰기로 뜻이 달라지는 경우(명사) 「사전 자동 검색(뜻 갈림)」. 마지막 조각 형태소는 `dictAutoSearchMorph.js`(이 표에 행 없음, dictAutoSearch가 씀). |
 | determinerNounSpacing | `src/lib/determinerNounSpacing.js` | (없음) | 2 | 화면 없음 | 안 쓰임 | | 레지스트리·묶음·체크리스트에 없음. 테스트만. |
+
+---
+
+## 형태소 도구
+
+판정 규칙이 아니다. kiwiMorph·bareunMorph **파일마다 행을 두지 않는다.** 진입점 두 행만 둔다. 테스트·러너(`loadNode.js`, `serverRunner.js` 등)는 행 없음.
+
+캐시 채우기 코드(`kiwiMorph/fillRemoteCache.js`)는 로컬 Kiwi → Kiwi 서버 → 바른 순이다. 11월 30일 결정은 「브라우저 Kiwi, 안 되면 바른」이다. Kiwi 서버 단계가 개발용인지는 확인 전. 차이는 비고에만 적는다.
+
+| 모듈 | 경로 | 묶음 | 조항 | 상태 | 연관 | 비고 |
+|------|------|------|------|------|------|------|
+| kiwi | `src/lib/kiwiMorph/analyze.js` | (없음) | (도구) | 쓰임 | 바른 | Kiwi 실패 시 바른. 판정 규칙 아님. 11월 30일 결정 「브라우저 Kiwi, 안 되면 바른」. 코드 캐시는 로컬 Kiwi → Kiwi 서버 → 바른. |
+| 바른 | `src/lib/bareunMorph/prefetch.js` | (없음) | (도구) | 쓰임 | kiwi | Kiwi 실패 시 바른. 판정 규칙 아님. 11월 30일 결정 「브라우저 Kiwi, 안 되면 바른」. 코드 캐시는 로컬 Kiwi → Kiwi 서버 → 바른. |
+
+---
+
+## 표기 통일
+
+화면은 **표기 통일 탭 · 표기 통일 추천**이다. 검수 종류 탭 글자는 「표기 통일」(`workTab === 'consistency'`). 테스트·SLM 러너·벤치·코퍼스는 행 없음.
+
+| 모듈 | 경로 | 묶음 | 조항 | 기능 | 상태 | 연관 | 비고 |
+|------|------|------|------|------|------|------|------|
+| unifyCandidateDiscover | `src/lib/unifyCandidateDiscover.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | kiwi, 바른, stdictPosIndex | 1차 찾기. |
+| unifyCandidateGrouping | `src/lib/unifyCandidateGrouping.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | | 계열 묶음. |
+| unifyCandidateCollapse | `src/lib/unifyCandidateCollapse.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | | 이형태 클러스터 합침. |
+| unifyCandidateSatellites | `src/lib/unifyCandidateSatellites.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | unifyNoiseList | 위성. |
+| unifyCandidateSeriesTrend | `src/lib/unifyCandidateSeriesTrend.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | | 계열 경향. |
+| unifyDependentNounGenitive | `src/lib/unifyDependentNounGenitive.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | | 의존명사 속격 strip. |
+| unifyFindListPipeline | `src/lib/unifyFindListPipeline.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | | 목록 조립. 찾기 완료 후. |
+| unifyPatternRule | `src/lib/unifyPatternRule.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | | 2차 접두·접미 패턴. |
+| unifyNoiseList | `src/lib/unifyNoiseList.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | kiwi, bonBojoMorphPatterns | 1차 잡음. |
+| unifyPredicateBucket | `src/lib/unifyPredicateBucket.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | | @+조사+용언 묶음에서 뺌. |
+| unifyJosaReviewSlm | `src/lib/unifyJosaReviewSlm/index.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | kiwi | 조사 SLM. 러너 파일은 행 없음. |
+| unifyPredicateReviewSlm | `src/lib/unifyPredicateReviewSlm/index.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | | 용언 SLM. 러너 파일은 행 없음. |
+| unifyStdictPos | `src/lib/unifyStdictPos.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | stdictPosIndex | 사전 품사 마크. |
+| unifyDictHeadword | `src/lib/unifyDictHeadword.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | stdictPosIndex | 표제어 붙임·띄움. |
+| unifyListStemTriage | `src/lib/unifyListStemTriage.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | unifyDigitCountUnit | |
+| unifySeriesMajorityPreselect | `src/lib/unifySeriesMajorityPreselect.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | | 계열 다수 미리 선택. |
+| unifySeriesSpacingUi | `src/lib/unifySeriesSpacingUi.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | | 띄움·붙임 선택. |
+| unifyNoiseDocSuffixOrphan | `src/lib/unifyNoiseDocSuffixOrphan.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | | 문서 접미 고아. |
+| unifyChosenToManualFindings | `src/lib/unifyChosenToManualFindings.js` | (없음) | 해당 없음 | 표기 통일 탭 · 수정 리스트 | 쓰임 | | 선택한 통일을 수정 리스트로. |
+| unifyDigitCountUnit | `src/lib/unifyDigitCountUnit.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | | 숫자+셈 단위. 맞춤법 오류가 아니라 통일 후보. |
+
+안 쓰임:
+
+| 모듈 | 경로 | 묶음 | 조항 | 기능 | 상태 | 연관 | 비고 |
+|------|------|------|------|------|------|------|------|
+| unifyNoisePhase2 | `src/lib/unifyNoisePhase2.js` | (없음) | 해당 없음 | 화면 없음 | 안 쓰임 | kiwi | 주석은 패널 진입인데 지금 검수 호출 없음. 테스트만. |
+
+---
+
+## 본조
+
+화면은 **표기 통일 탭 · 본용언(-아/어) + 보조용언**이다. 시트 JSON은 `src/data/bon-bojo-rules.json`. 테스트는 행 없음.
+
+| 모듈 | 경로 | 묶음 | 조항 | 기능 | 상태 | 연관 | 비고 |
+|------|------|------|------|------|------|------|------|
+| bonBojoRules | `src/lib/bonBojoRules.js` | (없음) | 미확인 | 표기 통일 탭 · 본용언(-아/어)+보조용언 | 쓰임 | | JSON 로더. 조항 URL만 있고 항 번호 없음. |
+| defaultAuxiliaryVerbs | `src/lib/defaultAuxiliaryVerbs.js` | (없음) | 미확인 | 표기 통일 탭 · 본용언(-아/어)+보조용언 | 쓰임 | bonBojoRules, auxiliaryVerbPattern | 기본 본조 규칙. |
+| auxiliaryVerbPattern | `src/lib/auxiliaryVerbPattern.js` | (없음) | 미확인 | 표기 통일 탭 · 본용언(-아/어)+보조용언 | 쓰임 | bonBojoRules | 1차 찾기 규칙. |
+| auxiliaryVerbRegister | `src/lib/auxiliaryVerbRegister.js` | (없음) | 미확인 | 표기 통일 탭 · 본용언(-아/어)+보조용언 | 쓰임 | auxiliaryVerbPattern, bonBojoRules | 등록. |
+| auxiliaryDictSolid | `src/lib/auxiliaryDictSolid.js` | (없음) | 미확인 | 표기 통일 탭 · 본용언(-아/어)+보조용언 | 쓰임 | kiwi, 바른, bonBojoRules | 사전 굳힘. |
+| auxiliaryMorphFilter | `src/lib/auxiliaryMorphFilter.js` | (없음) | 미확인 | 표기 통일 탭 · 본용언(-아/어)+보조용언 | 쓰임 | kiwi, 바른 | 본조 형태소 오탐 걸러냄. |
+| auxiliaryNonAeoSpace | `src/lib/auxiliaryNonAeoSpace.js` | (없음) | 미확인 | 표기 통일 탭 · 본용언(-아/어)+보조용언 | 쓰임 | kiwi, 바른, bonBojoRules, non-aeo-aux | 비아어 2차. |
+| auxiliaryGluedFromSpaced | `src/lib/auxiliaryGluedFromSpaced.js` | (없음) | 미확인 | 표기 통일 탭 · 본용언(-아/어)+보조용언 | 쓰임 | auxiliaryMorphFilter | 1차와 같은 stem에서 붙임 표면. |
+| bonBojoMorphPatterns | `src/lib/bonBojoMorphPatterns.js` | (없음) | 미확인 | 표기 통일 탭 · 본용언(-아/어)+보조용언 | 쓰임 | bonBojoRules, unifyNoiseList | 본보조 형태소 패턴 입구. |
+
+안 쓰임:
+
+| 모듈 | 경로 | 묶음 | 조항 | 기능 | 상태 | 연관 | 비고 |
+|------|------|------|------|------|------|------|------|
+| auxiliaryVerbDocStemScan | `src/lib/auxiliaryVerbDocStemScan.js` | (없음) | 미확인 | 화면 없음 | 안 쓰임 | | 테스트만. |
 
 ---
 
@@ -60,6 +134,7 @@
 | `src/data/spelling-rules.json` | 맞춤법 탭 · 맞춤법 규칙 | 표준국어대사전 등재(명사) · 표준국어대사전 등재(대명사) · 표준국어대사전 등재(동사 · 형용사) · 잘못된 표현(명사) · 잘못된 표현(동사 · 형용사) · 잘못된 표현(그 외) · 교육부 개정 용어 | 미확인 | 쓰임 | dictAutoSearch.js — 「표준국어대사전 등재(명사)」 폴더에 같이 표시 |
 | `src/data/spelling-rules.json` | 맞춤법 탭 · 외래어 표기법 | 외래어 표기법(영어) · 외래어 표기법(프랑스어 · 독일어) · 외래어 표기법(그 외) | 미확인 | 쓰임 | |
 | `src/data/caution-rules.json` | 맞춤법 탭 · 편집자 검토 필요 | 붙여 쓰는 경우 · 띄어 쓰는 경우 · 앞말에 따라 띄어쓰기가 달라지는 경우 · 띄어쓰기로 뜻이 달라지는 경우(용언 등) · 띄어쓰기로 뜻이 달라지는 경우(명사) · 헷갈리기 쉬운 경우 | 미확인 | 쓰임 | dictAutoSearch.js 뜻 갈림 토글이 「띄어쓰기로 뜻이 달라지는 경우(명사)」에 있음 |
+| `src/data/bon-bojo-rules.json` | 표기 통일 탭 · 본용언(-아/어)+보조용언 | 시트 본조 항목 | 미확인 | 쓰임 | bonBojoRules.js |
 
 ---
 
@@ -68,6 +143,7 @@
 | 모듈 | 경로 | 상태 | 연관 | 비고 |
 |------|------|------|------|------|
 | listedNounJoinExcept | `src/lib/listedNounJoinExcept.js` | 쓰임 (목록) | dictAutoSearch.js | 데이터. 코드 안 닫힌 목록. 사전 자동 검색(명사·대명사)이 같이 봄. |
+| stdictPosIndex | `src/lib/stdictPosIndex.js` | 쓰임 (색인) | dictAutoSearch, unifyCandidateDiscover, unifyStdictPos, unifyDictHeadword, unlisted-noun-noun, adnominal-dep | `public/data/stdict-pos-index.json`. 번들 아님. API 폴백 없음. |
 
 ---
 
