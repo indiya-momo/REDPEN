@@ -559,7 +559,7 @@
       "장대 비"
     ],
     "enabled": true,
-    "tip": "표준국어대사전 '봄비,여름비,가을비,겨울비,가랑비,보슬비,이슬비,장대비' 등재_",
+    "tip": "표준국어대사전 '봄비,여름비,가을비,겨울비,가랑비,보슬비,이슬비,장대비' 등재",
     "dividerGroup": "A1",
     "dividerLabel": "표준국어대사전 등재(명사)",
     "displayLabel": "(계절)^비"
@@ -1400,7 +1400,7 @@
       "지겨워 할"
     ],
     "enabled": true,
-    "tip": "표준국어대사전 등재 '부끄러워하다,기꺼워하다…' 등재",
+    "tip": "표준국어대사전 '부끄러워하다,기꺼워하다…' 등재",
     "dividerGroup": "A",
     "dividerLabel": "표준국어대사전 등재(동사 · 형용사)",
     "overlayReplace": "→부끄러워^하",
@@ -1666,7 +1666,7 @@
       "희노애락(喜怒哀樂)": "희로애락"
     },
     "enabled": true,
-    "tip": "怒(노)'를 속음(로)으로 바뀌어 적음-한글맞춤법 제 52항",
+    "tip": "怒(노)'를 속음(로)으로 바뀌어 적음-한글 맞춤법 제52항",
     "dividerGroup": "B0",
     "dividerLabel": "잘못된 표현(명사)",
     "displayLabel": "속음 怒"
@@ -1733,7 +1733,7 @@
     "find": "뵈요",
     "replace": "봬요",
     "enabled": true,
-    "tip": "뵈어요'의 준말은 \"봬요\"",
+    "tip": "뵈어요'의 준말은 '봬요'",
     "dividerGroup": "B0",
     "dividerLabel": "잘못된 표현(명사)",
     "overlayReplace": "→봬요"
@@ -1767,7 +1767,7 @@
       "십월": "시월"
     },
     "enabled": true,
-    "tip": "十'을 속음 '시'로 적는 경우-한글맞춤법 제 52항",
+    "tip": "十'을 속음 '시'로 적는 경우-한글 맞춤법 제52항",
     "dividerGroup": "B0",
     "dividerLabel": "잘못된 표현(명사)",
     "displayLabel": "속음 十(시)"
@@ -1776,7 +1776,7 @@
     "find": "오륙월",
     "replace": "오뉴월",
     "enabled": true,
-    "tip": "六'의 속음 '뉴'를 따라 '오뉴월'로 적음 -한글맞춤법 제 52항",
+    "tip": "六'의 속음 '뉴'를 따라 '오뉴월'로 적음-한글 맞춤법 제52항",
     "dividerGroup": "B0",
     "dividerLabel": "잘못된 표현(명사)",
     "overlayReplace": "→오뉴월",
@@ -1786,7 +1786,7 @@
     "find": "육월(六月)",
     "replace": "유월",
     "enabled": true,
-    "tip": "六'의 속음 '유'를 따라 '유월'로 적음-한글맞춤법 제 52항",
+    "tip": "六'의 속음 '유'를 따라 '유월'로 적음-한글 맞춤법 제52항",
     "dividerGroup": "B0",
     "dividerLabel": "잘못된 표현(명사)",
     "overlayReplace": "→유월",
@@ -1796,7 +1796,7 @@
     "find": "초팔일",
     "replace": "초파일",
     "enabled": true,
-    "tip": "八'의 속음 '파'를 따라 '초파일'로 적음-한글맞춤법 제 52항",
+    "tip": "八'의 속음 '파'를 따라 '초파일'로 적음-한글 맞춤법 제52항",
     "dividerGroup": "B0",
     "dividerLabel": "잘못된 표현(명사)",
     "overlayReplace": "→초파일",
@@ -1833,7 +1833,7 @@
     "find": "역대급",
     "replace": "역대 또는 초유의",
     "enabled": true,
-    "tip": "역대(歷代)'는 '그동안'이라는 명사 '-급(級)'은 '그에 준하는' 접미사로 역대급은 '평소의' 라는 뜻이나 '초유의' 라는 뜻으로 오용",
+    "tip": "역대(歷代)'는 '그동안'이라는 명사 '-급(級)'은 '그에 준하는' 접미사로 역대급은 '평소의' 라는 뜻이나 '초유의' 라는 뜻으로 오용",
     "dividerGroup": "B0",
     "dividerLabel": "잘못된 표현(명사)",
     "overlayReplace": "→역대 또는 초유의"
@@ -1911,15 +1911,6 @@
     "overlayReplace": "→하루∨종일"
   },
   {
-    "find": "그다음날",
-    "replace": "그다음 날",
-    "enabled": true,
-    "tip": "표준국어대사전 미등재",
-    "dividerGroup": "B0",
-    "dividerLabel": "잘못된 표현(명사)",
-    "overlayReplace": "→그다음∨날"
-  },
-  {
     "find": "매순간",
     "replace": "매 순간",
     "enabled": true,
@@ -1993,7 +1984,7 @@
       "꺼려질"
     ],
     "enabled": true,
-    "tip": "이중피동, 과겨형은 '꺼렸다'",
+    "tip": "이중피동, 과거형은 '꺼렸다'",
     "dividerGroup": "B1",
     "dividerLabel": "잘못된 표현(동사 · 형용사)"
   },
@@ -2140,7 +2131,7 @@
       "들어날"
     ],
     "enabled": true,
-    "tip": "알려지지 않던 것이 알려지게 되는 것은 '드러나다', “물건을 밖으로 내놓는 것은 '들어내다'",
+    "tip": "알려지지 않던 것이 알려지게 되는 것은 '드러나다', 물건을 밖으로 내놓는 것은 '들어내다'",
     "dividerGroup": "B1",
     "dividerLabel": "잘못된 표현(동사 · 형용사)"
   },
@@ -2154,7 +2145,7 @@
       "믿겨질"
     ],
     "enabled": true,
-    "tip": "이중피동, 과겨형은 '믿겼다'",
+    "tip": "이중피동, 과거형은 '믿겼다'",
     "dividerGroup": "B1",
     "dividerLabel": "잘못된 표현(동사 · 형용사)"
   },
@@ -2168,7 +2159,7 @@
       "보여질"
     ],
     "enabled": true,
-    "tip": "이중피동, 과겨형은 '보였다'",
+    "tip": "이중피동, 과거형은 '보였다'",
     "dividerGroup": "B1",
     "dividerLabel": "잘못된 표현(동사 · 형용사)"
   },
@@ -2196,7 +2187,7 @@
       "쓰여질"
     ],
     "enabled": true,
-    "tip": "아중피동, 과겨형은 '쓰였다'",
+    "tip": "이중피동, 과거형은 '쓰였다'",
     "dividerGroup": "B1",
     "dividerLabel": "잘못된 표현(동사 · 형용사)"
   },
@@ -2218,7 +2209,7 @@
     "find": "잊혀",
     "replace": "잊힌",
     "enabled": true,
-    "tip": "이중피동, 과겨형은 '잊혔다'",
+    "tip": "이중피동, 과거형은 '잊혔다'",
     "dividerGroup": "B1",
     "dividerLabel": "잘못된 표현(동사 · 형용사)"
   },
@@ -2232,7 +2223,7 @@
       "짜여질"
     ],
     "enabled": true,
-    "tip": "이중피동, 과겨형은 '짜였다'",
+    "tip": "이중피동, 과거형은 '짜였다'",
     "dividerGroup": "B1",
     "dividerLabel": "잘못된 표현(동사 · 형용사)"
   },
@@ -2271,7 +2262,7 @@
       "불렸"
     ],
     "enabled": true,
-    "tip": "불리다'의 잘못된 표현, 과겨형은 '불렸다'",
+    "tip": "불리다'의 잘못된 표현, 과거형은 '불렸다'",
     "dividerGroup": "B1",
     "dividerLabel": "잘못된 표현(동사 · 형용사)"
   },
