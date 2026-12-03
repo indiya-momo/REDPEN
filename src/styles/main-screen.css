@@ -4456,6 +4456,8 @@
 
 .panel-left__criteria-picker {
   position: relative;
+  /* run-row(z-index 10020)보다 위 — 열린 목록이 다운로드 버튼 글자에 가리지 않게 */
+  z-index: 10030;
   flex: 1 1 auto;
   min-width: 0;
   width: auto;
@@ -4530,7 +4532,7 @@
   top: calc(100% + 4px);
   right: 0;
   left: 0;
-  z-index: 80;
+  z-index: 1;
   max-height: 11rem;
   margin: 0;
   padding: 4px;

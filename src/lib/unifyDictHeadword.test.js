@@ -16,15 +16,18 @@ describe('isUnifyDictGluedForm', () => {
 });
 
 describe('isUnifyDictHeadword', () => {
-  it('품사 색인 명사만 등재로 본다', () => {
+  it('품사 색인 명사 또는 ^ 연결 표제어를 등재로 본다', () => {
     setStdictPosIndexForTests({
       index: {
         해외여행: [{ word: '해외-여행', pos: '명사' }],
+        관광산업: [{ word: '관광^산업', pos: '품사 없음' }],
         한겨레신문: [],
       },
     });
     expect(isUnifyDictHeadword('해외여행')).toBe(true);
+    expect(isUnifyDictHeadword('관광산업')).toBe(true);
     expect(isUnifyDictHeadword('해외 여행')).toBe(false);
+    expect(isUnifyDictHeadword('관광 산업')).toBe(false);
     expect(isUnifyDictHeadword('한겨레신문')).toBe(false);
   });
 
