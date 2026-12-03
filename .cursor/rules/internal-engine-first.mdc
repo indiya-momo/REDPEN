@@ -1,0 +1,15 @@
+---
+description: 제품 내부 엔진 우선 — PDF·HWP 등 추출·파싱·검사를 외부 라이브러리로 우회하지 않는다
+alwaysApply: true
+---
+
+# 내부 엔진 우선 원칙
+
+- 파일 추출(PDF·HWP·DOCX 등), 파싱, 검사처럼 제품에 이미 구현된 기능은 `pypdf` 등 외부 라이브러리나 임시 스크립트로 우회하지 않고 반드시 프로젝트 내부 엔진을 사용한다.
+- 스킬에 해당 파일 형식이나 절차가 빠져 있더라도 임의로 우회하지 말고, 먼저 프로젝트 코드·스크립트에 내부 엔진이 있는지 확인한다.
+- 내부 엔진이 스킬·CLI에 연결되지 않아 바로 실행할 수 없으면, 우회해서 진행하지 말고 멈춘 뒤 원인과 연결 방법을 한 줄로 보고하고 승인을 받는다.
+- 내부 엔진 목록(항상 우선 사용):
+  - HWP 텍스트 추출: `python scripts/proofreading-skill/scripts/hwp_text.py "<파일.hwp|hwpx>" -o tmp/<이름>.md` (skill: `hwp-reader`)
+  - PDF 검수전 TXT: `npm run txt:export -- "<pdf>" [outDir]` (`scripts/_export_indiya_txt.mjs`)
+  - PDF 최종용 TXT(낱말 중간 줄바꿈 이음): 검수전 결과 → `node scripts/_join_txt_linebreak_morph.mjs "<검수전.txt>" [out.txt]` (제품 `kiwiMorph`). `runTxtPipeline` analyzer-off만으로 대체하지 말 것
+  - 형태소(검사 보조): `python scripts/proofreading-skill/scripts/morph.py "문장" …` (kiwipiepy→바른; 제품은 `src/lib/kiwiMorph/analyze.js` — 엔진이 다름)

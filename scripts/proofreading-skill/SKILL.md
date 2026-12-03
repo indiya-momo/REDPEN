@@ -24,6 +24,14 @@ description: >-
 | `python scripts/morph.py "문장" …` | 형태소 분석(1순위만). Kiwi를 먼저 쓰고 안 되면 바른 | `pip install kiwipiepy`. 바른은 환경 변수 `BAREUN_API_KEY` (선택) |
 | `node scripts/loanword.mjs 한글=원어 …` | 외래어 표기 판정(로컬 용례 + 규칙 엔진). 용례를 먼저 보고, 없으면 엔진으로 표기를 만들어 비교 | Node.js 18 이상. 키·인터넷 필요 없음 |
 | `python scripts/kornorms.py 한글 …` / `한글=원어` / `원어` | 국립국어원 「한국어 어문 규범」 온라인 용례 조회 | Python 3.10 이상. 환경 변수 `KORNORMS_SERVICE_KEY` (https://korean.go.kr/kornorms/main/openAPI.do) |
+| `python scripts/hwp_text.py 원고.hwp [-o 원고.md]` | 한글 문서(.hwp, .hwpx) 본문을 마크다운으로 뽑기 | Python 3.10 이상. `pip install pyhwp2md` |
+
+인디야 **저장소 루트**에서만 쓰는 PDF→TXT (이 skill 폴더에 번들하지 않음. `pypdf` 등 우회 금지):
+
+| 명령 | 하는 일 | 준비 |
+|---|---|---|
+| `npm run txt:export -- "<pdf>" [outDir]` | **검수전** TXT (쪽 표식·조판 줄바꿈 유지). `scripts/_export_indiya_txt.mjs` | Node, 저장소 의존성 |
+| `node scripts/_join_txt_linebreak_morph.mjs "<검수전.txt>" [out.txt]` | 검수전에서 **낱말 중간 줄바꿈만** Kiwi로 이어 붙임 → 맞춤법·외부 검사기에 넣을 **최종용** | `tmp/kiwi-models` + `kiwi-nlp` (제품 `kiwiMorph`) |
 
 - 결과는 JSON 한 줄씩이다. `status`가 `unavailable`이면 키가 없거나 연결이 막힌 것이므로, 사용자에게 한 번 알리고 「사전 확인 필요」로 진행한다. 같은 실패로 계속 다시 부르지 않는다.
 - **붙여 쓰기 판단**: 띄어 쓴 두 말(예: 「그 중」)을 붙인 꼴(「그중」)로 `stdict.py`를 부른다. 그 품사로 올라 있으면 한 단어이므로 붙여 쓴다(제2항). 앞말이 관형사(MM)·수사(NR)이거나 관형형(ETM)이면 뜻이 갈릴 수 있으므로 검토로 둔다.
@@ -56,17 +64,21 @@ description: >-
 
 ## 절차
 
-1. 글이 길면 나누어 차례로 본다.
-2. 해당하는 references만 펼친다.
+1. 원고 형식에 따라 본문을 먼저 뽑는다. **외부 라이브러리·임시 스크립트로 우회하지 않는다.**
+   - **한글(.hwp, .hwpx):** `scripts/hwp_text.py`. 긴 원고는 `-o`로 저장해 나누어 읽는다. 쪽 번호가 없으므로 위치는 문단·앞뒤 글자로 적는다. 읽지 못하면(암호·손상) 알리고 PDF나 텍스트를 받는다.
+   - **PDF (인디야 저장소):** 검수전은 `npm run txt:export -- "<pdf>" [outDir]`. 맞춤법 검사·부산대 등 외부 입력기용 본문은 그 검수전을 `node scripts/_join_txt_linebreak_morph.mjs "<검수전.txt>" [out.txt]`로 이은 **최종용**을 쓴다. 검수전만 쓰고 낱말 중간 줄바꿈이 남은 채로 검사하지 않는다.
+   - **PDF인데 저장소·Kiwi 모델이 없으면:** 우회 추출하지 말고, 앱에서 받은 검수전/최종 TXT를 달라고 한 뒤 멈춘다.
+2. 글이 길면 나누어 차례로 본다.
+3. 해당하는 references만 펼친다.
    - 철자, 잘못된 표현 → `references/spelling.md`
    - 외래어 표기 → `scripts/loanword.mjs` → (필요 시) `scripts/kornorms.py` → `scripts/stdict.py`
    - 띄어쓰기, 보조 용언, 의존 명사, 한 단어로 오른 말 → `references/spacing.md`
    - 뜻이 갈리는 말 → `references/review.md`
-   - 표기 통일 → `references/consistency.md` (항상 펼친다. 아래 5번)
+   - 표기 통일 → `references/consistency.md` (항상 펼친다. 아래 6번)
    - 목록에 없는 말을 조항으로 판단할 때 → `references/articles.md`(제41~50항은 spacing.md). 필요한 항만 찾아 읽는다.
-3. references 목록에 있는 말을 먼저 찾고, 목록에 없는 말은 조항 원칙으로 판단한다. 조항으로도 정할 수 없으면 검토나 「사전 확인 필요」로 둔다.
-4. 줄바꿈이 많은 글에서는 줄 끝에서 갈라진 낱말을 띄어쓰기 오류로 보지 않도록 앞뒤 줄을 함께 읽는다.
-5. 맞춤법 검사를 마치면 **요청이 없어도** `references/consistency.md` 절차로 한 글 안의 표기 통일 묶음을 찾아 결과 끝에 붙인다. 묶음이 없으면 「표기 통일: 해당 없음」 한 줄만 적는다. 사용자가 맞춤법만 보라고 하면 이 단계는 건너뛴다.
+4. references 목록에 있는 말을 먼저 찾고, 목록에 없는 말은 조항 원칙으로 판단한다. 조항으로도 정할 수 없으면 검토나 「사전 확인 필요」로 둔다.
+5. PDF **최종용**을 썼는데도 줄 끝 이음이 남은 곳만, 앞뒤 줄을 함께 읽어 띄어쓰기 오류로 단정하지 않는다. 검수전 초안을 그대로 검사할 때는 줄 끝 갈라짐을 띄어쓰기 틀림으로 보지 않는다.
+6. 맞춤법 검사를 마치면 **요청이 없어도** `references/consistency.md` 절차로 한 글 안의 표기 통일 묶음을 찾아 결과 끝에 붙인다. 묶음이 없으면 「표기 통일: 해당 없음」 한 줄만 적는다. 사용자가 맞춤법만 보라고 하면 이 단계는 건너뛴다.
 
 ## 결과 형식
 

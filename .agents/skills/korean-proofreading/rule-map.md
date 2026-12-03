@@ -147,6 +147,24 @@
 
 ---
 
+## 배포용 교정 skill
+
+`scripts/build-proofreading-skill.mjs`가 아래 원본으로 배포용 교정 skill(korean-proofreading)을 만든다. 결과물은 저장소 밖(바탕화면 등)에 두고 커밋하지 않는다. **아래 원본을 고치면 배포용을 다시 빌드한다.** 시트 싱크 뒤에도 같다.
+
+| 원본 | 배포용 파일 | 만드는 방식 |
+|------|-------------|-------------|
+| `src/data/spelling-rules.json` B0·B1·B2(잘못된 표현, 켜진 행만) | `references/spelling.md` | 스크립트 추출 |
+| `src/data/spelling-rules.json` A·A1·A2(표준국어대사전 등재, 켜진 행만) | `references/spacing.md` 제4절 | 스크립트 추출 |
+| `src/data/caution-rules.json` 붙여·띄어·앞말에 따라 | `references/spacing.md` 제2절 | 스크립트 추출 |
+| `src/data/caution-rules.json` 뜻 갈림·헷갈리기 쉬운 | `references/review.md` | 스크립트 추출 |
+| `src/data/bon-bojo-rules.json` | `references/spacing.md` 제3절 | 스크립트 추출 |
+| `src/lib/hangulOrthographyArticles.js` (조문·용례만, 해설 제외) | `references/articles.md`, `references/spacing.md` 제1절 | 스크립트 추출 |
+| `src/lib/loanword/*` + `yongryeEnglish.json` + `cmu-pronouncing-dictionary` | `scripts/loanword.mjs` | esbuild로 묶음 (진입점 `scripts/proofreading-skill/loanword-entry.mjs`) |
+| `scripts/proofreading-skill/SKILL.md`, `consistency.md`, `scripts/*.py` | 같은 이름 | 손으로 쓴 원본을 복사 |
+| (번들 안 함) PDF 검수전·최종 CLI | — | SKILL.md 안내만. `npm run txt:export`, `scripts/_join_txt_linebreak_morph.mjs`. Kiwi 모델·unify 엔진 미동봉 |
+
+외래어 표기법(C·C1·C2)과 교육부 개정 용어(F) 행은 배포용에 넣지 않는다.
+
 ## 깨진 참조 (표 항목 아님 · 기록만)
 
 `docs/`는 배포 산출물이다. 배포 커밋 `0852a021`이 그 폴더를 비우면서 설계 문서가 지워졌다. 작업 폴더·예전 클론에도 파일로 남아 있지 않다. 코드 주석은 지금 고치지 않는다.

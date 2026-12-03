@@ -10,6 +10,7 @@
 | `structure-before-symptom.mdc` | 표기 통일 Preview 등 구조 먼저 |
 | `user-work-form.mdc` | 사용자가 붙이거나 실행할 산출물 형태 |
 | `format-interop-golden-gate.mdc` | 외부 포맷·변환은 골든 대조 |
+| `internal-engine-first.mdc` | 제품 내부 엔진 우선(PDF·HWP 등 우회 금지) |
 
 ## 파일을 열 때만 (`globs`)
 

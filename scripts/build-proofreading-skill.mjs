@@ -6,6 +6,8 @@
  *
  * - references/articles.md, spelling.md, spacing.md, review.md, NOTICE.md 는 매번 새로 쓴다(손으로 고치지 않는다).
  * - SKILL.md, references/consistency.md, scripts/*.py 는 scripts/proofreading-skill/ 의 원본을 복사한다.
+ * - PDF→TXT·kiwiMorph·unify 는 배포 폴더에 넣지 않는다. SKILL.md 에 인디야 저장소 CLI
+ *   (npm run txt:export, scripts/_join_txt_linebreak_morph.mjs) 안내만 둔다.
  * - scripts/loanword.mjs 는 src/lib/loanword/ 엔진 + 용례집 + CMU 발음 사전을 esbuild로 한 파일로 묶는다.
  * - 꺼진 시트 행(enabled:false)은 맞춤법 목록에 싣지 않는다. 편집자 검토 항목은 켜짐·꺼짐과 무관하게 싣는다.
  * - 외래어 표기법(C·C1·C2)과 교육부 개정 용어(F)는 싣지 않는다.
