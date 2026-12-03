@@ -1,9 +1,6 @@
 import { addManualFindingToGroups } from './findingsSink.js';
 import { MANUAL_SOURCE } from './types.js';
 
-/** 프로젝트 한 건에 두는 수정 리스트 상한. */
-export const MAX_MANUAL_FINDINGS = 500;
-
 /**
  * @typedef {{
  *   pageNum: number,
@@ -63,7 +60,6 @@ export function normalizeManualFindings(raw) {
     if (tip) next.tip = tip;
     if (manuscript) next.manuscript = manuscript;
     out.push(next);
-    if (out.length >= MAX_MANUAL_FINDINGS) break;
   }
   return out;
 }
@@ -100,7 +96,6 @@ export function serializeManualGroups(groups, manuscript = '') {
       if (tip) row.tip = tip;
       if (owner) row.manuscript = owner;
       rows.push(row);
-      if (rows.length >= MAX_MANUAL_FINDINGS) return rows;
     }
   }
   return rows;

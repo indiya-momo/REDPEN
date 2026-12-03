@@ -517,10 +517,34 @@ function ManualListPanel({
       </div>
       {manualCount > 0 ? (
         <section className="manuscript-toolbox__list-section" aria-label="텍스트 교체">
-          <h3 className="manuscript-toolbox__list-section-title">
-            텍스트 교체
-            <FindingsCountCircle count={manualCount} small />
-          </h3>
+          <div className="manuscript-toolbox__list-section-head">
+            <ManualSeriesSelectAll
+              label="텍스트 교체"
+              groups={groups}
+              isManualGroupVisible={isManualGroupVisible}
+              onToggleManualVisibility={onToggleManualVisibility}
+            />
+            <h3 className="manuscript-toolbox__list-section-title">
+              텍스트 교체
+              <FindingsCountCircle count={manualCount} small />
+            </h3>
+            {onRemoveManualInstance ? (
+              <button
+                type="button"
+                className="manuscript-toolbox__list-remove manuscript-toolbox__list-remove--section"
+                onClick={() => {
+                  for (const group of groups) {
+                    for (const row of group.instances ?? []) {
+                      onRemoveManualInstance(row);
+                    }
+                  }
+                }}
+                aria-label="텍스트 교체 모두 지우기"
+              >
+                <Minus size={14} strokeWidth={2.25} aria-hidden />
+              </button>
+            ) : null}
+          </div>
           <ul className="manuscript-toolbox__list">
             {sections.map((section) =>
               section.type === 'series' ? (
@@ -673,9 +697,27 @@ function ManualSeriesBlock({
           />
           <span className="manuscript-toolbox__list-series-label">
             {section.label}
+            <FindingsCountCircle count={count} small />
           </span>
-          <FindingsCountCircle count={count} small />
         </summary>
+        {onRemoveManualInstance ? (
+          <button
+            type="button"
+            className="manuscript-toolbox__list-remove"
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              for (const group of section.groups) {
+                for (const row of group.instances ?? []) {
+                  onRemoveManualInstance(row);
+                }
+              }
+            }}
+            aria-label={`${section.label} 지우기`}
+          >
+            <Minus size={14} strokeWidth={2.25} aria-hidden />
+          </button>
+        ) : null}
         <ul className="manuscript-toolbox__list-series-children">
           {section.groups.map((group) => (
             <ManualListRow
@@ -740,20 +782,22 @@ function ManualListRow({
           }
         >
           <span className="manuscript-toolbox__list-pair">
-            <SpaceMarks text={find} />
-            {' → '}
-            <SpaceMarks text={replace} />
+            <span className="manuscript-toolbox__list-pair-text">
+              <SpaceMarks text={find} />
+              {' → '}
+              <SpaceMarks text={replace} />
+            </span>
+            {count > 1 ? (
+              <FindingsCountCircle count={count} small />
+            ) : (
+              <span className="manuscript-toolbox__list-meta">
+                {pageLabel(inst.pageNum)}
+              </span>
+            )}
           </span>
           {listLarge ? (
             <span className="manuscript-toolbox__list-memo">{memo}</span>
           ) : null}
-          {count > 1 ? (
-            <FindingsCountCircle count={count} small />
-          ) : (
-            <span className="manuscript-toolbox__list-meta">
-              {pageLabel(inst.pageNum)}
-            </span>
-          )}
         </button>
         {onRemoveManualInstance ? (
           <button
@@ -765,7 +809,7 @@ function ManualListRow({
             }}
             aria-label={count > 1 ? '이 수정 모두 지우기' : '이 수정 지우기'}
           >
-            <X size={14} strokeWidth={2.25} aria-hidden />
+            <Minus size={14} strokeWidth={2.25} aria-hidden />
           </button>
         ) : null}
       </div>

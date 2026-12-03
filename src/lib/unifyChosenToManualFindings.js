@@ -7,8 +7,6 @@ import {
   addManualFinding,
   canAddManualFinding,
 } from './manuscriptWorkbench/addManualFinding.js';
-import { countManualInstances } from './manuscriptWorkbench/findingsSink.js';
-import { MAX_MANUAL_FINDINGS } from './manuscriptWorkbench/persistManualFindings.js';
 
 /**
  * @param {import('./unifyCandidateDiscover.js').UnifySpacingCluster[]} clusters
@@ -78,7 +76,6 @@ export function addUnifyChosenManualFindings(
   );
   let next = groups ?? [];
   for (const manual of manuals ?? []) {
-    if (countManualInstances(next) >= MAX_MANUAL_FINDINGS) break;
     next = addManualFinding(next, manual, pageByNum.get(Number(manual.pageNum)));
   }
   return next;

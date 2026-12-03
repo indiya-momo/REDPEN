@@ -27,7 +27,6 @@ import {
   hydrateManualGroups,
   mergeManualFindingsForManuscript,
   serializeManualGroups,
-  MAX_MANUAL_FINDINGS,
 } from '../lib/manuscriptWorkbench/persistManualFindings.js';
 import { addUnifyChosenManualFindings } from '../lib/unifyChosenToManualFindings.js';
 import { manualUserMemo } from '../lib/manuscriptWorkbench/textPartDiff.js';
@@ -316,10 +315,9 @@ export function useManuscriptWorkbench({
   const addUnifyChosenToManualList = useCallback(
     (manuals) => {
       if (!manuals?.length) return;
-      setManualGroups((groups) => {
-        if (countManualInstances(groups) >= MAX_MANUAL_FINDINGS) return groups;
-        return addUnifyChosenManualFindings(groups, manuals, pageTexts);
-      });
+      setManualGroups((groups) =>
+        addUnifyChosenManualFindings(groups, manuals, pageTexts),
+      );
       setMode(MANUAL_LIST_MODE);
     },
     [pageTexts],
