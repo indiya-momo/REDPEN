@@ -2858,7 +2858,12 @@ html[data-build='prod'] .unify-candidate-find__list {
 }
 
 .manuscript-toolbox__panel--list {
-  width: min(294px, calc(100vw - 48px));
+  width: min(360px, calc(100vw - 48px));
+}
+
+.manuscript-toolbox__panel--list-lg {
+  width: min(520px, calc(100vw - 48px));
+  max-height: min(70vh, 720px);
 }
 
 .manuscript-toolbox__panel--portal {
@@ -2914,6 +2919,13 @@ html[data-build='prod'] .unify-candidate-find__list {
   margin: 0;
   font-size: 0.82rem;
   color: var(--color-text-secondary, #5c564c);
+}
+
+.manuscript-toolbox__list-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
 }
 
 .manuscript-toolbox__list-dock {
@@ -3023,6 +3035,20 @@ html[data-build='prod'] .unify-candidate-find__list {
   flex: 1 1 auto;
   min-width: 0;
   word-break: break-word;
+}
+
+.manuscript-toolbox__list-card--large .manuscript-toolbox__list-pair {
+  flex: 1 1 42%;
+}
+
+.manuscript-toolbox__list-memo {
+  flex: 1 1 38%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-muted, #7a746a);
+  font-size: 0.78rem;
 }
 
 .manuscript-toolbox__list-meta {
@@ -4647,13 +4673,13 @@ html[data-build='prod'] .unify-candidate-find__list {
   display: none;
 }
 
-/* 툴바: 좌·우 1fr 대칭. `/` 는 jump-row 전체 폭 기준 정중앙 */
+/* 툴바: 작업대 | 페이지 | 발견·맞추기. 칸을 나눠 글이 겹치지 않게 */
 .pdf-preview-bar__toolbar {
   position: relative;
   container-type: inline-size;
   container-name: preview-toolbar;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px 12px;
   width: 100%;
@@ -4672,7 +4698,10 @@ html[data-build='prod'] .unify-candidate-find__list {
   display: flex;
   align-items: center;
   gap: 10px;
-  z-index: 2;
+}
+
+.pdf-preview-bar__status-col .manuscript-toolbox {
+  z-index: auto;
 }
 
 .pdf-preview-bar .current-page-status--in-preview-bar {
@@ -4694,9 +4723,8 @@ html[data-build='prod'] .unify-candidate-find__list {
 }
 
 .pdf-preview-bar__jump-row {
-  grid-column: 1 / -1;
+  grid-column: 2;
   grid-row: 1;
-  z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
@@ -4705,7 +4733,6 @@ html[data-build='prod'] .unify-candidate-find__list {
   min-width: 0;
   font-size: var(--pdf-preview-chrome-font);
   line-height: 1.35;
-  pointer-events: none;
 }
 
 .pdf-preview-bar__jump-lead,
@@ -4744,7 +4771,7 @@ html[data-build='prod'] .unify-candidate-find__list {
 }
 
 .pdf-preview-bar__actions-col {
-  grid-column: 2;
+  grid-column: 3;
   grid-row: 1;
   justify-self: end;
   display: flex;
@@ -4753,29 +4780,6 @@ html[data-build='prod'] .unify-candidate-find__list {
   justify-content: flex-end;
   gap: 8px;
   min-width: 0;
-  z-index: 2;
-}
-
-@container preview-toolbar (max-width: 840px) {
-  .pdf-preview-bar__toolbar {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .pdf-preview-bar__jump-row {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    justify-self: stretch;
-  }
-
-  .pdf-preview-bar__actions-col {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
-  .pdf-preview-bar__status-col {
-    grid-column: 1;
-    grid-row: 1;
-  }
 }
 
 .pdf-preview-bar__toggle {

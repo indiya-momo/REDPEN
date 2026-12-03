@@ -1,4 +1,4 @@
-import { Minus, X } from 'lucide-react';
+import { ArrowLeft, Maximize2, Minus, X } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -16,7 +16,10 @@ import {
   MANUAL_SEARCH_EMPTY,
   manualListButtonLabel,
 } from '../lib/manuscriptWorkbench/types.js';
-import { formatReplaceDiff } from '../lib/manuscriptWorkbench/textPartDiff.js';
+import {
+  formatReplaceDiff,
+  manualUserMemo,
+} from '../lib/manuscriptWorkbench/textPartDiff.js';
 import {
   SPACE_VISIBLE_CHAR,
   decodeSpacesVisible,
@@ -139,6 +142,7 @@ function ListModeButton({ count, mode, onModeChange }) {
 
 function ToolboxPanel(props) {
   const listOpen = props.mode === MANUAL_LIST_MODE;
+  const [listLarge, setListLarge] = useState(false);
   const [pos, setPos] = useState(
     /** @type {{ left: number, bottom: number } | null} */ (null),
   );
@@ -164,8 +168,9 @@ function ToolboxPanel(props) {
 
     const place = () => {
       const box = anchor.getBoundingClientRect();
+      const panelW = listOpen ? (listLarge ? 536 : 376) : 368;
       setPos({
-        left: Math.max(8, Math.min(box.left, window.innerWidth - 368)),
+        left: Math.max(8, Math.min(box.left, window.innerWidth - panelW)),
         bottom: Math.max(8, window.innerHeight - box.top + 8),
       });
     };
@@ -184,14 +189,23 @@ function ToolboxPanel(props) {
     props.railPlacement?.docked,
     props.railPlacement?.x,
     props.railPlacement?.y,
+    listLarge,
   ]);
+
+  useLayoutEffect(() => {
+    if (!listOpen) setListLarge(false);
+  }, [listOpen]);
 
   if (typeof document === 'undefined' || !pos) return null;
 
   return createPortal(
     <div
       className={`manuscript-toolbox__panel manuscript-toolbox__panel--portal${
-        listOpen ? ' manuscript-toolbox__panel--list' : props.mode === 'search' ? ' manuscript-toolbox__panel--search' : ''
+        listOpen
+          ? ` manuscript-toolbox__panel--list${listLarge ? ' manuscript-toolbox__panel--list-lg' : ''}`
+          : props.mode === 'search'
+            ? ' manuscript-toolbox__panel--search'
+            : ''
       }`}
       style={{
         left: `${pos.left}px`,
@@ -210,7 +224,12 @@ function ToolboxPanel(props) {
       {props.mode === 'search' ? <SearchPanel {...props} /> : null}
       {props.mode === 'manual-add' ? <ManualAddPanel {...props} /> : null}
       {listOpen ? (
-        <ManualListPanel {...props} onModeChange={props.onModeChange} />
+        <ManualListPanel
+          {...props}
+          onModeChange={props.onModeChange}
+          listLarge={listLarge}
+          onListLargeChange={setListLarge}
+        />
       ) : null}
     </div>,
     document.body,
@@ -299,10 +318,10 @@ function ManualBody({
         <button
           type="button"
           className="pdf-work-pane__aux-btn pdf-work-pane__aux-btn--icon manuscript-toolbox__list-dock"
-          onClick={() => onModeChange?.(null)}
-          aria-label="창 닫기"
+          onClick={() => onModeChange?.(MANUAL_LIST_MODE)}
+          aria-label="리스트로 돌아가기"
         >
-          <X size={16} strokeWidth={2.25} aria-hidden />
+          <ArrowLeft size={16} strokeWidth={2.25} aria-hidden />
         </button>
       </div>
       <DraftFields
@@ -434,6 +453,8 @@ function ManualListPanel({
   onRemoveManualInstance,
   onRemoveLayoutMark,
   onModeChange,
+  listLarge = false,
+  onListLargeChange,
 }) {
   const pageLabel = formatPageLabel ?? formatSystemPageLabel;
   const groups = (manualGroups ?? []).filter(
@@ -447,14 +468,33 @@ function ManualListPanel({
           수정 리스트
           <FindingsCountCircle count={listCount} />
         </p>
-        <button
-          type="button"
-          className="pdf-work-pane__aux-btn pdf-work-pane__aux-btn--icon manuscript-toolbox__list-dock"
-          onClick={() => onModeChange?.(null)}
-          aria-label="작은 창으로 접기"
-        >
-          <Minus size={16} strokeWidth={2.25} aria-hidden />
-        </button>
+        <div className="manuscript-toolbox__list-actions">
+          <button
+            type="button"
+            className="pdf-work-pane__aux-btn pdf-work-pane__aux-btn--icon manuscript-toolbox__list-dock"
+            onClick={() => onListLargeChange?.(false)}
+            aria-label="작은 창으로 접기"
+          >
+            <Minus size={16} strokeWidth={2.25} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="pdf-work-pane__aux-btn pdf-work-pane__aux-btn--icon manuscript-toolbox__list-dock"
+            onClick={() => onListLargeChange?.(true)}
+            aria-label="크게 보기"
+            aria-pressed={listLarge}
+          >
+            <Maximize2 size={16} strokeWidth={2.25} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="pdf-work-pane__aux-btn pdf-work-pane__aux-btn--icon manuscript-toolbox__list-dock"
+            onClick={() => onModeChange?.(null)}
+            aria-label="창 닫기"
+          >
+            <X size={16} strokeWidth={2.25} aria-hidden />
+          </button>
+        </div>
       </div>
       {manualCount > 0 ? (
         <section className="manuscript-toolbox__list-section" aria-label="텍스트 교체">
@@ -468,6 +508,7 @@ function ManualListPanel({
                 key={group.cautionId ?? `${group.find}\0${group.replace}`}
                 group={group}
                 pageLabel={pageLabel}
+                listLarge={listLarge}
                 onSelectInstance={onSelectInstance}
                 onRemoveManualInstance={onRemoveManualInstance}
               />
@@ -529,6 +570,7 @@ function LayoutListRow({ mark, pageLabel, onRemoveLayoutMark }) {
 function ManualListRow({
   group,
   pageLabel,
+  listLarge = false,
   onSelectInstance,
   onRemoveManualInstance,
 }) {
@@ -538,11 +580,14 @@ function ManualListRow({
   const find = String(inst.matchedText ?? group.find ?? '');
   const replace = String(inst.suggestedText ?? inst.replace ?? group.replace ?? '');
   const count = instances.length;
+  const memo = manualUserMemo(inst.tip ?? group.tip);
   return (
     <li className="manuscript-toolbox__list-item">
       <button
         type="button"
-        className="manuscript-toolbox__list-card"
+        className={`manuscript-toolbox__list-card${
+          listLarge ? ' manuscript-toolbox__list-card--large' : ''
+        }`}
         onClick={() =>
           onSelectInstance?.({
             ...inst,
@@ -559,6 +604,9 @@ function ManualListRow({
           {' → '}
           <SpaceMarks text={replace} />
         </span>
+        {listLarge ? (
+          <span className="manuscript-toolbox__list-memo">{memo}</span>
+        ) : null}
         {count > 1 ? (
           <FindingsCountCircle count={count} small />
         ) : (
