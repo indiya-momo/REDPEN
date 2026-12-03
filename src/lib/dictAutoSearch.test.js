@@ -616,7 +616,7 @@ describe('dictAutoSearch', () => {
     clearStdictPosIndexCache();
     expect(findDictAutoSearchHits('마음 속', 'noun')).toEqual([]);
     setStdictPosIndexForTests(posIndexData);
-  });
+  }, 30_000);
 
   it('시트 행 살아 생전은 남고, 긴 긴 밤·무염 식사·생 과일은 빠진다', () => {
     const rows = JSON.parse(

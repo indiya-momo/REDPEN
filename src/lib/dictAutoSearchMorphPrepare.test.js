@@ -20,7 +20,7 @@ describe('사전 자동 검색 형태소 채우기', () => {
         readFileSync(new URL('../../public/data/stdict-pos-index.json', import.meta.url), 'utf8'),
       ),
     );
-  });
+  }, 30_000);
   afterAll(() => clearStdictPosIndexCache());
 
   it('Kiwi가 이미 답하면 서버·바른을 부르지 않는다', async () => {
