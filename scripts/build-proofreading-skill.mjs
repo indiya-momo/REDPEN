@@ -1,0 +1,241 @@
+#!/usr/bin/env node
+/**
+ * 배포용 맞춤법 skill(korean-proofreading)을 시트 JSON과 「한글 맞춤법」 조항에서 뽑아 만든다.
+ *
+ * 쓰기: node scripts/build-proofreading-skill.mjs --out "<바탕화면>/korean-proofreading"
+ *
+ * - references/articles.md, spelling.md, spacing.md, review.md, NOTICE.md 는 매번 새로 쓴다(손으로 고치지 않는다).
+ * - SKILL.md, references/consistency.md 는 scripts/proofreading-skill/ 의 손글 원본을 복사한다.
+ * - 꺼진 시트 행(enabled:false)은 맞춤법 목록에 싣지 않는다. 편집자 검토 항목은 켜짐·꺼짐과 무관하게 싣는다.
+ * - 외래어 표기법(C·C1·C2)과 교육부 개정 용어(F)는 싣지 않는다.
+ * - 조문은 고시 문장·용례만 싣고 해설(commentary)은 싣지 않는다.
+ */
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const HAND_DIR = join(ROOT, 'scripts', 'proofreading-skill');
+
+const SPACING_ARTICLES = new Set([41, 42, 43, 44, 45, 46, 47, 48, 49, 50]);
+const SPELLING_GROUPS = ['B0', 'B1', 'B2'];
+const DICT_GROUPS = ['A1', 'A2', 'A'];
+const REVIEW_TITLES = ['띄어쓰기로 뜻이 달라지는 경우(명사)', '띄어쓰기로 뜻이 달라지는 경우(용언 등)', '헷갈리기 쉬운 경우'];
+const SPACING_TITLES = ['붙여 쓰는 경우', '띄어 쓰는 경우', '앞말에 따라 띄어쓰기가 달라지는 경우'];
+
+const MATCH_MODE_TEXT = {
+  'spaced-before': '앞말과 띄어 썼을 때 본다',
+  'attached-before': '앞말에 붙여 썼을 때 본다',
+  'any-before': '앞말과 띄었든 붙였든 본다',
+  'numeral-det-before': '수 관형사 뒤에서 본다',
+};
+
+const STDICT_NOTICE =
+  '이 절의 목록은 국립국어원 『표준국어대사전』(2026-11-06 내려받기)의 표제어를 바탕으로 만들었다. ' +
+  '『표준국어대사전』은 CC BY-SA 2.0 KR에 따라 이용할 수 있다. https://creativecommons.org/licenses/by-sa/2.0/kr/';
+
+function parseArgs(argv) {
+  const i = argv.indexOf('--out');
+  if (i < 0 || !argv[i + 1]) {
+    console.error('사용법: node scripts/build-proofreading-skill.mjs --out <폴더>');
+    process.exit(1);
+  }
+  return { out: resolve(argv[i + 1]) };
+}
+
+const readJson = (p) => JSON.parse(readFileSync(join(ROOT, p), 'utf8'));
+const oneLine = (s = '') => String(s).replace(/\s*\n\s*/g, ' / ').trim();
+
+/* ---------- 조문 ---------- */
+
+function renderArticle(a) {
+  const head = [a.chapter, a.section].filter(Boolean).join(' · ');
+  const out = [`### 제${a.number}항${head ? ` (${head})` : ''}`, '', a.text];
+  // wordGroups가 있으면 그쪽이 정리된 표다. ruleExamples는 같은 내용을 PDF에서 뽑은 날것이라 겹친다.
+  if (a.ruleExamples?.length && !a.wordGroups?.length) out.push('', ...a.ruleExamples.map((e) => `- ${e}`));
+  for (const g of a.wordGroups ?? []) {
+    if (g.heading) out.push('', g.heading);
+    for (const r of g.rules ?? []) {
+      if (typeof r === 'string') out.push(`- ${r}`);
+      else if (r?.cells) out.push(`- ${r.cells.join(' · ')}`);
+    }
+  }
+  if (a.proviso) out.push('', a.proviso);
+  if (a.provisoExamples?.length) out.push('', ...a.provisoExamples.map((e) => `- ${e}`));
+  return out.join('\n');
+}
+
+function articleSourceLine(src) {
+  return `출처: 국립국어원 「${src.title}」, ${src.notice}. 조문과 용례만 싣고 해설은 싣지 않았다.`;
+}
+
+/* ---------- 시트 맞춤법 행 ---------- */
+
+/** 한 규칙 행을 「틀린 꼴 → 맞는 꼴」 쌍으로 푼다. 맞는 꼴을 모를 때는 null. */
+function rowPairs(row, { joinIfUnmapped }) {
+  const finds = row.finds?.length ? row.finds : [row.find];
+  const map = row.findReplaces ?? {};
+  return finds.map((f) => {
+    if (map[f]) return [f, map[f]];
+    if (f === row.find) return [f, row.replace];
+    return [f, joinIfUnmapped ? f.replace(/ /g, '') : null];
+  });
+}
+
+function renderSpellingRow(row) {
+  const pairs = rowPairs(row, { joinIfUnmapped: false });
+  const known = pairs.filter(([, r]) => r !== null);
+  const unknown = pairs.filter(([, r]) => r === null).map(([f]) => f);
+  const parts = known.map(([f, r]) => `${f} → ${r}`);
+  // 어간만 적은 행: 나머지 활용형은 같은 맞는 꼴의 어간으로 고친다.
+  if (unknown.length) parts.push(`${unknown.join(', ')} → ${row.replace}(같은 어간으로)`);
+  let line = `- ${parts.join(' · ')}`;
+  if (row.tip) line += ` — ${oneLine(row.tip)}`;
+  if (row.excludeWords?.length) line += ` (예외: ${row.excludeWords.join(', ')})`;
+  return line;
+}
+
+function renderDictRow(row) {
+  const pairs = rowPairs(row, { joinIfUnmapped: true });
+  let line = `- ${pairs.map(([f, r]) => `${f} → ${r}`).join(' · ')}`;
+  if (row.excludeWords?.length) line += ` (예외: ${row.excludeWords.join(', ')})`;
+  return line;
+}
+
+function groupRows(rows, groups) {
+  return groups
+    .map((g) => {
+      const rs = rows.filter((r) => r.dividerGroup === g && r.enabled);
+      return rs.length ? { label: rs[0].dividerLabel, rows: rs } : null;
+    })
+    .filter(Boolean);
+}
+
+/* ---------- 편집자 검토(caution) ---------- */
+
+function renderCautionItem(item) {
+  // 시트 표시 이름의 「^」는 앱 안 기호라 배포 문서에서는 label을 쓴다.
+  const name = item.displayLabel && !item.displayLabel.includes('^') ? item.displayLabel : item.label;
+  const out = [`- **${name}** — ${oneLine(item.tip)}`];
+  if (MATCH_MODE_TEXT[item.matchMode]) out.push(`  - 보는 자리: ${MATCH_MODE_TEXT[item.matchMode]}`);
+  if (item.stems?.length) out.push(`  - 찾는 꼴: ${item.stems.join(', ')}`);
+  if (item.except?.length) out.push(`  - 지적하지 않는 말: ${item.except.join(', ')}`);
+  return out.join('\n');
+}
+
+function renderCautionTitles(groups, titles) {
+  const out = [];
+  for (const title of titles) {
+    const items = groups.filter((g) => g.title === title).flatMap((g) => g.items);
+    if (!items.length) continue;
+    out.push(`### ${title}`, '', ...items.map(renderCautionItem), '');
+  }
+  return out.join('\n');
+}
+
+/* ---------- 본용언 + 보조 용언 ---------- */
+
+function renderBonBojo(bonBojo) {
+  const out = [];
+  for (const g of bonBojo.groups) {
+    const rules = String(g.tip ?? '')
+      .split(/\s*\d\)\s*/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    out.push('원칙:', '', ...rules.map((r, i) => `${i + 1}. ${r}`), '');
+    out.push(`이 원칙이 적용되는 보조 용언(기본형 줄기): ${g.items.map((i) => i.label).join(', ')}`, '');
+  }
+  return out.join('\n');
+}
+
+/* ---------- 파일 쓰기 ---------- */
+
+async function main() {
+  const { out } = parseArgs(process.argv.slice(2));
+  const { HANGUL_ORTHOGRAPHY_ARTICLES: articles, HANGUL_ORTHOGRAPHY_SOURCE: src } = await import(
+    pathToFileURL(join(ROOT, 'src/lib/hangulOrthographyArticles.js')).href
+  );
+  const spelling = readJson('src/data/spelling-rules.json');
+  const caution = readJson('src/data/caution-rules.json').groups;
+  const bonBojo = readJson('src/data/bon-bojo-rules.json');
+
+  const refDir = join(out, 'references');
+  mkdirSync(refDir, { recursive: true });
+
+  const header = (title) =>
+    `# ${title}\n\n> 이 파일은 스크립트가 만든다. 손으로 고치지 말고 원본(시트)을 고친 뒤 다시 만든다.\n`;
+
+  // articles.md — 띄어쓰기 조항은 spacing.md에 있으므로 나머지만
+  const articlesMd = [
+    header('「한글 맞춤법」 조항 (띄어쓰기 제41~50항 제외)'),
+    articleSourceLine(src),
+    '',
+    articles.filter((a) => !SPACING_ARTICLES.has(a.number)).map(renderArticle).join('\n\n'),
+    '',
+  ].join('\n');
+
+  // spelling.md
+  const spellingMd = [
+    header('맞춤법 — 잘못된 표현'),
+    '조항 원문은 `articles.md`(띄어쓰기는 `spacing.md`).',
+    '',
+    '「틀린 꼴 → 맞는 꼴 — 근거」 순서다. 「(같은 어간으로)」는 활용형마다 맞는 꼴의 어간을 살려 고친다는 뜻이다.',
+    '',
+    ...groupRows(spelling, SPELLING_GROUPS).flatMap((g) => [`### ${g.label}`, '', ...g.rows.map(renderSpellingRow), '']),
+  ].join('\n');
+
+  // spacing.md
+  const spacingMd = [
+    header('띄어쓰기 — 조항, 원칙, 사례'),
+    '## 1. 「한글 맞춤법」 띄어쓰기 조항 (제41~50항)',
+    '',
+    articleSourceLine(src),
+    '',
+    articles.filter((a) => SPACING_ARTICLES.has(a.number)).map(renderArticle).join('\n\n'),
+    '',
+    '## 2. 붙여 쓰거나 띄어 쓰는 말',
+    '',
+    renderCautionTitles(caution, SPACING_TITLES),
+    '## 3. 본용언 + 보조 용언',
+    '',
+    renderBonBojo(bonBojo),
+    '## 4. 사전에 한 단어로 오른 말(붙여 쓴다)',
+    '',
+    STDICT_NOTICE,
+    '',
+    '띄어 쓴 꼴 → 붙여 쓴 꼴. 여기 없는 말이라도 『표준국어대사전』에 한 단어로 올라 있으면 붙여 쓴다(제2항).',
+    '',
+    ...groupRows(spelling, DICT_GROUPS).flatMap((g) => [`### ${g.label}`, '', ...g.rows.map(renderDictRow), '']),
+  ].join('\n');
+
+  // review.md
+  const reviewMd = [
+    header('검토 — 띄어쓰기나 철자로 뜻이 갈리는 말'),
+    '이 파일의 말은 틀림으로 단정하지 않는다. 문맥으로 뜻을 가린 뒤 「검토」로 표시한다.',
+    '',
+    STDICT_NOTICE,
+    '',
+    renderCautionTitles(caution, REVIEW_TITLES),
+  ].join('\n');
+
+  const noticeMd = [
+    '# 출처와 이용 조건',
+    '',
+    `- 「${src.title}」: 국립국어원, ${src.notice}. 조문과 용례를 실었다.`,
+    `- 『표준국어대사전』: 국립국어원. 사전 표제어를 바탕으로 만든 목록(references/spacing.md 제4절, references/review.md의 「지적하지 않는 말」 등)은 CC BY-SA 2.0 KR을 따른다. 이 목록을 고쳐 다시 배포할 때도 같은 조건과 출처 표시를 유지한다.`,
+    '- 그 밖의 규칙 행과 설명: 인디야(indiya.vercel.app) 편집 기준.',
+    '',
+  ].join('\n');
+
+  writeFileSync(join(refDir, 'articles.md'), articlesMd);
+  writeFileSync(join(refDir, 'spelling.md'), spellingMd);
+  writeFileSync(join(refDir, 'spacing.md'), spacingMd);
+  writeFileSync(join(refDir, 'review.md'), reviewMd);
+  writeFileSync(join(out, 'NOTICE.md'), noticeMd);
+  copyFileSync(join(HAND_DIR, 'SKILL.md'), join(out, 'SKILL.md'));
+  copyFileSync(join(HAND_DIR, 'consistency.md'), join(refDir, 'consistency.md'));
+
+  console.log(`만듦: ${out}`);
+}
+
+main();
