@@ -17,9 +17,6 @@ import { matches } from '../test/matchText.js';
 const DEFAULT_ON_BON_BOJO_ITEM_IDS = new Set([
   'verb-jida',
   'verb-hada',
-  'verb-juda1',
-  'verb-boda1',
-  'verb-duda',
 ]);
 
 /** 테스트용 — 표면을 용언으로 인정 (실 Kiwi 없이 glue 경로 검증) */
@@ -44,7 +41,7 @@ describe('bonBojoRules', () => {
 
 describe('ensureDefaultAuxiliaryVerbs', () => {
 
-  it('기본 선택은 하다·지다·주다·보다·두다만 켜진다', () => {
+  it('기본 선택은 하다·지다만 켜진다(시트 enabled)', () => {
     const rules = ensureDefaultAuxiliaryVerbs([]);
     const list = listAuxiliaryVerbEntries(rules);
     for (const entry of list) {
@@ -53,23 +50,32 @@ describe('ensureDefaultAuxiliaryVerbs', () => {
     }
   });
 
-  it('주다·보다·두다 기본 켬 — 보여 주다·가정해 보자·알아 두어라', async () => {
+  it('주다·보다·두다는 시트에서 꺼져 기본 매칭하지 않고, 켜면 붙임도 잡는다', async () => {
     const rules = ensureDefaultAuxiliaryVerbs([]);
     const enabled = rules.filter(
       (r) => r.patternKind === 'auxiliary-verb' && r.enabled === true,
     );
     const hit = (text) => enabled.some((r) => matches(r, text));
 
-    expect(hit('보여 주다')).toBe(true);
-    expect(hit('가정해 보자')).toBe(true);
-    expect(hit('알아 두어라')).toBe(true);
-    expect(hit('보여주다')).toBe(false);
+    expect(hit('보여 주다')).toBe(false);
+    expect(hit('가정해 보자')).toBe(false);
+    expect(hit('알아 두어라')).toBe(false);
 
-    const juda = enabled.filter((r) => r.bonBojoItemId === 'verb-juda1');
+    let withJuda = rules;
+    for (const entry of listAuxiliaryVerbEntries(rules)) {
+      if (entry.bonBojoItemId === 'verb-juda1') {
+        withJuda = toggleAuxiliaryVerbEntry(withJuda, entry, true);
+      }
+    }
+    const judaOn = withJuda.filter(
+      (r) => r.patternKind === 'auxiliary-verb' && r.bonBojoItemId === 'verb-juda1' && r.enabled === true,
+    );
+    expect(judaOn.some((r) => matches(r, '보여 주다'))).toBe(true);
+
     const glued = await enrichAuxiliaryGluedFromSpaced(
       [],
       [{ pageNum: 1, text: '결과를 보여주다' }],
-      { rules: juda, analyze: confirmAll },
+      { rules: judaOn, analyze: confirmAll },
     );
     expect(
       glued.some((g) =>

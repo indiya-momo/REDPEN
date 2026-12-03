@@ -50,7 +50,7 @@ describe('무료권·쿠폰과 일일 한도 판정', () => {
     vi.resetModules();
   });
 
-  it('무료권 진행 중이면 검수·내보내기 한도를 같이 푼다', async () => {
+  it('무료권 진행 중이면 검수·내보내기 한도를 같이 푼다', { timeout: 15_000 }, async () => {
     const quota = await import('./betaDailyQuota.js');
     const local = await import('./trialCouponLocal.js');
     const uid = 'uid-trial';

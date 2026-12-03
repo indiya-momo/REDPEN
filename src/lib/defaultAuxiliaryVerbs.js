@@ -92,7 +92,7 @@ function rebuildAuxiliaryVerbRulesFromSheet(nonAux, enabledByItem) {
 
       const logicOnly = isBonBojoLogicOnlyItem(itemId);
       const gateOnly = isBonBojoGateOnlyItem(itemId);
-      // 게이트: 기본 off. 그 외: 저장값 없으면 시트 enabled(하다·지다 + 주다·보다·두다).
+      // 게이트: 기본 off. 그 외: 저장값 없으면 시트 enabled(필수 하다·지다 및 시트가 켠 항목).
       const enabled = logicOnly
         ? true
         : enabledByItem.has(itemId)

@@ -1117,6 +1117,82 @@
     "dividerLabel": "표준국어대사전 등재(명사)"
   },
   {
+    "find": "수 년",
+    "replace": "수년",
+    "enabled": true,
+    "tip": "표준국어대사전 '수년' 등재. 십수 년은 띄어 쓴다(제43항)",
+    "dividerGroup": "A1",
+    "dividerLabel": "표준국어대사전 등재(명사)"
+  },
+  {
+    "find": "한 쪽",
+    "replace": "한쪽",
+    "finds": [
+      "한 쪽",
+      "어느 한 쪽"
+    ],
+    "enabled": true,
+    "tip": "표준국어대사전 '한쪽' 등재",
+    "dividerGroup": "A1",
+    "dividerLabel": "표준국어대사전 등재(명사)"
+  },
+  {
+    "find": "하나 둘씩",
+    "replace": "하나둘씩",
+    "enabled": true,
+    "tip": "표준국어대사전 '하나둘씩' 등재",
+    "dividerGroup": "A1",
+    "dividerLabel": "표준국어대사전 등재(명사)"
+  },
+  {
+    "find": "재 제출",
+    "replace": "재제출",
+    "enabled": true,
+    "tip": "접두사 '재-'. 표준국어대사전 '재제출' 등재",
+    "dividerGroup": "A1",
+    "dividerLabel": "표준국어대사전 등재(명사)"
+  },
+  {
+    "find": "이 날",
+    "replace": "이날",
+    "enabled": true,
+    "tip": "표준국어대사전 '이날' 등재",
+    "dividerGroup": "A1",
+    "dividerLabel": "표준국어대사전 등재(명사)"
+  },
+  {
+    "find": "월 말",
+    "replace": "월말",
+    "enabled": true,
+    "tip": "표준국어대사전 '월말' 등재",
+    "dividerGroup": "A1",
+    "dividerLabel": "표준국어대사전 등재(명사)"
+  },
+  {
+    "find": "비상 시",
+    "replace": "비상시",
+    "enabled": true,
+    "tip": "표준국어대사전 '비상시' 등재",
+    "dividerGroup": "A1",
+    "dividerLabel": "표준국어대사전 등재(명사)"
+  },
+  {
+    "find": "오래 전",
+    "replace": "오래전",
+    "enabled": true,
+    "tip": "표준국어대사전 '오래전' 등재",
+    "dividerGroup": "A1",
+    "dividerLabel": "표준국어대사전 등재(명사)"
+  },
+  {
+    "find": "연 월 일",
+    "replace": "연월일",
+    "enabled": true,
+    "tip": "표준국어대사전 '연월일' 등재",
+    "dividerGroup": "A1",
+    "dividerLabel": "표준국어대사전 등재(명사)"
+  },
+  {
     "find": "이 것",
     "replace": "이것",
     "finds": [
@@ -1424,6 +1500,61 @@
     "overlayReplace": "→마다^하"
   },
   {
+    "find": "눈치 채",
+    "replace": "눈치채",
+    "finds": [
+      "눈치 채",
+      "눈치 챘",
+      "눈치 챈",
+      "눈치 챌",
+      "눈치 챕"
+    ],
+    "enabled": true,
+    "tip": "표준국어대사전 '눈치채다' 등재",
+    "dividerGroup": "A",
+    "dividerLabel": "표준국어대사전 등재(동사 · 형용사)"
+  },
+  {
+    "find": "재미 없",
+    "replace": "재미없",
+    "enabled": true,
+    "tip": "표준국어대사전 '재미없다' 등재",
+    "dividerGroup": "A",
+    "dividerLabel": "표준국어대사전 등재(동사 · 형용사)"
+  },
+  {
+    "find": "상처 받",
+    "replace": "상처받",
+    "enabled": true,
+    "tip": "표준국어대사전 '상처받다' 등재",
+    "dividerGroup": "A",
+    "dividerLabel": "표준국어대사전 등재(동사 · 형용사)"
+  },
+  {
+    "find": "궁금해 하",
+    "replace": "궁금해하",
+    "finds": [
+      "궁금해 하",
+      "궁금해 했",
+      "궁금해 한",
+      "궁금해 할",
+      "궁금해 해",
+      "궁금해 합"
+    ],
+    "enabled": true,
+    "tip": "표준국어대사전 '궁금해하다' 등재",
+    "dividerGroup": "A",
+    "dividerLabel": "표준국어대사전 등재(동사 · 형용사)"
+  },
+  {
+    "find": "신임 받",
+    "replace": "신임받",
+    "enabled": true,
+    "tip": "표준국어대사전 '신임받다' 등재",
+    "dividerGroup": "A",
+    "dividerLabel": "표준국어대사전 등재(동사 · 형용사)"
+  },
+  {
     "find": "갯수",
     "replace": "개수",
     "finds": [
@@ -1506,6 +1637,9 @@
   {
     "find": "깜박이",
     "replace": "깜빡이",
+    "excludeWords": [
+      "깜박이다"
+    ],
     "enabled": true,
     "tip": "깜빡이'의 잘못된 표현",
     "dividerGroup": "B0",
@@ -1669,10 +1803,19 @@
     "displayLabel": "속음八(파)"
   },
   {
+    "find": "여러가지",
+    "replace": "여러 가지",
+    "enabled": true,
+    "tip": "관형사+명사, 표준국어대사전 미등재",
+    "dividerGroup": "B0",
+    "dividerLabel": "잘못된 표현(명사)",
+    "overlayReplace": "→여러 가지"
+  },
+  {
     "find": "전세계",
     "replace": "전 세계",
     "enabled": true,
-    "tip": "표준국어대사전 미등재",
+    "tip": "관형사+명사, 표준국어대사전 미등재",
     "dividerGroup": "B0",
     "dividerLabel": "잘못된 표현(명사)",
     "overlayReplace": "→전∨세계"
@@ -1757,6 +1900,33 @@
     "dividerGroup": "B0",
     "dividerLabel": "잘못된 표현(명사)",
     "displayLabel": "몇∨단위 명사"
+  },
+  {
+    "find": "하루종일",
+    "replace": "하루 종일",
+    "enabled": true,
+    "tip": "표준국어대사전 미등재",
+    "dividerGroup": "B0",
+    "dividerLabel": "잘못된 표현(명사)",
+    "overlayReplace": "→하루∨종일"
+  },
+  {
+    "find": "그다음날",
+    "replace": "그다음 날",
+    "enabled": true,
+    "tip": "표준국어대사전 미등재",
+    "dividerGroup": "B0",
+    "dividerLabel": "잘못된 표현(명사)",
+    "overlayReplace": "→그다음∨날"
+  },
+  {
+    "find": "매순간",
+    "replace": "매 순간",
+    "enabled": true,
+    "tip": "관형사+명사",
+    "dividerGroup": "B0",
+    "dividerLabel": "잘못된 표현(명사)",
+    "overlayReplace": "→매∨순간"
   },
   {
     "find": "거북치",
@@ -2260,6 +2430,135 @@
     "overlayReplace": "→꺼렸",
     "ruleId": "sejong-kkeoryeo",
     "displayLabel": "꺼려했 → 꺼렸"
+  },
+  {
+    "find": "신경써",
+    "replace": "신경 써",
+    "finds": [
+      "신경써",
+      "신경썼",
+      "신경쓰",
+      "신경쓴",
+      "신경쓸",
+      "신경씁"
+    ],
+    "findReplaces": {
+      "신경썼": "신경 썼",
+      "신경쓰": "신경 쓰",
+      "신경쓴": "신경 쓴",
+      "신경쓸": "신경 쓸",
+      "신경씁": "신경 씁"
+    },
+    "enabled": true,
+    "tip": "명사+용언, 표준국어대사전 미등재",
+    "dividerGroup": "B1",
+    "dividerLabel": "잘못된 표현(동사 · 형용사)"
+  },
+  {
+    "find": "문제되",
+    "replace": "문제 되",
+    "finds": [
+      "문제되",
+      "문제된",
+      "문제될",
+      "문제됐",
+      "문제돼",
+      "문제됨",
+      "문제됩"
+    ],
+    "findReplaces": {
+      "문제된": "문제 된",
+      "문제될": "문제 될",
+      "문제됐": "문제 됐",
+      "문제돼": "문제 돼",
+      "문제됨": "문제 됨",
+      "문제됩": "문제 됩"
+    },
+    "enabled": true,
+    "tip": "명사+용언, 표준국어대사전 미등재",
+    "dividerGroup": "B1",
+    "dividerLabel": "잘못된 표현(동사 · 형용사)"
+  },
+  {
+    "find": "의미있",
+    "replace": "의미 있",
+    "enabled": true,
+    "tip": "명사+용언, 표준국어대사전 미등재",
+    "dividerGroup": "B1",
+    "dividerLabel": "잘못된 표현(동사 · 형용사)",
+    "overlayReplace": "→의미∨있"
+  },
+  {
+    "find": "놀러가",
+    "replace": "놀러 가",
+    "finds": [
+      "놀러가",
+      "놀러갔",
+      "놀러간",
+      "놀러갈",
+      "놀러갑"
+    ],
+    "findReplaces": {
+      "놀러갔": "놀러 갔",
+      "놀러간": "놀러 간",
+      "놀러갈": "놀러 갈",
+      "놀러갑": "놀러 갑"
+    },
+    "enabled": true,
+    "tip": "본동사+본동사",
+    "dividerGroup": "B1",
+    "dividerLabel": "잘못된 표현(동사 · 형용사)"
+  },
+  {
+    "find": "밀어넣",
+    "replace": "밀어 넣",
+    "enabled": true,
+    "tip": "본동사+본동사",
+    "dividerGroup": "B1",
+    "dividerLabel": "잘못된 표현(동사 · 형용사)",
+    "overlayReplace": "→밀어∨넣"
+  },
+  {
+    "find": "흉내내",
+    "replace": "흉내 내",
+    "finds": [
+      "흉내내",
+      "흉내낸",
+      "흉내낼",
+      "흉내냈",
+      "흉내냅"
+    ],
+    "findReplaces": {
+      "흉내낸": "흉내 낸",
+      "흉내낼": "흉내 낼",
+      "흉내냈": "흉내 냈",
+      "흉내냅": "흉내 냅"
+    },
+    "enabled": true,
+    "tip": "본동사+본동사",
+    "dividerGroup": "B1",
+    "dividerLabel": "잘못된 표현(동사 · 형용사)"
+  },
+  {
+    "find": "이와같이",
+    "replace": "이와 같이",
+    "finds": [
+      "이와같이",
+      "이와같은",
+      "이와같다",
+      "이와같아",
+      "이와같으"
+    ],
+    "findReplaces": {
+      "이와같은": "이와 같은",
+      "이와같다": "이와 같다",
+      "이와같아": "이와 같아",
+      "이와같으": "이와 같으"
+    },
+    "enabled": true,
+    "tip": "자주 틀리는 표현",
+    "dividerGroup": "B2",
+    "dividerLabel": "잘못된 표현(그 외)"
   },
   {
     "find": "가득이",

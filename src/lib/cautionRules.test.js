@@ -433,9 +433,10 @@ describe('뜻이 달라지는 폴더 접두', () => {
     expect(skip.has('큰 소리')).toBe(true);
   });
 
-  it('명사 줄은 기본으로 켜지고 용언 등 줄은 꺼진다', () => {
+  it('명사 줄은 시트 enabled를 따르고 용언 등 줄은 꺼진다', () => {
     const enabled = defaultCautionEnabled();
-    expect(enabled['noun-noun-han']).toBe(true);
+    expect(enabled['noun-noun-han']).toBe(false);
+    expect(enabled['noun-noun-daum']).toBe(false);
     expect(enabled['noun-noun-kunjip']).toBe(true);
     expect(enabled['josa-busa-gachi']).toBe(false);
     expect(enabled['bon-bojo-notaboda']).toBe(false);
