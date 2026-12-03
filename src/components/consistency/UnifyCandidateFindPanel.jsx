@@ -8,7 +8,8 @@ import { useState, useCallback, useMemo, useEffect, useRef, Fragment, startTrans
 import CriteriaHoverTip from '../CriteriaHoverTip.jsx';
 import StdictCorrectionLink from '../StdictCorrectionLink.jsx';
 import { useStdictLinkIndex } from '../../hooks/useStdictLinkIndex.js';
-import { isUnifyDictGluedForm } from '../../lib/unifyDictHeadword.js';
+import { useStdictPosIndexReady } from '../../hooks/useStdictPosIndex.js';
+import { isUnifyDictGluedForm, isUnifyDictHeadword } from '../../lib/unifyDictHeadword.js';
 import unifyFindPenSrc from '../../assets/momo/unify-find-pen.png';
 import {
   discoverSpacingUnifyCandidatesAsync,
@@ -67,6 +68,7 @@ import { formatSystemPageLabel } from '../../lib/printedPageDisplay.js';
 import { assertBetaDailyCheckOrAlert } from '../../lib/betaDailyQuota.js';
 import { confirmUnifyCandidateFindBeforeRun, alertUnifyCandidateFindAfterRun, alertUnifyCandidatePhase2AfterComplete } from '../../lib/consistencyCheckConfirm.js';
 import { filterGroupsByDocSuffixOrphan } from '../../lib/unifyNoiseDocSuffixOrphan.js';
+import { collectUnifyChosenManualFindings } from '../../lib/unifyChosenToManualFindings.js';
 import ConsistencyHintExample from './ConsistencyHintExample.jsx';
 import OrthoSpikeDevPanel from './OrthoSpikeDevPanel.jsx';
 import ResultPageSummary from '../ResultPageSummary.jsx';
@@ -95,10 +97,12 @@ function formatUnifySingleClusterLabel(cluster) {
 
 /** 붙여 쓴 표기만 사전 밑줄. 띄운 표기·미등재는 글자만. */
 function UnifyDictGluedText({ word, index }) {
+  const posReady = useStdictPosIndexReady();
   const text = String(word ?? '');
   if (!isUnifyDictGluedForm(text)) return text;
+  if (!posReady || !isUnifyDictHeadword(text)) return text;
   return (
-    <StdictCorrectionLink word={text} index={index}>
+    <StdictCorrectionLink word={text} index={index} fallback="search">
       {text}
     </StdictCorrectionLink>
   );
@@ -544,11 +548,12 @@ function UnifyFindingsCount({ count, shownCount = count, className = '' }) {
   );
 }
 
-const UNIFY_FIND_LOADING_TEXT = '표기 통일 후보를 찾고 있습니다';
+const UNIFY_FIND_LOADING_TEXT = '표준국어대사전에 등재된 단어는 밑줄이 표시됩니다';
 const UNIFY_PHASE2_LOADING_TEXT = '2차 표기 통일을 준비하고 있습니다';
+const UNIFY_FIND_LOADING_STEP_MS = 250;
 
 /**
- * 찾기·2차 진입 중 — 문구를 한 글자씩 쓴 뒤 펜 아이콘 1→2→3 반복.
+ * 찾기·2차 진입 중 — 문구를 한 글자씩 쓴 뒤 빨간펜 1→2→3→없음 반복.
  * @param {{ text?: string }} [props]
  */
 function UnifyFindLoadingStatus({ text = UNIFY_FIND_LOADING_TEXT }) {
@@ -571,8 +576,8 @@ function UnifyFindLoadingStatus({ text = UNIFY_FIND_LOADING_TEXT }) {
       penTimer = window.setInterval(() => {
         pens = pens >= 3 ? 0 : pens + 1;
         setPenCount(pens);
-      }, 600);
-    }, 100);
+      }, UNIFY_FIND_LOADING_STEP_MS);
+    }, UNIFY_FIND_LOADING_STEP_MS);
     return () => {
       window.clearInterval(typeTimer);
       window.clearInterval(penTimer);
@@ -890,6 +895,9 @@ function Phase2ConditionSummary({
  *     focusInst?: import('../../lib/ruleEngine.js').MatchInstance | null,
  *   }) => void,
  *   onChosenChange?: (chosenByKey: Map<string, string>) => void,
+ *   onApplyChosenToManualList?: (
+ *     manuals: import('../../lib/manuscriptWorkbench/types.js').ManualFinding[],
+ *   ) => void,
  *   onPreviewClear?: () => void,
  *   onPreviewHiddenChange?: (hiddenKeys: Set<string>) => void,
  *   onPrimaryCompleteChange?: (complete: boolean) => void,
@@ -918,6 +926,7 @@ export default function UnifyCandidateFindPanel({
   onSelectInstance,
   onListReady,
   onChosenChange,
+  onApplyChosenToManualList,
   onPreviewClear,
   onPreviewHiddenChange,
   onPrimaryCompleteChange,
@@ -1877,6 +1886,42 @@ export default function UnifyCandidateFindPanel({
     void endUnifyToInitialUi();
   }, [endUnifyToInitialUi]);
 
+  const handleApplyChosenToManualList = useCallback(() => {
+    if (isGuestBrowseActive() && !guestBrowseAllowsUnifyPhase2Local()) return;
+    const chosen = mergeUnifyChosenMaps(registeredVariants, preSelected);
+    /** @type {Map<string, UnifySpacingCluster>} */
+    const byKey = new Map();
+    for (const c of listClusters ?? []) {
+      if (c?.key && !hiddenPdfKeys.has(c.key)) byKey.set(c.key, c);
+    }
+    for (const g of secondaryGroups ?? []) {
+      for (const c of g.clusters ?? []) {
+        if (c?.key && !hiddenPdfKeys.has(c.key)) byKey.set(c.key, c);
+      }
+    }
+    const manuals = collectUnifyChosenManualFindings(
+      [...byKey.values()],
+      chosen,
+      pageTexts,
+    );
+    if (!manuals.length) {
+      void showAppAlert({
+        title: '수정 리스트',
+        message: '선택한 표기 중 수정 리스트에 넣을 곳이 없습니다.',
+      });
+      return;
+    }
+    onApplyChosenToManualList?.(manuals);
+  }, [
+    registeredVariants,
+    preSelected,
+    listClusters,
+    secondaryGroups,
+    hiddenPdfKeys,
+    pageTexts,
+    onApplyChosenToManualList,
+  ]);
+
   /** 2차 계열 자체가 없을 때만 자동 종료 (진입 중 빈 목록 레이스는 제외) */
   useEffect(() => {
     if (!isUnifyPhase2PatternEnabled()) return;
@@ -1984,7 +2029,7 @@ export default function UnifyCandidateFindPanel({
       <div className="unify-candidate-find__body">
         <div className="unify-candidate-find__intro-row">
           <p className="hint consistency-hint-block unify-candidate-find__hint">
-            표기 통일이 필요한 명사, 단위명사를 자동으로 찾아 제안합니다.
+            띄어쓰기가 달라 통일이 필요한 명사, 단위명사를 찾아 제안합니다
             <br />
             <ConsistencyHintExample>
               <span className="consistency-hint-batang">경제˅학자</span>
@@ -2009,7 +2054,9 @@ export default function UnifyCandidateFindPanel({
             {busy ? '·\u2009·\u2009·' : '찾기'}
           </button>
         </div>
-        {finding ? <UnifyFindLoadingStatus /> : null}
+        {finding ? (
+          <UnifyFindLoadingStatus key={UNIFY_FIND_LOADING_TEXT} />
+        ) : null}
       </div>
 
       {/* 표기 통일하기 — 「직접 지정」 접기 (ConsistencyPanel에서 전달) */}
@@ -2324,13 +2371,17 @@ export default function UnifyCandidateFindPanel({
                       ? `series-${group.affixType}-${group.affix}`
                       : group.type === 'predicate'
                         ? 'predicate'
-                        : 'single';
+                        : group.type === 'count-unit'
+                          ? 'count-unit'
+                          : 'single';
                   const label =
                     group.type === 'series'
                       ? group.label
                       : group.type === 'predicate'
                         ? '용언'
-                        : '단일 항목';
+                        : group.type === 'count-unit'
+                          ? '단위명사'
+                          : '단일 항목';
                   const seriesSpacing =
                     group.type === 'series'
                       ? resolveSeriesChosenSpacing(
@@ -2371,8 +2422,12 @@ export default function UnifyCandidateFindPanel({
                     />
                   );
 
-                  // 단일·용언 — 항목마다 계열과 같은 체크박스 헤더 (골드만삭스-골드만 삭스)
-                  if (group.type === 'single' || group.type === 'predicate') {
+                  // 단위명사·단일·용언 — 항목마다 계열과 같은 체크박스 헤더
+                  if (
+                    group.type === 'single' ||
+                    group.type === 'predicate' ||
+                    group.type === 'count-unit'
+                  ) {
                     return group.clusters.map((cluster) => {
                       const itemLabel = formatUnifySingleClusterLabel(cluster);
                       const itemSpacingFindings = sumClusterSpacingFindings(
@@ -2521,30 +2576,45 @@ export default function UnifyCandidateFindPanel({
                 })
                   : null}
 
-                {unifyPhase === 'primary' && phase2PatternEnabled ? (
+                {unifyPhase === 'primary' ? (
                   <div className="unify-candidate-find__phase2-entry">
                     {phase2Entering ? (
-                      <UnifyFindLoadingStatus text={UNIFY_PHASE2_LOADING_TEXT} />
-                    ) : null}
-                    <CriteriaHoverTip
-                      tip={
-                        primaryUnifyComplete
-                          ? '1차 선택을 반영해 2차로 진행'
-                          : '모든 단어 세트를 선택한 뒤 누를 수 있습니다'
-                      }
-                    >
-                      <button
-                        type="button"
-                        className="consistency-register-add-btn consistency-register-add-btn--label unify-candidate-find__submit"
-                        disabled={!primaryUnifyComplete || phase2Entering}
-                        aria-busy={phase2Entering}
-                        onClick={() => {
-                          void handlePhase2EntryClick();
-                        }}
+                      <UnifyFindLoadingStatus
+                        key={UNIFY_PHASE2_LOADING_TEXT}
+                        text={UNIFY_PHASE2_LOADING_TEXT}
+                      />
+                    ) : (
+                      <CriteriaHoverTip tip="고른 붙임·띄움을 수정 리스트에 한꺼번에 넣습니다">
+                        <button
+                          type="button"
+                          className="consistency-register-add-btn consistency-register-add-btn--label unify-candidate-find__submit"
+                          onClick={handleApplyChosenToManualList}
+                        >
+                          수정 리스트에 모두 반영
+                        </button>
+                      </CriteriaHoverTip>
+                    )}
+                    {phase2PatternEnabled ? (
+                      <CriteriaHoverTip
+                        tip={
+                          primaryUnifyComplete
+                            ? '1차 선택을 반영해 2차로 진행'
+                            : '모든 단어 세트를 선택한 뒤 누를 수 있습니다'
+                        }
                       >
-                        {phase2Entering ? '2차 진행 중…' : '2차 표기 통일'}
-                      </button>
-                    </CriteriaHoverTip>
+                        <button
+                          type="button"
+                          className="consistency-register-add-btn consistency-register-add-btn--label unify-candidate-find__submit"
+                          disabled={!primaryUnifyComplete || phase2Entering}
+                          aria-busy={phase2Entering}
+                          onClick={() => {
+                            void handlePhase2EntryClick();
+                          }}
+                        >
+                          {phase2Entering ? '2차 진행 중…' : '2차 표기 통일'}
+                        </button>
+                      </CriteriaHoverTip>
+                    ) : null}
                   </div>
                 ) : null}
 
@@ -2557,6 +2627,15 @@ export default function UnifyCandidateFindPanel({
                         onClick={returnToPrimaryFromPhase2}
                       >
                         1차 표기 통일로
+                      </button>
+                    </CriteriaHoverTip>
+                    <CriteriaHoverTip tip="고른 붙임·띄움을 수정 리스트에 한꺼번에 넣습니다">
+                      <button
+                        type="button"
+                        className="consistency-register-add-btn consistency-register-add-btn--label unify-candidate-find__submit"
+                        onClick={handleApplyChosenToManualList}
+                      >
+                        수정 리스트에 모두 반영
                       </button>
                     </CriteriaHoverTip>
                     <CriteriaHoverTip tip="2차 선택을 반영하고 표기 통일을 마칩니다">

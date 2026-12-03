@@ -27,7 +27,9 @@ import {
   hydrateManualGroups,
   mergeManualFindingsForManuscript,
   serializeManualGroups,
+  MAX_MANUAL_FINDINGS,
 } from '../lib/manuscriptWorkbench/persistManualFindings.js';
+import { addUnifyChosenManualFindings } from '../lib/unifyChosenToManualFindings.js';
 import {
   appendLayoutMark,
   removeLayoutMarkById,
@@ -310,6 +312,18 @@ export function useManuscriptWorkbench({
     [goToPdfPage, manualGroups],
   );
 
+  const addUnifyChosenToManualList = useCallback(
+    (manuals) => {
+      if (!manuals?.length) return;
+      setManualGroups((groups) => {
+        if (countManualInstances(groups) >= MAX_MANUAL_FINDINGS) return groups;
+        return addUnifyChosenManualFindings(groups, manuals, pageTexts);
+      });
+      setMode(MANUAL_LIST_MODE);
+    },
+    [pageTexts],
+  );
+
   const commitManual = useCallback(() => {
     if (!draft) return;
     const page = (pageTexts ?? []).find((p) => p.pageNum === draft.pageNum);
@@ -431,6 +445,7 @@ export function useManuscriptWorkbench({
     tip,
     setTip,
     commitManual,
+    addUnifyChosenToManualList,
     canCommit,
     commitBlockedReason,
     longRangeHint,

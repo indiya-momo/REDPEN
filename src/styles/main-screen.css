@@ -2681,6 +2681,7 @@
   display: flex;
   justify-content: flex-end;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 10px 0 4px;
   padding-inline: var(--unify-edge-pad, var(--space-sm));
@@ -7124,7 +7125,8 @@
 }
 
 /* 결과 카드 고칠 말 → 표준국어대사전 링크 (카드 글자 크기·색을 그대로 물려받음) */
-.panel-left .spelling-dict-link {
+.panel-left .spelling-dict-link,
+.panel-left .unify-candidate-find .spelling-dict-link {
   font: inherit;
   color: inherit;
   text-decoration: underline;

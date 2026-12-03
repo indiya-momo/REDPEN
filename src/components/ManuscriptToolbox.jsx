@@ -16,10 +16,7 @@ import {
   MANUAL_SEARCH_EMPTY,
   manualListButtonLabel,
 } from '../lib/manuscriptWorkbench/types.js';
-import {
-  formatReplaceDiff,
-  manualUserMemo,
-} from '../lib/manuscriptWorkbench/textPartDiff.js';
+import { formatReplaceDiff } from '../lib/manuscriptWorkbench/textPartDiff.js';
 import {
   SPACE_VISIBLE_CHAR,
   decodeSpacesVisible,
@@ -82,9 +79,8 @@ export default function ManuscriptToolbox(props) {
       {layoutMode ? (
         <p className="manuscript-toolbox__persist manuscript-toolbox__persist--float" role="status">
           {props.mode === 'layout-indent' || props.mode === 'layout-paraGap'
-            ? '줄의 첫 어절만 찍을 수 있습니다.'
-            : '본문에서 어절을 드래그해 찍습니다.'}{' '}
-          조판 {layoutCount}건
+            ? '문장의 첫 어절만 선택할 수 있습니다.'
+            : '본문에서 어절을 드래그해 찍습니다.'}
         </p>
       ) : null}
       {panelOpen ? (
@@ -101,10 +97,17 @@ export default function ManuscriptToolbox(props) {
   );
 }
 
-function FindingsCountCircle({ count }) {
+function FindingsCountCircle({ count, small = false }) {
   const n = Number(count) || 0;
   return (
-    <span className="result-findings-count-circle" aria-label={`${n}건`}>
+    <span
+      className={
+        small
+          ? 'result-findings-count-circle manuscript-toolbox__count-circle--sm'
+          : 'result-findings-count-circle'
+      }
+      aria-label={`${n}건`}
+    >
       {n}
     </span>
   );
@@ -433,12 +436,9 @@ function ManualListPanel({
   onModeChange,
 }) {
   const pageLabel = formatPageLabel ?? formatSystemPageLabel;
-  const rows = [];
-  for (const group of manualGroups ?? []) {
-    for (const inst of group.instances ?? []) {
-      rows.push({ group, inst });
-    }
-  }
+  const groups = (manualGroups ?? []).filter(
+    (group) => (group.instances ?? []).length > 0,
+  );
   const marks = layoutMarks ?? [];
   return (
     <div>
@@ -457,14 +457,16 @@ function ManualListPanel({
         </button>
       </div>
       {manualCount > 0 ? (
-        <section className="manuscript-toolbox__list-section" aria-label="내용 수정">
-          <h3 className="manuscript-toolbox__list-section-title">내용 수정</h3>
+        <section className="manuscript-toolbox__list-section" aria-label="텍스트 교체">
+          <h3 className="manuscript-toolbox__list-section-title">
+            텍스트 교체
+            <FindingsCountCircle count={manualCount} small />
+          </h3>
           <ul className="manuscript-toolbox__list">
-            {rows.map(({ group, inst }) => (
+            {groups.map((group) => (
               <ManualListRow
-                key={`${inst.pageNum}-${inst.index}-${inst.find}`}
+                key={group.cautionId ?? `${group.find}\0${group.replace}`}
                 group={group}
-                inst={inst}
                 pageLabel={pageLabel}
                 onSelectInstance={onSelectInstance}
                 onRemoveManualInstance={onRemoveManualInstance}
@@ -474,8 +476,11 @@ function ManualListPanel({
         </section>
       ) : null}
       {layoutCount > 0 ? (
-        <section className="manuscript-toolbox__list-section" aria-label="조판 기호">
-          <h3 className="manuscript-toolbox__list-section-title">조판 기호</h3>
+        <section className="manuscript-toolbox__list-section" aria-label="교정 기호">
+          <h3 className="manuscript-toolbox__list-section-title">
+            교정 기호
+            <FindingsCountCircle count={layoutCount} small />
+          </h3>
           <ul className="manuscript-toolbox__list">
             {marks.map((m) => (
               <LayoutListRow
@@ -504,7 +509,7 @@ function LayoutListRow({ mark, pageLabel, onRemoveLayoutMark }) {
           <SpaceMarks text={after} />
         </span>
         <span className="manuscript-toolbox__list-meta">
-          쪽 {pageLabel(mark.pageNum)}
+          {pageLabel(mark.pageNum)}
         </span>
       </div>
       {onRemoveLayoutMark ? (
@@ -523,14 +528,16 @@ function LayoutListRow({ mark, pageLabel, onRemoveLayoutMark }) {
 
 function ManualListRow({
   group,
-  inst,
   pageLabel,
   onSelectInstance,
   onRemoveManualInstance,
 }) {
+  const instances = group.instances ?? [];
+  const inst = instances[0];
+  if (!inst) return null;
   const find = String(inst.matchedText ?? group.find ?? '');
   const replace = String(inst.suggestedText ?? inst.replace ?? group.replace ?? '');
-  const memo = manualUserMemo(inst.tip ?? group.tip);
+  const count = instances.length;
   return (
     <li className="manuscript-toolbox__list-item">
       <button
@@ -552,11 +559,13 @@ function ManualListRow({
           {' → '}
           <SpaceMarks text={replace} />
         </span>
-        <span className="manuscript-toolbox__list-meta">
-          {memo || '메모 없음'}
-          {' · '}
-          쪽 {pageLabel(inst.pageNum)}
-        </span>
+        {count > 1 ? (
+          <FindingsCountCircle count={count} small />
+        ) : (
+          <span className="manuscript-toolbox__list-meta">
+            {pageLabel(inst.pageNum)}
+          </span>
+        )}
       </button>
       {onRemoveManualInstance ? (
         <button
@@ -564,9 +573,9 @@ function ManualListRow({
           className="manuscript-toolbox__list-remove"
           onClick={(event) => {
             event.stopPropagation();
-            onRemoveManualInstance(inst);
+            for (const row of instances) onRemoveManualInstance(row);
           }}
-          aria-label="이 수정 지우기"
+          aria-label={count > 1 ? '이 수정 모두 지우기' : '이 수정 지우기'}
         >
           <X size={14} strokeWidth={2.25} aria-hidden />
         </button>

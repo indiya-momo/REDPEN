@@ -212,6 +212,42 @@ describe('sortClusterGroups — 용언 계열 발견 횟수', () => {
     expect(predLabels[0]).toBe('@보자');
     expect(predLabels).toEqual(['@보자', '들어@', '@나가']);
   });
+
+  it('단위명사는 명사 단일·계열보다 앞에 모은다', () => {
+    const sorted = sortClusterGroups([
+      {
+        type: 'series',
+        affix: '경제',
+        affixType: 'prefix',
+        label: '경제@',
+        clusters: [conflict('경제성장', '경제 성장')],
+      },
+      {
+        type: 'single',
+        clusters: [
+          conflict('금융시장', '금융 시장'),
+          {
+            key: '18가구',
+            variants: ['18가구', '18 가구'],
+            counts: { '18가구': 1, '18 가구': 1 },
+            kind: /** @type {const} */ ('conflict'),
+            totalCount: 2,
+          },
+          {
+            key: '2명',
+            variants: ['2명', '두 명'],
+            counts: { '2명': 1, '두 명': 1 },
+            kind: /** @type {const} */ ('conflict'),
+            totalCount: 2,
+          },
+        ],
+      },
+    ]);
+    expect(sorted.map((g) => g.type)).toEqual(['count-unit', 'single', 'series']);
+    expect(sorted[0].clusters.map((c) => c.key).sort()).toEqual(['18가구', '2명']);
+    expect(sorted[1].clusters.map((c) => c.key)).toEqual(['금융시장']);
+    expect(sorted[2].label).toBe('경제@');
+  });
 });
 
 describe('sortClustersByFindingsThenKey — 이형태 양쪽 출현 우선', () => {

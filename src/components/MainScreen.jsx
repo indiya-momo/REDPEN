@@ -3042,6 +3042,9 @@ export default function MainScreen({
                     }
                   }}
                   onUnifyChosenChange={unifyPreviewRemap}
+                  onApplyUnifyChosenToManualList={
+                    manuscript.addUnifyChosenToManualList
+                  }
                   onUnifyPreviewClear={unifyPreviewClear}
                   onUnifyPreviewHiddenChange={unifyPreviewSetHidden}
                   formatPageLabel={formatMatchLabel}

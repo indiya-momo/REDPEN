@@ -5,6 +5,8 @@ import {
   isDigitCountUnitGluedPart,
   isDigitCountUnitKey,
   isDigitCountUnitSpacedPair,
+  isUnifyCountUnitCluster,
+  isUnifyCountUnitGroup,
   parseHangulCountValue,
 } from './unifyDigitCountUnit.js';
 import {
@@ -175,6 +177,25 @@ describe('표기 통일 — 한글 수사 + 셈 단위 (두 명 · 2명)', () =>
     expect(hasHangulDigitNumeralMix(['두명', '2명'])).toBe(true);
     expect(hasHangulDigitNumeralMix(['두 명', '두명'])).toBe(false);
     expect(hasHangulDigitNumeralMix(['2명', '2 명'])).toBe(false);
+  });
+
+  it('isUnifyCountUnitCluster: 숫자·한글 수사 + 셈 단위만 참', () => {
+    expect(
+      isUnifyCountUnitCluster({ key: '18가구', variants: ['18가구', '18 가구'] }),
+    ).toBe(true);
+    expect(
+      isUnifyCountUnitCluster({ key: '2명', variants: ['2명', '두 명'] }),
+    ).toBe(true);
+    expect(
+      isUnifyCountUnitCluster({ key: '금융시장', variants: ['금융시장', '금융 시장'] }),
+    ).toBe(false);
+    expect(
+      isUnifyCountUnitGroup({
+        type: 'series',
+        affix: '가구',
+        clusters: [{ key: '18가구', variants: ['18가구', '18 가구'] }],
+      }),
+    ).toBe(true);
   });
 
   it('상한(maxClusters)이 0이어도 숫자·한글 수사가 섞인 단위명사 묶음은 남는다', () => {

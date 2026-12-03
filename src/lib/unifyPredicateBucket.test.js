@@ -46,6 +46,14 @@ describe('looksLikePredicateKey', () => {
     expect(looksLikePredicateKey('오래')).toBe(false);
   });
 
+  it('명령형 보조용언(버려라)과 그 합성(잊어버려라)을 잡고, 나라 같은 명사는 빼 둔다', () => {
+    expect(looksLikePredicateKey('버려라')).toBe(true);
+    expect(looksLikePredicateKey('잊어버려라')).toBe(true);
+    expect(looksLikePredicateKey('흘려버려라')).toBe(true);
+    expect(looksLikePredicateKey('나라')).toBe(false);
+    expect(looksLikePredicateKey('신라')).toBe(false);
+  });
+
   it('개의(의존명사+의)는 휴리스틱 용언이 아니다', () => {
     expect(looksLikePredicateKey('개의')).toBe(false);
   });
@@ -242,7 +250,7 @@ describe('isUnifyJosaPlusNounKey / isUnifyNounPlusJosaKey', () => {
 });
 
 describe('dropJosaPlusPredicateFromGroups', () => {
-  it('용언 단일에서 역할을하다를 빼고 살펴보다는 남긴다', () => {
+  it('용언 단일 묶음은 목록에서 뺀다', () => {
     const groups = dropJosaPlusPredicateFromGroups([
       {
         type: 'predicate',
@@ -252,8 +260,30 @@ describe('dropJosaPlusPredicateFromGroups', () => {
         ],
       },
     ]);
+    expect(groups).toEqual([]);
+  });
+
+  it('@버려라 계열은 통째로 뺀다', () => {
+    const groups = dropJosaPlusPredicateFromGroups([
+      {
+        type: 'series',
+        affix: '버려라',
+        affixType: 'suffix',
+        label: '@버려라',
+        clusters: [
+          { key: '잊어버려라', variants: ['잊어버려라', '잊어 버려라'] },
+          { key: '흘려버려라', variants: ['흘려버려라', '흘려 버려라'] },
+        ],
+      },
+      {
+        type: 'single',
+        clusters: [
+          { key: '금융시장', variants: ['금융 시장', '금융시장'] },
+        ],
+      },
+    ]);
     expect(groups).toHaveLength(1);
-    expect(groups[0].clusters.map((c) => c.key)).toEqual(['살펴보다']);
+    expect(groups[0].clusters.map((c) => c.key)).toEqual(['금융시장']);
   });
 
   it('단일에서 가치를평가·시장을 도 뺀다', () => {

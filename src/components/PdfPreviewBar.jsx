@@ -119,14 +119,6 @@ export default function PdfPreviewBar({
         <div className="pdf-preview-bar__toolbar">
           <div className="pdf-preview-bar__status-col">
             {toolbox}
-            {pageStatus ? (
-              <div className="pdf-preview-bar__status-col-meta">
-                <CurrentPageStatus
-                  {...pageStatus}
-                  className="current-page-status--in-preview-bar"
-                />
-              </div>
-            ) : null}
           </div>
 
           <div
@@ -211,6 +203,12 @@ export default function PdfPreviewBar({
           </div>
 
           <div className="pdf-preview-bar__actions-col">
+            {pageStatus ? (
+              <CurrentPageStatus
+                {...pageStatus}
+                className="current-page-status--in-preview-bar"
+              />
+            ) : null}
             {pageMatch ? <PrintedPageMatchControl {...pageMatch} /> : null}
             {onToggleThumbStrip ? (
               <CriteriaHoverTip
@@ -218,7 +216,7 @@ export default function PdfPreviewBar({
               >
                 <button
                   type="button"
-                  className={`pdf-work-pane__aux-btn pdf-preview-bar__toggle${
+                  className={`pdf-work-pane__aux-btn pdf-work-pane__aux-btn--icon pdf-preview-bar__toggle${
                     thumbStripOpen ? ' pdf-preview-bar__toggle--open' : ''
                   }`}
                   onClick={onToggleThumbStrip}
@@ -231,7 +229,6 @@ export default function PdfPreviewBar({
                   ) : (
                     <Eye size={16} aria-hidden />
                   )}
-                  {thumbStripOpen ? '숨기기' : '미리보기'}
                 </button>
               </CriteriaHoverTip>
             ) : null}

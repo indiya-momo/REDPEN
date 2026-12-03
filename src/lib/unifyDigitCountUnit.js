@@ -222,3 +222,33 @@ export function isDigitCountUnitSpacedPair(numberPart, unitPart) {
 export function isDigitCountUnitKey(key) {
   return GLUED_RE.test(String(key ?? ''));
 }
+
+/**
+ * 표기 통일 한 항목이 셈 단위명사(18가구·두 명·2명)인지.
+ * @param {{ key?: string, variants?: string[] }} cluster
+ */
+export function isUnifyCountUnitCluster(cluster) {
+  const variants = cluster?.variants ?? [];
+  if (variants.some((v) => isDigitCountVariant(v) || isHangulCountVariant(v))) {
+    return true;
+  }
+  const key = String(cluster?.key ?? '').replace(/\s+/g, '');
+  return isDigitCountUnitKey(key) || isHangulCountGluedPart(key);
+}
+
+/**
+ * 계열 affix가 셈 단위명사(가구·사람…)이거나, 멤버가 모두 단위명사인지.
+ * @param {{
+ *   type?: string,
+ *   affix?: string,
+ *   clusters?: { key?: string, variants?: string[] }[],
+ * }} group
+ */
+export function isUnifyCountUnitGroup(group) {
+  if (group?.type === 'count-unit') return true;
+  const affix = String(group?.affix ?? '').normalize('NFC');
+  if (UNIFY_COUNT_UNIT_NOUNS.includes(affix)) return true;
+  if (group?.type !== 'series') return false;
+  const clusters = group.clusters ?? [];
+  return clusters.length > 0 && clusters.every(isUnifyCountUnitCluster);
+}

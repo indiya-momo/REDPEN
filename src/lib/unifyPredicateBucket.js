@@ -170,6 +170,43 @@ function endsWithPredicateDictionaryTail(h) {
 }
 
 /**
+ * 명령·청유·하세요체 꼬리. 긴 것 우선.
+ * `버려라`(버리다 명령)처럼 끝 `라`만으로는 안 잡히는 활용을 여기서 본다.
+ * @type {readonly string[]}
+ */
+const SPEECH_PREDICATE_TAILS = Object.freeze(
+  [
+    '읍시다',
+    '습니까',
+    '습니다',
+    'ㅂ니다',
+    '하세요',
+    '아라',
+    '어라',
+    '여라',
+    '하라',
+    '거라',
+    '려라',
+    '너라',
+    '하자',
+    '보자',
+    '지자',
+    '세요',
+  ].toSorted((a, b) => b.length - a.length || a.localeCompare(b, 'ko')),
+);
+
+/**
+ * @param {string} h 한글만
+ * @returns {boolean}
+ */
+function endsWithSpeechPredicateTail(h) {
+  for (const tail of SPEECH_PREDICATE_TAILS) {
+    if (h.length > tail.length && h.endsWith(tail)) return true;
+  }
+  return false;
+}
+
+/**
  * @param {string} key glued key (공백 없음)
  * @returns {boolean}
  */
@@ -179,6 +216,7 @@ export function looksLikePredicateKey(key) {
   if (NOUN_FALSE_POSITIVES.has(h)) return false;
   if (PREDICATE_KNOWN_STEMS.has(h)) return true;
   if (endsWithPredicateDictionaryTail(h)) return true;
+  if (endsWithSpeechPredicateTail(h)) return true;
   if (isUnifyHadaConjugationKey(h)) return true;
   if (isUnifyIdaConjugationKey(h)) return true;
   if (h.length >= 2 && PREDICATE_END_DIGRAPHS.has(h.slice(-2))) return true;
@@ -731,7 +769,8 @@ export function isUnifyJosaGluedNoiseKey(keyOrAffix, opts = {}) {
 }
 
 /**
- * 목록 전 구간에서 조사+용언·조사+명사·명사+조사 패턴 제거.
+ * 목록 전 구간에서 조사+용언·조사+명사·명사+조사·용언 계열을 뺀다.
+ * `@버려라`처럼 명령·보조용언 접미는 단어가 아니므로 목록에 두지 않는다.
  * @param {import('./unifyCandidateGrouping.js').ClusterGroup[]} groups
  * @param {{
  *   isPredicateTail?: (tail: string) => boolean,
@@ -742,14 +781,22 @@ export function isUnifyJosaGluedNoiseKey(keyOrAffix, opts = {}) {
 export function dropJosaPlusPredicateFromGroups(groups, opts = {}) {
   if (!groups?.length) return groups;
 
-  const dropKey = (key) => isUnifyJosaGluedNoiseKey(key, opts);
+  const dropKey = (key) =>
+    isUnifyJosaGluedNoiseKey(key, opts) || looksLikePredicateKey(key);
 
   /** @type {import('./unifyCandidateGrouping.js').ClusterGroup[]} */
   const next = [];
 
   for (const group of groups) {
+    if (group.type === 'predicate') continue;
+
     if (group.type === 'series') {
-      if (dropKey(group.affix)) continue;
+      if (
+        dropKey(group.affix) ||
+        group.dictPos === 'predicate'
+      ) {
+        continue;
+      }
       const clusters = group.clusters.filter((c) => !dropKey(c.key));
       if (clusters.length === 0) continue;
       const conflicts = clusters.filter((c) => c.kind !== 'single-form');
@@ -758,7 +805,7 @@ export function dropJosaPlusPredicateFromGroups(groups, opts = {}) {
       continue;
     }
 
-    if (group.type === 'single' || group.type === 'predicate') {
+    if (group.type === 'single' || group.type === 'count-unit') {
       const clusters = group.clusters.filter((c) => !dropKey(c.key));
       if (clusters.length === 0) continue;
       next.push({ ...group, clusters });

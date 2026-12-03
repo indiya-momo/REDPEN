@@ -2,10 +2,11 @@
  * 표기 통일 추천 — 클러스터 정렬 + 계열(prefix/suffix) 그룹핑.
  *
  * 목록 순서 (합의):
+ * 0) 단위명사 — 계열(@가구) 다음 단일(18가구·2명)
  * 1) 단일 항목 — **이형태가 양쪽 모두 1회+** 우선, 그다음 발견 횟수 ↓, 동률이면 가나다
  * 2) 접두 계열(○○@) — 계열 합계 발견 ↓, 동률이면 affix 가나다 / 안도 동일
  * 3) 접미 계열(@○○) — 동일
- * 4) 용언 — 단일 추정 + 접두·접미 용언 계열, 안은 발견 ↓·가나다
+ * 4) 용언 — 단일 추정 + 접두·접미 용언 계열, 안은 발견 ↓·가나다 (목록에서는 이후 drop)
  */
 
 import {
@@ -15,7 +16,11 @@ import {
   isExcludedSeriesAffix,
 } from './unifyCandidateSeriesTrend.js';
 import { normalizeSpacingClusters } from './unifyCandidateCollapse.js';
-import { hasHangulDigitNumeralMix } from './unifyDigitCountUnit.js';
+import {
+  hasHangulDigitNumeralMix,
+  isUnifyCountUnitCluster,
+  isUnifyCountUnitGroup,
+} from './unifyDigitCountUnit.js';
 import {
   clusterBelongsToSeriesAffix,
   fillSeriesSatellites,
@@ -51,6 +56,9 @@ import {
  *   type: 'single',
  *   clusters: UnifySpacingCluster[],
  * } | {
+ *   type: 'count-unit',
+ *   clusters: UnifySpacingCluster[],
+ * } | {
  *   type: 'predicate',
  *   clusters: UnifySpacingCluster[],
  * }} ClusterGroup
@@ -64,7 +72,11 @@ import {
 export function countUnifyListAccordionItems(groups) {
   let n = 0;
   for (const g of groups ?? []) {
-    if (g.type === 'single' || g.type === 'predicate') {
+    if (
+      g.type === 'single' ||
+      g.type === 'predicate' ||
+      g.type === 'count-unit'
+    ) {
       n += (g.clusters ?? []).length;
     } else if (
       (g.clusters ?? []).length > 0 ||
@@ -136,32 +148,63 @@ function sortClustersByKey(clusters) {
 }
 
 /**
- * 단일 → ○○@ → @○○ → 용언.
+ * 단위명사 → 단일 → ○○@ → @○○ → 용언.
  * 같은 구간: 발견 합계(또는 항목 횟수) ↓, 동률이면 affix/키 가나다.
  * @param {ClusterGroup[]} groups
  * @returns {ClusterGroup[]}
  */
 export function sortClusterGroups(groups) {
+  /** @type {ClusterGroup[]} */
+  const expanded = [];
+  for (const group of groups ?? []) {
+    if (group.type === 'single') {
+      const units = [];
+      const rest = [];
+      for (const cluster of group.clusters ?? []) {
+        if (isUnifyCountUnitCluster(cluster)) units.push(cluster);
+        else rest.push(cluster);
+      }
+      if (units.length > 0) {
+        expanded.push({
+          type: /** @type {const} */ ('count-unit'),
+          clusters: units,
+        });
+      }
+      if (rest.length > 0) {
+        expanded.push({ ...group, clusters: rest });
+      }
+      continue;
+    }
+    expanded.push(group);
+  }
+
   const section = (g) => {
-    if (g.type === 'single') return 0;
-    if (g.type === 'predicate') return 3;
+    if (g.type === 'count-unit' || isUnifyCountUnitGroup(g)) return 0;
+    if (g.type === 'single') return 1;
+    if (g.type === 'predicate') return 4;
     if (
       g.type === 'series' &&
       (looksLikePredicateKey(g.affix) || g.dictPos === 'predicate')
     ) {
-      return 3;
+      return 4;
     }
-    return g.affixType === 'prefix' ? 1 : 2;
+    return g.affixType === 'prefix' ? 2 : 3;
   };
 
-  return [...groups]
+  return expanded
     .map((g) => ({ ...g, clusters: sortClustersByFindingsThenKey(g.clusters) }))
     .filter((g) => g.clusters.length > 0)
     .sort((a, b) => {
       const o = section(a) - section(b);
       if (o !== 0) return o;
+      // 단위명사: 계열 → 단일 카드
+      if (section(a) === 0) {
+        const aSeries = a.type === 'series' ? 0 : 1;
+        const bSeries = b.type === 'series' ? 0 : 1;
+        if (aSeries !== bSeries) return aSeries - bSeries;
+      }
       // 용언 구간: 「용언」단일 묶음 → 용언 계열
-      if (section(a) === 3) {
+      if (section(a) === 4) {
         const aSeries = a.type === 'series' ? 1 : 0;
         const bSeries = b.type === 'series' ? 1 : 0;
         if (aSeries !== bSeries) return aSeries - bSeries;

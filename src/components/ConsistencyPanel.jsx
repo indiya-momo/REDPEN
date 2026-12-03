@@ -109,6 +109,9 @@ import TooltipGuide from './TooltipGuide.jsx';
  *     focusInst?: import('../lib/ruleEngine.js').MatchInstance | null,
  *   }) => void,
  *   onUnifyChosenChange?: (chosenByKey: Map<string, string>) => void,
+ *   onApplyUnifyChosenToManualList?: (
+ *     manuals: import('../lib/manuscriptWorkbench/types.js').ManualFinding[],
+ *   ) => void,
  *   onUnifyPreviewClear?: () => void,
  *   onUnifyPreviewHiddenChange?: (hiddenKeys: Set<string>) => void,
  *   onUnifyPrimaryCompleteChange?: (complete: boolean) => void,
@@ -172,6 +175,7 @@ export default function ConsistencyPanel({
   onSelectUnifyCandidateInstance,
   onUnifyListReady,
   onUnifyChosenChange,
+  onApplyUnifyChosenToManualList,
   onUnifyPreviewClear,
   onUnifyPreviewHiddenChange,
   onUnifyPrimaryCompleteChange,
@@ -221,7 +225,7 @@ export default function ConsistencyPanel({
     }
   }, [auxiliarySomeChecked]);
 
-  /** 표기 통일하기 「직접 통일형 지정하기」 — 등록 항목이 있거나 📌 가이드 중이면 펼침 */
+  /** 표기 통일하기 「표기 통일 직접 지정하기」 — 등록 항목이 있거나 📌 가이드 중이면 펼침 */
   const unifyEntryCount = listConsistencyUnifyEntries(customRules).length;
   const directUnifyShouldOpen =
     unifyEntryCount > 0 || guidePinTailWord != null;
@@ -351,7 +355,7 @@ export default function ConsistencyPanel({
     );
   }
 
-  /** 표기 통일하기 — 설명·입력·등록 목록 (추천 카드 「직접 통일형 지정하기」 또는 기존 자리) */
+  /** 표기 통일하기 — 설명·입력·등록 목록 (추천 카드 「표기 통일 직접 지정하기」 또는 기존 자리) */
   const unifyBlockBody = (
     <div className="consistency-subsection consistency-subsection--first">
       <p className="hint consistency-hint-block">
@@ -401,6 +405,7 @@ export default function ConsistencyPanel({
           onSelectInstance={onSelectUnifyCandidateInstance}
           onListReady={onUnifyListReady}
           onChosenChange={onUnifyChosenChange}
+          onApplyChosenToManualList={onApplyUnifyChosenToManualList}
           onPreviewClear={onUnifyPreviewClear}
           onPreviewHiddenChange={onUnifyPreviewHiddenChange}
           onPrimaryCompleteChange={onUnifyPrimaryCompleteChange}
@@ -421,7 +426,7 @@ export default function ConsistencyPanel({
             >
               <summary className="unify-candidate-find__ortho-spike-title">
                 <DetailsChevron />
-                직접 통일형 지정하기
+                표기 통일 직접 지정하기
                 {unifyEntryCount > 0 ? (
                   <span className="panel-criteria-heading-meta">
                     {`(${unifyEntryCount})`}
@@ -461,8 +466,8 @@ export default function ConsistencyPanel({
         </p>
         <div className="consistency-subsection consistency-subsection--first">
           <p className="hint consistency-hint-block">
-            최대 {MAX_CONSISTENCY_CRITERIA_SLOTS}단어 사이에 ,를 넣어 입력하면 한
-            번에 찾을 수 있습니다(영문 대소문자 지원)
+            최대 {MAX_CONSISTENCY_CRITERIA_SLOTS}단어까지 ,(쉼표)를 넣고 입력하면
+            한 번에 찾습니다(영문 대소문자 가능)
             <br />
             <ConsistencyHintExample>
               <span className="consistency-hint-batang">
@@ -503,7 +508,7 @@ export default function ConsistencyPanel({
               공통 항목 찾기
             </p>
             <p className="hint consistency-hint-block">
-              @을 포함한 단어를 찾아 순서대로 표시합니다
+              @(아무 글자)를 포함한 단어를 찾아 표시합니다
               <br />
               <ConsistencyHintExample>
                 <span className="consistency-hint-batang">@시대</span>
