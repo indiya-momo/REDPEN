@@ -38,6 +38,8 @@ node scripts/build-proofreading-skill.mjs --out tmp/korean-proofreading
 - 한글 문서: `hwp-reader` skill로 본문을 먼저 뽑는다.
 - PDF: `pdf-to-txt` skill의 절차를 따른다 (`txt:export` → `_join_txt_linebreak_morph`). `pypdf` 등 우회 금지 (`.cursor/rules/internal-engine-first.mdc`).
 - 형태소: 저장소에서는 `node scripts/morph-lookup.mjs "문장"` (제품 `kiwiMorph`). `morph.py`는 배포판 전용.
+- 사전: 등재 여부·품사는 `stdict` skill(`node scripts/stdict-lookup.mjs "단어"`)로 확인한다. 추측 금지.
+- 표기 통일 1차 찾기: `npx vite-node scripts/unify-lookup.mjs "<검수전.txt>"` (제품 엔진). 글로 된 절차(`consistency.md`)는 배포판용.
 
 ## 설계 문서 위치
 

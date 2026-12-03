@@ -13,3 +13,5 @@ alwaysApply: true
   - PDF 검수전 TXT: `npm run txt:export -- "<pdf>" [outDir]` (`scripts/_export_indiya_txt.mjs`)
   - PDF 최종용 TXT(낱말 중간 줄바꿈 이음): 검수전 결과 → `node scripts/_join_txt_linebreak_morph.mjs "<검수전.txt>" [out.txt]` (제품 `kiwiMorph`). `runTxtPipeline` analyzer-off만으로 대체하지 말 것
   - 형태소(검사 보조): `node scripts/morph-lookup.mjs "문장" …` (제품 `kiwiMorph`). `morph.py`(kiwipiepy→바른)는 배포판 전용이므로 저장소에서는 쓰지 말 것
+  - 사전 등재 여부·품사: `node scripts/stdict-lookup.mjs "단어" …` (skill: `stdict`). 추측하지 말 것. API `scripts/proofreading-skill/scripts/stdict.py`는 뜻풀이용 보조
+  - 표기 통일(붙임/띄움 혼용) 1차 찾기: `npx vite-node scripts/unify-lookup.mjs "<검수전.txt>" [--max=N]` (제품 `discoverSpacingUnifyCandidatesAsync`). 일반 `node`로는 `appVersion.js` 때문에 돌지 않는다
