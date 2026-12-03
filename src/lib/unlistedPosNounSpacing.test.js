@@ -48,6 +48,27 @@ describe('사전에 없는 명사+위치 명사', () => {
     expect(bySuggested('가방안')).toEqual({ 가방안: '가방 안' });
   });
 
+  it('방과후·수업후·시합전처럼 시점 명사 붙임은 띄운다', () => {
+    expect(bySuggested('방과후')).toEqual({ 방과후: '방과 후' });
+    expect(bySuggested('방과후에')).toEqual({ 방과후에: '방과 후에' });
+    expect(bySuggested('수업후')).toEqual({ 수업후: '수업 후' });
+    expect(bySuggested('시합전')).toEqual({ 시합전: '시합 전' });
+    expect(bySuggested('개막전에')).toEqual({ 개막전에: '개막 전에' });
+    expect(lookupStdictPosHits('방과후')).toEqual([]);
+    expect(lookupStdictPosHits('방과').some((h) => h.pos === '명사')).toBe(true);
+  });
+
+  it('2월말은 숫자+월+말로 띄우고, 등재 시점어·주말은 침묵한다', () => {
+    expect(findUnlistedPosNounSpacingHits('2월말')).toEqual([
+      { index: 0, matchedText: '2월말', suggestedText: '2월 말' },
+    ]);
+    expect(bySuggested('12월말에')).toEqual({ '12월말에': '12월 말에' });
+    expect(lookupStdictPosHits('월말').length).toBeGreaterThan(0);
+    for (const word of ['월말', '오후', '오전', '향후', '금후', '사후', '경기전', '1주말', '주말']) {
+      expect(findUnlistedPosNounSpacingHits(word), word).toEqual([]);
+    }
+  });
+
   it('등재 복합어와 위치 명사가 아닌 끝은 내지 않는다', () => {
     const silent = [
       '눈앞',
