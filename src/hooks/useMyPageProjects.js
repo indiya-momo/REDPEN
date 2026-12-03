@@ -4,7 +4,6 @@ import {
   countSavedCriteriaPresets,
   formatCriteriaPresetLimitMessage,
   getMaxCriteriaPresets,
-  MAX_CRITERIA_PRESETS_FREE,
 } from '../lib/criteriaPresetLimit.js';
 import { getLocalUserPlan } from '../lib/userProfileStorage.js';
 import { ensureLocalPlanFromCloud } from '../lib/userProfileCloud.js';
@@ -60,7 +59,6 @@ const RENAME_FAILURE_MESSAGE = {
 const DUPLICATE_FAILURE_MESSAGE = {
   not_found: '프로젝트를 찾을 수 없습니다.',
   not_saved: '저장된 프로젝트만 복제할 수 있습니다.',
-  slot_limit: formatCriteriaPresetLimitMessage(MAX_CRITERIA_PRESETS_FREE),
 };
 
 const DELETE_FAILURE_MESSAGE = {
@@ -355,7 +353,13 @@ export function useMyPageProjects(uid = '', email = '', options = {}) {
           ok: false,
           reason: plan.reason,
           message:
-            plan.message ?? DUPLICATE_FAILURE_MESSAGE[plan.reason],
+            plan.message ??
+            DUPLICATE_FAILURE_MESSAGE[plan.reason] ??
+            (plan.reason === 'slot_limit'
+              ? formatCriteriaPresetLimitMessage(
+                  getMaxCriteriaPresets(trimmedUid, email, userPlan),
+                )
+              : undefined),
         };
       }
 

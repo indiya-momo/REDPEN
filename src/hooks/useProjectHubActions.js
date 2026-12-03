@@ -2,7 +2,10 @@ import { useCallback } from 'react';
 import { returnToWorkspace } from '../lib/returnToWorkspace.js';
 import { showAppAlert, showAppConfirm } from '../lib/appDialog.js';
 import { formatProjectDialogLabel } from '../lib/projectDialogLabel.js';
-import { CRITERIA_PRESET_LIMIT_MESSAGE } from '../lib/criteriaPresetLimit.js';
+import {
+  formatCriteriaPresetLimitMessage,
+  MAX_CRITERIA_PRESETS_FREE,
+} from '../lib/criteriaPresetLimit.js';
 
 const SELECT_FAILURE_MESSAGE =
   '프로젝트 선택을 저장하지 못했습니다. 다시 시도해 주세요.';
@@ -15,6 +18,7 @@ const SELECT_FAILURE_MESSAGE =
  *   deleteProject: (id: string) => Promise<{ ok: boolean, message?: string }>,
  *   updateProjectMeta: (id: string, patch: object) => Promise<unknown>,
  *   atSlotLimit: boolean,
+ *   maxSlots?: number | null,
  * }} deps
  */
 export function useProjectHubActions({
@@ -24,12 +28,16 @@ export function useProjectHubActions({
   deleteProject,
   updateProjectMeta,
   atSlotLimit,
+  maxSlots = MAX_CRITERIA_PRESETS_FREE,
 }) {
   const handleRename = useCallback(
     async (cardId, title) => {
       const result = await renameProject(cardId, title);
       if (!result.ok && result.message) {
-        window.alert(result.message);
+        await showAppAlert({
+          title: '안내',
+          message: result.message,
+        });
       }
     },
     [renameProject],
@@ -38,18 +46,23 @@ export function useProjectHubActions({
   const handleDuplicate = useCallback(
     async (cardId) => {
       if (atSlotLimit) {
-        void showAppAlert({
+        await showAppAlert({
           title: '저장 한도',
-          message: CRITERIA_PRESET_LIMIT_MESSAGE,
+          message: formatCriteriaPresetLimitMessage(
+            maxSlots ?? MAX_CRITERIA_PRESETS_FREE,
+          ),
         });
         return;
       }
       const result = await duplicateProject(cardId);
       if (!result.ok && result.message) {
-        window.alert(result.message);
+        await showAppAlert({
+          title: result.reason === 'slot_limit' ? '저장 한도' : '안내',
+          message: result.message,
+        });
       }
     },
-    [atSlotLimit, duplicateProject],
+    [atSlotLimit, maxSlots, duplicateProject],
   );
 
   const handleDelete = useCallback(
@@ -64,7 +77,10 @@ export function useProjectHubActions({
       }
       const result = await deleteProject(cardId);
       if (!result.ok && result.message) {
-        window.alert(result.message);
+        await showAppAlert({
+          title: '안내',
+          message: result.message,
+        });
       }
     },
     [deleteProject],
@@ -81,7 +97,10 @@ export function useProjectHubActions({
     async (cardId) => {
       const result = await selectProject(cardId);
       if (!result.ok) {
-        window.alert(SELECT_FAILURE_MESSAGE);
+        await showAppAlert({
+          title: '안내',
+          message: SELECT_FAILURE_MESSAGE,
+        });
         return;
       }
       returnToWorkspace();

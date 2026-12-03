@@ -161,6 +161,15 @@
   opacity: 0.5;
 }
 
+.sheet-card--locked-slot-clickable {
+  cursor: pointer;
+}
+
+.sheet-card--locked-slot-clickable:focus-visible {
+  outline: 2px solid var(--color-focus, #2563eb);
+  outline-offset: 2px;
+}
+
 .sheet-card--locked-slot .mypage__project-slot-label {
   color: var(--color-text-muted);
 }

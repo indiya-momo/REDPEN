@@ -11,6 +11,7 @@ import {
 import { assertPaidShareOrAlert, isPaidUser } from '../../lib/paidPlanGate.js';
 import { issueSharePackageLink } from '../../lib/issueSharePackageLink.js';
 import { showAppAlert } from '../../lib/appDialog.js';
+import { formatCriteriaPresetLimitMessage } from '../../lib/criteriaPresetLimit.js';
 import { useProjectHubActions } from '../../hooks/useProjectHubActions.js';
 import { useProjectHubLibrary } from '../../hooks/useProjectHubLibrary.js';
 import { useProjectTagFilter } from '../../hooks/useProjectTagFilter.js';
@@ -52,7 +53,11 @@ export default function ProjectHubLibraryPanel({
     profileSyncDone,
   });
   const library = libraryProp ?? libraryInternal;
-  const { previewCards, loading, slotLabel, slotPlan, projects } = library;
+  const { previewCards, loading, slotLabel, slotPlan, projects, maxSlots } =
+    library;
+  const slotLimitMessage = formatCriteriaPresetLimitMessage(
+    maxSlots ?? undefined,
+  );
 
   const tagFilterInternal = useProjectTagFilter(previewCards);
   const tagFilter = tagFilterProp ?? tagFilterInternal;
@@ -225,6 +230,17 @@ export default function ProjectHubLibraryPanel({
                       <ProjectLibraryEmptySlot
                         key={`library-empty-slot-${index}`}
                         locked={locked}
+                        limitMessage={locked ? slotLimitMessage : undefined}
+                        onLockedClick={
+                          locked
+                            ? () => {
+                                void showAppAlert({
+                                  title: '저장 한도',
+                                  message: slotLimitMessage,
+                                });
+                              }
+                            : undefined
+                        }
                       />
                     );
                   });

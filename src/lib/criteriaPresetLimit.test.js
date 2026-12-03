@@ -121,7 +121,11 @@ describe('enforceMaxCriteriaPresets', () => {
 
 describe('formatCriteriaPresetLimitMessage', () => {
   it('개수를 문구에 넣는다', () => {
-    expect(formatCriteriaPresetLimitMessage(1)).toContain('1개');
-    expect(formatCriteriaPresetLimitMessage(3)).toContain('3개');
+    expect(formatCriteriaPresetLimitMessage(1)).toBe(
+      '프로젝트는 1개까지 저장됩니다.',
+    );
+    expect(formatCriteriaPresetLimitMessage(3)).toBe(
+      '프로젝트는 3개까지 저장됩니다.',
+    );
   });
 });

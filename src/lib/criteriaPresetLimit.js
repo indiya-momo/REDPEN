@@ -21,7 +21,7 @@ export function formatCriteriaPresetLimitMessage(maxSlots) {
   if (maxSlots == null) {
     return '프로젝트 저장 한도가 없습니다.';
   }
-  return `프로젝트는 계정당 ${maxSlots}개까지 저장할 수 있습니다.`;
+  return `프로젝트는 ${maxSlots}개까지 저장됩니다.`;
 }
 
 /** @deprecated `formatCriteriaPresetLimitMessage(getMaxCriteriaPresets(...))` 권장 */
