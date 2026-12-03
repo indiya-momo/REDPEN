@@ -20,44 +20,67 @@ const USAGE = `외래어 표기 확인 (외래어 표기법 + 국립국어원 �
 
 판정(verdict):
   맞음        용례 표기와 같다
-  틀림        용례가 있고 표기가 다르다
+  틀림        일반 용어 용례가 있고 표기가 다르다
   엔진 일치   용례는 없고 규칙 엔진 표기와 같다
-  검토        용례가 없고 규칙 엔진 표기와 다르다(관용 표기일 수 있음)
+  검토        용례가 인명·지명뿐이라 같은 대상인지 모르거나,
+              용례가 없고 규칙 엔진 표기와 다르다(관용 표기일 수 있음)
   확인 불가   원어를 변환하지 못했다`;
 
 const compact = (s) => String(s ?? '').replace(/\s+/g, '');
 
+const PROPER = new Set(['인명', '지명']);
+
+/** 용례 항목 목록 → 표기들, 그리고 인명·지명뿐인지 */
+function summarize(entries) {
+  return {
+    forms: [...new Set(entries.map((e) => e.h))],
+    properOnly: entries.length > 0 && entries.every((e) => PROPER.has(e.c)),
+  };
+}
+
 function fromSource(src) {
   if (isKanaQuery(src)) {
     const r = convertKanaPhrase(src);
-    return { source: src, kind: 'kana', official: [], engine: r.found ? r.results[0].hangul : null };
+    return { source: src, kind: 'kana', official: [], properOnly: false, engine: r.found ? r.results[0].hangul : null };
   }
   // 여러 단어 지명·복합어는 용례집에 통째로 올라 있는 경우가 있다(las vegas).
-  const whole = [...new Set(lookupYongrye(src, yongrye).map((e) => e.h))];
-  if (whole.length) return { source: src, kind: 'latin', official: whole, engine: null, estimated: false };
+  const whole = lookupYongrye(src, yongrye);
+  if (whole.length) {
+    const { forms, properOnly } = summarize(whole);
+    // 여러 단어 이름이 통째로 맞으면 같은 대상으로 본다. 한 단어(margaret, italy)만 모호하다.
+    const multiWord = /\s/.test(src.trim());
+    return { source: src, kind: 'latin', official: forms, properOnly: properOnly && !multiWord, engine: null, estimated: false };
+  }
   const r = convertPhrase(src, cmu, yongrye);
-  const official = [...new Set(r.words.flatMap((w) => w.officialForms))];
-  // 용례가 없는 단어가 하나라도 있으면 그 부분은 엔진 표기다.
-  const engine = r.found ? r.hangul : null;
-  const allOfficial = r.words.every((w) => w.source === 'yongrye');
-  return {
-    source: src,
-    kind: 'latin',
-    official: allOfficial ? [r.hangul, ...official.filter((h) => h !== r.hangul)] : official,
-    engine: allOfficial ? null : engine,
-    estimated: r.estimated,
-  };
+  const allOfficial = r.words.length > 0 && r.words.every((w) => w.source === 'yongrye');
+  if (allOfficial) {
+    // 단어마다 용례 표기를 이어 붙인 것이 용례 표기다.
+    const entries = r.words.flatMap((w) => lookupYongrye(w.word, yongrye));
+    return { source: src, kind: 'latin', official: [r.hangul], properOnly: summarize(entries).properOnly, engine: null, estimated: false };
+  }
+  // 일부 단어만 용례에 있으면(big data의 data) 그 일부를 전체 정답으로 쓰지 않는다.
+  // r.hangul은 용례 단어 + 엔진 단어를 이어 붙인 전체 표기다.
+  return { source: src, kind: 'latin', official: [], properOnly: false, engine: r.found ? r.hangul : null, estimated: r.estimated };
 }
 
 function judge(hangul, src) {
   const info = fromSource(src);
   const officialMatch = info.official.some((h) => compact(h) === compact(hangul));
   let verdict;
-  if (info.official.length) verdict = officialMatch ? '맞음' : '틀림';
-  else if (!info.engine) verdict = '확인 불가';
+  if (info.official.length) {
+    // 용례가 인명·지명뿐이면 다른 사람·다른 곳일 수 있다(margaret → 휘트먼, italy → 이털리).
+    verdict = officialMatch ? '맞음' : info.properOnly ? '검토' : '틀림';
+  } else if (!info.engine) verdict = '확인 불가';
   else verdict = compact(info.engine) === compact(hangul) ? '엔진 일치' : '검토';
   const suggestion = info.official[0] ?? info.engine ?? null;
-  return { query: hangul, ...info, verdict, suggestion: verdict === '맞음' || verdict === '엔진 일치' ? null : suggestion };
+  const note = verdict === '검토' && info.official.length ? '용례가 인명·지명뿐이라 같은 대상인지 모름' : undefined;
+  return {
+    query: hangul,
+    ...info,
+    verdict,
+    suggestion: verdict === '맞음' || verdict === '엔진 일치' ? null : suggestion,
+    ...(note ? { note } : {}),
+  };
 }
 
 function run(arg) {
