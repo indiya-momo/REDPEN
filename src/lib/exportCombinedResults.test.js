@@ -83,4 +83,27 @@ describe('맞춤법·표기 통일 합본 xlsx', () => {
     expect(proofreadExportLabelForKind('spelling')).toBe('맞춤법검수');
     expect(proofreadExportLabelForKind('consistency')).toBe('표기통일검수');
   });
+
+  it('instances가 없는 맞춤법 그룹도 엑셀 조판이 깨지지 않는다', () => {
+    const model = buildSpellingExportModel({
+      entries: [
+        {
+          group: {
+            category: 'builtin',
+            find: '되요',
+            replace: '돼요',
+          },
+          source: 'spelling',
+        },
+      ],
+      formatPageLabel,
+      isInstanceVisible: alwaysVisible,
+      groupVisibilityMode: allVisibleMode,
+      visibleInstanceCount: visibleCount,
+      builtinCriteriaCount: 1,
+      builtinFindingsCount: 0,
+      totalFindings: 0,
+    });
+    expect(model.rows).toEqual([]);
+  });
 });

@@ -109,6 +109,7 @@ import {
 } from '../lib/firebaseAuth.js';
 import { criteriaNameForInput } from '../lib/criteriaName.js';
 import { buildProjectContextWorkPatch } from '../lib/projectMeta.js';
+import { countUnifyClusterFindings } from '../lib/projectWorkHistory.js';
 import { getLocalUserPlan, getUserProfile } from '../lib/userProfileStorage.js';
 import { useUserProfileSync } from '../hooks/useUserProfileSync.js';
 import { WORK_GUIDE_KEYS } from '../lib/workGuideKeys.js';
@@ -2025,10 +2026,13 @@ export default function MainScreen({
           }
         } catch (err) {
           console.error('엑셀보내기 오류:', err);
+          const detail =
+            err instanceof Error && err.message.trim()
+              ? `\n(${err.message.trim()})`
+              : '';
           void showAppAlert({
             title: '검수 결과 다운로드',
-            message:
-              '엑셀 파일을 만드는 중 오류가 났습니다. 잠시 후 다시 시도해 주세요.',
+            message: `엑셀 파일을 만드는 중 오류가 났습니다. 잠시 후 다시 시도해 주세요.${detail}`,
           });
         }
         return;
@@ -3040,6 +3044,30 @@ export default function MainScreen({
                         deferPage: true,
                       });
                     }
+                    // 표기 통일(추천 찾기) 버튼 완료도 작업 이력 1점
+                    if (onTouchActiveProjectContext && activeRuleSet?.savedAt) {
+                      const unifyFindings = countUnifyClusterFindings(
+                        clusters,
+                        hiddenKeys,
+                      );
+                      const patch = buildProjectContextWorkPatch({
+                        pdfFileName: pdf.pdfFileName,
+                        pdfPageCount: pdf.pdf?.numPages,
+                        pdfSizeBytes: pdf.pdfByteLength,
+                        consistencyCheckDone: true,
+                        consistencyFindingCount: unifyFindings,
+                        consistencyUnifyCount: unifyFindings,
+                        consistencyFindCount: 0,
+                        consistencyCommonStringCount: 0,
+                        bonBojoFindingCount: 0,
+                      });
+                      if (patch) {
+                        onTouchActiveProjectContext({
+                          ...patch,
+                          commitWorkHistory: true,
+                        });
+                      }
+                    }
                   }}
                   onUnifyChosenChange={unifyPreviewRemap}
                   onApplyUnifyChosenToManualList={
@@ -3498,6 +3526,15 @@ export default function MainScreen({
                     formatPageLabel={formatMatchLabel}
                     onSelectInstance={manuscript.beginEditManual}
                     onRemoveManualInstance={manuscript.removeManual}
+                    isManualGroupVisible={(group) =>
+                      isGroupVisibleWithManuals('spelling', group)
+                    }
+                    onToggleManualVisibility={(group) =>
+                      ruleCheck.toggleResultVisibility('spelling', group)
+                    }
+                    manualGroupVisibilityMode={(group) =>
+                      ruleCheck.groupVisibilityMode('spelling', group)
+                    }
                   />
                 }
                 pageMatch={{

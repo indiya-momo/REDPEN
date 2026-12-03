@@ -12,7 +12,7 @@ import {
   SPELLING_RULE_BADGE_LABEL,
 } from '../../lib/checkResultSummaryFormat.js';
 import { LOANWORD_FEATURE_LABEL } from '../../lib/loanwordCheckRules.js';
-import { isPaidUser } from '../../lib/paidPlanGate.js';
+import { canViewWorkHistory } from '../../lib/paidPlanGate.js';
 import { resultPillarToneClass } from '../../lib/resultPillarTone.js';
 import {
   buildWorkHistoryConsistencyCriteria,
@@ -505,6 +505,7 @@ function ConsistencyCriteriaBlock({
 /**
  * @param {{
  *   uid?: string,
+ *   email?: string,
  *   history: import('../../lib/projectWorkHistory.js').WorkHistoryEntry[] | undefined,
  *   projectContext?: import('../../lib/projectMeta.js').ProjectContext,
  *   customRules?: import('../../lib/ruleTypes.js').Rule[],
@@ -514,6 +515,7 @@ function ConsistencyCriteriaBlock({
  */
 export default function ProjectWorkHistoryChart({
   uid = '',
+  email = '',
   history,
   projectContext,
   customRules = [],
@@ -529,13 +531,13 @@ export default function ProjectWorkHistoryChart({
       setPaid(false);
       return undefined;
     }
-    void isPaidUser(id).then((isPaid) => {
-      if (!cancelled) setPaid(isPaid);
+    void canViewWorkHistory(id, email).then((ok) => {
+      if (!cancelled) setPaid(ok);
     });
     return () => {
       cancelled = true;
     };
-  }, [uid]);
+  }, [uid, email]);
 
   if (paid !== true) {
     return (

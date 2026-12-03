@@ -195,6 +195,7 @@ export default function ProjectHubEditorPage({
             card={selectedCard}
             ruleSet={selectedRuleSet}
             uid={uid}
+            email={email}
             pdfFileName={selectedRuleSet?.projectContext?.pdfFileName}
             pdfPageCount={selectedRuleSet?.projectContext?.pdfPageCount}
             lastWorkedAt={selectedRuleSet?.projectContext?.lastWorkedAt}

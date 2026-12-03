@@ -2,11 +2,27 @@ import { describe, expect, it } from 'vitest';
 import {
   appendWorkHistoryEntry,
   buildDisplayWorkHistory,
+  countUnifyClusterFindings,
   mergeWorkHistories,
   normalizeWorkHistory,
   selectRecentWorkSessions,
   SESSION_COALESCE_MS,
 } from './projectWorkHistory.js';
+
+describe('countUnifyClusterFindings', () => {
+  it('totalCount를 합하고 hidden은 뺀다', () => {
+    expect(
+      countUnifyClusterFindings(
+        [
+          { key: 'a', totalCount: 3 },
+          { key: 'b', totalCount: 2 },
+          { key: 'c', totalCount: 9 },
+        ],
+        new Set(['c']),
+      ),
+    ).toBe(5);
+  });
+});
 
 describe('normalizeWorkHistory', () => {
   it('손상 항목을 걸러내고 시각순으로 정렬한다', () => {

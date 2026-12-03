@@ -201,6 +201,26 @@ export function normalizeWorkHistory(raw) {
 }
 
 /**
+ * 표기 통일 추천 목록(clusters)의 발견 건수 — hidden 제외.
+ * @param {Array<{ key?: string, totalCount?: number } | null | undefined> | null | undefined} clusters
+ * @param {Set<string> | null | undefined} [hiddenKeys]
+ * @returns {number}
+ */
+export function countUnifyClusterFindings(clusters, hiddenKeys) {
+  const hidden = hiddenKeys instanceof Set ? hiddenKeys : null;
+  let n = 0;
+  for (const cluster of clusters ?? []) {
+    if (!cluster) continue;
+    const key = String(cluster.key ?? '');
+    if (hidden && key && hidden.has(key)) continue;
+    const total = Number(cluster.totalCount);
+    if (!Number.isFinite(total) || total <= 0) continue;
+    n += Math.floor(total);
+  }
+  return n;
+}
+
+/**
  * 검수 완료 1건을 이력에 기입한다. 건수가 하나도 없으면 기존 이력만 정리해 돌려준다.
  *
  * @param {unknown} history 기존 이력(손상 가능)

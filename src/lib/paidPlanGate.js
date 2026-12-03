@@ -3,6 +3,7 @@
  * UI 는 이 모듈만 쓰고, plan 변수명과 planXxx() 저장 플랜이 겹치지 않게 한다.
  */
 import { showAppAlert } from './appDialog.js';
+import { isBetaQuotaAdminExempt } from './betaDailyQuota.js';
 import { ensureLocalPlanFromCloud } from './userProfileCloud.js';
 import { isPaidPlan, PAID_SHARE_ONLY_MESSAGE } from './userPlan.js';
 
@@ -25,6 +26,19 @@ export async function resolveUserPlan(uid) {
 export async function isPaidUser(uid) {
   const userPlan = await ensureLocalPlanFromCloud(uid);
   return isPaidPlan({ plan: userPlan });
+}
+
+/**
+ * 마이페이지 작업 이력 등 — 유료이거나 검수 한도 관리자면 본다.
+ * @param {string} uid
+ * @param {string} [email]
+ * @returns {Promise<boolean>}
+ */
+export async function canViewWorkHistory(uid, email = '') {
+  const id = String(uid ?? '').trim();
+  if (!id) return false;
+  if (isBetaQuotaAdminExempt(id, email)) return true;
+  return isPaidUser(id);
 }
 
 /**

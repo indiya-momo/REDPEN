@@ -2982,7 +2982,62 @@ html[data-build='prod'] .unify-candidate-find__list {
 
 .manuscript-toolbox__list-item {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.manuscript-toolbox__list-item-main {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.manuscript-toolbox__list-check {
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.manuscript-toolbox__list-series {
   display: block;
+}
+
+.manuscript-toolbox__list-series-details {
+  margin: 0;
+}
+
+.manuscript-toolbox__list-series-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  cursor: pointer;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border, #d8d4cc);
+  border-radius: var(--radius-ui-sm, 6px);
+  background: var(--panel-result-surface, #fff);
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+}
+
+.manuscript-toolbox__list-series-summary::-webkit-details-marker {
+  display: none;
+}
+
+.manuscript-toolbox__list-series-label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.manuscript-toolbox__list-series-children {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0 0 0 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .manuscript-toolbox__list-card {
@@ -3002,6 +3057,10 @@ html[data-build='prod'] .unify-candidate-find__list {
   text-align: left;
   font: inherit;
   cursor: pointer;
+}
+
+.manuscript-toolbox__list-card--hidden {
+  opacity: 0.52;
 }
 
 .manuscript-toolbox__list-remove {

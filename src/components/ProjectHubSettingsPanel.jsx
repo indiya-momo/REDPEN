@@ -10,7 +10,7 @@ import {
   buildProjectWorkSummary,
   WORK_SUMMARY_NONE_LABEL,
 } from '../presentation/projectWorkSummary.js';
-import { isPaidUser } from '../lib/paidPlanGate.js';
+import { canViewWorkHistory } from '../lib/paidPlanGate.js';
 import ProjectHubCriteriaPanel from './projectHub/ProjectHubCriteriaPanel.jsx';
 import ProjectHubCheckResultsPanel from './projectHub/ProjectHubCheckResultsPanel.jsx';
 import ProjectWorkHistoryChart from './projectHub/ProjectWorkHistoryChart.jsx';
@@ -122,6 +122,7 @@ function buildCardMetaSyncKey(card) {
  *   onStartWork?: () => void,
  *   onManualFindingsChange?: (rows: import('../lib/manuscriptWorkbench/persistManualFindings.js').StoredManualFinding[]) => void,
  *   uid?: string,
+ *   email?: string,
  * }} props
  */
 export default function ProjectHubSettingsPanel({
@@ -137,6 +138,7 @@ export default function ProjectHubSettingsPanel({
   onStartWork,
   onManualFindingsChange,
   uid = '',
+  email = '',
 }) {
   const tagsInputId = useId();
   const nameInputId = useId();
@@ -155,7 +157,7 @@ export default function ProjectHubSettingsPanel({
   const [spellingMemoInput, setSpellingMemoInput] = useState('');
   const [consistencyMemoInput, setConsistencyMemoInput] = useState('');
   const [auxiliaryMemoInput, setAuxiliaryMemoInput] = useState('');
-  /** 작업 이력 탭 — 유료만 상세 표시 */
+  /** 작업 이력 탭 — 유료·관리자만 상세 표시 */
   const [actionsPaid, setActionsPaid] = useState(
     /** @type {boolean | null} */ (null),
   );
@@ -167,13 +169,13 @@ export default function ProjectHubSettingsPanel({
       setActionsPaid(false);
       return undefined;
     }
-    void isPaidUser(id).then((isPaid) => {
-      if (!cancelled) setActionsPaid(isPaid);
+    void canViewWorkHistory(id, email).then((ok) => {
+      if (!cancelled) setActionsPaid(ok);
     });
     return () => {
       cancelled = true;
     };
-  }, [uid]);
+  }, [uid, email]);
 
   const onSaveRef = useRef(onSave);
   onSaveRef.current = onSave;
@@ -586,6 +588,7 @@ export default function ProjectHubSettingsPanel({
                   />
                   <ProjectWorkHistoryChart
                     uid={uid}
+                    email={email}
                     history={ruleSet?.workHistory}
                     projectContext={ruleSet?.projectContext}
                     customRules={ruleSet?.customRules ?? []}
