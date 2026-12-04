@@ -1620,7 +1620,7 @@
     "find": "군중들",
     "replace": "군중",
     "enabled": true,
-    "tip": "군중群中 '많은 사람 가운데'라는 뜻",
+    "tip": "군중(群衆)은 '한곳에 모인 많은 사람들'이라는 뜻으로 '-들'을 붙이면 뜻이 겹친다",
     "dividerGroup": "B0",
     "dividerLabel": "잘못된 표현(명사)",
     "overlayReplace": "→군중"
