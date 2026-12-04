@@ -321,7 +321,7 @@
           "id": "eogan-katten",
           "label": "같은",
           "enabled": true,
-          "matchMode": "any-before",
+          "matchMode": "attached-before",
           "inventoryOnly": false,
           "stems": [
             "같은",
