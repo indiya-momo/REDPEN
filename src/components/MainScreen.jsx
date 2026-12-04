@@ -21,6 +21,7 @@ import PdfSpreadPair from './PdfSpreadPair.jsx';
 import ResizableBuiltinSpelling from './ResizableBuiltinSpelling.jsx';
 import LoanwordConverter from './LoanwordConverter.jsx';
 import ConsistencyPanel from './ConsistencyPanel.jsx';
+import UnifyCandidateFindPanel from './consistency/UnifyCandidateFindPanel.jsx';
 import PanelSectionRunButton from './PanelSectionRunButton.jsx';
 import CriteriaHoverTip from './CriteriaHoverTip.jsx';
 import PdfPreviewBar from './PdfPreviewBar.jsx';
@@ -45,6 +46,7 @@ import {
   isLoanwordConverterEnabled,
   isSpellingExportEnabled,
   isTocBodyCheckEnabled,
+  isUnifyCandidateFindEnabled,
 } from '../lib/featureFlags.js';
 import { usePdfDocument } from '../hooks/usePdfDocument.js';
 import { usePdfZoom } from '../hooks/usePdfZoom.js';
@@ -130,9 +132,12 @@ import {
   chooseProofreadExportFormat,
 } from '../lib/betaDailyQuota.js';
 import {
+  countActiveRules,
   countLoanwordActiveRules,
   countSpacingReviewActiveRules,
   countSpellingRuleActiveRules,
+  isOverMaxRules,
+  maxRulesExceededMessage,
 } from '../lib/activeRuleCount.js';
 import { countConsistencyCheckActiveRules, countConsistencyFindingsByType, countConsistencyGroupsWithFindings } from '../lib/consistencyCheckConfirm.js';
 import { countSpellingFindingsByCategory, countSpellingGroupsWithFindings } from '../lib/spellingCheckConfirm.js';
@@ -933,12 +938,12 @@ export default function MainScreen({
     ],
     resultVisibility: ruleCheck.resultVisibility,
     // 탭이 일관성이면 통일 미리보기 선택도 primary에 쓰이게 — activeSource와 분리
-    highlightTab: workTab === 'spelling' ? 'spelling' : 'consistency',
+    highlightTab: workTab === 'spelling' ? 'all' : 'consistency',
     activeSource:
-      workTab === 'spelling' ? 'spelling' : 'consistency',
+      workTab === 'spelling' ? ruleCheck.activeSource : 'consistency',
     selectedInstance:
       workTab === 'spelling'
-        ? ruleCheck.spellingSelected
+        ? ruleCheck.selectedInstance
         : ruleCheck.consistencySelected,
     customRules,
     pageTexts: pdf.pageTexts,
@@ -1595,6 +1600,23 @@ export default function MainScreen({
     guestWorkGuide.showSpellingStartCheckGuide,
   ]);
 
+  const applyUnifyFindRules = useCallback(
+    (nextRules, extra) => {
+      const count = countActiveRules({
+        builtInEnabled,
+        cautionEnabled,
+        customRules: nextRules,
+      });
+      if (isOverMaxRules(count)) {
+        alert(maxRulesExceededMessage(count));
+        return false;
+      }
+      onCustomRulesChange(nextRules, extra);
+      return true;
+    },
+    [builtInEnabled, cautionEnabled, onCustomRulesChange],
+  );
+
   /** 다시 검수 — 결과 비우고 맞춤법 탭 검수 항목·기준 설정으로 복귀 */
   const handleSpellingRecheckFromScratch = useCallback(() => {
     clearSpellingTabWork();
@@ -2159,25 +2181,53 @@ export default function MainScreen({
   const spellingListOpen =
     ruleCheck.spellingCheckDone ||
     manuscript.searchGroups.length > 0;
+  const autoCheckEntries = useMemo(
+    () => [
+      ...spellingTabEntries,
+      ...consistencyTabEntries.filter(
+        (entry) => entry.group?.patternKind === 'auxiliary-verb',
+      ),
+    ],
+    [spellingTabEntries, consistencyTabEntries],
+  );
+  const autoCheckTotalFindings = useMemo(
+    () => countTabTotalFindings(autoCheckEntries),
+    [autoCheckEntries],
+  );
+  const directWorkEntries = useMemo(
+    () =>
+      consistencyTabEntries.filter(
+        (entry) => entry.group?.patternKind !== 'auxiliary-verb',
+      ),
+    [consistencyTabEntries],
+  );
+  const directWorkTotalFindings = useMemo(
+    () => countTabTotalFindings(directWorkEntries),
+    [directWorkEntries],
+  );
+
   const spellingResultsPanel =
     workTab === 'spelling' && spellingListOpen ? (
       <CheckResultsPanel
-        entries={spellingTabEntries}
+        entries={autoCheckEntries}
         viewSource="spelling"
         currentPage={pdf.currentPage}
         activeGroup={ruleCheck.activeGroup}
-        totalFindings={spellingTabTotalFindings}
-        ruleCount={spellingTabEntries.length}
+        totalFindings={autoCheckTotalFindings}
+        ruleCount={autoCheckEntries.length}
         spellingCheckDone={spellingListOpen}
         isGroupVisible={isGroupVisibleWithManuals}
         onToggleVisibility={ruleCheck.toggleResultVisibility}
         {...ruleCheckInstanceVisibilityProps}
         isSameGroupAsSelected={isSameSpellingGroupAsSelected}
-        selectedInstance={ruleCheck.spellingSelected}
+        selectedInstance={ruleCheck.selectedInstance}
         onSelectGroup={ruleCheck.selectGroup}
         onSelectPageInGroup={ruleCheck.selectPageInGroup}
         formatPageLabel={formatMatchLabel}
         onRemoveManualInstance={manuscript.removeManual}
+        customRules={customRules}
+        hasUnifyBundle={ruleCheck.spellingCheckDone}
+        unifyFindingCount={unifyCandidatePreviewResults.length}
       />
     ) : null;
 
@@ -2712,14 +2762,14 @@ export default function MainScreen({
               className={`work-tab work-tab--spelling ${workTab === 'spelling' ? 'active' : ''}`}
               onClick={() => switchTab('spelling')}
             >
-              맞춤법
+              자동 검수
             </button>
             <button
               type="button"
               className={`work-tab work-tab--consistency ${workTab === 'consistency' ? 'active' : ''}`}
               onClick={() => switchTab('consistency')}
             >
-              표기 통일
+              직접 작업
             </button>
           </nav>
         </header>
@@ -2731,7 +2781,6 @@ export default function MainScreen({
         >
             <div className="panel-left-work-scroll spelling-tab-scroll custom-scrollbar">
               {spellingRunRowEl}
-              {spellingCalibrationEl}
               {showSpellingResultsSlot ? (
                 <div className="spelling-tab-scroll__results">
                   {spellingResultsPanel}
@@ -2791,6 +2840,105 @@ export default function MainScreen({
                   />
                 )
               ) : null}
+              {isUnifyCandidateFindEnabled() ? (
+                <div
+                  id="all-check-unify-find"
+                  hidden={
+                    Boolean(ruleCheck.allCheckTimeline) ||
+                    !ruleCheck.spellingCheckDone
+                  }
+                >
+                  <UnifyCandidateFindPanel
+                    hasPdf={pdf.pageTexts.length > 0}
+                    pageTexts={pdf.pageTexts}
+                    isProcessing={pdf.isProcessing}
+                    customRules={customRules}
+                    onApplyRules={applyUnifyFindRules}
+                    consistencyDecisions={consistencyDecisions}
+                    decisionByUid={decisionByUid}
+                    authUid={authUid}
+                    authEmail={authEmail}
+                    onBetaQuotaConsumed={() => void betaQuota.refresh()}
+                    checkQuotaBlocked={checkSessionBlocked}
+                    currentPage={pdf.currentPage}
+                    selectedInstance={ruleCheck.consistencySelected}
+                    onSelectInstance={(inst) => {
+                      setConsistencyFocus('rules');
+                      setLastConsistencyPane('rules');
+                      ruleCheck.selectInstance(inst, 'consistency', {
+                        deferPage: true,
+                      });
+                    }}
+                    onListReady={({
+                      clusters,
+                      chosenByKey,
+                      hiddenKeys,
+                      focusInst,
+                    }) => {
+                      const page =
+                        focusInst?.pageNum != null
+                          ? Number(focusInst.pageNum)
+                          : pdf.currentPage;
+                      unifyPreviewPublish(
+                        page,
+                        clusters,
+                        chosenByKey,
+                        hiddenKeys,
+                      );
+                      if (focusInst) {
+                        setConsistencyFocus('rules');
+                        setLastConsistencyPane('rules');
+                        ruleCheck.selectInstance(focusInst, 'consistency', {
+                          deferPage: true,
+                        });
+                      }
+                      if (
+                        onTouchActiveProjectContext &&
+                        activeRuleSet?.savedAt
+                      ) {
+                        const unifyFindings = countUnifyClusterFindings(
+                          clusters,
+                          hiddenKeys,
+                        );
+                        const patch = buildProjectContextWorkPatch({
+                          pdfFileName: pdf.pdfFileName,
+                          pdfPageCount: pdf.pdf?.numPages,
+                          pdfSizeBytes: pdf.pdfByteLength,
+                          consistencyCheckDone: true,
+                          consistencyFindingCount: unifyFindings,
+                          consistencyUnifyCount: unifyFindings,
+                          consistencyFindCount: 0,
+                          consistencyCommonStringCount: 0,
+                          bonBojoFindingCount: 0,
+                        });
+                        if (patch) {
+                          onTouchActiveProjectContext({
+                            ...patch,
+                            commitWorkHistory: true,
+                          });
+                        }
+                      }
+                    }}
+                    onChosenChange={unifyPreviewRemap}
+                    onApplyChosenToManualList={
+                      manuscript.addUnifyChosenToManualList
+                    }
+                    onPreviewClear={unifyPreviewClear}
+                    onPreviewHiddenChange={unifyPreviewSetHidden}
+                    formatPageLabel={formatMatchLabel}
+                    onFindButtonClick={handleConsistencyUnifyAddGuideClick}
+                    seriesSpacingGuideAttr={
+                      guestWorkGuide.showConsistencyUnifyPinGuide &&
+                      unifyPreviewActive
+                        ? 'unify-series-spacing'
+                        : undefined
+                    }
+                    onSeriesSpacingGuideSelect={
+                      handleConsistencyUnifySeriesSpacingGuide
+                    }
+                  />
+                </div>
+              ) : null}
             </div>
           </div>
 
@@ -2799,6 +2947,7 @@ export default function MainScreen({
           hidden={workTab !== 'consistency'}
           aria-hidden={workTab !== 'consistency'}
         >
+            {spellingCalibrationEl}
             {showConsistencyRunRow ? (
               <div
                 className="consistency-tab-layout__run-row spelling-tab-layout__run-row"
@@ -2917,14 +3066,14 @@ export default function MainScreen({
                 formatPageLabel={formatMatchLabel}
               />
             ) : null}
-            {showConsistencyResultsPanel ? (
+            {showConsistencyResultsPanel && directWorkEntries.length > 0 ? (
               <CheckResultsPanel
-                entries={consistencyTabEntries}
+                entries={directWorkEntries}
                 viewSource="consistency"
                 currentPage={pdf.currentPage}
                 activeGroup={ruleCheck.activeGroup}
-                totalFindings={consistencyTabTotalFindings}
-                ruleCount={consistencyTabEntries.length}
+                totalFindings={directWorkTotalFindings}
+                ruleCount={directWorkEntries.length}
                 spellingCheckDone={ruleCheck.consistencyCheckDone}
                 isGroupVisible={isGroupVisibleWithManuals}
                 onToggleVisibility={ruleCheck.toggleResultVisibility}
@@ -2948,9 +3097,9 @@ export default function MainScreen({
             ) : null}
             <div
               className="consistency-rules-scroll custom-scrollbar"
-              hidden={showConsistencyResultsPanel}
             >
               <ConsistencyPanel
+                  showFindPanel={false}
                   guideSpotlight={guestWorkGuide.showConsistencyGuide}
                   auxiliaryVerbGuide={
                     guestWorkGuide.showAuxiliaryVerbGuide
@@ -3507,6 +3656,9 @@ export default function MainScreen({
                 formatPageText={formatJumpText}
                 toSystemPageFromInput={toJumpSystemPage}
                 pageStatus={pdfPageStatus}
+                showHighlightLegend={
+                  ruleCheck.spellingCheckDone || unifyPreviewActive
+                }
                 toolbox={
                   <ManuscriptToolbox
                     mode={manuscript.mode}

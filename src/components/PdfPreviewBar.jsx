@@ -48,8 +48,17 @@ import PrintedPageMatchControl from './PrintedPageMatchControl.jsx';
  *     mode?: 'criteria' | 'toc',
  *     printedPagesActive?: boolean,
  *   } | null,
+ *   showHighlightLegend?: boolean,
  * }} props
  */
+const HIGHLIGHT_LEGEND_ITEMS = [
+  ['spelling', '① 맞춤법'],
+  ['loanword', '② 외래어 표기'],
+  ['caution', '③ 편집자 검토'],
+  ['auxiliary', '④ 본용언·보조용언'],
+  ['consistency', '⑤ 명사 표기 통일'],
+];
+
 export default function PdfPreviewBar({
   currentPage,
   numPages,
@@ -70,6 +79,7 @@ export default function PdfPreviewBar({
   pageMatch = null,
   pageStatus = null,
   toolbox = null,
+  showHighlightLegend = false,
 }) {
   const displayCurrent = formatPageText(currentPage);
   const displayTotal = formatPageText(numPages);
@@ -234,6 +244,20 @@ export default function PdfPreviewBar({
             ) : null}
           </div>
         </div>
+
+        {showHighlightLegend ? (
+          <nav className="pdf-highlight-legend" aria-label="원고 하이라이트 범례">
+            {HIGHLIGHT_LEGEND_ITEMS.map(([tone, label]) => (
+              <span key={tone} className="pdf-highlight-legend__item">
+                <span
+                  className={`pdf-highlight-legend__swatch pdf-highlight-legend__swatch--${tone}`}
+                  aria-hidden="true"
+                />
+                {label}
+              </span>
+            ))}
+          </nav>
+        ) : null}
 
         {pdf ? (
           <div

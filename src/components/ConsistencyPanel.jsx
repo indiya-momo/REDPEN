@@ -189,6 +189,7 @@ export default function ConsistencyPanel({
   onGuidePinClick,
   guideSpotlight = false,
   consistencyUnifyPinGuide = null,
+  showFindPanel = true,
 }) {
   const [literalInput, setLiteralInput] = useState('');
   const [slotInput, setSlotInput] = useState('');
@@ -384,10 +385,11 @@ export default function ConsistencyPanel({
     </div>
   );
   const unifyCandidateFindOn = isUnifyCandidateFindEnabled();
+  const hostFindPanel = unifyCandidateFindOn && showFindPanel;
 
   return (
     <div className="consistency-embed">
-      {unifyCandidateFindOn ? (
+      {hostFindPanel ? (
         <UnifyCandidateFindPanel
           hasPdf={hasPdf}
           pageTexts={pageTexts}
@@ -449,7 +451,7 @@ export default function ConsistencyPanel({
         className="consistency-unified-box"
         aria-label="표기 통일 검수 기준"
       >
-        {unifyCandidateFindOn ? null : (
+        {hostFindPanel ? null : (
           <div
             className="consistency-unify-block"
             data-work-guide="consistency-unify-hero"

@@ -42,7 +42,7 @@ import {
  *   spellingResults: import('../lib/ruleEngine.js').GroupedResult[],
  *   consistencyResults: import('../lib/ruleEngine.js').GroupedResult[],
  *   resultVisibility: Record<string, boolean>,
- *   highlightTab: 'spelling' | 'consistency',
+ *   highlightTab: 'spelling' | 'consistency' | 'all',
  *   activeSource: 'spelling' | 'consistency',
  *   selectedInstance: import('../lib/ruleEngine.js').MatchInstance | null,
  *   customRules?: import('../lib/ruleTypes.js').Rule[],
@@ -50,6 +50,27 @@ import {
  *   manualGroups?: import('../lib/ruleEngine.js').GroupedResult[],
  * }} options
  */
+/**
+ * @param {'spelling' | 'consistency' | 'all'} highlightTab
+ * @param {import('../lib/ruleEngine.js').GroupedResult[]} spellingResults
+ * @param {import('../lib/ruleEngine.js').GroupedResult[]} consistencyResults
+ * @returns {[import('../lib/checkResultUtils.js').ResultSource, import('../lib/ruleEngine.js').GroupedResult[]][]}
+ */
+export function highlightResultSources(
+  highlightTab,
+  spellingResults,
+  consistencyResults,
+) {
+  if (highlightTab === 'all') {
+    return [
+      ['spelling', spellingResults],
+      ['consistency', consistencyResults],
+    ];
+  }
+  if (highlightTab === 'spelling') return [['spelling', spellingResults]];
+  return [['consistency', consistencyResults]];
+}
+
 function buildRulePageHighlights({
   pageNum,
   pageData,
@@ -64,11 +85,11 @@ function buildRulePageHighlights({
 }) {
   if (!pageData || !Number.isFinite(pageNum)) return [];
   const onPage = [];
-  /** @type {[import('../lib/checkResultUtils.js').ResultSource, import('../lib/ruleEngine.js').GroupedResult[]][]} */
-  const sources =
-    highlightTab === 'spelling'
-      ? [['spelling', spellingResults]]
-      : [['consistency', consistencyResults]];
+  const sources = highlightResultSources(
+    highlightTab,
+    spellingResults,
+    consistencyResults,
+  );
   for (const [source, results] of sources) {
     for (const group of results) {
       const groupTip =
@@ -276,11 +297,11 @@ export function useHighlights({
 
   const sortedFindings = useMemo(() => {
     const all = [];
-    /** @type {[import('../lib/checkResultUtils.js').ResultSource, import('../lib/ruleEngine.js').GroupedResult[]][]} */
-    const sources =
-      highlightTab === 'spelling'
-        ? [['spelling', spellingResults]]
-        : [['consistency', consistencyResults]];
+    const sources = highlightResultSources(
+      highlightTab,
+      spellingResults,
+      consistencyResults,
+    );
     for (const [source, results] of sources) {
       for (const group of results) {
         for (const inst of group.instances) {

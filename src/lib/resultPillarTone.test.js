@@ -8,8 +8,11 @@ import {
 } from './resultPillarTone.js';
 
 describe('resultPillarTone', () => {
-  it('맞춤법은 spelling', () => {
+  it('맞춤법은 spelling, 편집자 검토는 caution', () => {
     expect(resultPillarTone('spelling', null)).toBe('spelling');
+    expect(resultPillarTone('spelling', { category: 'caution' })).toBe(
+      'caution',
+    );
     expect(resultPillarTone('spelling', { patternKind: 'auxiliary-verb' })).toBe(
       'spelling',
     );
@@ -29,6 +32,9 @@ describe('resultPillarTone', () => {
     expect(resultPillarToneClass('auxiliary')).toBe('result-pillar--auxiliary');
     expect(pdfHighlightPillarClass('spelling')).toBe(
       'pdf-highlight--pillar-spelling',
+    );
+    expect(pdfHighlightPillarClass('caution')).toBe(
+      'pdf-highlight--pillar-caution',
     );
   });
 });

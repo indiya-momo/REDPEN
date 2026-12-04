@@ -216,6 +216,29 @@ describe('partitionConsistencyResultEntries', () => {
     expect(parts.common).toHaveLength(1);
     expect(parts.auxiliary).toHaveLength(1);
   });
+
+  it('혼합 목록에서 맞춤법은 spelling, 본·보는 auxiliary로 나눈다', () => {
+    const mixed = [
+      { source: 'spelling', group: { category: 'spelling', instances: [1] } },
+      {
+        source: 'consistency',
+        group: { patternKind: 'auxiliary-verb', instances: [1] },
+      },
+      {
+        source: 'consistency',
+        group: {
+          patternKind: 'compound-find',
+          tailWord: '붉은표시',
+          instances: [1],
+        },
+      },
+    ];
+    const spellingParts = partitionSpellingResultEntries(mixed);
+    const consistencyParts = partitionConsistencyResultEntries(mixed, []);
+    expect(spellingParts.builtin).toHaveLength(1);
+    expect(consistencyParts.auxiliary).toHaveLength(1);
+    expect(consistencyParts.literal).toHaveLength(1);
+  });
 });
 
 describe('defaultOpenConsistencyCategory', () => {

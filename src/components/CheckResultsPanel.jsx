@@ -164,6 +164,8 @@ const SPELLING_BUNDLE_CHIP_LABEL = {
   builtin: '맞춤법',
   loanword: '외래어',
   caution: '검토',
+  auxiliary: '본·보',
+  unifyFind: '표기 통일',
 };
 
 /**
@@ -418,7 +420,11 @@ export default function CheckResultsPanel({
   customRules = [],
   pageTexts: _pageTexts = [],
   onRemoveManualInstance,
+  unifySlot = null,
+  unifyFindingCount = 0,
+  hasUnifyBundle = false,
 }) {
+  const showUnifyChip = Boolean(unifySlot) || hasUnifyBundle;
   const pageLabel = formatPageLabelProp ?? formatSystemPageLabel;
   /** 표준국어대사전 색인(없거나 읽기 실패면 null → 링크 없이 글자만) */
   const stdictLinkIndex = useStdictLinkIndex();
@@ -442,6 +448,12 @@ export default function CheckResultsPanel({
   const openSpellingCategory = defaultOpenSpellingCategory(spellingParts);
   const accordionRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const openSpellingBundle = (id) => {
+    if (id === 'unifyFind') {
+      document
+        .getElementById('all-check-unify-find')
+        ?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     const el = accordionRef.current?.querySelector(
       `details.results-category--${id}`,
     );
@@ -829,6 +841,21 @@ export default function CheckResultsPanel({
       findingsTotal: sumVisibleFindings(spellingParts.caution),
       entries: spellingParts.caution,
     },
+    {
+      id: 'auxiliary',
+      number: 4,
+      label: AUXILIARY_VERB_BADGE_LABEL,
+      criteriaCount: countGroupsWithVisibleFindings(
+        consistencyParts.auxiliary,
+        visibleInstanceCount,
+      ),
+      findingsCount: sumVisibleFindings(
+        consistencyParts.auxiliary,
+        visibleInstanceCount,
+      ),
+      findingsTotal: sumVisibleFindings(consistencyParts.auxiliary),
+      entries: consistencyParts.auxiliary,
+    },
   ].filter((section) => section.entries.length > 0);
 
   /** @type {{ id: string, label: string, criteriaCount: number, findingsCount: number, findingsTotal: number, entries: ResultEntry[] }[]} */
@@ -897,6 +924,7 @@ export default function CheckResultsPanel({
     ...builtinFolderAll,
     ...spellingParts.loanword,
     ...spellingParts.caution,
+    ...consistencyParts.auxiliary,
   ];
   const consistencyEntriesAll = [
     ...consistencyParts.unify,
@@ -933,7 +961,18 @@ export default function CheckResultsPanel({
           />
           {viewSource === 'spelling' ? (
             <ResultBundleChips
-              sections={spellingSections}
+              sections={[
+                ...spellingSections,
+                ...(showUnifyChip
+                  ? [
+                      {
+                        id: 'unifyFind',
+                        number: 5,
+                        findingsCount: unifyFindingCount,
+                      },
+                    ]
+                  : []),
+              ]}
               onOpen={openSpellingBundle}
             />
           ) : null}
@@ -1033,9 +1072,21 @@ export default function CheckResultsPanel({
             ))}
           </div>
         </>
+      ) : showUnifyChip ? (
+        <ResultBundleChips
+          sections={[
+            {
+              id: 'unifyFind',
+              number: 5,
+              findingsCount: unifyFindingCount,
+            },
+          ]}
+          onOpen={openSpellingBundle}
+        />
       ) : (
         <p className="hint results-empty-hint">발견된 항목이 없습니다.</p>
       )}
+      {unifySlot}
     </section>
   );
 }

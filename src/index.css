@@ -1745,6 +1745,16 @@ details[open] > summary .details-chevron::before {
   box-shadow: inset 0 0 0 2px var(--pillar-caution-ring);
 }
 
+.results-bundle-chip--auxiliary {
+  background: var(--pillar-auxiliary);
+  color: #fffdfb;
+}
+
+.results-bundle-chip--unifyFind {
+  background: var(--pillar-consistency);
+  color: #fffdfb;
+}
+
 .results-category__num {
   flex-shrink: 0;
   display: inline-flex;
@@ -4590,6 +4600,13 @@ html[data-build='prod'] .unify-candidate-find__list {
   box-shadow: none;
 }
 
+/* ③ 편집자 검토 — 면 색 없이 물결 밑줄 */
+.pdf-highlight--pillar-caution {
+  background: transparent;
+  box-shadow: none;
+  border-bottom: 2px wavy var(--pillar-caution);
+}
+
 /* 맞춤법·통일형 — 칠만 두고 테두리는 투명 */
 .pdf-highlight--outline {
   outline: 1.5px solid transparent;
@@ -4626,6 +4643,13 @@ html[data-build='prod'] .unify-candidate-find__list {
   outline: none;
 }
 
+.pdf-highlight--pillar-caution.pdf-highlight--has-tip:hover,
+.pdf-highlight--pillar-caution.pdf-highlight--tip-open {
+  background: transparent;
+  border-bottom-color: var(--pillar-caution-ring);
+  outline: none;
+}
+
 /* 편집자 빨간펜 — 선택 1건: 박스 밖 하단에 밑줄(글씨·받침 비침) */
 .pdf-highlight--primary {
   background: var(--pdf-highlight-primary-fill);
@@ -4646,6 +4670,11 @@ html[data-build='prod'] .unify-candidate-find__list {
 
 .pdf-highlight--pillar-auxiliary.pdf-highlight--primary {
   background: var(--pdf-highlight-fill-auxiliary-hover);
+}
+
+.pdf-highlight--pillar-caution.pdf-highlight--primary {
+  background: transparent;
+  border-bottom-color: var(--pillar-caution-ring);
 }
 
 /* 수정 리스트 내용 교체 — 원문 가운데 취소선, 바꿀 말은 위 */
@@ -4718,6 +4747,16 @@ html[data-build='prod'] .unify-candidate-find__list {
 .pdf-highlight--pillar-auxiliary.pdf-highlight--primary.pdf-highlight--has-tip:hover,
 .pdf-highlight--pillar-auxiliary.pdf-highlight--primary.pdf-highlight--tip-open {
   background: var(--pdf-highlight-fill-auxiliary-hover);
+}
+
+.pdf-highlight--pillar-caution.pdf-highlight--primary::after {
+  display: none;
+}
+
+.pdf-highlight--pillar-caution.pdf-highlight--primary.pdf-highlight--has-tip:hover,
+.pdf-highlight--pillar-caution.pdf-highlight--primary.pdf-highlight--tip-open {
+  background: transparent;
+  border-bottom: 2px wavy var(--pillar-caution-ring);
 }
 
 .pdf-highlight-tip {
@@ -4896,6 +4935,56 @@ html[data-build='prod'] .unify-candidate-find__list {
   color: #b91c1c;
   font-size: 0.8rem;
   margin-top: 12px;
+}
+
+.pdf-highlight-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 4px 8px 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--color-text-subtle);
+}
+
+.pdf-preview-bar .pdf-highlight-legend {
+  padding: 0 8px 8px;
+}
+
+.pdf-highlight-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pdf-highlight-legend__swatch {
+  width: 0.7em;
+  height: 0.7em;
+  border-radius: 2px;
+}
+
+.pdf-highlight-legend__swatch--spelling {
+  background: var(--pillar-spelling);
+}
+
+.pdf-highlight-legend__swatch--loanword {
+  background: var(--pillar-loanword);
+}
+
+.pdf-highlight-legend__swatch--caution {
+  width: 0.85em;
+  height: 0;
+  border-bottom: 2px wavy var(--pillar-caution);
+  border-radius: 0;
+  background: transparent;
+}
+
+.pdf-highlight-legend__swatch--auxiliary {
+  background: var(--pillar-auxiliary);
+}
+
+.pdf-highlight-legend__swatch--consistency {
+  background: var(--pillar-consistency);
 }
 
 .pdf-preview-bar {
