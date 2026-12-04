@@ -28,13 +28,7 @@ export const ALL_CHECK_TIMELINE_STEPS = [
   { id: 'loanword', number: 2, label: '외래어 표기법', tone: 'loanword' },
   { id: 'caution', number: 3, label: '편집자 검토 필요', tone: 'caution' },
   { id: 'auxiliary', number: 4, label: '본용언·보조용언', tone: 'auxiliary' },
-  {
-    id: 'unify',
-    number: 5,
-    label: '명사 표기 통일',
-    tone: 'consistency',
-    deferred: true,
-  },
+  { id: 'unify', number: 5, label: '명사 표기 통일', tone: 'consistency' },
 ];
 
 /**
@@ -88,7 +82,7 @@ export function isSameManuscriptRecheckFree(paidKey, pageTexts) {
 }
 
 /**
- * @param {number} runningIndex 0-based. ⑤는 흐리게만.
+ * @param {number} runningIndex 0-based.
  * @returns {{ current: number, total: number, label: string }}
  */
 export function allCheckProgressCopy(runningIndex) {
@@ -96,9 +90,6 @@ export function allCheckProgressCopy(runningIndex) {
   const total = steps.length;
   const index = Math.min(Math.max(0, runningIndex), steps.length - 1);
   const step = steps[index];
-  if (step?.deferred) {
-    return { current: 4, total, label: '본용언·보조용언 확인 중' };
-  }
   return {
     current: step.number,
     total,
@@ -131,13 +122,22 @@ export function markSpellingDisplayComplete(statuses) {
 }
 
 /**
- * ④까지 완료. ⑤는 따로 실행.
+ * ④까지 완료. ⑤를 검수 중.
  * @returns {AllCheckStepStatus[]}
  */
 export function markAuxiliaryComplete() {
-  return ALL_CHECK_TIMELINE_STEPS.map((def) =>
-    def.deferred ? 'deferred' : 'done',
+  return markTimelineRunning(
+    ALL_CHECK_TIMELINE_STEPS.map(() => 'pending'),
+    4,
   );
+}
+
+/**
+ * ①~⑤ 완료.
+ * @returns {AllCheckStepStatus[]}
+ */
+export function markUnifyComplete() {
+  return ALL_CHECK_TIMELINE_STEPS.map(() => 'done');
 }
 
 /**
@@ -145,9 +145,7 @@ export function markAuxiliaryComplete() {
  */
 export function initialAllCheckStatuses() {
   return markTimelineRunning(
-    ALL_CHECK_TIMELINE_STEPS.map((def) =>
-      def.deferred ? 'deferred' : 'pending',
-    ),
+    ALL_CHECK_TIMELINE_STEPS.map(() => 'pending'),
     0,
   );
 }

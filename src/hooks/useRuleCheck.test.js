@@ -10,8 +10,15 @@ import {
   manuscriptCheckKey,
   markAuxiliaryComplete,
   markSpellingDisplayComplete,
+  markUnifyComplete,
   spellingDisplaySliceMs,
 } from '../lib/allCheckEstimate.js';
+import {
+  rememberAllCheckPaidKey,
+  runRegisteredUnifyCandidateFind,
+  shouldSkipUnifyFindQuota,
+} from './useUnifyCandidateFind.js';
+import { summarizeUnifyListSnapshot } from '../lib/runUnifyCandidateFind.js';
 
 describe('useRuleCheck', () => {
   it('runAllCheck를 훅에서 쓸 수 있다', () => {
@@ -56,20 +63,24 @@ describe('allCheckProgressCopy', () => {
     });
   });
 
-  it('⑤는 흐리게만 두고 진행 문구는 ④에 둔다', () => {
-    expect(ALL_CHECK_TIMELINE_STEPS[4].deferred).toBe(true);
-    expect(allCheckProgressCopy(4).current).toBe(4);
+  it('⑤ 진행은 5/5 명사 표기 통일 확인 중이다', () => {
+    expect(ALL_CHECK_TIMELINE_STEPS[4].deferred).toBeUndefined();
+    expect(allCheckProgressCopy(4)).toEqual({
+      current: 5,
+      total: 5,
+      label: '명사 표기 통일 확인 중',
+    });
   });
 });
 
 describe('timeline status helpers', () => {
-  it('처음에는 ①만 검수 중이고 ⑤는 따로 실행이다', () => {
+  it('처음에는 ①만 검수 중이다', () => {
     expect(initialAllCheckStatuses()).toEqual([
       'running',
       'pending',
       'pending',
       'pending',
-      'deferred',
+      'pending',
     ]);
   });
 
@@ -79,17 +90,55 @@ describe('timeline status helpers', () => {
       'done',
       'done',
       'running',
-      'deferred',
+      'pending',
     ]);
   });
 
-  it('④가 끝나면 ⑤는 따로 실행으로 남긴다', () => {
+  it('④가 끝나면 ⑤를 켠다', () => {
     expect(markAuxiliaryComplete()).toEqual([
       'done',
       'done',
       'done',
       'done',
-      'deferred',
+      'running',
     ]);
+  });
+
+  it('⑤가 끝나면 모두 완료다', () => {
+    expect(markUnifyComplete()).toEqual([
+      'done',
+      'done',
+      'done',
+      'done',
+      'done',
+    ]);
+  });
+});
+
+describe('shouldSkipUnifyFindQuota', () => {
+  it('같은 원고가 이미 차감됐으면 찾기도 차감하지 않는다', () => {
+    rememberAllCheckPaidKey('1:가나다');
+    expect(shouldSkipUnifyFindQuota([{ text: '가나다' }])).toBe(true);
+    rememberAllCheckPaidKey('');
+    expect(shouldSkipUnifyFindQuota([{ text: '가나다' }])).toBe(false);
+    expect(
+      shouldSkipUnifyFindQuota([{ text: '가나다' }], { skipQuota: true }),
+    ).toBe(true);
+  });
+});
+
+describe('runRegisteredUnifyCandidateFind', () => {
+  it('등록이 없으면 skipped다', async () => {
+    const out = await runRegisteredUnifyCandidateFind();
+    expect(out).toEqual({ ok: false, skipped: true, reason: 'unregistered' });
+  });
+});
+
+describe('summarizeUnifyListSnapshot', () => {
+  it('빈 그룹은 0이다', () => {
+    const snap = summarizeUnifyListSnapshot([]);
+    expect(snap.itemCount).toBe(0);
+    expect(snap.findings).toBe(0);
+    expect(snap.listClusters).toEqual([]);
   });
 });

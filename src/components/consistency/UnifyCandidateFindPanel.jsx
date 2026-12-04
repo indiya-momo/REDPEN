@@ -5,6 +5,8 @@
  * 페이지 칩은 접히면 최대 3개 +「더 보기」.
  */
 import { useState, useCallback, useMemo, useEffect, useRef, Fragment, startTransition } from 'react';
+import { useUnifyCandidateFind, shouldSkipUnifyFindQuota } from '../../hooks/useUnifyCandidateFind.js';
+import { runUnifyCandidateFindPipeline } from '../../lib/runUnifyCandidateFind.js';
 import CriteriaHoverTip from '../CriteriaHoverTip.jsx';
 import StdictCorrectionLink from '../StdictCorrectionLink.jsx';
 import { useStdictLinkIndex } from '../../hooks/useStdictLinkIndex.js';
@@ -12,7 +14,6 @@ import { useStdictPosIndexReady } from '../../hooks/useStdictPosIndex.js';
 import { isUnifyDictGluedForm, isUnifyDictHeadword } from '../../lib/unifyDictHeadword.js';
 import unifyFindPenSrc from '../../assets/momo/unify-find-pen.png';
 import {
-  discoverSpacingUnifyCandidatesAsync,
   enrichClustersWithItemHitsAsync,
   firstWrongUnifyInstance,
   prefetchUnifyKiwiSurfaces,
@@ -20,11 +21,8 @@ import {
 import {
   countUnifyListAccordionItems,
 } from '../../lib/unifyCandidateGrouping.js';
-import { filterSeriesSatellitesByNoiseList } from '../../lib/unifyCandidateSatellites.js';
 import {
-  assembleUnifyListBase,
   buildUnifyListGroups,
-  finalizeUnifyListGroupsAsync,
 } from '../../lib/unifyFindListPipeline.js';
 import {
   buildSecondaryGroupsFromCandidates,
@@ -42,15 +40,6 @@ import {
 import { showAppAlert } from '../../lib/appDialog.js';
 import { isGuestBrowseActive, guestBrowseAllowsUnifyPhase2Local } from '../../lib/guestBrowsePolicy.js';
 import { isUnifyPhase2PatternEnabled } from '../../lib/featureFlags.js';
-import { dropJosaPlusPredicateFromGroups } from '../../lib/unifyPredicateBucket.js';
-import {
-  mergeReviewedClustersIntoGroups,
-  runJosaSlmReviewOnClusterGroups,
-} from '../../lib/unifyJosaReviewSlm/index.js';
-import { runPredicateSlmReviewOnClusterGroups } from '../../lib/unifyPredicateReviewSlm/index.js';
-import { collectUnifyListTriage } from '../../lib/unifyListStemTriage.js';
-import { createUnifyFindBench, snapshotUnifyFindDiag } from '../../lib/unifyFindBench.js';
-import { runStdictPosReviewOnClusterGroups } from '../../lib/unifyStdictPos.js';
 import { buildSeriesMajoritySoftPreselect, buildPatternDirectionSoftPreselect } from '../../lib/unifySeriesMajorityPreselect.js';
 import {
   mergeUnifyChosenMaps,
@@ -59,11 +48,6 @@ import {
   sumClusterSpacingFindings,
   variantForSpacing,
 } from '../../lib/unifySeriesSpacingUi.js';
-import {
-  isUnifyJosaSlmReviewEnabled,
-  isUnifyPredicateSlmReviewEnabled,
-  isUnifyStdictPosReviewEnabled,
-} from '../../lib/featureFlags.js';
 import { formatSystemPageLabel } from '../../lib/printedPageDisplay.js';
 import { assertBetaDailyCheckOrAlert } from '../../lib/betaDailyQuota.js';
 import { confirmUnifyCandidateFindBeforeRun, alertUnifyCandidateFindAfterRun, alertUnifyCandidatePhase2AfterComplete } from '../../lib/consistencyCheckConfirm.js';
@@ -469,16 +453,6 @@ function SeriesSpacingButtons({
  * findings = visual totalCount 합 (discover 집계 B).
  * @param {import('../../lib/unifyCandidateGrouping.js').ClusterGroup[]} groups
  */
-function summarizeUnifyListSnapshot(groups) {
-  const listClusters = (groups ?? []).flatMap((g) => g.clusters ?? []);
-  return {
-    listClusters,
-    countedClusters: listClusters,
-    itemCount: countUnifyListAccordionItems(groups),
-    findings: listClusters.reduce((n, c) => n + (c.totalCount ?? 0), 0),
-    hiddenPdfKeys: new Set(),
-  };
-}
 
 /**
  * @param {{
@@ -1087,7 +1061,7 @@ export default function UnifyCandidateFindPanel({
   const [phase2Entering, setPhase2Entering] = useState(false);
   /** handleFind → 다음 listMemo enrich 1회 계측 */
   const findBenchRef = useRef(
-    /** @type {ReturnType<typeof createUnifyFindBench> | null} */ (null),
+    /** @type {{ maybeLogListMemo?: (ms: number) => void } | null} */ (null),
   );
   /** PDF 하이라이트에서 뺀 클러스터 key (기본은 표시=체크) */
   const [hiddenPdfKeys, setHiddenPdfKeys] = useState(
@@ -1111,236 +1085,89 @@ export default function UnifyCandidateFindPanel({
     [onChosenChange],
   );
 
-  async function handleFind() {
+  async function handleFind(options = {}) {
     if (!hasPdf || !pageTexts.length) {
+      if (options.skipBusyGuard) return { ok: false, skipped: true };
       await showAppAlert({
         title: '표기 통일 추천',
         message: '먼저 PDF를 업로드하세요.',
       });
-      return;
+      return { ok: false };
     }
-    if (isProcessing) {
+    if (!options.skipBusyGuard && isProcessing) {
       await showAppAlert({
         title: '표기 통일 추천',
         message: 'PDF 텍스트 추출이 끝날 때까지 기다려 주세요.',
       });
-      return;
+      return { ok: false };
     }
-    if (checkQuotaBlocked) {
+    if (checkQuotaBlocked && !shouldSkipUnifyFindQuota(pageTexts, options)) {
       await showAppAlert({
         title: '표기 통일 추천',
         message:
           '지금은 검수를 진행할 수 없습니다. 로그인·검수권을 확인해 주세요.',
       });
-      return;
+      return { ok: false };
     }
-    if (finding || slmReviewing || findInFlightRef.current) return;
+    if (finding || slmReviewing || findInFlightRef.current) {
+      return { ok: false, skipped: true };
+    }
     findInFlightRef.current = true;
     try {
-      // confirm·검수권 조회 전에는 ··· 표시하지 않음 (Firestore 지연·대화상자 대기가 무한 로딩처럼 보임)
-      if (!(await confirmUnifyCandidateFindBeforeRun(authUid, authEmail))) {
-        return;
+      if (!options.skipConfirm) {
+        if (!(await confirmUnifyCandidateFindBeforeRun(authUid, authEmail))) {
+          return { ok: false };
+        }
       }
-      if (
-        !(await assertBetaDailyCheckOrAlert(authUid, {
-          authEmail,
-          checkTab: 'consistency',
-          onConsumed: onBetaQuotaConsumed,
-          skipConsumedAlert: true,
-        }))
-      ) {
-        return;
+      if (!shouldSkipUnifyFindQuota(pageTexts, options)) {
+        if (
+          !(await assertBetaDailyCheckOrAlert(authUid, {
+            authEmail,
+            checkTab: 'consistency',
+            onConsumed: onBetaQuotaConsumed,
+            skipConsumedAlert: true,
+          }))
+        ) {
+          return { ok: false };
+        }
       }
       setFinding(true);
       onPreviewClear?.();
       setOpenUnifySectionIds(new Set());
       setListEpoch((n) => n + 1);
-      // 이전 목록·폴백(grouped←clusters)이 phase2 전에 다시 보이지 않게
       setSearched(false);
       await new Promise((r) => setTimeout(r, 0));
       setMorphFilterInactive(false);
       setFindListGroups(null);
-      const kiwiDiagBefore = await snapshotUnifyFindDiag();
-      const bench = createUnifyFindBench({
-        pages: pageTexts.length,
-        slmJosa: isUnifyJosaSlmReviewEnabled(),
-        slmPred: isUnifyPredicateSlmReviewEnabled(),
-        stdict: isUnifyStdictPosReviewEnabled(),
-        ...kiwiDiagBefore,
+
+      const payload = await runUnifyCandidateFindPipeline(pageTexts, {
+        onSlmReviewing: setSlmReviewing,
       });
-      findBenchRef.current = bench;
-      // 페이지마다 양보 — 동기 discover/enrich 전량 실행은 '응답 없음'을 유발함
-      const result = await discoverSpacingUnifyCandidatesAsync(pageTexts, {
-        includeRaw: true,
-        // 명사 묶음 상한 없음 — 전체 발견 목록을 모두 보여 준다
-        maxClusters: Infinity,
-      });
-      bench.mark('1_discover');
-      const kiwiDiagAfterDiscover = await snapshotUnifyFindDiag();
-      // item 근거 없는 유령 출현(지도 글리프→붙임) 제거 후 목록·칩 동기화
-      const next = await enrichClustersWithItemHitsAsync(
-        result.clusters ?? [],
-        pageTexts,
-      );
-      bench.mark('2_enrichClusters');
-      const kiwiDiagAfterEnrich1 = await snapshotUnifyFindDiag();
-      let workingGroups;
-      const ruleStrip = assembleUnifyListBase(next, result.rawByKey);
-      workingGroups = ruleStrip.groups;
-      const ruleExcluded = ruleStrip.ruleExcluded;
-      bench.mark('3_groupStrip');
-      /** @type {null | {
-       *   reviewed?: number,
-       *   movedNounToPredicate?: { id: string, label: string, reason?: string }[],
-       * }} */
-      let stdictSummary = null;
-      /** @type {string[]} */
-      let stdictSeriesIds = [];
-      /** @type {string[]} */
-      let stdictClusterKeys = [];
-      /** @type {Map<string, UnifySpacingCluster>} */
-      let slmByKey = new Map();
-      let dropped = 0;
-      let josaRan = false;
-      /** @type {null | {
-       *   ran?: boolean,
-       *   droppedCap?: number,
-       *   rulePromoted?: { id: string, label: string }[],
-       *   slmConfirmed?: { id: string, label: string }[],
-       *   slmCleared?: { id: string, label: string }[],
-       *   capSkipped?: { id: string, label: string }[],
-       * }} */
-      let josaSummary = null;
-      /** @type {string[]} */
-      let dropSeriesIds = [];
-      /** @type {string[]} */
-      let dropClusterKeys = [];
-      /** @type {Map<string, { status: 'needs_review' }>} */
-      let needsReviewByKey = new Map();
-      /** @type {null | {
-       *   reviewed: number,
-       *   dropped: { id: string, label: string }[],
-       *   kept: { id: string, label: string }[],
-       *   needsReview: { id: string, label: string }[],
-       * }} */
-      let predicateSummary = null;
+      findBenchRef.current = payload.bench;
 
-      const needSlm =
-        isUnifyJosaSlmReviewEnabled() || isUnifyPredicateSlmReviewEnabled();
-      const needStdict = isUnifyStdictPosReviewEnabled();
-      if (needSlm || needStdict) setSlmReviewing(true);
-      try {
-        if (needStdict) {
-          try {
-            const stdictResult = await runStdictPosReviewOnClusterGroups(
-              workingGroups,
-            );
-            workingGroups = stdictResult.groups;
-            stdictSeriesIds = stdictResult.marks.seriesIds;
-            stdictClusterKeys = stdictResult.marks.clusterKeys;
-            // 사전에서 용언으로 확정된 키 + 조사 구조면 @+조사+용언으로 제외
-            workingGroups = dropJosaPlusPredicateFromGroups(workingGroups, {
-              stdictPredicateKeys: stdictClusterKeys,
-            });
-            // stdict가 dictPos를 붙인 뒤 — 이형태 없는 위성만 동종 복합 검증
-            workingGroups = filterSeriesSatellitesByNoiseList(workingGroups);
-            stdictSummary = {
-              ...stdictResult.summary,
-              ran: true,
-            };
-          } catch (err) {
-            stdictSummary = {
-              ran: true,
-              reviewed: 0,
-              movedNounToPredicate: [],
-              error: err instanceof Error ? err.message : String(err),
-            };
-          }
-        } else {
-          // API 없이도 규칙 안전망(하다·보자 등) + 1차 noise-list
-          // (stdict ON 경로·applyUnifyListReviewMarks와 동일 순서)
-          workingGroups = dropJosaPlusPredicateFromGroups(workingGroups);
-          workingGroups = filterSeriesSatellitesByNoiseList(workingGroups);
-        }
-
-        if (isUnifyJosaSlmReviewEnabled()) {
-          const { loadJosaSlmRunnerIfEnabled } = await import(
-            '../../lib/unifyJosaReviewSlm/loadRunner.js'
-          );
-          const runnerOpts = await loadJosaSlmRunnerIfEnabled();
-          const slmResult = await runJosaSlmReviewOnClusterGroups(
-            workingGroups,
-            { ...(runnerOpts ?? {}), pageTexts },
-          );
-          slmByKey = slmResult.reviewedByKey;
-          dropped = slmResult.droppedCount;
-          josaRan = true;
-          josaSummary = slmResult.summary;
-          workingGroups = mergeReviewedClustersIntoGroups(
-            workingGroups,
-            slmByKey,
-          );
-        }
-
-        if (isUnifyPredicateSlmReviewEnabled()) {
-          const { loadPredicateSlmRunnerIfEnabled } = await import(
-            '../../lib/unifyPredicateReviewSlm/loadRunner.js'
-          );
-          const predRunner = await loadPredicateSlmRunnerIfEnabled();
-          const predResult = await runPredicateSlmReviewOnClusterGroups(
-            workingGroups,
-            { ...(predRunner ?? {}) },
-          );
-          workingGroups = predResult.groups;
-          dropSeriesIds = predResult.drop.seriesIds;
-          dropClusterKeys = predResult.drop.clusterKeys;
-          needsReviewByKey = predResult.needsReviewByClusterKey;
-          predicateSummary = predResult.summary;
-        }
-      } finally {
-        if (needSlm || needStdict) setSlmReviewing(false);
-      }
-      bench.mark('4_review_slm_stdict');
-
-      const triage = collectUnifyListTriage(workingGroups);
-
-      // 목록(grouped)과 동일: item 재집계 → 1차 noise-list → 정렬
-      // DocSuffix(OCR 앞잘림)는 1차 찾기에 붙이지 않음 → UI 2차 진입(enterPhase2)에서.
-      workingGroups = await finalizeUnifyListGroupsAsync(
+      const {
+        clusters: next,
+        rawByKey,
         workingGroups,
-        pageTexts,
-      );
-      bench.mark('5_enrichGroups_sort');
+        slmByKey,
+        dropped,
+        dropSeriesIds,
+        dropClusterKeys,
+        needsReviewByKey,
+        stdictSeriesIds,
+        stdictClusterKeys,
+        ruleExcluded,
+        josaSummary,
+        predicateSummary,
+        stdictSummary,
+        triage,
+        snap,
+        softPre,
+        morphInactive,
+      } = payload;
 
-      const snap = summarizeUnifyListSnapshot(workingGroups);
-      const softPre = buildSeriesMajoritySoftPreselect(workingGroups);
-      const kiwiDiagDone = await snapshotUnifyFindDiag();
-      const morphInactive = Boolean(kiwiDiagDone.noiseFilterEnabled);
-      const zeroOccClusters = snap.listClusters.filter(
-        (c) => (c.totalCount ?? 0) === 0,
-      ).length;
-      bench.done({
-        clusters: next.length,
-        listClusters: snap.listClusters.length,
-        countedClusters: snap.countedClusters.length,
-        listItemCount: snap.itemCount,
-        occTotal: snap.findings,
-        zeroOccClusters,
-        kiwiBefore: kiwiDiagBefore,
-        kiwiAfterDiscover: kiwiDiagAfterDiscover,
-        kiwiAfterEnrich1: kiwiDiagAfterEnrich1,
-        kiwiDone: kiwiDiagDone,
-        morphFilterActive: false,
-        morphFilterInactive: morphInactive,
-        docSuffixDropped: 0,
-        note: '1차 찾기=DocSuffix 없음 · 2차 진입 시 적용 · 완료 팝업 없음',
-      });
-
-      // 목록·marks를 한 번에 — 팝업 아래에서 숫자가 바뀌지 않게.
-      // 「찾기를 진행했습니다」모달은 뜨지 않음(항목수↔전체발견 혼선·중복 안내 방지).
-      // 전체 발견 = visual totalCount 합(B). 옛 layout-only(1019) 기준으로 맞추지 않음.
       setClusters(next);
-      setRawByKey(result.rawByKey);
+      setRawByKey(rawByKey);
       setSlmReviewedByKey(slmByKey);
       setSlmDroppedCount(dropped);
       setPredicateDropSeriesIds(dropSeriesIds);
@@ -1374,7 +1201,6 @@ export default function UnifyCandidateFindPanel({
       setPhase2DoneLabels([]);
       setPhase2ResultSummary(null);
       setPhase2ConditionsExpanded(false);
-      // soft로 1차 완료처럼 보여도 직후 「종료」팝업이 또 뜨지 않게
       phase2PromptedRef.current = true;
       setMorphFilterInactive(morphInactive);
       setFindListGroups(workingGroups);
@@ -1384,23 +1210,25 @@ export default function UnifyCandidateFindPanel({
       setSearched(true);
       setFinding(false);
 
-      await afterPaint();
-      const focusInst = firstUnifyListChipInstance(
-        workingGroups,
-        softPre,
-        snap.hiddenPdfKeys,
-      );
-      const listClustersReady = workingGroups.flatMap((g) => g.clusters);
-      try {
-        onListReady?.({
-          clusters: listClustersReady,
-          chosenByKey: mergeUnifyChosenMaps(new Map(), softPre),
-          hiddenKeys: snap.hiddenPdfKeys,
-          focusInst,
-        });
-      } catch (err) {
-        if (import.meta.env.DEV) {
-          console.warn('[unify-preview] onListReady failed', err);
+      if (!options.skipPreview) {
+        await afterPaint();
+        const focusInst = firstUnifyListChipInstance(
+          workingGroups,
+          softPre,
+          snap.hiddenPdfKeys,
+        );
+        const listClustersReady = workingGroups.flatMap((g) => g.clusters);
+        try {
+          onListReady?.({
+            clusters: listClustersReady,
+            chosenByKey: mergeUnifyChosenMaps(new Map(), softPre),
+            hiddenKeys: snap.hiddenPdfKeys,
+            focusInst,
+          });
+        } catch (err) {
+          if (import.meta.env.DEV) {
+            console.warn('[unify-preview] onListReady failed', err);
+          }
         }
       }
       if (morphInactive && import.meta.env.DEV) {
@@ -1408,18 +1236,26 @@ export default function UnifyCandidateFindPanel({
           '[unify-kiwi-noise] 1차 찾기 — DocSuffix/Kiwi 미적용 (목록=정적+noise-list)',
         );
       }
-      // 팝업은 함수 내부 no-op. 게스트 결과→다운로드 가이드 해금만 수행.
-      await alertUnifyCandidateFindAfterRun(snap.countedClusters, {
-        uid: authUid,
-        email: authEmail,
+      if (!options.skipAfterAlert) {
+        await alertUnifyCandidateFindAfterRun(snap.countedClusters, {
+          uid: authUid,
+          email: authEmail,
+          itemCount: snap.itemCount,
+          morphFilterInactive: morphInactive,
+        });
+      }
+      return {
+        ok: true,
+        groupCount: workingGroups.length,
         itemCount: snap.itemCount,
-        morphFilterInactive: morphInactive,
-      });
+      };
     } finally {
       setFinding(false);
       findInFlightRef.current = false;
     }
   }
+
+  useUnifyCandidateFind(handleFind);
 
   const grouped = useMemo(() => {
     if (findListGroups) return findListGroups;

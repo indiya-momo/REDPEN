@@ -74,8 +74,13 @@ import {
   markAuxiliaryComplete,
   markSpellingDisplayComplete,
   markTimelineRunning,
+  markUnifyComplete,
   spellingDisplaySliceMs,
 } from '../lib/allCheckEstimate.js';
+import {
+  rememberAllCheckPaidKey,
+  runRegisteredUnifyCandidateFind,
+} from './useUnifyCandidateFind.js';
 import {
   alertConsistencyCheckAfterRun,
   confirmConsistencyCheckBeforeRun,
@@ -93,7 +98,10 @@ import {
   bootKiwiIfNeeded,
   KIWI_BROWSER_LOAD_MAX_MS,
 } from '../lib/kiwiMorph/bootLocal.js';
-import { isSpacingCategoryEnabled } from '../lib/featureFlags.js';
+import {
+  isSpacingCategoryEnabled,
+  isUnifyCandidateFindEnabled,
+} from '../lib/featureFlags.js';
 import {
   isAnySpacingFolderEnabled,
   normalizeSpacingFolderEnabled,
@@ -745,7 +753,9 @@ export function useRuleCheck({
     ) {
       return;
     }
-    setPaidManuscriptKey(manuscriptCheckKey(pageTexts));
+    const paidKey = manuscriptCheckKey(pageTexts);
+    setPaidManuscriptKey(paidKey);
+    rememberAllCheckPaidKey(paidKey);
 
     const pages = pageTexts.length;
     const estimatedMinutes = estimateAllCheckMinutes(pages);
@@ -816,8 +826,35 @@ export function useRuleCheck({
         prev
           ? {
               ...prev,
-              runningIndex: 3,
+              runningIndex: 4,
               statuses: markAuxiliaryComplete(),
+            }
+          : prev,
+      );
+
+      let unifyMs = 0;
+      if (isUnifyCandidateFindEnabled()) {
+        const unifyStarted = performance.now();
+        try {
+          await runRegisteredUnifyCandidateFind({
+            skipQuota: true,
+            skipConfirm: true,
+            skipAfterAlert: true,
+            skipBusyGuard: true,
+            skipPreview: true,
+          });
+        } catch (err) {
+          console.warn('[runAllCheck] ⑤ 명사 표기 통일', err);
+        }
+        unifyMs = performance.now() - unifyStarted;
+      }
+
+      setAllCheckTimeline((prev) =>
+        prev
+          ? {
+              ...prev,
+              runningIndex: 4,
+              statuses: markUnifyComplete(),
             }
           : prev,
       );
@@ -827,7 +864,7 @@ export function useRuleCheck({
         estimatedMinutes,
         '①~③ 맞춤법·외래어·검토': Math.round(spellingMs),
         '④ 본용언·보조용언': Math.round(consistencyMs),
-        '⑤ 명사 표기 통일': 'skipped',
+        '⑤ 명사 표기 통일': Math.round(unifyMs),
       });
     } finally {
       displayLive = false;
