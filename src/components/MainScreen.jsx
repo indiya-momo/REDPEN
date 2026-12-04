@@ -2296,6 +2296,49 @@ export default function MainScreen({
     </div>
   ) : null;
 
+  const manuscriptToolboxEl = (
+    <div className="consistency-tab-toolbox">
+      <ManuscriptToolbox
+        mode={manuscript.mode}
+        onModeChange={manuscript.setMode}
+        query={manuscript.query}
+        onQueryChange={manuscript.setQuery}
+        onSearch={() => {
+          manuscript.runSearch();
+        }}
+        hitCount={manuscript.hits.length}
+        draft={manuscript.draft}
+        replace={manuscript.replace}
+        onReplaceChange={manuscript.setReplace}
+        tip={manuscript.tip}
+        onTipChange={manuscript.setTip}
+        onCommit={manuscript.commitManual}
+        canCommit={manuscript.canCommit}
+        commitBlockedReason={manuscript.commitBlockedReason}
+        longRangeHint={manuscript.longRangeHint}
+        editing={manuscript.editing}
+        searchAttempted={manuscript.searchAttempted}
+        persistNotice={manuscript.persistNotice}
+        currentPageHasText={manuscript.currentPageHasText}
+        manualGroups={manuscript.manualGroups}
+        layoutMarks={manuscript.layoutMarks}
+        onRemoveLayoutMark={manuscript.removeLayoutMark}
+        formatPageLabel={formatMatchLabel}
+        onSelectInstance={manuscript.beginEditManual}
+        onRemoveManualInstance={manuscript.removeManual}
+        isManualGroupVisible={(group) =>
+          isGroupVisibleWithManuals('spelling', group)
+        }
+        onToggleManualVisibility={(group) =>
+          ruleCheck.toggleResultVisibility('spelling', group)
+        }
+        manualGroupVisibilityMode={(group) =>
+          ruleCheck.groupVisibilityMode('spelling', group)
+        }
+      />
+    </div>
+  );
+
   const spellingRunRowEl = showSpellingRunRow ? (
     <div
       className="spelling-tab-layout__run-row"
@@ -3243,6 +3286,7 @@ export default function MainScreen({
                   onUnifyPreviewHiddenChange={unifyPreviewSetHidden}
                   formatPageLabel={formatMatchLabel}
                 />
+              {pdf.pdf ? manuscriptToolboxEl : null}
             </div>
           </div>
 
@@ -3658,47 +3702,6 @@ export default function MainScreen({
                 pageStatus={pdfPageStatus}
                 showHighlightLegend={
                   ruleCheck.spellingCheckDone || unifyPreviewActive
-                }
-                toolbox={
-                  <ManuscriptToolbox
-                    mode={manuscript.mode}
-                    onModeChange={manuscript.setMode}
-                    query={manuscript.query}
-                    onQueryChange={manuscript.setQuery}
-                    onSearch={() => {
-                      if (workTab !== 'spelling') setWorkTab('spelling');
-                      manuscript.runSearch();
-                    }}
-                    hitCount={manuscript.hits.length}
-                    draft={manuscript.draft}
-                    replace={manuscript.replace}
-                    onReplaceChange={manuscript.setReplace}
-                    tip={manuscript.tip}
-                    onTipChange={manuscript.setTip}
-                    onCommit={manuscript.commitManual}
-                    canCommit={manuscript.canCommit}
-                    commitBlockedReason={manuscript.commitBlockedReason}
-                    longRangeHint={manuscript.longRangeHint}
-                    editing={manuscript.editing}
-                    searchAttempted={manuscript.searchAttempted}
-                    persistNotice={manuscript.persistNotice}
-                    currentPageHasText={manuscript.currentPageHasText}
-                    manualGroups={manuscript.manualGroups}
-                    layoutMarks={manuscript.layoutMarks}
-                    onRemoveLayoutMark={manuscript.removeLayoutMark}
-                    formatPageLabel={formatMatchLabel}
-                    onSelectInstance={manuscript.beginEditManual}
-                    onRemoveManualInstance={manuscript.removeManual}
-                    isManualGroupVisible={(group) =>
-                      isGroupVisibleWithManuals('spelling', group)
-                    }
-                    onToggleManualVisibility={(group) =>
-                      ruleCheck.toggleResultVisibility('spelling', group)
-                    }
-                    manualGroupVisibilityMode={(group) =>
-                      ruleCheck.groupVisibilityMode('spelling', group)
-                    }
-                  />
                 }
                 pageMatch={{
                   currentSystemPage: pdf.currentPage,

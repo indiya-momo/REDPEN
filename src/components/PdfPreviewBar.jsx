@@ -127,9 +127,9 @@ export default function PdfPreviewBar({
         }`}
       >
         <div className="pdf-preview-bar__toolbar">
-          <div className="pdf-preview-bar__status-col">
-            {toolbox}
-          </div>
+          {toolbox ? (
+            <div className="pdf-preview-bar__status-col">{toolbox}</div>
+          ) : null}
 
           <div
             className="pdf-preview-bar__jump-row"

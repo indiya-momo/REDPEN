@@ -5141,6 +5141,15 @@ html[data-build='prod'] .unify-candidate-find__list {
   flex-shrink: 0;
 }
 
+.consistency-tab-toolbox {
+  padding: 10px 0 14px;
+}
+
+.consistency-tab-toolbox .manuscript-toolbox {
+  flex-wrap: wrap;
+  z-index: auto;
+}
+
 .pdf-preview-bar .current-page-status--in-preview-bar {
   flex: 0 1 auto;
   min-width: 0;
