@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CAUTION_RULES,
+  CAUTION_SEARCH_RULES,
   buildCautionCheckRules,
   cautionFindPattern,
   cautionStemListPattern,
@@ -433,14 +434,19 @@ describe('뜻이 달라지는 폴더 접두', () => {
     expect(skip.has('큰 소리')).toBe(true);
   });
 
-  it('명사 줄은 시트 enabled를 따르고 용언 등 줄은 꺼진다', () => {
+  it('되, 돼만 꺼지고 나머지 편집자 검토는 기본 켜짐이다', () => {
     const enabled = defaultCautionEnabled();
-    expect(enabled['noun-noun-han']).toBe(false);
-    expect(enabled['noun-noun-daum']).toBe(false);
-    expect(enabled['noun-noun-kunjip']).toBe(true);
-    expect(enabled['josa-busa-gachi']).toBe(false);
-    expect(enabled['bon-bojo-notaboda']).toBe(false);
-    expect(enabled['eogan-eomi-mot']).toBe(false);
+    expect(enabled['eogan-eomi-doei']).toBe(false);
+    expect(enabled['noun-noun-han']).toBe(true);
+    expect(enabled['noun-noun-daum']).toBe(true);
+    expect(enabled['josa-busa-gachi']).toBe(true);
+    expect(enabled['bon-bojo-notaboda']).toBe(true);
+    expect(enabled['eogan-eomi-mot']).toBe(true);
+    expect(
+      CAUTION_SEARCH_RULES.every(
+        (r) => r.id === 'eogan-eomi-doei' || enabled[r.id] === true,
+      ),
+    ).toBe(true);
   });
 });
 

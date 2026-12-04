@@ -15,6 +15,8 @@
  * 뜻 갈림 검토에도 마지막 조각 형태소 조건을 건다. 분석이 없으면 지금처럼 버린다.
  * 마지막 조각이 줄 끝이면 다음 줄 첫 조각을 붙여 다시 보고, 한 말로 이어지면 내지 않는다.
  * 대명사(그 편) 맞춤법 분기는 이 분기를 쓰지 않는다.
+ * 붙여 쓰기(명사·대명사)는 조각이나 붙인 꼴이 조사·수사 동음이면 내지 않는다(이 네).
+ * 뜻 갈림은 관형사·수사 앞 조각을 그대로 둔다.
  * 예외는 listedNounJoinExcept.js, 시트 「띄어쓰기로 뜻이 달라지는 경우」 띄어 쓴 줄기,
  * 뜻풀이 「→」키 목록. 색인이 없으면 내지 않는다.
  * ruleEngine 핫패스에 넣지 않는다. 켠 항목만, 시트 결과 뒤에 붙인다.
@@ -109,6 +111,19 @@ const ASCII_DIGIT = /[0-9]/;
 const UNIT_COUNTERS = new Set(DIGIT_UNITS);
 const MEANING_CHANGE_SPACED = dictAutoSearchSkipSpacedSurfaces();
 const DETERMINER_NUMERAL_POS = /관형사|수사/;
+const JOSA_NUMERAL_POS = /조사|수사/;
+
+/**
+ * 붙여 쓰기에서 뺀다. 마지막이 아닌 조각이나 붙인 꼴이 조사·수사 동음이면 참.
+ * 마지막 조각까지 보면 발행일(일=수사)처럼 한 단어가 빠진다.
+ * @param {string[]} tokens
+ */
+function hasJosaOrNumeralHomonym(tokens) {
+  const keys = [...tokens.slice(0, -1), tokens.join('')];
+  return keys.some((key) =>
+    lookupStdictPosHits(key).some((hit) => JOSA_NUMERAL_POS.test(String(hit?.pos ?? ''))),
+  );
+}
 
 /**
  * 세는 「수」가 조각이거나, 단위 명사끼리 맞닿으면 붙이지 않는다.
@@ -335,6 +350,7 @@ export function findDictAutoSearchHits(text, kind) {
           }
           if (piece === 'det-num') dest = 'split';
         }
+        if (dest === 'spelling' && hasJosaOrNumeralHomonym(tokenTexts)) continue;
         const joined = tokenTexts.join('');
         if (isStdictArrowRedirectKey(joined)) continue;
         if (!posMatches(kind, joined)) continue;

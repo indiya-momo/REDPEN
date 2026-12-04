@@ -48,7 +48,7 @@
 
 | 모듈 | 경로 | 묶음 | 조항 | 기능 | 상태 | 연관 | 비고 |
 |------|------|------|------|------|------|------|------|
-| dictAutoSearch | `src/lib/dictAutoSearch.js` | (없음) | 2 | 맞춤법 탭 · 맞춤법 규칙 · 표준국어대사전 등재(명사) | 쓰임 | 시트 「표준국어대사전 등재(명사)」, kiwi, 바른, stdictPosIndex | 화면이 세 곳이라 자세한 위치는 이 칸. (1) 맞춤법 규칙 · 표준국어대사전 등재(명사) 「사전 자동 검색(명사)」 (2) 같은 탭 · 표준국어대사전 등재(대명사) 「사전 자동 검색(대명사)」 (3) 편집자 검토 필요 · 띄어쓰기로 뜻이 달라지는 경우(명사) 「사전 자동 검색(뜻 갈림)」. 마지막 조각 형태소는 `dictAutoSearchMorph.js`(이 표에 행 없음, dictAutoSearch가 씀). |
+| dictAutoSearch | `src/lib/dictAutoSearch.js` | (없음) | 2 | 맞춤법 탭 · 맞춤법 규칙 · 표준국어대사전 등재(명사) | 쓰임 | 시트 「표준국어대사전 등재(명사)」, kiwi, 바른, stdictPosIndex | 화면이 세 곳이라 자세한 위치는 이 칸. (1) 맞춤법 규칙 · 표준국어대사전 등재(명사) 「사전 자동 검색(명사)」 (2) 같은 탭 · 표준국어대사전 등재(대명사) 「사전 자동 검색(대명사)」 (3) 편집자 검토 필요 · 띄어쓰기로 뜻이 달라지는 경우(명사) 「사전 자동 검색(뜻 갈림)」. 마지막 조각 형태소는 `dictAutoSearchMorph.js`(이 표에 행 없음, dictAutoSearch가 씀). 붙여 쓰기(명사·대명사)는 조각·붙인 꼴이 조사·수사 동음이면 내지 않음(이 네). 뜻 갈림은 그대로. |
 | determinerNounSpacing | `src/lib/determinerNounSpacing.js` | (없음) | 2 | 화면 없음 | 안 쓰임 | | 레지스트리·묶음·체크리스트에 없음. 테스트만. |
 
 ---
@@ -136,6 +136,15 @@
 | `src/data/caution-rules.json` | 맞춤법 탭 · 편집자 검토 필요 | 붙여 쓰는 경우 · 띄어 쓰는 경우 · 앞말에 따라 띄어쓰기가 달라지는 경우 · 띄어쓰기로 뜻이 달라지는 경우(용언 등) · 띄어쓰기로 뜻이 달라지는 경우(명사) · 헷갈리기 쉬운 경우 | 미확인 | 쓰임 | dictAutoSearch.js 뜻 갈림 토글이 「띄어쓰기로 뜻이 달라지는 경우(명사)」에 있음 |
 | `src/data/bon-bojo-rules.json` | 표기 통일 탭 · 본용언(-아/어)+보조용언 | 시트 본조 항목 | 미확인 | 쓰임 | bonBojoRules.js |
 
+### 시트에 행을 넣기 전에
+
+2026-12-04 부산대 검사기 대조에서 확인한 것. 행을 넣기 전에 이미 잡히는지 먼저 본다.
+
+- 지시 관형사 + 명사(그 다음 → 그다음, 그 전, 그 사이)는 dictAutoSearch 「사전 자동 검색(뜻 갈림)」이 검토 카드로 낸다. A1 행을 넣으면 카드가 겹친다. 수 관형사 앞 조각(한 몫)은 뜻 갈림에서 빠지므로 행이 필요하다.
+- caution 「띄어 쓰는 경우」 묶음은 붙여 쓴 것만 잡아야 하므로 `ap-attach`를 쓴다. 「같은(형용사)」은 `ap-attach` + stems `같은, 같은데, 같은지, 같은가`.
+- 외래어 오표기는 spelling_rules C 행에 넣는다. `loanword-typos.json` 스캐너는 검수에 연결되어 있지 않다.
+- 율·률은 B0 「율·률」 행에 시드만 두고, sync 뒤 `npm run expand-yul-ryul-finds`가 finds를 채운다(아래 데이터 표).
+
 ---
 
 ## 데이터
@@ -144,6 +153,7 @@
 |------|------|------|------|------|
 | listedNounJoinExcept | `src/lib/listedNounJoinExcept.js` | 쓰임 (목록) | dictAutoSearch.js | 데이터. 코드 안 닫힌 목록. 사전 자동 검색(명사·대명사)이 같이 봄. |
 | stdictPosIndex | `src/lib/stdictPosIndex.js` | 쓰임 (색인) | dictAutoSearch, unifyCandidateDiscover, unifyStdictPos, unifyDictHeadword, unlisted-noun-noun, adnominal-dep | `public/data/stdict-pos-index.json`. 번들 아님. API 폴백 없음. |
+| yulRyulFindsExpand | `src/lib/yulRyulFindsExpand.js`, `scripts/expand-yul-ryul-finds.mjs` | 쓰임 (sync 뒤 실행) | stdictPosIndex, spelling_rules B0 「율·률」 | 제11항(모음·ㄴ 뒤 율, 그 밖 률). 2음절 이상 율·률 표제어에서 틀린 꼴 finds를 만든다. 뜻풀이 「→」 오기는 원본에서 빼고, 붓율·오직율은 손대지 않는다. sync 뒤 `npm run expand-yul-ryul-finds`. |
 
 ---
 

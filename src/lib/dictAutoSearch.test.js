@@ -339,6 +339,13 @@ describe('dictAutoSearch', () => {
     ]);
   });
 
+  it('조사·수사 동음 조각이 있으면 붙여 쓰기에서 뺀다', () => {
+    expect(findDictAutoSearchHits('이 네', 'pronoun')).toEqual([]);
+    expect(findDictAutoSearchHits('그 쪽', 'pronoun').map((hit) => hit.suggestedText)).toEqual([
+      '그쪽',
+    ]);
+  });
+
   it('같은 쌍은 한 카드에 쪽만 모으고, 대명사 쌍은 따로 둔다', () => {
     const pages = [
       { pageNum: 42, text: '전통 문화, 마음 속' },

@@ -237,7 +237,16 @@ export function cautionRulesFingerprint(raw = cautionRulesJson) {
 }
 
 export const CAUTION_RULES_FP = cautionRulesFingerprint();
-export const CAUTION_ENABLED_POLICY_VERSION = 2;
+export const CAUTION_ENABLED_POLICY_VERSION = 3;
+
+/** 편집자 검토 기본은 켜짐. 「되, 돼」만 끈다. */
+export const CAUTION_DEFAULT_OFF_IDS = new Set(['eogan-eomi-doei']);
+
+/** @param {string} id */
+export function isCautionDefaultOn(id) {
+  if (id === MEANING_SPLIT_TOGGLE_ID) return true;
+  return !CAUTION_DEFAULT_OFF_IDS.has(id);
+}
 
 /** @type {CautionRule[]} */
 export const CAUTION_RULES = CAUTION_GROUPS.flatMap((group) =>
@@ -315,7 +324,9 @@ export function isCautionToggleOn(cautionEnabled, id) {
 /** @returns {Record<string, boolean>} */
 export function defaultCautionEnabled() {
   return {
-    ...Object.fromEntries(CAUTION_RULES.map((r) => [r.id, r.enabled === true])),
+    ...Object.fromEntries(
+      CAUTION_RULES.map((r) => [r.id, isCautionDefaultOn(r.id)]),
+    ),
     [MEANING_SPLIT_TOGGLE_ID]: true,
   };
 }
@@ -388,7 +399,7 @@ export function migrateCautionEnabled(
     if (Object.prototype.hasOwnProperty.call(migrated, r.id)) {
       merged[r.id] = toEnabledBool(migrated[r.id]);
     } else {
-      merged[r.id] = r.enabled === true;
+      merged[r.id] = isCautionDefaultOn(r.id);
     }
   }
   merged[MEANING_SPLIT_TOGGLE_ID] = Object.prototype.hasOwnProperty.call(

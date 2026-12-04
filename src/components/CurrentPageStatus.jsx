@@ -4,7 +4,7 @@
 export function CurrentPageFindingText({ visibleOnCurrentPage }) {
   return (
     <span className="current-page-status__findings">
-      현재 페이지의 발견{' '}
+      <span className="current-page-status__findings-label">현재 페이지의 발견</span>{' '}
       <span
         className="result-findings-count-circle current-page-status__findings-count"
         aria-label={`${visibleOnCurrentPage}건`}
