@@ -37,6 +37,30 @@ function getAdminAuth() {
   return getAuth();
 }
 
+/** 로그용 한 줄. 토큰·서비스 계정 JSON·private_key 는 넣지 않는다. */
+function authErrorOneLine(err) {
+  const code =
+    err && typeof err === 'object' && err.code != null && String(err.code)
+      ? String(err.code)
+      : '';
+  let message = '';
+  if (err instanceof Error) message = err.message;
+  else if (err && typeof err === 'object' && err.message != null) {
+    message = String(err.message);
+  } else {
+    message = String(err ?? '');
+  }
+  message = message
+    .replace(
+      /-----BEGIN [A-Z0-9 ]+-----[\s\S]*?-----END [A-Z0-9 ]+-----/g,
+      '[redacted-pem]',
+    )
+    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9._-]+/g, '[redacted-jwt]')
+    .replace(/"private_key"\s*:\s*"[^"]*"/gi, '"private_key":"[redacted]"');
+  if (message.length > 240) message = `${message.slice(0, 240)}…`;
+  return code ? `${code} ${message}` : message;
+}
+
 /**
  * @param {string | string[] | undefined} header
  * @returns {string}
@@ -61,12 +85,29 @@ export async function verifyFirebaseBearer(req, opts = {}) {
   if (!token) {
     return { ok: false, status: 401, error: 'UNAUTHENTICATED' };
   }
-  const verify =
-    opts.verifyIdToken ?? ((t) => getAdminAuth().verifyIdToken(t));
+  const denied = { ok: false, status: 401, error: 'UNAUTHENTICATED' };
+  if (opts.verifyIdToken) {
+    try {
+      await opts.verifyIdToken(token);
+      return { ok: true };
+    } catch (err) {
+      console.error('[verifyFirebaseBearer:verify]', authErrorOneLine(err));
+      return denied;
+    }
+  }
+
+  let auth;
   try {
-    await verify(token);
+    auth = getAdminAuth();
+  } catch (err) {
+    console.error('[verifyFirebaseBearer:init]', authErrorOneLine(err));
+    return denied;
+  }
+  try {
+    await auth.verifyIdToken(token);
     return { ok: true };
-  } catch {
-    return { ok: false, status: 401, error: 'UNAUTHENTICATED' };
+  } catch (err) {
+    console.error('[verifyFirebaseBearer:verify]', authErrorOneLine(err));
+    return denied;
   }
 }
