@@ -1721,15 +1721,6 @@
     "overlayReplace": "→며칠"
   },
   {
-    "find": "바램",
-    "replace": "바람",
-    "enabled": true,
-    "tip": "바람'의 잘못된 표현",
-    "dividerGroup": "B0",
-    "dividerLabel": "잘못된 표현(명사)",
-    "overlayReplace": "→바람"
-  },
-  {
     "find": "보냉병",
     "replace": "보랭병",
     "enabled": true,
@@ -3502,7 +3493,7 @@
       "알맞는": "알맞은"
     },
     "enabled": true,
-    "tip": "형용사에는 'ㄴ'을 붙일 수 없다",
+    "tip": "형용사에는 '-는'을 붙일 수 없다",
     "dividerGroup": "B1",
     "dividerLabel": "잘못된 표현(동사 · 형용사)",
     "displayLabel": "형용사 ㄴ(X)"
@@ -3581,7 +3572,6 @@
     "finds": [
       "담궈",
       "담궜",
-      "담겼",
       "담구었",
       "담굴"
     ],
