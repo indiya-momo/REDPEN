@@ -22,6 +22,8 @@ import ResizableBuiltinSpelling from './ResizableBuiltinSpelling.jsx';
 import LoanwordConverter from './LoanwordConverter.jsx';
 import ConsistencyPanel from './ConsistencyPanel.jsx';
 import UnifyCandidateFindPanel from './consistency/UnifyCandidateFindPanel.jsx';
+import AuxiliaryVerbCriteriaSection from './consistency/AuxiliaryVerbCriteriaSection.jsx';
+import DetailsChevron from './DetailsChevron.jsx';
 import PanelSectionRunButton from './PanelSectionRunButton.jsx';
 import CriteriaHoverTip from './CriteriaHoverTip.jsx';
 import PdfPreviewBar from './PdfPreviewBar.jsx';
@@ -48,6 +50,8 @@ import {
   isTocBodyCheckEnabled,
   isUnifyCandidateFindEnabled,
 } from '../lib/featureFlags.js';
+import { ALL_CHECK_TIMELINE_STEPS } from '../lib/allCheckEstimate.js';
+import { SPELLING_CRITERIA_HEADING_DESCRIPTIONS } from '../lib/spellingCriteriaHeadingTips.js';
 import { usePdfDocument } from '../hooks/usePdfDocument.js';
 import { usePdfZoom } from '../hooks/usePdfZoom.js';
 import { useRuleCheck } from '../hooks/useRuleCheck.js';
@@ -1617,6 +1621,12 @@ export default function MainScreen({
     [builtInEnabled, cautionEnabled, onCustomRulesChange],
   );
 
+  useEffect(() => {
+    if (!ruleCheck.spellingCheckDone) return;
+    const el = document.getElementById('all-check-unify-find');
+    if (el instanceof HTMLDetailsElement) el.open = true;
+  }, [ruleCheck.spellingCheckDone]);
+
   /** 다시 검수 — 결과 비우고 맞춤법 탭 검수 항목·기준 설정으로 복귀 */
   const handleSpellingRecheckFromScratch = useCallback(() => {
     clearSpellingTabWork();
@@ -2339,6 +2349,29 @@ export default function MainScreen({
     </div>
   );
 
+  const auxiliaryCriteriaEl = (
+    <AuxiliaryVerbCriteriaSection
+      customRules={customRules}
+      onApplyRules={applyUnifyFindRules}
+      headingNumber={4}
+      auxiliaryVerbGuide={
+        guestWorkGuide.showAuxiliaryVerbGuide
+          ? {
+              storageKey: guestWorkGuide.storageKey(
+                WORK_GUIDE_KEYS.AUXILIARY_VERB_INTRO,
+              ),
+              alignToBubbleChain: WORK_GUIDE_5_ALIGN_CHAIN,
+              pinned: guestWorkGuide.pinAll,
+              showConfirm: !isGuestBrowseActive(),
+              message: <guideMessages.AuxiliaryVerbMessage />,
+              onDismiss: () =>
+                guestWorkGuide.dismiss(WORK_GUIDE_KEYS.AUXILIARY_VERB_INTRO),
+            }
+          : null
+      }
+    />
+  );
+
   const spellingRunRowEl = showSpellingRunRow ? (
     <div
       className="spelling-tab-layout__run-row"
@@ -2861,6 +2894,7 @@ export default function MainScreen({
                         onSpacingFolderSetAll={onSpacingFolderSetAll}
                         fillPanel
                         guideSpotlight
+                        afterCaution={auxiliaryCriteriaEl}
                       />
                     </div>
                   </TooltipGuide>
@@ -2880,17 +2914,42 @@ export default function MainScreen({
                       !isGuestBrowseActive() &&
                       guestWorkGuide.showSpellingStartCheckGuide
                     }
+                    afterCaution={auxiliaryCriteriaEl}
                   />
                 )
               ) : null}
               {isUnifyCandidateFindEnabled() ? (
-                <div
+                <details
                   id="all-check-unify-find"
-                  hidden={
-                    Boolean(ruleCheck.allCheckTimeline) ||
-                    !ruleCheck.spellingCheckDone
-                  }
+                  className="caution-checklist-details all-check-unify-find"
                 >
+                  <summary className="caution-checklist-summary panel-criteria-heading">
+                    <DetailsChevron />
+                    <span className="results-category__num" aria-hidden="true">
+                      {ALL_CHECK_TIMELINE_STEPS[4].number}
+                    </span>
+                    <span
+                      className="caution-checklist-select-all all-check-unify-find__checkbox-spacer"
+                      aria-hidden="true"
+                    />
+                    <span className="caution-checklist-summary-title">
+                      <span className="caution-checklist-summary-label">
+                        {ALL_CHECK_TIMELINE_STEPS[4].label}
+                      </span>
+                      <span className="panel-criteria-heading-meta">
+                        {`(${unifyCandidatePreviewResults.length}건)`}
+                      </span>
+                      <span className="panel-criteria-heading-desc">
+                        {SPELLING_CRITERIA_HEADING_DESCRIPTIONS.unify}
+                      </span>
+                      <span
+                        className="all-check-unify-find__star"
+                        aria-hidden="true"
+                      >
+                        ⭐
+                      </span>
+                    </span>
+                  </summary>
                   <UnifyCandidateFindPanel
                     hasPdf={pdf.pageTexts.length > 0}
                     pageTexts={pdf.pageTexts}
@@ -2980,7 +3039,7 @@ export default function MainScreen({
                       handleConsistencyUnifySeriesSpacingGuide
                     }
                   />
-                </div>
+                </details>
               ) : null}
             </div>
           </div>
@@ -3143,24 +3202,9 @@ export default function MainScreen({
             >
               <ConsistencyPanel
                   showFindPanel={false}
+                  showAuxiliaryPanel={false}
                   guideSpotlight={guestWorkGuide.showConsistencyGuide}
-                  auxiliaryVerbGuide={
-                    guestWorkGuide.showAuxiliaryVerbGuide
-                      ? {
-                          storageKey: guestWorkGuide.storageKey(
-                            WORK_GUIDE_KEYS.AUXILIARY_VERB_INTRO,
-                          ),
-                          alignToBubbleChain: WORK_GUIDE_5_ALIGN_CHAIN,
-                          pinned: guestWorkGuide.pinAll,
-                          showConfirm: !isGuestBrowseActive(),
-                          message: <guideMessages.AuxiliaryVerbMessage />,
-                          onDismiss: () =>
-                            guestWorkGuide.dismiss(
-                              WORK_GUIDE_KEYS.AUXILIARY_VERB_INTRO,
-                            ),
-                        }
-                      : null
-                  }
+                  auxiliaryVerbGuide={null}
                   consistencyUnifyPinGuide={null}
                   seriesSpacingGuideActive={
                     Boolean(

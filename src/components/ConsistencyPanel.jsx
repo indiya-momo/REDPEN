@@ -17,12 +17,7 @@ import {
   appendCommonStringDecision,
   appendFindDecisions,
 } from '../lib/consistencyDecisions.js';
-import {
-  countAuxiliaryVerbBundlesActive,
-  listAuxiliaryVerbBundles,
-  setAllAuxiliaryVerbBundles,
-  toggleAuxiliaryVerbBundle,
-} from '../lib/auxiliaryVerbRegister.js';
+import AuxiliaryVerbCriteriaSection from './consistency/AuxiliaryVerbCriteriaSection.jsx';
 import {
   buildRulesForPhraseSlot,
   isPhraseSlotEntryEnabled,
@@ -33,7 +28,6 @@ import {
   togglePhraseSlotEntry,
 } from '../lib/phraseSlotRegister.js';
 import { parseCommaList } from '../lib/matchFilters.js';
-import { openHangulOrthographyWindow } from '../lib/openHangulOrthographyWindow.js';
 import {
   countPhraseSlotRegisteredEntries,
   MAX_PHRASE_SLOT_REGISTERED_ENTRIES,
@@ -50,7 +44,6 @@ import ConsistencyHintExample from './consistency/ConsistencyHintExample.jsx';
 import ConsistencyUnifySection from './consistency/ConsistencyUnifySection.jsx';
 import UnifyCandidateFindPanel from './consistency/UnifyCandidateFindPanel.jsx';
 import ExcludePhraseList from './consistency/ExcludePhraseList.jsx';
-import AuxiliaryVerbBundleChecklist from './consistency/AuxiliaryVerbBundleChecklist.jsx';
 import RegisteredList from './consistency/RegisteredList.jsx';
 import {
   CONSISTENCY_EXCLUDE_INPUT_PLACEHOLDER,
@@ -62,7 +55,6 @@ import TocBodySetupPanel from '../toc-body/components/TocBodySetupPanel.jsx';
 import { isTocBodyCheckEnabled, isUnifyCandidateFindEnabled } from '../lib/featureFlags.js';
 import { isGuestBrowseActive } from '../lib/guestBrowsePolicy.js';
 import DetailsChevron, { detailsOpenOnceRef } from './DetailsChevron.jsx';
-import TooltipGuide from './TooltipGuide.jsx';
 
 /**
  * @param {{
@@ -139,6 +131,8 @@ import TooltipGuide from './TooltipGuide.jsx';
  *     showConfirm?: boolean,
  *     onDismiss: () => void,
  *   } | null,
+ *   showFindPanel?: boolean,
+ *   showAuxiliaryPanel?: boolean,
  * }} props
  */
 export default function ConsistencyPanel({
@@ -190,6 +184,7 @@ export default function ConsistencyPanel({
   guideSpotlight = false,
   consistencyUnifyPinGuide = null,
   showFindPanel = true,
+  showAuxiliaryPanel = true,
 }) {
   const [literalInput, setLiteralInput] = useState('');
   const [slotInput, setSlotInput] = useState('');
@@ -209,22 +204,6 @@ export default function ConsistencyPanel({
     phraseSlotRegisteredCount >= MAX_PHRASE_SLOT_REGISTERED_ENTRIES;
   const excludeRegisterFull =
     globalExcludePhrases.length >= MAX_GLOBAL_EXCLUDE_REGISTERED_ENTRIES;
-  const auxiliaryBundles = listAuxiliaryVerbBundles();
-  const auxiliarySelectAllRef = useRef(
-    /** @type {HTMLInputElement | null} */ (null),
-  );
-  const auxiliaryTotal = auxiliaryBundles.length;
-  const auxiliaryActiveCount = countAuxiliaryVerbBundlesActive(customRules);
-  const auxiliaryAllChecked =
-    auxiliaryTotal > 0 && auxiliaryActiveCount === auxiliaryTotal;
-  const auxiliarySomeChecked =
-    auxiliaryActiveCount > 0 && auxiliaryActiveCount < auxiliaryTotal;
-
-  useEffect(() => {
-    if (auxiliarySelectAllRef.current) {
-      auxiliarySelectAllRef.current.indeterminate = auxiliarySomeChecked;
-    }
-  }, [auxiliarySomeChecked]);
 
   /** 표기 통일하기 「표기 통일 직접 지정하기」 — 등록 항목이 있거나 📌 가이드 중이면 펼침 */
   const unifyEntryCount = listConsistencyUnifyEntries(customRules).length;
@@ -572,90 +551,13 @@ export default function ConsistencyPanel({
         </div>
       </section>
 
-      <section
-        className="consistency-section-box"
-        data-work-guide-step="auxiliary-box"
-      >
-        <details className="caution-checklist-details consistency-auxiliary-details" open>
-          <summary
-            id="consistency-aux-heading"
-            className="caution-checklist-summary panel-criteria-heading"
-          >
-            <DetailsChevron />
-            <label
-              className="caution-checklist-select-all"
-              onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.stopPropagation()}
-            >
-              <input
-                ref={auxiliarySelectAllRef}
-                type="checkbox"
-                checked={auxiliaryAllChecked}
-                disabled={auxiliaryTotal === 0}
-                onChange={() =>
-                  applyCustomRules(
-                    setAllAuxiliaryVerbBundles(
-                      customRules,
-                      !auxiliaryAllChecked,
-                    ),
-                  )
-                }
-                aria-label="본용언(-아/어) + 보조용언 전체 선택"
-              />
-            </label>
-            <span className="caution-checklist-summary-title">
-              본용언(-아/어) + 보조용언
-              {auxiliaryTotal > 0 ? (
-                <span className="panel-criteria-heading-meta">
-                  {`(${auxiliaryActiveCount}/${auxiliaryTotal})`}
-                </span>
-              ) : null}
-            </span>
-          </summary>
-          <p className="auxiliary-checklist-intro hint">
-            <a
-              className="panel-criteria-source-link"
-              href="#art-47"
-              onClick={(e) => {
-                e.preventDefault();
-                openHangulOrthographyWindow('art-47');
-              }}
-            >
-              「한글 맞춤법」
-            </a>
-            {'기준 붙여쓰기 · 띄어쓰기 · 표기 통일을 검수하며 사전 등재는 구분해 표기합니다(보조용언의 쓰임이 맞는지 확인 필요)'}
-          </p>
-          <AuxiliaryVerbBundleChecklist
-            customRules={customRules}
-            onToggle={(bundleId, on) =>
-              applyCustomRules(
-                toggleAuxiliaryVerbBundle(customRules, bundleId, on),
-              )
-            }
-          />
-        </details>
-        {auxiliaryVerbGuide ? (
-          <TooltipGuide
-            storageKey={auxiliaryVerbGuide.storageKey}
-            placement="right"
-            bubbleType="left"
-            useFixedLayer
-            alignToBubbleChain={auxiliaryVerbGuide.alignToBubbleChain}
-            bubbleGuideStep="5"
-            offsetX={0}
-            offsetY={0}
-            pinned={auxiliaryVerbGuide.pinned}
-            showConfirm={Boolean(auxiliaryVerbGuide.showConfirm)}
-            message={auxiliaryVerbGuide.message}
-            onDismiss={auxiliaryVerbGuide.onDismiss}
-          >
-            <span
-              className="work-guide-anchor work-guide-anchor--auxiliary"
-              aria-hidden
-            />
-          </TooltipGuide>
-        ) : null}
-      </section>
+      {showAuxiliaryPanel ? (
+        <AuxiliaryVerbCriteriaSection
+          customRules={customRules}
+          onApplyRules={applyCustomRules}
+          auxiliaryVerbGuide={auxiliaryVerbGuide}
+        />
+      ) : null}
 
       {isTocBodyCheckEnabled() ? (
         <TocBodySetupPanel

@@ -1772,7 +1772,7 @@ details[open] > summary .details-chevron::before {
 
 .results-category--loanword .results-category__num {
   background: var(--pillar-loanword);
-  color: var(--pillar-loanword-ink);
+  color: #fffdfb;
 }
 
 .results-category--caution .results-category__num {
@@ -1806,12 +1806,37 @@ details[open] > summary .details-chevron::before {
 
 .loanword-check-details .results-category__num {
   background: var(--pillar-loanword);
-  color: var(--pillar-loanword-ink);
+  color: #fffdfb;
 }
 
 .caution-checklist-details .results-category__num {
   background: var(--pillar-caution);
   box-shadow: 0 0 0 2px var(--pillar-caution-ring);
+}
+
+.results-category--auxiliary .results-category__num,
+.consistency-auxiliary-details .results-category__num {
+  background: var(--pillar-auxiliary);
+  box-shadow: none;
+}
+
+.results-category--unifyFind .results-category__num,
+.all-check-unify-find .results-category__num {
+  background: var(--pillar-consistency);
+  box-shadow: none;
+}
+
+.panel-left .results-category--auxiliary {
+  box-shadow: inset 4px 0 0 var(--pillar-auxiliary);
+}
+
+.panel-left .results-category--unifyFind,
+.panel-left .all-check-unify-find {
+  box-shadow: inset 4px 0 0 var(--pillar-consistency);
+}
+
+.panel-left .builtin-spelling-resize-body .consistency-auxiliary-details {
+  box-shadow: inset 4px 0 0 var(--pillar-auxiliary);
 }
 
 .check-all-timeline {
@@ -1887,7 +1912,7 @@ details[open] > summary .details-chevron::before {
 
 .check-all-timeline__step--loanword .check-all-timeline__num {
   background: var(--pillar-loanword);
-  color: var(--pillar-loanword-ink);
+  color: #fffdfb;
 }
 
 .check-all-timeline__step--caution .check-all-timeline__num {
@@ -5957,7 +5982,8 @@ html[data-build='prod'] .unify-candidate-find__list {
   flex-direction: column;
   /* .tail-list의 align-items: center를 덮어 왼쪽 정렬 */
   align-items: stretch;
-  gap: 6px;
+  gap: 0;
+  border-top: none;
 }
 
 .auxiliary-bundle-row {

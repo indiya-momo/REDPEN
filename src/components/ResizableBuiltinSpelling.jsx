@@ -46,6 +46,7 @@ function computeDefaultHeight(layoutEl) {
  *   onSpacingFolderSetAll?: (enabled: boolean) => void,
  *   fillPanel?: boolean,
  *   guideSpotlight?: boolean,
+ *   afterCaution?: import('react').ReactNode,
  * }} props
  */
 export default function ResizableBuiltinSpelling({
@@ -60,6 +61,7 @@ export default function ResizableBuiltinSpelling({
   onSpacingFolderSetAll,
   fillPanel = false,
   guideSpotlight = false,
+  afterCaution = null,
 }) {
   const showSpacingFolder =
     isSpacingCategoryEnabled() &&
@@ -227,6 +229,11 @@ export default function ResizableBuiltinSpelling({
               headingNumber={3}
             />
           </div>
+          {afterCaution ? (
+            <div className="builtin-spelling-auxiliary-scroll">
+              {afterCaution}
+            </div>
+          ) : null}
         </div>
       </section>
     </>

@@ -449,9 +449,9 @@ export default function CheckResultsPanel({
   const accordionRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const openSpellingBundle = (id) => {
     if (id === 'unifyFind') {
-      document
-        .getElementById('all-check-unify-find')
-        ?.scrollIntoView({ block: 'nearest' });
+      const el = document.getElementById('all-check-unify-find');
+      if (el instanceof HTMLDetailsElement) el.open = true;
+      el?.scrollIntoView({ block: 'nearest' });
       return;
     }
     const el = accordionRef.current?.querySelector(

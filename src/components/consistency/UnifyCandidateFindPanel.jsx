@@ -906,7 +906,6 @@ export default function UnifyCandidateFindPanel({
   onPrimaryCompleteChange,
   formatPageLabel = formatSystemPageLabel,
   guideSpotlight = false,
-  onFindButtonClick,
   seriesSpacingGuideAttr,
   onSeriesSpacingGuideSelect,
   directUnifySlot = null,
@@ -1845,19 +1844,12 @@ export default function UnifyCandidateFindPanel({
         .filter(Boolean)
         .join(' ')}
     >
-      <div className="loanword-converter__summary panel-criteria-heading">
-        <span className="loanword-converter__summary-title">
-          표기 통일 추천
-          <span className="loanword-converter__free-badge">BEST</span>
-          <span className="loanword-converter__free-badge loanword-converter__free-badge--yellow">
-            V 0.8
-          </span>
-        </span>
-      </div>
-
       <div className="unify-candidate-find__body">
         <div className="unify-candidate-find__intro-row">
-          <p className="hint consistency-hint-block unify-candidate-find__hint">
+          <p
+            className="hint consistency-hint-block unify-candidate-find__hint"
+            data-work-guide="unify-find"
+          >
             띄어쓰기가 달라 통일이 필요한 명사, 단위명사를 찾아 제안합니다
             <br />
             <ConsistencyHintExample>
@@ -1869,19 +1861,6 @@ export default function UnifyCandidateFindPanel({
               📌표기 통일 제안
             </ConsistencyHintExample>
           </p>
-          <button
-            type="button"
-            className="consistency-register-add-btn consistency-register-add-btn--label unify-candidate-find__submit"
-            data-work-guide="unify-find"
-            onClick={() => {
-              onFindButtonClick?.();
-              void handleFind();
-            }}
-            disabled={busy || checkQuotaBlocked}
-            aria-busy={busy}
-          >
-            {busy ? '·\u2009·\u2009·' : '찾기'}
-          </button>
         </div>
         {finding ? (
           <UnifyFindLoadingStatus key={UNIFY_FIND_LOADING_TEXT} />
