@@ -8,6 +8,9 @@ import { sortVariantsLongestFirst } from './spellingFindReplaces.js';
 
 export const YUL_RYUL_DISPLAY_LABEL = '율·률';
 
+/** 시트 finds 시드. 배포 문서에는 이 세 개만 예시로 싣는다. */
+export const YUL_RYUL_SEED_FINDS = Object.freeze(['성장율', '취업율', '합격율']);
+
 /** 받침 규칙과 어긋나지만 등재된 말. 소스·find 모두 넣지 않는다. */
 export const YUL_RYUL_SKIP_EXCEPTIONS = Object.freeze(['붓율', '오직율']);
 

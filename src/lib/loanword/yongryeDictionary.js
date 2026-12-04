@@ -33,3 +33,39 @@ export function lookupYongrye(word, dictionary) {
   const key = String(word).trim().toLowerCase().replace(/\s+/g, ' ');
   return dictionary[key] ?? [];
 }
+
+/** @param {string} s */
+function hangulKey(s) {
+  return String(s ?? '')
+    .trim()
+    .replace(/\s+/g, '');
+}
+
+/**
+ * 로컬 용례 — 한글 표기·이표기로 역검색 (공백 무시).
+ * kornorms·Firebase 없이 동작한다 (배포용 loanword 묶음용).
+ * @param {string} hangul
+ * @param {Record<string, Array>} yongrye
+ * @returns {Array<{ h: string, c?: string, m?: string, a?: string[], src?: string }>}
+ */
+export function lookupYongryeByHangul(hangul, yongrye) {
+  const qKey = hangulKey(hangul);
+  if (!qKey || !yongrye) return [];
+  /** @type {Array<{ h: string, c?: string, m?: string, a?: string[], src?: string }>} */
+  const hits = [];
+  for (const [src, entries] of Object.entries(yongrye)) {
+    if (!Array.isArray(entries)) continue;
+    for (const e of entries) {
+      const forms = [e.h, ...(e.a ?? [])].filter(Boolean);
+      if (!forms.some((f) => hangulKey(f) === qKey)) continue;
+      hits.push({
+        h: e.h,
+        c: e.c,
+        m: e.m,
+        a: e.a,
+        src,
+      });
+    }
+  }
+  return hits;
+}

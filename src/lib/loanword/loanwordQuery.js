@@ -4,7 +4,12 @@
 import { convertPhraseAsync, convertWordAsync } from './convertLoanword.js';
 import { convertKanaPhrase, isKanaQuery } from './kanaTranscribe.js';
 import { isKornormsConfigured, searchKornormsExamples } from './kornormsApi.js';
-import { lookupYongrye } from './yongryeDictionary.js';
+import {
+  lookupYongrye,
+  lookupYongryeByHangul,
+} from './yongryeDictionary.js';
+
+export { lookupYongryeByHangul };
 
 const HANGUL_RE = /[\uAC00-\uD7A3]/;
 /** 이체자 선택자 등 — 검색 전 제거 (伊藤󠄁博󠄁文 → 伊藤博文) */
@@ -132,33 +137,6 @@ export function classifyHangulMatch(query, items) {
     }
   }
   return 'other';
-}
-
-/**
- * 로컬 용례 — 한글 표기·이표기로 역검색 (공백 무시).
- * @param {string} hangul
- * @param {Record<string, Array>} yongrye
- */
-export function lookupYongryeByHangul(hangul, yongrye) {
-  const qKey = hangulKey(hangul);
-  if (!qKey || !yongrye) return [];
-  /** @type {Array<{ h: string, c?: string, m?: string, a?: string[], src?: string }>} */
-  const hits = [];
-  for (const [src, entries] of Object.entries(yongrye)) {
-    if (!Array.isArray(entries)) continue;
-    for (const e of entries) {
-      const forms = [e.h, ...(e.a ?? [])].filter(Boolean);
-      if (!forms.some((f) => hangulKey(f) === qKey)) continue;
-      hits.push({
-        h: e.h,
-        c: e.c,
-        m: e.m,
-        a: e.a,
-        src,
-      });
-    }
-  }
-  return hits;
 }
 
 /**

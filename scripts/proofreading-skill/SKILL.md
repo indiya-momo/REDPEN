@@ -31,7 +31,7 @@ description: >-
 | 명령 | 하는 일 | 준비 |
 |---|---|---|
 | `npm run txt:export -- "<pdf>" [outDir]` | **검수전** TXT (쪽 표식·조판 줄바꿈 유지). `scripts/_export_indiya_txt.mjs` | Node, 저장소 의존성 |
-| `node scripts/_join_txt_linebreak_morph.mjs "<검수전.txt>" [out.txt]` | 검수전에서 **낱말 중간 줄바꿈만** Kiwi로 이어 붙임 → 맞춤법·외부 검사기에 넣을 **최종용** | `tmp/kiwi-models` + `kiwi-nlp` (제품 `kiwiMorph`) |
+| `node scripts/_join_txt_linebreak_morph.mjs "<검수전.txt>" [out.txt]` | 검수전에서 형태소 한가운데·조사·어미 앞 줄바꿈을 Kiwi로 이어 붙임 → 맞춤법·외부 검사기용 **최종용** | `tmp/kiwi-models` + `kiwi-nlp` (제품 `kiwiMorph`) |
 
 - 결과는 JSON 한 줄씩이다. `status`가 `unavailable`이면 키가 없거나 연결이 막힌 것이므로, 사용자에게 한 번 알리고 「사전 확인 필요」로 진행한다. 같은 실패로 계속 다시 부르지 않는다.
 - **붙여 쓰기 판단**: 띄어 쓴 두 말(예: 「그 중」)을 붙인 꼴(「그중」)로 `stdict.py`를 부른다. 그 품사로 올라 있으면 한 단어이므로 붙여 쓴다(제2항). 앞말이 관형사(MM)·수사(NR)이거나 관형형(ETM)이면 뜻이 갈릴 수 있으므로 검토로 둔다.
@@ -61,6 +61,8 @@ description: >-
 - 뜻이 갈리는 말(references/review.md)은 틀림으로 단정하지 않는다.
 - 고유 명사, 인용문, 의도된 입말·방언은 지적하지 않거나 검토로 둔다.
 - **고칠 말이 없는 검토는 표에 넣지 않는다.** 근거(용례·사전 표제어·글 안 다른 표기)가 있는 대안이 있을 때만 검토 줄을 쓴다.
+- 원어 병기 뒤 조사는 앞의 한국어에 맞춰 붙은 것이라 오류가 아니다. 예: 정책zoning policy과
+- '-되다 → -하다'는 권고일 뿐 '틀림'으로 분류하지 않는다.
 
 ## 절차
 

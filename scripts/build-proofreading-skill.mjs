@@ -9,13 +9,20 @@
  * - PDF→TXT·kiwiMorph·unify 는 배포 폴더에 넣지 않는다. SKILL.md 에 인디야 저장소 CLI
  *   (npm run txt:export, scripts/_join_txt_linebreak_morph.mjs) 안내만 둔다.
  * - scripts/loanword.mjs 는 src/lib/loanword/ 엔진 + 용례집 + CMU 발음 사전을 esbuild로 한 파일로 묶는다.
+ *   Firebase·kornorms 프록시 경로는 넣지 않는다 (loanword-entry 가 loanwordQuery 를 부르지 않음).
  * - 꺼진 시트 행(enabled:false)은 맞춤법 목록에 싣지 않는다. 편집자 검토 항목은 켜짐·꺼짐과 무관하게 싣는다.
+ * - B0 「율·률」은 제11항 한 줄과 시드 예시만 싣고, 전개된 finds는 싣지 않는다.
  * - 외래어 표기법(C·C1·C2)과 교육부 개정 용어(F)는 싣지 않는다.
  * - 조문은 고시 문장·용례만 싣고 해설(commentary)은 싣지 않는다.
  */
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  YUL_RYUL_SEED_FINDS,
+  isYulRyulSpellingRow,
+  wrongYulRyulForm,
+} from '../src/lib/yulRyulFindsExpand.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const HAND_DIR = join(ROOT, 'scripts', 'proofreading-skill');
@@ -85,7 +92,22 @@ function rowPairs(row, { joinIfUnmapped }) {
   });
 }
 
+function yulRyulSeedReplace(row, find) {
+  if (find === row.find && row.replace) return row.replace;
+  if (row.findReplaces?.[find]) return row.findReplaces[find];
+  return wrongYulRyulForm(find);
+}
+
+function renderYulRyulSpellingRow(row) {
+  const examples = YUL_RYUL_SEED_FINDS.flatMap((f) => {
+    const r = yulRyulSeedReplace(row, f);
+    return r ? [`${f} → ${r}`] : [];
+  });
+  return `- 제11항: 모음·ㄴ 받침 뒤는 율, 그 밖은 률 — ${examples.join(' · ')}`;
+}
+
 function renderSpellingRow(row) {
+  if (isYulRyulSpellingRow(row)) return renderYulRyulSpellingRow(row);
   const pairs = rowPairs(row, { joinIfUnmapped: false });
   const known = pairs.filter(([, r]) => r !== null);
   const unknown = pairs.filter(([, r]) => r === null).map(([f]) => f);
@@ -163,12 +185,33 @@ async function bundleLoanword(outfile) {
     format: 'esm',
     target: 'node18',
     legalComments: 'inline',
+    // 배포판은 Firebase 없이 돈다. 경로가 다시 붙으면 빌드가 실패하게 막는다.
+    external: ['firebase', 'firebase/app', 'firebase/auth', 'firebase-admin'],
     banner: {
       js:
         '// 인디야 외래어 표기 엔진 묶음. 원본: src/lib/loanword/. 손으로 고치지 않는다.\n' +
-        '// 포함: 국립국어원 외래어 표기 용례, cmu-pronouncing-dictionary(ISC).',
+        '// 포함: 국립국어원 외래어 표기 용례, cmu-pronouncing-dictionary(ISC).\n' +
+        '// Firebase·인디야 백엔드 설정은 넣지 않는다.',
     },
     logLevel: 'warning',
+    plugins: [
+      {
+        name: 'block-indiya-firebase',
+        setup(buildApi) {
+          buildApi.onResolve(
+            { filter: /firebase(Auth|IdToken)|firebase-admin|[\\/]firebase[\\/]/ },
+            (args) => ({
+              path: args.path,
+              errors: [
+                {
+                  text: `배포용 loanword 묶음에 Firebase 경로를 넣을 수 없습니다: ${args.path}`,
+                },
+              ],
+            }),
+          );
+        },
+      },
+    ],
   });
 }
 

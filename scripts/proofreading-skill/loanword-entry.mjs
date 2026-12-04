@@ -6,9 +6,11 @@
 import { dictionary as cmu } from 'cmu-pronouncing-dictionary';
 import yongrye from '../../src/lib/loanword/yongryeEnglish.json';
 import { convertPhrase } from '../../src/lib/loanword/convertLoanword.js';
-import { lookupYongrye } from '../../src/lib/loanword/yongryeDictionary.js';
+import {
+  lookupYongrye,
+  lookupYongryeByHangul,
+} from '../../src/lib/loanword/yongryeDictionary.js';
 import { convertKanaPhrase, isKanaQuery } from '../../src/lib/loanword/kanaTranscribe.js';
-import { lookupYongryeByHangul } from '../../src/lib/loanword/loanwordQuery.js';
 
 const USAGE = `외래어 표기 확인 (외래어 표기법 + 국립국어원 용례)
 
