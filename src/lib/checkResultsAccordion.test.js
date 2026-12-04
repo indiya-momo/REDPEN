@@ -101,11 +101,33 @@ describe('defaultOpenSpellingCategory', () => {
     ).toBe('manual');
   });
 
-  it('수정 추가 없으면 편집자 검토를 펼친다', () => {
+  it('검색·수정 추가 없으면 맞춤법 규칙을 펼친다(검토는 접힘)', () => {
     expect(
       defaultOpenSpellingCategory({
         caution: [{}],
         builtin: [{}],
+        loanword: [],
+        manual: [],
+      }),
+    ).toBe('builtin');
+  });
+
+  it('맞춤법 규칙이 없고 외래어가 있으면 외래어를 펼친다', () => {
+    expect(
+      defaultOpenSpellingCategory({
+        caution: [{}],
+        builtin: [],
+        loanword: [{}],
+        manual: [],
+      }),
+    ).toBe('loanword');
+  });
+
+  it('맞춤법·외래어가 없으면 편집자 검토를 펼친다', () => {
+    expect(
+      defaultOpenSpellingCategory({
+        caution: [{}],
+        builtin: [],
         loanword: [],
         manual: [],
       }),

@@ -10,7 +10,7 @@ import {
   buildSpellingRuleBundles,
   groupRulesByDivider,
 } from '../lib/spellingRuleBundles.js';
-import DetailsChevron from './DetailsChevron.jsx';
+import DetailsChevron, { detailsOpenOnceRef } from './DetailsChevron.jsx';
 import CriteriaHoverTip from './CriteriaHoverTip.jsx';
 import OrthographyRefText from './OrthographyRefText.jsx';
 import { spellingRuleChecklistParts } from '../lib/spellingRuleEntry.js';
@@ -33,6 +33,8 @@ import { spellingRuleChecklistParts } from '../lib/spellingRuleEntry.js';
  *   dataWorkGuide?: string,
  *   selectAllAriaLabel?: string,
  *   extraBundleItems?: import('react').ReactNode,
+ *   headingNumber?: number,
+ *   defaultOpen?: boolean,
  * }} props
  */
 export default function BuiltinSpellingPanel({
@@ -52,6 +54,8 @@ export default function BuiltinSpellingPanel({
   dataWorkGuide = 'criteria-spelling-heading',
   selectAllAriaLabel = '맞춤법 확인 규칙 전체 선택',
   extraBundleItems = null,
+  headingNumber,
+  defaultOpen = false,
 }) {
   const selectAllRef = useRef(/** @type {HTMLInputElement | null} */ (null));
   const [activeTipByGroup, setActiveTipByGroup] = useState(
@@ -258,12 +262,20 @@ export default function BuiltinSpellingPanel({
   }
 
   return (
-    <details className={`${classPrefix}-details`}>
+    <details
+      className={`${classPrefix}-details`}
+      ref={detailsOpenOnceRef(defaultOpen)}
+    >
       <summary
         className={`${classPrefix}-summary panel-criteria-heading`}
         data-work-guide={dataWorkGuide}
       >
         <DetailsChevron />
+        {headingNumber ? (
+          <span className="results-category__num" aria-hidden="true">
+            {headingNumber}
+          </span>
+        ) : null}
         <label
           className={`${classPrefix}-select-all`}
           onClick={(e) => e.stopPropagation()}

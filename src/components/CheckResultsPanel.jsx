@@ -160,6 +160,39 @@ function ResultsCategorySelectAll({
  *   visibleTotalFindings?: number,
  * }} props
  */
+const SPELLING_BUNDLE_CHIP_LABEL = {
+  builtin: '맞춤법',
+  loanword: '외래어',
+  caution: '검토',
+};
+
+/**
+ * ①~③ 요약 칩. 누르면 그 칸을 펼친다.
+ * @param {{
+ *   sections: Array<{ id: string, number?: number, findingsCount: number }>,
+ *   onOpen: (id: string) => void,
+ * }} props
+ */
+function ResultBundleChips({ sections, onOpen }) {
+  const chips = sections.filter((section) => section.number);
+  if (chips.length === 0) return null;
+  return (
+    <div className="results-bundle-chips" role="toolbar" aria-label="결과 묶음">
+      {chips.map((section) => (
+        <button
+          key={section.id}
+          type="button"
+          className={`results-bundle-chip results-bundle-chip--${section.id}`}
+          onClick={() => onOpen(section.id)}
+        >
+          {SPELLING_BUNDLE_CHIP_LABEL[section.id] ?? section.id}{' '}
+          {section.findingsCount}건
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function ResultHeaderSummary({
   viewSource,
   spellingCheckDone,
@@ -407,6 +440,15 @@ export default function CheckResultsPanel({
     [displayEntries],
   );
   const openSpellingCategory = defaultOpenSpellingCategory(spellingParts);
+  const accordionRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const openSpellingBundle = (id) => {
+    const el = accordionRef.current?.querySelector(
+      `details.results-category--${id}`,
+    );
+    if (!(el instanceof HTMLDetailsElement)) return;
+    el.open = true;
+    el.scrollIntoView({ block: 'nearest' });
+  };
 
   const consistencyParts = useMemo(
     () => partitionConsistencyResultEntries(displayEntries, customRules),
@@ -414,6 +456,14 @@ export default function CheckResultsPanel({
   );
   const openConsistencyCategory =
     defaultOpenConsistencyCategory(consistencyParts);
+
+  useEffect(() => {
+    if (viewSource !== 'spelling' || !openSpellingCategory) return;
+    const el = accordionRef.current?.querySelector(
+      `details.results-category--${openSpellingCategory}`,
+    );
+    if (el instanceof HTMLDetailsElement) el.open = true;
+  }, [viewSource, openSpellingCategory, displayEntries.length]);
 
   /** @param {ResultEntry} entry */
   const renderResultEntry = ({ group, source }) => {
@@ -738,21 +788,8 @@ export default function CheckResultsPanel({
       entries: spellingParts.manual,
     },
     {
-      id: 'caution',
-      label: EDITOR_REVIEW_BADGE_LABEL,
-      criteriaCount: countGroupsWithVisibleFindings(
-        spellingParts.caution,
-        visibleInstanceCount,
-      ),
-      findingsCount: sumVisibleFindings(
-        spellingParts.caution,
-        visibleInstanceCount,
-      ),
-      findingsTotal: sumVisibleFindings(spellingParts.caution),
-      entries: spellingParts.caution,
-    },
-    {
       id: 'builtin',
+      number: 1,
       label: SPELLING_RULE_BADGE_LABEL,
       criteriaCount: countGroupsWithVisibleFindings(
         builtinFolderAll,
@@ -764,6 +801,7 @@ export default function CheckResultsPanel({
     },
     {
       id: 'loanword',
+      number: 2,
       label: LOANWORD_BADGE_LABEL,
       criteriaCount: countGroupsWithVisibleFindings(
         spellingParts.loanword,
@@ -775,6 +813,21 @@ export default function CheckResultsPanel({
       ),
       findingsTotal: sumVisibleFindings(spellingParts.loanword),
       entries: spellingParts.loanword,
+    },
+    {
+      id: 'caution',
+      number: 3,
+      label: EDITOR_REVIEW_BADGE_LABEL,
+      criteriaCount: countGroupsWithVisibleFindings(
+        spellingParts.caution,
+        visibleInstanceCount,
+      ),
+      findingsCount: sumVisibleFindings(
+        spellingParts.caution,
+        visibleInstanceCount,
+      ),
+      findingsTotal: sumVisibleFindings(spellingParts.caution),
+      entries: spellingParts.caution,
     },
   ].filter((section) => section.entries.length > 0);
 
@@ -841,9 +894,9 @@ export default function CheckResultsPanel({
   const spellingEntriesAll = [
     ...spellingParts.search,
     ...spellingParts.manual,
-    ...spellingParts.caution,
     ...builtinFolderAll,
     ...spellingParts.loanword,
+    ...spellingParts.caution,
   ];
   const consistencyEntriesAll = [
     ...consistencyParts.unify,
@@ -878,9 +931,16 @@ export default function CheckResultsPanel({
             totalFindings={totalFindingsFromEntries}
             visibleTotalFindings={visibleTotalFindings}
           />
+          {viewSource === 'spelling' ? (
+            <ResultBundleChips
+              sections={spellingSections}
+              onOpen={openSpellingBundle}
+            />
+          ) : null}
           <div
             className="results-accordion"
-            key={`${viewSource}-acc-${totalFindings}`}
+            key={`${viewSource}-acc-${totalFindingsFromEntries}`}
+            ref={accordionRef}
           >
             {accordionSections.map((section) => (
               <details
@@ -896,6 +956,11 @@ export default function CheckResultsPanel({
                     isGroupVisible={isGroupVisible}
                     onToggleVisibility={onToggleVisibility}
                   />
+                  {section.number ? (
+                    <span className="results-category__num" aria-hidden="true">
+                      {section.number}
+                    </span>
+                  ) : null}
                   <span className="results-category__label">
                     {section.label}
                     {section.id === 'auxiliary'

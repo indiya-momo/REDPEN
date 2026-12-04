@@ -30,6 +30,7 @@ function itemExplanation(item, group) {
  *   onCautionToggle: (id: string) => void,
  *   onCautionSetAll: (enabled: boolean) => void,
  *   guideSpotlight?: boolean,
+ *   headingNumber?: number,
  * }} props
  */
 export default function CautionChecklist({
@@ -37,6 +38,7 @@ export default function CautionChecklist({
   onCautionToggle,
   onCautionSetAll,
   guideSpotlight = false,
+  headingNumber,
 }) {
   const selectAllRef = useRef(/** @type {HTMLInputElement | null} */ (null));
   const stdictLinkIndex = useStdictLinkIndex();
@@ -278,12 +280,17 @@ export default function CautionChecklist({
   }
 
   return (
-    <details className="caution-checklist-details" open>
+    <details className="caution-checklist-details">
       <summary
         className="caution-checklist-summary panel-criteria-heading"
         data-work-guide="criteria-caution-heading"
       >
         <DetailsChevron />
+        {headingNumber ? (
+          <span className="results-category__num" aria-hidden="true">
+            {headingNumber}
+          </span>
+        ) : null}
         <label
           className="caution-checklist-select-all"
           onClick={(e) => e.stopPropagation()}

@@ -170,7 +170,7 @@ export default function ResizableBuiltinSpelling({
           aria-valuenow={height}
           aria-valuemin={MIN_HEIGHT}
           aria-valuemax={MAX_HEIGHT}
-          aria-label="아래 패널 높이 조절 — 위로 끌면 편집자 검토·맞춤법 확인 영역이 넓어집니다"
+          aria-label="아래 패널 높이 조절 — 위로 끌면 맞춤법·외래어·편집자 검토 영역이 넓어집니다"
           onPointerDown={startDrag}
         >
           <CriteriaHoverTip tip="높이 조절 (드래그)">
@@ -187,20 +187,14 @@ export default function ResizableBuiltinSpelling({
         style={fillPanel ? undefined : { height }}
       >
         <div className="builtin-spelling-resize-body custom-scrollbar">
-          <div className="builtin-spelling-caution-scroll">
-            <CautionChecklist
-              cautionEnabled={cautionEnabled}
-              onCautionToggle={onCautionToggle}
-              onCautionSetAll={onCautionSetAll}
-              guideSpotlight={guideSpotlight}
-            />
-          </div>
           <div className="builtin-spelling-rules-scroll">
             <BuiltinSpellingPanel
               builtInEnabled={builtInEnabled}
               onBuiltInToggle={onBuiltInToggle}
               onBuiltInSetAll={onBuiltInSetAll}
               guideSpotlight={guideSpotlight}
+              headingNumber={1}
+              defaultOpen
               description={SPELLING_CRITERIA_HEADING_DESCRIPTIONS.spelling}
               sourceHref="?window=orthography"
               sourceLabel="「한글 맞춤법」"
@@ -221,6 +215,16 @@ export default function ResizableBuiltinSpelling({
               builtInEnabled={builtInEnabled}
               onBuiltInToggle={onBuiltInToggle}
               onBuiltInSetAll={onBuiltInSetAll}
+              headingNumber={2}
+            />
+          </div>
+          <div className="builtin-spelling-caution-scroll">
+            <CautionChecklist
+              cautionEnabled={cautionEnabled}
+              onCautionToggle={onCautionToggle}
+              onCautionSetAll={onCautionSetAll}
+              guideSpotlight={guideSpotlight}
+              headingNumber={3}
             />
           </div>
         </div>

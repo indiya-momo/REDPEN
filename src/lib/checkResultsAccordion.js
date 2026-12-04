@@ -55,7 +55,7 @@ export function builtinFolderEntries(parts) {
 }
 
 /**
- * 기본으로 펼칠 카테고리 — 수정 추가가 있으면 그 칸, 아니면 편집자 검토 우선.
+ * 기본으로 펼칠 카테고리 — 검색·수정 추가 다음 ① 맞춤법 규칙 → ② 외래어 → ③ 편집자 검토.
  * 띄어쓰기만 있어도 「맞춤법 규칙」 칸을 연다(띄어쓰기는 그 안의 하위 폴더).
  * @param {{ caution: unknown[], builtin: unknown[], loanword: unknown[], spacing?: unknown[], manual?: unknown[], search?: unknown[] }} parts
  * @returns {'caution' | 'builtin' | 'loanword' | 'manual' | 'search' | null}
@@ -63,9 +63,9 @@ export function builtinFolderEntries(parts) {
 export function defaultOpenSpellingCategory(parts) {
   if (parts.search?.length) return 'search';
   if (parts.manual?.length) return 'manual';
-  if (parts.caution.length) return 'caution';
   if (builtinFolderEntries(parts).length) return 'builtin';
   if (parts.loanword.length) return 'loanword';
+  if (parts.caution.length) return 'caution';
   return null;
 }
 

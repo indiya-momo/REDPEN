@@ -67,6 +67,16 @@ import {
 import { normalizeConsistencyVariant } from '../lib/compoundPairRegister.js';
 import { assertBetaDailyCheckOrAlert } from '../lib/betaDailyQuota.js';
 import {
+  estimateAllCheckMinutes,
+  initialAllCheckStatuses,
+  isSameManuscriptRecheckFree,
+  manuscriptCheckKey,
+  markAuxiliaryComplete,
+  markSpellingDisplayComplete,
+  markTimelineRunning,
+  spellingDisplaySliceMs,
+} from '../lib/allCheckEstimate.js';
+import {
   alertConsistencyCheckAfterRun,
   confirmConsistencyCheckBeforeRun,
   confirmConsistencyUnifyCheckBeforeRun,
@@ -164,6 +174,18 @@ export function useRuleCheck({
   /** 직전에 완료된 검수 탭 — 유료 스냅숏 저장용 */
   const [lastCompletedCheckScope, setLastCompletedCheckScope] = useState(
     /** @type {'spelling' | 'consistency' | null} */ (null),
+  );
+  const [paidManuscriptKey, setPaidManuscriptKey] = useState('');
+  const [allCheckTimeline, setAllCheckTimeline] = useState(
+    /** @type {null | {
+     *   estimatedMinutes: number,
+     *   statuses: import('../lib/allCheckEstimate.js').AllCheckStepStatus[],
+     *   runningIndex: number,
+     * }} */ (null),
+  );
+  const sameManuscriptRecheckFree = isSameManuscriptRecheckFree(
+    paidManuscriptKey,
+    pageTexts,
   );
 
   const selectedInstance =
@@ -301,11 +323,18 @@ export function useRuleCheck({
   }, []);
 
   const runCheckScope = useCallback(
-    async (scope) => {
+    async (scope, options = {}) => {
       if (!pageTexts.length) {
         alert('먼저 PDF를 업로드하세요.');
         return;
       }
+
+      const skipQuota =
+        Boolean(options.skipQuota) ||
+        isSameManuscriptRecheckFree(paidManuscriptKey, pageTexts);
+      const skipConfirm = Boolean(options.skipConfirm) || skipQuota;
+      const skipAfterAlert = Boolean(options.skipAfterAlert);
+      const manageProcessing = options.manageProcessing !== false;
 
       const runSpelling = scope === 'spelling';
       const runConsistency = scope === 'consistency';
@@ -342,7 +371,7 @@ export function useRuleCheck({
         return;
       }
 
-      if (runSpelling) {
+      if (runSpelling && !skipConfirm) {
         if (
           !(await confirmSpellingCheckBeforeRun(authUid, authEmail, {
             builtInEnabled,
@@ -354,32 +383,38 @@ export function useRuleCheck({
       }
 
       if (runConsistency) {
-        if (
-          !(await confirmConsistencyCheckBeforeRun(
-            authUid,
-            authEmail,
-            resolvedCustomRules,
-            globalExcludePhrases,
-          ))
-        ) {
-          return;
+        if (!skipConfirm) {
+          if (
+            !(await confirmConsistencyCheckBeforeRun(
+              authUid,
+              authEmail,
+              resolvedCustomRules,
+              globalExcludePhrases,
+            ))
+          ) {
+            return;
+          }
         }
         markConsistencyCheckStartedForExportGuide();
       }
 
-      if (
-        !(await assertBetaDailyCheckOrAlert(authUid, {
-          authEmail,
-          checkTab: scope,
-          onConsumed: onBetaQuotaConsumed,
-          skipConsumedAlert: runSpelling || runConsistency,
-        }))
-      ) {
-        return;
+      if (!skipQuota) {
+        if (
+          !(await assertBetaDailyCheckOrAlert(authUid, {
+            authEmail,
+            checkTab: scope,
+            onConsumed: onBetaQuotaConsumed,
+            skipConsumedAlert: runSpelling || runConsistency,
+          }))
+        ) {
+          return;
+        }
       }
 
-      setIsProcessing(true);
-      setProgress({ current: 0, total: pageTexts.length, phase: 'check' });
+      if (manageProcessing) {
+        setIsProcessing(true);
+        setProgress({ current: 0, total: pageTexts.length, phase: 'check' });
+      }
 
       const reportCheckProgress = (current, total) => {
         setProgress({ current, total, phase: 'check' });
@@ -581,9 +616,11 @@ export function useRuleCheck({
       );
       trackResultViewed({ scope, findingCount });
       setCurrentPage(1);
-      setIsProcessing(false);
-      setProgress(null);
-      if (runSpelling) {
+      if (manageProcessing) {
+        setIsProcessing(false);
+        setProgress(null);
+      }
+      if (!skipAfterAlert && runSpelling) {
         const cautionCriteriaCount = countSpacingReviewActiveRules({
           cautionEnabled,
         });
@@ -597,7 +634,7 @@ export function useRuleCheck({
             countLoanwordActiveRules({ builtInEnabled }) > 0,
         }, { uid: authUid, email: authEmail });
       }
-      if (runConsistency) {
+      if (!skipAfterAlert && runConsistency) {
         const consistencyCriteria = countConsistencyCheckActiveRules(
           customRules,
           globalExcludePhrases,
@@ -618,9 +655,11 @@ export function useRuleCheck({
       setLastCompletedCheckScope(scope);
       setWorkHistoryCommitGen((n) => n + 1);
       await afterCheckRef.current?.();
+      return { ok: true, scopeResults, findingCount };
     },
     [
       pageTexts,
+      paidManuscriptKey,
       builtInEnabled,
       cautionEnabled,
       spacingFolderEnabled,
@@ -650,6 +689,207 @@ export function useRuleCheck({
     () => runCheckScope('consistency'),
     [runCheckScope],
   );
+
+  const runAllCheck = useCallback(async () => {
+    if (!pageTexts.length) {
+      alert('먼저 PDF를 업로드하세요.');
+      return;
+    }
+
+    const spacingEnabledMap = normalizeSpacingFolderEnabled(
+      spacingFolderEnabled,
+    );
+    const spacingModulesMayRun =
+      isSpacingCategoryEnabled() &&
+      isAnySpacingFolderEnabled(spacingEnabledMap);
+    if (
+      spellingActiveRules.length === 0 &&
+      !spacingModulesMayRun &&
+      !isAnyDictAutoSearchEnabled(builtInEnabled)
+    ) {
+      alert('맞춤법 검수를 진행할 기준을 등록해주세요');
+      return;
+    }
+
+    const activeTotal = countActiveRules({
+      builtInEnabled,
+      cautionEnabled,
+      resolvedCustomRules,
+    });
+    if (isOverMaxRules(activeTotal)) {
+      alert(maxRulesExceededMessage(activeTotal));
+      return;
+    }
+
+    if (
+      !(await confirmSpellingCheckBeforeRun(authUid, authEmail, {
+        builtInEnabled,
+        cautionEnabled,
+      }))
+    ) {
+      return;
+    }
+
+    const consistencyMayRun = consistencyCriteriaActiveRules.length > 0;
+    if (consistencyMayRun) {
+      markConsistencyCheckStartedForExportGuide();
+    }
+
+    if (
+      !(await assertBetaDailyCheckOrAlert(authUid, {
+        authEmail,
+        checkTab: 'spelling',
+        onConsumed: onBetaQuotaConsumed,
+        skipConsumedAlert: true,
+      }))
+    ) {
+      return;
+    }
+    setPaidManuscriptKey(manuscriptCheckKey(pageTexts));
+
+    const pages = pageTexts.length;
+    const estimatedMinutes = estimateAllCheckMinutes(pages);
+    const sliceMs = spellingDisplaySliceMs(pages);
+    setAllCheckTimeline({
+      estimatedMinutes,
+      statuses: initialAllCheckStatuses(),
+      runningIndex: 0,
+    });
+    setIsProcessing(true);
+    setProgress({ current: 0, total: pages, phase: 'check' });
+
+    let displayLive = true;
+    const timers = [];
+    /** @type {{ ok: true, scopeResults: import('../lib/ruleEngine.js').RuleResultGroup[], findingCount: number } | void} */
+    let spellingOut;
+    /** @type {{ ok: true, scopeResults: import('../lib/ruleEngine.js').RuleResultGroup[], findingCount: number } | void} */
+    let consistencyOut;
+    try {
+      const bumpDisplay = (index) => {
+        if (!displayLive) return;
+        setAllCheckTimeline((prev) =>
+          prev
+            ? {
+                ...prev,
+                runningIndex: index,
+                statuses: markTimelineRunning(prev.statuses, index),
+              }
+            : prev,
+        );
+      };
+      if (sliceMs > 0) {
+        timers.push(setTimeout(() => bumpDisplay(1), sliceMs));
+        timers.push(setTimeout(() => bumpDisplay(2), sliceMs * 2));
+      }
+
+      const innerOptions = {
+        skipQuota: true,
+        skipConfirm: true,
+        skipAfterAlert: true,
+        manageProcessing: false,
+      };
+
+      const spellingStarted = performance.now();
+      spellingOut = await runCheckScope('spelling', innerOptions);
+      const spellingMs = performance.now() - spellingStarted;
+      displayLive = false;
+      for (const timer of timers) clearTimeout(timer);
+
+      setAllCheckTimeline((prev) =>
+        prev
+          ? {
+              ...prev,
+              runningIndex: 3,
+              statuses: markSpellingDisplayComplete(prev.statuses),
+            }
+          : prev,
+      );
+
+      let consistencyMs = 0;
+      if (consistencyMayRun) {
+        const consistencyStarted = performance.now();
+        consistencyOut = await runCheckScope('consistency', innerOptions);
+        consistencyMs = performance.now() - consistencyStarted;
+      }
+
+      setAllCheckTimeline((prev) =>
+        prev
+          ? {
+              ...prev,
+              runningIndex: 3,
+              statuses: markAuxiliaryComplete(),
+            }
+          : prev,
+      );
+
+      console.info('[runAllCheck] step ms', {
+        pages,
+        estimatedMinutes,
+        '①~③ 맞춤법·외래어·검토': Math.round(spellingMs),
+        '④ 본용언·보조용언': Math.round(consistencyMs),
+        '⑤ 명사 표기 통일': 'skipped',
+      });
+    } finally {
+      displayLive = false;
+      for (const timer of timers) clearTimeout(timer);
+      setAllCheckTimeline(null);
+      setIsProcessing(false);
+      setProgress(null);
+    }
+
+    if (spellingOut?.ok) {
+      const cautionCriteriaCount = countSpacingReviewActiveRules({
+        cautionEnabled,
+      });
+      const builtinCriteriaCount = countBuiltInActiveRules({
+        builtInEnabled,
+      });
+      await alertSpellingCheckAfterRun(
+        spellingOut.scopeResults,
+        spellingOut.findingCount,
+        {
+          cautionSelected: cautionCriteriaCount > 0,
+          builtinSelected: builtinCriteriaCount > 0,
+          loanwordSelected: countLoanwordActiveRules({ builtInEnabled }) > 0,
+        },
+        { uid: authUid, email: authEmail },
+      );
+    }
+    if (consistencyOut?.ok) {
+      const consistencyCriteria = countConsistencyCheckActiveRules(
+        customRules,
+        globalExcludePhrases,
+      );
+      await alertConsistencyCheckAfterRun(
+        consistencyOut.scopeResults,
+        consistencyOut.findingCount,
+        customRules,
+        {
+          literalSelected: consistencyCriteria.literalActive > 0,
+          unifySelected: consistencyCriteria.unifyActive > 0,
+          commonStringSelected: consistencyCriteria.commonStringActive > 0,
+          auxiliarySelected: consistencyCriteria.auxiliaryActive > 0,
+        },
+        { uid: authUid, email: authEmail, tab: 'consistency' },
+      );
+    }
+  }, [
+    pageTexts,
+    spacingFolderEnabled,
+    builtInEnabled,
+    cautionEnabled,
+    resolvedCustomRules,
+    spellingActiveRules,
+    consistencyCriteriaActiveRules,
+    customRules,
+    globalExcludePhrases,
+    authUid,
+    authEmail,
+    onBetaQuotaConsumed,
+    runCheckScope,
+    setIsProcessing,
+    setProgress,
+  ]);
 
   const runConsistencyScopeCheck = useCallback(
     async (subset) => {
@@ -1113,6 +1353,9 @@ export function useRuleCheck({
     clearConsistencyCheckState,
     runSpellingCheck,
     runConsistencyCheck,
+    runAllCheck,
+    allCheckTimeline,
+    sameManuscriptRecheckFree,
     runConsistencyLiteralCheck,
     runConsistencyAuxiliaryCheck,
     runConsistencyUnifyCheck,

@@ -30,6 +30,7 @@ import PdfZoomBar from './PdfZoomBar.jsx';
 import CheckResultsPanel from './CheckResultsPanel.jsx';
 import TooltipGuide from './TooltipGuide.jsx';
 import PdfCenterStage from './PdfCenterStage.jsx';
+import CheckAllTimeline from './CheckAllTimeline.jsx';
 import CriteriaSaveModal from './CriteriaSaveModal.jsx';
 import { showAppAlert, showAppConfirm } from '../lib/appDialog.js';
 import { formatProjectDialogLabel } from '../lib/projectDialogLabel.js';
@@ -723,12 +724,31 @@ export default function MainScreen({
     rewardNotice,
   ]);
   const checkAuthBlocked = isCheckAuthBlocked(authUid);
-  const checkQuotaBlocked =
+  const tabQuotaExhausted =
     betaQuota.enforced &&
     !betaQuota.loading &&
     (workTab === 'spelling'
       ? !betaQuota.canRunSpellingCheck
       : !betaQuota.canRunConsistencyCheck);
+
+  const ruleCheck = useRuleCheck({
+    builtInEnabled,
+    cautionEnabled,
+    spacingFolderEnabled,
+    customRules,
+    globalExcludePhrases,
+    pageTexts: pdf.pageTexts,
+    currentPage: pdf.currentPage,
+    setCurrentPage: pdf.setCurrentPage,
+    setIsProcessing: pdf.setIsProcessing,
+    setProgress: pdf.setProgress,
+    afterCheckRef,
+    authUid,
+    authEmail,
+    onBetaQuotaConsumed: () => void betaQuota.refresh(),
+  });
+  const checkQuotaBlocked =
+    tabQuotaExhausted && !ruleCheck.sameManuscriptRecheckFree;
   const checkSessionBlocked = checkAuthBlocked || checkQuotaBlocked;
 
   const criteriaRunBlocked = useMemo(() => {
@@ -785,23 +805,6 @@ export default function MainScreen({
     checkQuotaBlocked,
     workTab,
   ]);
-
-  const ruleCheck = useRuleCheck({
-    builtInEnabled,
-    cautionEnabled,
-    spacingFolderEnabled,
-    customRules,
-    globalExcludePhrases,
-    pageTexts: pdf.pageTexts,
-    currentPage: pdf.currentPage,
-    setCurrentPage: pdf.setCurrentPage,
-    setIsProcessing: pdf.setIsProcessing,
-    setProgress: pdf.setProgress,
-    afterCheckRef,
-    authUid,
-    authEmail,
-    onBetaQuotaConsumed: () => void betaQuota.refresh(),
-  });
   const tocBodyCheckEnabled = isTocBodyCheckEnabled();
   const spellingExportEnabled = isSpellingExportEnabled();
   const loanwordConverterEnabled = isLoanwordConverterEnabled();
@@ -1554,12 +1557,19 @@ export default function MainScreen({
       guestWorkGuide.dismiss(WORK_GUIDE_KEYS.LEFT_CRITERIA);
       guestWorkGuide.dismiss(WORK_GUIDE_KEYS.SPELLING_START_CHECK);
     }
+    if (!ruleCheck.spellingCheckDone && !ruleCheck.consistencyCheckDone) {
+      void ruleCheck.runAllCheck();
+      return;
+    }
     void ruleCheck.runSpellingCheck();
   }, [
     guestWorkGuide.dismiss,
     guestWorkGuide.showLeftCriteriaGuide,
     guestWorkGuide.showSpellingStartCheckGuide,
+    ruleCheck.consistencyCheckDone,
+    ruleCheck.runAllCheck,
     ruleCheck.runSpellingCheck,
+    ruleCheck.spellingCheckDone,
   ]);
 
   /** 둘러보기 1번·1b — 말풍선 후 「변환」또는 「기준 검수」에 손 표시 */
@@ -1601,11 +1611,18 @@ export default function MainScreen({
     }
     setConsistencyFocus('rules');
     setLastConsistencyPane('rules');
+    if (!ruleCheck.spellingCheckDone && !ruleCheck.consistencyCheckDone) {
+      await ruleCheck.runAllCheck();
+      return;
+    }
     await ruleCheck.runConsistencyCheck();
   }, [
     guestWorkGuide.showAuxiliaryVerbGuide,
     guestWorkGuide.dismiss,
+    ruleCheck.consistencyCheckDone,
+    ruleCheck.runAllCheck,
     ruleCheck.runConsistencyCheck,
+    ruleCheck.spellingCheckDone,
   ]);
 
   function switchTab(tab) {
@@ -3328,7 +3345,13 @@ export default function MainScreen({
             </div>
           </header>
           <div className="pdf-work-pane__content">
-            {!showPdfViewer ? (
+            {ruleCheck.allCheckTimeline ? (
+              <CheckAllTimeline
+                estimatedMinutes={ruleCheck.allCheckTimeline.estimatedMinutes}
+                statuses={ruleCheck.allCheckTimeline.statuses}
+                runningIndex={ruleCheck.allCheckTimeline.runningIndex}
+              />
+            ) : !showPdfViewer ? (
               guestBrowsePreparingDemo ? (
                 <div
                   className="pdf-center-stage pdf-center-stage--guest-prep"
@@ -3347,19 +3370,7 @@ export default function MainScreen({
               onFileChange={handleFileChangeGuarded}
               onLoadPdfFile={loadPdfFileGuarded}
               onClearSession={handleClearSessionGuarded}
-              onRunCheck={
-                workTab === 'spelling'
-                  ? ruleCheck.runSpellingCheck
-                  : workTab === 'consistency'
-                    ? async () => {
-                        tocCheck.clearTocCheckState();
-                        ruleCheck.clearConsistencyCheckState();
-                        setConsistencyFocus('rules');
-                        setLastConsistencyPane('rules');
-                        await ruleCheck.runConsistencyCheck();
-                      }
-                    : () => {}
-              }
+              onRunCheck={() => void ruleCheck.runAllCheck()}
               showRunButton={workTab === 'spelling' || workTab === 'consistency'}
               isProcessing={pdf.isProcessing}
               progressLabel={pdf.progressLabel}

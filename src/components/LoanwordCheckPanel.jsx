@@ -16,18 +16,21 @@ import { SPELLING_CRITERIA_HEADING_DESCRIPTIONS } from '../lib/spellingCriteriaH
  *   builtInEnabled: Record<string, boolean>,
  *   onBuiltInToggle: (find: string) => void,
  *   onBuiltInSetAll: (enabled: boolean, rules?: import('../lib/ruleTypes.js').Rule[]) => void,
+ *   headingNumber?: number,
  * }} props
  */
 export default function LoanwordCheckPanel({
   builtInEnabled,
   onBuiltInToggle,
   onBuiltInSetAll,
+  headingNumber,
 }) {
   return (
     <BuiltinSpellingPanel
       builtInEnabled={builtInEnabled}
       onBuiltInToggle={onBuiltInToggle}
       onBuiltInSetAll={onBuiltInSetAll}
+      headingNumber={headingNumber}
       quotaRules={LOANWORD_QUOTA_RULES_UI}
       guideRules={[]}
       title={LOANWORD_FEATURE_LABEL}
