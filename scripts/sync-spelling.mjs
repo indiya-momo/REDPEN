@@ -478,7 +478,7 @@ async function main() {
     console.log(`→ ${path.relative(ROOT, out)}`);
   }
 
-  // 앱과 같은 지문 함수. B1 전개(kiwi:expand-b1-finds)가 finds를 바꾸면 그 스크립트가 다시 쓴다.
+  // 앱과 같은 지문 함수. B1 전개(kiwi:expand-b1-finds)·율·률 전개(expand-yul-ryul-finds)가 finds를 바꾸면 그 스크립트가 다시 쓴다.
   const meta = buildSpellingRulesMeta(rules, new Date().toISOString());
   await writeFile(META_OUT, `${JSON.stringify(meta, null, 2)}\n`, 'utf8');
   console.log(`→ ${path.relative(ROOT, META_OUT)} (fingerprint ${meta.fingerprint})`);

@@ -45,9 +45,6 @@ export default function CautionChecklist({
   const [activeTipByBundle, setActiveTipByBundle] = useState(
     /** @type {Record<string, string | null>} */ ({}),
   );
-  const [openWordGroups, setOpenWordGroups] = useState(
-    /** @type {Record<string, boolean>} */ ({}),
-  );
   const total = CAUTION_SEARCH_RULES.length + 1;
   const activeCount =
     CAUTION_SEARCH_RULES.filter((r) => cautionEnabled[r.id] === true).length +
@@ -119,8 +116,7 @@ export default function CautionChecklist({
   }
 
   /**
-   * 라벨 체크박스는 소속 항목 전체를 켜고 끈다. 소속 항목이 하나라도 꺼져 있으면 해제로 보인다.
-   * 한 항목씩 토글하면 저장소가 직전 상태를 읽으므로, 항목마다 화면 반영을 마치고 다음을 누른다.
+   * 묶음 체크박스는 소속 항목 전체를 켜고 끈다. 하나라도 꺼져 있으면 해제로 보인다.
    * @param {{ entries: { item: { id: string } }[] }} cell
    * @param {boolean} allOn
    */
@@ -132,37 +128,103 @@ export default function CautionChecklist({
     }
   }
 
+  /** @param {{ id: string, label: string | null, entries: { item: { id: string } }[] }} cell */
+  function cellTipKey(cell) {
+    return cell.label ? `group:${cell.id}` : cell.entries[0].item.id;
+  }
+
   /**
-   * 한 칸(cell)은 단독 항목이거나, 같은 낱말 항목 묶음(label 있음)이다.
-   * 묶음 칸도 체크박스 + 라벨 카드이고, 라벨 글자를 누르면 카드 아래 전체 폭 칸에 소속 항목이 펼쳐진다.
+   * `우리^`와 같다. 묶음 이름만 체크박스이고, 글자를 누르면 소속 항목이 설명으로만 열린다.
+   * @param {{ id: string, label: string, entries: { item: import('../lib/cautionRules.js').CautionItem, group: import('../lib/cautionRules.js').CautionGroup }[] }} cell
+   * @param {boolean} tipOpen
+   * @param {() => void} onToggleTip
+   */
+  function renderWordGroupChip(cell, tipOpen, onToggleTip) {
+    const allOn = cell.entries.every(({ item }) =>
+      isCautionToggleOn(cautionEnabled, item.id),
+    );
+    const hasTip = cell.entries.some(({ item, group }) =>
+      Boolean(itemExplanation(item, group) || cautionDisplayLabel(item)),
+    );
+    return (
+      <div className="caution-chip">
+        <input
+          type="checkbox"
+          checked={allOn}
+          onChange={() => toggleWordGroup(cell, allOn)}
+          aria-label={`${cell.label} 전체 선택`}
+        />
+        {hasTip ? (
+          <span
+            className={`caution-chip-label caution-inline-tip-trigger${tipOpen ? ' caution-inline-tip-trigger--open' : ''}`}
+            role="button"
+            tabIndex={0}
+            aria-expanded={tipOpen}
+            onClick={onToggleTip}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onToggleTip();
+              }
+            }}
+          >
+            {cell.label}
+          </span>
+        ) : (
+          <span className="caution-chip-label">{cell.label}</span>
+        )}
+      </div>
+    );
+  }
+
+  /**
+   * @param {{ id: string, label: string | null, entries: { item: import('../lib/cautionRules.js').CautionItem, group: import('../lib/cautionRules.js').CautionGroup }[] }} cell
+   */
+  function renderCellTip(cell) {
+    if (cell.label) {
+      return (
+        <div className="caution-tip-inline">
+          {cell.entries.map(({ item, group }) => (
+            <div key={item.id}>
+              <CautionDictTip
+                text={itemExplanation(item, group) || cautionDisplayLabel(item)}
+                chipLabel={cautionDisplayLabel(item)}
+                itemId={item.id}
+                index={stdictLinkIndex}
+              />
+            </div>
+          ))}
+        </div>
+      );
+    }
+    const { item, group } = cell.entries[0];
+    return (
+      <div className="caution-tip-inline">
+        <CautionDictTip
+          text={itemExplanation(item, group)}
+          chipLabel={cautionDisplayLabel(item)}
+          itemId={item.id}
+          index={stdictLinkIndex}
+        />
+      </div>
+    );
+  }
+
+  /**
+   * 한 칸은 단독 항목이거나 `우리^`와 같은 묶음 체크박스다. 글자를 누르면 설명만 열린다.
    * @param {{ id: string, label: string | null, entries: { item: import('../lib/cautionRules.js').CautionItem, group: import('../lib/cautionRules.js').CautionGroup }[] }[]} cells
    * @param {string} bundleStateKey
    */
   function renderBundleItems(cells, bundleStateKey) {
     const cols = 3;
-    const isCellOpen = (cell) =>
-      !cell.label || openWordGroups[`${bundleStateKey}:${cell.id}`] === true;
-    const visibleEntries = cells.flatMap((cell) =>
-      isCellOpen(cell) ? cell.entries : [],
-    );
     const activeId = activeTipByBundle[bundleStateKey] ?? null;
-    const activeEntry =
-      activeId && visibleEntries.some(({ item }) => item.id === activeId)
-        ? visibleEntries.find(({ item }) => item.id === activeId) ?? null
-        : null;
-    const activeTip = activeEntry
-      ? itemExplanation(activeEntry.item, activeEntry.group)
-      : '';
-    const activeCellIndex = activeEntry
-      ? cells.findIndex((cell) =>
-          cell.entries.some(({ item }) => item.id === activeId),
-        )
-      : -1;
-    const toggleTipFor = (item) => () =>
+    const toggleTipFor = (cell) => () => {
+      const key = cellTipKey(cell);
       setActiveTipByBundle((prev) => ({
         ...prev,
-        [bundleStateKey]: prev[bundleStateKey] === item.id ? null : item.id,
+        [bundleStateKey]: prev[bundleStateKey] === key ? null : key,
       }));
+    };
 
     const rows = [];
     for (let i = 0; i < cells.length; i += cols) rows.push(cells.slice(i, i + cols));
@@ -171,13 +233,19 @@ export default function CautionChecklist({
       <div className={`caution-group-items caution-group-items--cols-${cols}`}>
         {rows.map((row, rowIndex) => {
           const rowStart = rowIndex * cols;
+          const activeCellIndex = cells.findIndex(
+            (cell) => cellTipKey(cell) === activeId,
+          );
           const tipInThisRow =
-            activeTip &&
+            Boolean(activeId) &&
             activeCellIndex >= rowStart &&
             activeCellIndex < rowStart + cols;
+          const activeCell =
+            activeCellIndex >= 0 ? cells[activeCellIndex] : null;
           return (
             <Fragment key={row[0].id}>
               {row.map((cell) => {
+                const tipOpen = activeId === cellTipKey(cell);
                 if (!cell.label) {
                   const { item, group } = cell.entries[0];
                   return (
@@ -186,85 +254,22 @@ export default function CautionChecklist({
                         {renderCautionChipRow(
                           item,
                           group,
-                          activeId === item.id,
-                          toggleTipFor(item),
+                          tipOpen,
+                          toggleTipFor(cell),
                         )}
                       </div>
                     </div>
                   );
                 }
-                const wordGroupKey = `${bundleStateKey}:${cell.id}`;
-                const open = isCellOpen(cell);
-                const allOn = cell.entries.every(({ item }) =>
-                  isCautionToggleOn(cautionEnabled, item.id),
-                );
-                const toggleOpen = () =>
-                  setOpenWordGroups((prev) => ({
-                    ...prev,
-                    [wordGroupKey]: !prev[wordGroupKey],
-                  }));
                 return (
                   <div key={cell.id} className="caution-chip-entry-wrap">
                     <div className="caution-chip-entry">
-                      <div className="caution-chip">
-                        <input
-                          type="checkbox"
-                          checked={allOn}
-                          onChange={() => toggleWordGroup(cell, allOn)}
-                          aria-label={`${cell.label} 전체 선택`}
-                        />
-                        <span
-                          className={`caution-chip-label caution-inline-tip-trigger${open ? ' caution-inline-tip-trigger--open' : ''}`}
-                          role="button"
-                          tabIndex={0}
-                          aria-expanded={open}
-                          onClick={toggleOpen}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              toggleOpen();
-                            }
-                          }}
-                        >
-                          {cell.label}
-                        </span>
-                      </div>
+                      {renderWordGroupChip(cell, tipOpen, toggleTipFor(cell))}
                     </div>
                   </div>
                 );
               })}
-              {row
-                .filter((cell) => cell.label && isCellOpen(cell))
-                .map((cell) => (
-                  <div key={`open:${cell.id}`} className="caution-tip-inline">
-                    <div
-                      className={`caution-group-items caution-group-items--cols-${cols}`}
-                    >
-                      {cell.entries.map(({ item, group }) => (
-                        <div key={item.id} className="caution-chip-entry-wrap">
-                          <div className="caution-chip-entry">
-                            {renderCautionChipRow(
-                              item,
-                              group,
-                              activeId === item.id,
-                              toggleTipFor(item),
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              {tipInThisRow ? (
-                <div className="caution-tip-inline">
-                  <CautionDictTip
-                    text={activeTip}
-                    chipLabel={cautionDisplayLabel(activeEntry.item)}
-                    itemId={activeEntry.item.id}
-                    index={stdictLinkIndex}
-                  />
-                </div>
-              ) : null}
+              {tipInThisRow ? renderCellTip(activeCell) : null}
             </Fragment>
           );
         })}

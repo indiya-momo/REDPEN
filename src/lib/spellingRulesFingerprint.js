@@ -1,7 +1,7 @@
 import { findReplacesFingerprintPart } from './spellingFindReplaces.js';
 
 /**
- * 맞춤법 규칙 지문 — 앱(SPELLING_RULES_FP)·sync-spelling·kiwi:expand-b1-finds가 같은 함수를 쓴다.
+ * 맞춤법 규칙 지문 — 앱(SPELLING_RULES_FP)·sync-spelling·kiwi:expand-b1-finds·expand-yul-ryul-finds가 같은 함수를 쓴다.
  * Node 스크립트에서도 import할 수 있게 JSON import 없이 순수 함수로 둔다.
  */
 

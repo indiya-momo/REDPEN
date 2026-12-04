@@ -1,7 +1,7 @@
 {
   "name": "pdf-publish-proofread",
   "private": true,
-  "version": "1.506",
+  "version": "1.507",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -22,6 +22,7 @@
     "sync-unify-noise-list": "node scripts/sync-unify-noise-list.mjs",
     "export-unify-noise-list-sheet": "node scripts/export-unify-noise-list-sheet.mjs",
     "kiwi:expand-b1-finds": "node scripts/expand-b1-spelling-finds.mjs",
+    "expand-yul-ryul-finds": "node scripts/expand-yul-ryul-finds.mjs",
     "spike:unify-ortho-anchors": "node scripts/spike-unify-orthography-anchors.mjs",
     "version:bump": "node scripts/bump-version.mjs",
     "preview": "vite preview --host --open",
