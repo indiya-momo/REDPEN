@@ -2,11 +2,22 @@
  * Vite 개발 서버 — /api/stdict 에 표준국어대사전 키 주입.
  * @param {{ getKey: () => string }} opts
  */
+import { verifyFirebaseBearer } from '../src/lib/server/verifyFirebaseBearer.js';
+
+const STDICT_Q_MAX_CHARS = 200;
+
 export function stdictDevProxyPlugin(opts) {
   return {
     name: 'stdict-dev-proxy',
     configureServer(server) {
       server.middlewares.use('/api/stdict', async (req, res, next) => {
+        const authz = await verifyFirebaseBearer(req);
+        if (!authz.ok) {
+          res.statusCode = 401;
+          res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+          res.end('UNAUTHENTICATED');
+          return;
+        }
         if (req.method !== 'GET' && req.method !== 'HEAD') {
           res.statusCode = 405;
           res.end('Method Not Allowed');
@@ -27,6 +38,12 @@ export function stdictDevProxyPlugin(opts) {
             res.statusCode = 400;
             res.setHeader('Content-Type', 'text/plain; charset=utf-8');
             res.end('STDICT_Q_MISSING');
+            return;
+          }
+          if (q.length > STDICT_Q_MAX_CHARS) {
+            res.statusCode = 400;
+            res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+            res.end('STDICT_Q_TOO_LONG');
             return;
           }
           const url = new URL('https://stdict.korean.go.kr/api/search.do');

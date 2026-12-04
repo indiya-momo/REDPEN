@@ -3,11 +3,21 @@
  * 브라우저에는 키를 넣지 않는다 (stdictDevProxyPlugin 과 동일 패턴).
  * @param {{ getKey: () => string }} opts
  */
+import { isKornormsPathAllowed } from '../src/lib/loanword/kornormsAllowedPaths.js';
+import { verifyFirebaseBearer } from '../src/lib/server/verifyFirebaseBearer.js';
+
 export function kornormsDevProxyPlugin(opts) {
   return {
     name: 'kornorms-dev-proxy',
     configureServer(server) {
       server.middlewares.use('/api/kornorms', async (req, res, next) => {
+        const authz = await verifyFirebaseBearer(req);
+        if (!authz.ok) {
+          res.statusCode = 401;
+          res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+          res.end('UNAUTHENTICATED');
+          return;
+        }
         if (req.method !== 'GET' && req.method !== 'HEAD') {
           res.statusCode = 405;
           res.end('Method Not Allowed');
@@ -29,6 +39,12 @@ export function kornormsDevProxyPlugin(opts) {
               .replace(/^\/api\/kornorms\/?/, '/')
               .replace(/^\//, '')
               .replace(/\/+$/, '') || 'exampleReqList.do';
+          if (!isKornormsPathAllowed(pathSeg)) {
+            res.statusCode = 400;
+            res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+            res.end('KORNORMS_PATH_NOT_ALLOWED');
+            return;
+          }
           const incoming = new URL(req.url || '/', `http://${host}`);
           const url = new URL(`https://korean.go.kr/kornorms/${pathSeg}`);
           for (const [name, value] of incoming.searchParams.entries()) {

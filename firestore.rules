@@ -284,10 +284,11 @@ service cloud.firestore {
 
     /**
      * 공유 패키지 — PDF 없음. 문서 id = 링크 토큰.
-     * 읽기: 로그인 사용자만 (비로그인 거부). 쓰기는 본인 생성분만.
+     * get: 로그인 사용자(링크 id로 단건). list: 불가. 쓰기는 본인 생성분만.
      */
     match /sharePackages/{packageId} {
-      allow read: if isSignedIn();
+      allow get: if isSignedIn();
+      allow list: if false;
       allow create: if isSignedIn()
         && request.resource.data.createdByUid == request.auth.uid
         && request.resource.data.schemaVersion is number

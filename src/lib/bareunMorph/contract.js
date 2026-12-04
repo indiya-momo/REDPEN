@@ -6,6 +6,9 @@ export const BAREUN_ANALYZE_PATH = '/api/bareun/analyze';
 
 export const BAREUN_ANALYZE_MAX_BATCH = 32;
 
+/** POST 본문 한 문장 최대 글자 수 */
+export const BAREUN_ANALYZE_MAX_CHARS = 2000;
+
 export const BAREUN_DEFAULT_UPSTREAM = 'https://api.bareun.ai';
 
 /**
@@ -21,11 +24,17 @@ export function parseBareunAnalyzeBody(body) {
       .filter(Boolean)
       .slice(0, BAREUN_ANALYZE_MAX_BATCH);
     if (!texts.length) return { error: 'BAREUN_TEXT_MISSING' };
+    if (texts.some((t) => t.length > BAREUN_ANALYZE_MAX_CHARS)) {
+      return { error: 'BAREUN_TEXT_TOO_LONG' };
+    }
     return { texts };
   }
   if (typeof o.text === 'string') {
     const text = o.text.trim();
     if (!text) return { error: 'BAREUN_TEXT_MISSING' };
+    if (text.length > BAREUN_ANALYZE_MAX_CHARS) {
+      return { error: 'BAREUN_TEXT_TOO_LONG' };
+    }
     return { texts: [text] };
   }
   return { error: 'BAREUN_TEXT_MISSING' };

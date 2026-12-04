@@ -14,10 +14,12 @@ describe('prefetchBareunAnalyze', () => {
     const count = BAREUN_ANALYZE_MAX_BATCH * 4;
     const stored = await prefetchBareunAnalyze(surfaces(count), {
       fetchImpl,
+      getIdToken: async () => 'tok',
       timeoutMs: 50,
     });
     expect(stored).toBe(0);
     expect(fetchImpl).toHaveBeenCalledTimes(3);
+    expect(fetchImpl.mock.calls[0][1].headers.Authorization).toBe('Bearer tok');
   });
 
   it('성공이 끼면 연속 횟수를 다시 센다', async () => {
@@ -32,6 +34,7 @@ describe('prefetchBareunAnalyze', () => {
     const count = BAREUN_ANALYZE_MAX_BATCH * 5;
     await prefetchBareunAnalyze(surfaces(count), {
       fetchImpl,
+      getIdToken: async () => 'tok',
       timeoutMs: 50,
     });
     expect(fetchImpl).toHaveBeenCalledTimes(5);

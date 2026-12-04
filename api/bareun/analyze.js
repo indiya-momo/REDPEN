@@ -11,6 +11,7 @@ import {
   getBareunServerStatus,
   handleBareunAnalyzeBody,
 } from '../../src/lib/bareunMorph/serverAnalyze.js';
+import { verifyFirebaseBearer } from '../../src/lib/server/verifyFirebaseBearer.js';
 
 /**
  * @param {import('http').IncomingMessage} req
@@ -28,6 +29,12 @@ async function readBody(req) {
 }
 
 export default async function handler(req, res) {
+  const authz = await verifyFirebaseBearer(req);
+  if (!authz.ok) {
+    res.status(401).json({ ok: false, error: 'UNAUTHENTICATED' });
+    return;
+  }
+
   if (req.method === 'GET' || req.method === 'HEAD') {
     const status = getBareunServerStatus();
     res.status(200).json({

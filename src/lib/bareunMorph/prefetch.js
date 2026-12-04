@@ -7,6 +7,7 @@ import {
   BAREUN_ANALYZE_MAX_BATCH,
   BAREUN_ANALYZE_PATH,
 } from './contract.js';
+import { firebaseAuthHeaders } from '../firebaseIdToken.js';
 
 /** 연속 실패가 이 횟수면 그 호출의 남은 묶음은 보내지 않는다. */
 const BAREUN_FAIL_STREAK_LIMIT = 3;
@@ -38,6 +39,7 @@ function normalizeResults(body) {
  * @param {{
  *   endpoint?: string,
  *   fetchImpl?: typeof fetch,
+ *   getIdToken?: () => Promise<string>,
  *   timeoutMs?: number,
  *   maxMs?: number,
  * }} [opts]
@@ -57,6 +59,12 @@ export async function prefetchBareunAnalyze(texts, opts = {}) {
   if (!unique.length) return 0;
 
   const fetchImpl = opts.fetchImpl ?? fetch;
+  const authHeaders = opts.getIdToken
+    ? await (async () => {
+        const token = await opts.getIdToken();
+        return token ? { Authorization: `Bearer ${token}` } : {};
+      })()
+    : await firebaseAuthHeaders();
   const timeoutMs = opts.timeoutMs ?? 8_000;
   const deadline = Number.isFinite(opts.maxMs)
     ? performance.now() + opts.maxMs
@@ -77,6 +85,7 @@ export async function prefetchBareunAnalyze(texts, opts = {}) {
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
+          ...authHeaders,
         },
         body: JSON.stringify(
           batch.length === 1 ? { text: batch[0] } : { texts: batch },

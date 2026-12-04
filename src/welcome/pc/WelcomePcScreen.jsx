@@ -231,7 +231,7 @@ export default function WelcomePcScreen({
             <WelcomePcShield className="welcome-pc__desc-shield" />
           </span>
           <span className="welcome-pc__desc-emphasis">
-            원고는 서버에 업로드되지 않으며, 검수 후 브라우저에서 삭제됩니다
+            PDF 파일은 서버에 올라가지 않습니다. 분석용 문장은 외부 분석 서버로 보내지며, 유료 검수 결과 문구는 저장됩니다
           </span>
         </p>
       </div>

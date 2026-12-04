@@ -9,6 +9,10 @@
  *
  * 주의: resultType=json 은 StatsVO만 돌아오는 경우가 있어 **xml** 을 사용한다.
  */
+import { firebaseAuthHeaders } from '../firebaseIdToken.js';
+import { KORNORMS_ALLOWED_PATHS } from './kornormsAllowedPaths.js';
+
+export { KORNORMS_ALLOWED_PATHS };
 
 export const KORNORMS_LANG_FOREIGN = '0003';
 
@@ -162,7 +166,10 @@ export async function searchKornormsExamples(opts) {
   const res = await fetch(`${getKornormsRequestUrl()}?${params}`, {
     method: 'GET',
     signal,
-    headers: { Accept: 'application/xml, text/xml, */*' },
+    headers: {
+      Accept: 'application/xml, text/xml, */*',
+      ...(await firebaseAuthHeaders()),
+    },
   });
   const body = await res.text();
   if (res.status === 503 && body.includes('KORNORMS_KEY_MISSING')) {

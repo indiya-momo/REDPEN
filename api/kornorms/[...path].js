@@ -6,8 +6,19 @@
  *   KORNORMS_SERVICE_KEY  (권장)
  *   또는 VITE_KORNORMS_SERVICE_KEY (이전 호환 — 빌드/클라이언트에 넣지 말 것)
  */
+import { isKornormsPathAllowed } from '../../src/lib/loanword/kornormsAllowedPaths.js';
+import { verifyFirebaseBearer } from '../../src/lib/server/verifyFirebaseBearer.js';
 
 export default async function handler(req, res) {
+  const authz = await verifyFirebaseBearer(req);
+  if (!authz.ok) {
+    res
+      .status(401)
+      .setHeader('Content-Type', 'text/plain; charset=utf-8')
+      .end('UNAUTHENTICATED');
+    return;
+  }
+
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
     res.status(405).end('Method Not Allowed');
@@ -31,6 +42,13 @@ export default async function handler(req, res) {
   const pathSeg = Array.isArray(parts)
     ? parts.join('/')
     : String(parts || 'exampleReqList.do');
+  if (!isKornormsPathAllowed(pathSeg)) {
+    res
+      .status(400)
+      .setHeader('Content-Type', 'text/plain; charset=utf-8')
+      .end('KORNORMS_PATH_NOT_ALLOWED');
+    return;
+  }
   const url = new URL(`https://korean.go.kr/kornorms/${pathSeg}`);
 
   for (const [name, value] of Object.entries(req.query)) {

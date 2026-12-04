@@ -6,8 +6,20 @@
  *
  * GET /api/stdict?q=공개
  */
+import { verifyFirebaseBearer } from '../src/lib/server/verifyFirebaseBearer.js';
+
+const STDICT_Q_MAX_CHARS = 200;
 
 export default async function handler(req, res) {
+  const authz = await verifyFirebaseBearer(req);
+  if (!authz.ok) {
+    res
+      .status(401)
+      .setHeader('Content-Type', 'text/plain; charset=utf-8')
+      .end('UNAUTHENTICATED');
+    return;
+  }
+
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
     res.status(405).end('Method Not Allowed');
@@ -31,6 +43,13 @@ export default async function handler(req, res) {
       .status(400)
       .setHeader('Content-Type', 'text/plain; charset=utf-8')
       .end('STDICT_Q_MISSING');
+    return;
+  }
+  if (q.length > STDICT_Q_MAX_CHARS) {
+    res
+      .status(400)
+      .setHeader('Content-Type', 'text/plain; charset=utf-8')
+      .end('STDICT_Q_TOO_LONG');
     return;
   }
 

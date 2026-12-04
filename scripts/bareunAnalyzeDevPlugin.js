@@ -4,6 +4,7 @@
 import {
   BAREUN_ANALYZE_PATH,
 } from '../src/lib/bareunMorph/contract.js';
+import { verifyFirebaseBearer } from '../src/lib/server/verifyFirebaseBearer.js';
 
 /**
  * @param {import('http').IncomingMessage} req
@@ -57,6 +58,12 @@ export function bareunAnalyzeDevPlugin(opts = {}) {
         }
 
         try {
+          const authz = await verifyFirebaseBearer(req);
+          if (!authz.ok) {
+            sendJson(res, 401, { ok: false, error: 'UNAUTHENTICATED' });
+            return;
+          }
+
           const {
             getBareunServerStatus,
             handleBareunAnalyzeBody,

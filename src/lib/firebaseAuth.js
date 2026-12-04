@@ -72,6 +72,12 @@ export const isFirebaseAuthConfigured = Object.values(firebaseConfig).every(
 /** @type {import('firebase/app').FirebaseApp | null} */
 export let firebaseApp = null;
 let auth = null;
+
+/** @returns {import('firebase/auth').Auth | null} */
+export function getFirebaseAuth() {
+  return auth;
+}
+
 let provider = null;
 let persistenceReady = Promise.resolve();
 

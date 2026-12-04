@@ -43,7 +43,7 @@ export default function WelcomeMoScreen({ onOpenRoom }) {
           <div className="welcome-mo__trust" role="note" aria-label="개인정보·원고 보관 안내">
             <Lock size={15} strokeWidth={2} aria-hidden className="welcome-mo__trust-icon" />
             <p className="welcome-mo__trust-text">
-              원고와 검사 결과는 서버에 저장하지 않습니다
+              PDF 파일은 서버에 올라가지 않습니다. 분석용 문장은 외부 분석 서버로 보내지며, 유료 검수 결과 문구는 저장됩니다
             </p>
           </div>
         </header>
