@@ -5,7 +5,7 @@
  * 쓰기: node scripts/build-proofreading-skill.mjs --out "<바탕화면>/korean-proofreading"
  *
  * - references/articles.md, spelling.md, spacing.md, review.md, NOTICE.md 는 매번 새로 쓴다(손으로 고치지 않는다).
- * - SKILL.md, references/consistency.md, scripts/*.py 는 scripts/proofreading-skill/ 의 원본을 복사한다.
+ * - README.md(판 번호를 채움), SKILL.md, requirements.txt, references/consistency.md, scripts/*.py 는 scripts/proofreading-skill/ 의 원본을 복사한다.
  * - PDF→TXT·kiwiMorph·unify 는 배포 폴더에 넣지 않는다. SKILL.md 에 인디야 저장소 CLI
  *   (npm run txt:export, scripts/_join_txt_linebreak_morph.mjs) 안내만 둔다.
  * - scripts/loanword.mjs 는 src/lib/loanword/ 엔진 + 용례집 + CMU 발음 사전을 esbuild로 한 파일로 묶는다.
@@ -61,17 +61,40 @@ const oneLine = (s = '') => String(s).replace(/\s*\n\s*/g, ' / ').trim();
 function renderArticle(a) {
   const head = [a.chapter, a.section].filter(Boolean).join(' · ');
   const out = [`### 제${a.number}항${head ? ` (${head})` : ''}`, '', a.text];
-  // wordGroups가 있으면 그쪽이 정리된 표다. ruleExamples는 같은 내용을 PDF에서 뽑은 날것이라 겹친다.
-  if (a.ruleExamples?.length && !a.wordGroups?.length) out.push('', ...a.ruleExamples.map((e) => `- ${e}`));
-  for (const g of a.wordGroups ?? []) {
-    if (g.heading) out.push('', g.heading);
-    for (const r of g.rules ?? []) {
-      if (typeof r === 'string') out.push(`- ${r}`);
-      else if (r?.cells) out.push(`- ${r.cells.join(' · ')}`);
+  const list = (items) => items.forEach((e) => out.push(`- ${e}`));
+  const notProviso = (e) => e !== a.proviso && !(a.provisoExamples ?? []).includes(e);
+  // 앱 규정 화면(HangulOrthographyScreen)과 같은 순서로 고른다. ruleExamples는 표·묶음과 겹치는 날것이다.
+  if (a.wordGroups?.length) {
+    for (const g of a.wordGroups) {
+      if (g.heading) out.push('', g.heading);
+      for (const r of g.rules ?? []) {
+        if (typeof r === 'string') out.push(`- ${r}`);
+        else if (r?.cells) out.push(`- ${r.cells.join(' · ')}`);
+      }
     }
+  } else if (a.ruleTables?.length) {
+    for (const t of a.ruleTables) {
+      out.push('', `| ${t.header.join(' | ')} |`, `|${t.header.map(() => '---').join('|')}|`);
+      t.rows.forEach((r) => out.push(`| ${r.join(' | ')} |`));
+    }
+    const rest = (a.ruleExamples ?? []).slice(a.ruleTables[0].rows.length).filter(notProviso);
+    if (rest.length) { out.push(''); list(rest); }
+  } else if (a.ruleGroups?.length) {
+    for (const g of a.ruleGroups) {
+      out.push('', g.heading);
+      list(g.rows);
+    }
+  } else if (a.ruleGrid?.length) {
+    out.push('');
+    a.ruleGrid.forEach((r) => out.push(`- ${r.join(' · ')}`));
+    const rest = (a.ruleExamples ?? []).slice(a.ruleGrid.length);
+    if (rest.length) list(rest);
+  } else if (a.ruleExamples?.length) {
+    out.push('');
+    list(a.ruleExamples.filter(notProviso));
   }
   if (a.proviso) out.push('', a.proviso);
-  if (a.provisoExamples?.length) out.push('', ...a.provisoExamples.map((e) => `- ${e}`));
+  if (a.provisoExamples?.length) { out.push(''); list(a.provisoExamples); }
   return out.join('\n');
 }
 
@@ -285,8 +308,11 @@ async function main() {
     renderCautionTitles(caution, REVIEW_TITLES),
   ].join('\n');
 
+  const { version } = readJson('package.json');
   const noticeMd = [
     '# 출처와 이용 조건',
+    '',
+    `판: 인디야 ${version} 규칙 기준 (${new Date().toISOString().slice(0, 10)} 생성)`,
     '',
     `- 「${src.title}」: 국립국어원, ${src.notice}. 조문과 용례를 실었다.`,
     `- 『표준국어대사전』: 국립국어원. 사전 표제어를 바탕으로 만든 목록(references/spacing.md 제4절, references/review.md의 「지적하지 않는 말」 등)은 CC BY-SA 2.0 KR을 따른다. 이 목록을 고쳐 다시 배포할 때도 같은 조건과 출처 표시를 유지한다.`,
@@ -303,6 +329,13 @@ async function main() {
   writeFileSync(join(out, 'NOTICE.md'), noticeMd);
   copyFileSync(join(HAND_DIR, 'SKILL.md'), join(out, 'SKILL.md'));
   copyFileSync(join(HAND_DIR, 'consistency.md'), join(refDir, 'consistency.md'));
+  copyFileSync(join(HAND_DIR, 'requirements.txt'), join(out, 'requirements.txt'));
+  writeFileSync(
+    join(out, 'README.md'),
+    readFileSync(join(HAND_DIR, 'README.md'), 'utf8')
+      .replace('{{VERSION}}', version)
+      .replace('{{DATE}}', new Date().toISOString().slice(0, 10)),
+  );
   const toolDir = join(out, 'scripts');
   mkdirSync(toolDir, { recursive: true });
   for (const f of readdirSync(join(HAND_DIR, 'scripts')).filter((n) => n.endsWith('.py'))) {

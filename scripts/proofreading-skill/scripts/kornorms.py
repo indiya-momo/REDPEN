@@ -224,6 +224,10 @@ def lookup(arg: str, key: str) -> dict:
         hits = []
         if hangul:
             hits = search_hangul(hangul, key)
+            if hits and src:
+                # 한글이 같아도 원어가 다른 용례(동음이의)는 빼고, 남는 것이 없으면 원어로 다시 찾는다.
+                src_key = compact(src).lower()
+                hits = [i for i in hits if compact(str(i.get("src") or "")).lower() == src_key]
         if not hits and src:
             hits = search_source(src, key)
             if hangul and hits:

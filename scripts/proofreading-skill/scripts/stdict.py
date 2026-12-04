@@ -127,7 +127,7 @@ def lookup(word: str, key: str) -> dict:
     try:
         body = _fetch_body(key, word)
     except Exception as err:  # 연결 실패도 판정을 멈추지 않는다
-        return {"query": word, "status": "unavailable", "reason": str(err)}
+        return {"query": word, "status": "unavailable", "reason": str(err).replace(key, "***")}
     # 결과가 없으면 API가 빈 문자열을 주는 경우가 있다(키 오류와 구분 필요).
     if not body:
         return _empty_body_result(word, key)

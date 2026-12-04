@@ -21,10 +21,12 @@ description: >-
 | 스크립트 | 하는 일 | 준비 |
 |---|---|---|
 | `python scripts/stdict.py 단어 …` | 『표준국어대사전』 표제어·품사·뜻풀이 조회 | 환경 변수 `STDICT_API_KEY` (https://stdict.korean.go.kr 오픈 API에서 발급) |
-| `python scripts/morph.py "문장" …` | 형태소 분석(1순위만). Kiwi를 먼저 쓰고 안 되면 바른 | `pip install kiwipiepy`. 바른은 환경 변수 `BAREUN_API_KEY` (선택) |
+| `python scripts/morph.py "문장" …` | 형태소 분석(1순위만). Kiwi를 먼저 쓰고 안 되면 바른 | `pip install kiwipiepy`. 바른은 환경 변수 `BAREUN_API_KEY` (선택). 바른은 문장을 바른 서버로 보내므로, 밖으로 내면 안 되는 원고는 `MORPH_LOCAL_ONLY=1` |
 | `node scripts/loanword.mjs 한글=원어 …` | 외래어 표기 판정(로컬 용례 + 규칙 엔진). 용례를 먼저 보고, 없으면 엔진으로 표기를 만들어 비교 | Node.js 18 이상. 키·인터넷 필요 없음 |
 | `python scripts/kornorms.py 한글 …` / `한글=원어` / `원어` | 국립국어원 「한국어 어문 규범」 온라인 용례 조회 | Python 3.10 이상. 환경 변수 `KORNORMS_SERVICE_KEY` (https://korean.go.kr/kornorms/main/openAPI.do) |
 | `python scripts/hwp_text.py 원고.hwp [-o 원고.md]` | 한글 문서(.hwp, .hwpx) 본문을 마크다운으로 뽑기 | Python 3.10 이상. `pip install pyhwp2md` |
+
+Python 패키지는 `pip install -r requirements.txt`로 한 번에 깐다(모두 선택).
 
 인디야 **저장소 루트**에서만 쓰는 PDF→TXT (이 skill 폴더에 번들하지 않음. `pypdf` 등 우회 금지):
 

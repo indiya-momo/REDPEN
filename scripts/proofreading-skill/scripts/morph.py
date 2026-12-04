@@ -8,6 +8,8 @@
 준비:
     Kiwi  : pip install kiwipiepy   (키 필요 없음, 인터넷 없이 동작)
     바른  : 환경 변수 BAREUN_API_KEY (https://bareun.ai 에서 발급). Kiwi가 없거나 실패할 때만 쓴다.
+            바른을 쓰면 분석할 문장이 바른 서버로 간다. 출간 전 원고처럼 밖으로 보내면 안 되는 글은
+            MORPH_LOCAL_ONLY=1 로 막는다(Kiwi만 쓰고, 안 되면 unavailable).
 
 출력: 문장마다 JSON 한 줄.
     {"engine": "kiwi", "text": "...", "tokens": [{"form": "꺼지", "tag": "VV", "start": 3, "len": 2}, ...]}
@@ -66,6 +68,8 @@ def parse_bareun(body: dict, count: int) -> list:
 
 
 def analyze_bareun(texts: list):
+    if os.environ.get("MORPH_LOCAL_ONLY", "").strip() not in ("", "0"):
+        return None, "MORPH_LOCAL_ONLY라 바른을 쓰지 않음"
     key = os.environ.get("BAREUN_API_KEY", "").strip()
     if not key:
         return None, "BAREUN_API_KEY 없음"
@@ -88,7 +92,7 @@ def analyze_bareun(texts: list):
         with urllib.request.urlopen(req, timeout=15) as res:
             body = json.loads(res.read().decode("utf-8"))
     except Exception as err:
-        return None, f"바른 실패: {err}"
+        return None, f"바른 실패: {str(err).replace(key, '***')}"
     return parse_bareun(body, len(texts)), None
 
 
