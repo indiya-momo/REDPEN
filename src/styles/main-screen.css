@@ -576,14 +576,12 @@
 }
 
 /* 접이식 그룹 컨테이너만 박스(면+테두리) — 항목은 plain */
-.panel-left .builtin-spelling-resize-body .caution-checklist-details,
-.panel-left .builtin-spelling-resize-body .builtin-spelling-details,
-.panel-left .builtin-spelling-resize-body .loanword-check-details,
-.panel-left
-  .consistency-section-box[data-work-guide-step='auxiliary-box']
-  .caution-checklist-details {
+.panel-left .builtin-spelling-resize-body .results-category--caution,
+.panel-left .builtin-spelling-resize-body .results-category--builtin,
+.panel-left .builtin-spelling-resize-body .results-category--loanword,
+.panel-left .builtin-spelling-resize-body .results-category--auxiliary {
   border: 1px solid var(--panel-border-soft);
-  border-radius: var(--radius-ui-sm);
+  border-radius: 0;
   background: var(--panel-surface-group);
   box-shadow: none;
 }
@@ -618,9 +616,9 @@
   white-space: pre-line;
 }
 
-.panel-left .caution-checklist-details[open] > .caution-checklist,
-.panel-left .builtin-spelling-resize-body .builtin-spelling-details[open] .builtin-rule-list,
-.panel-left .builtin-spelling-resize-body .loanword-check-details[open] .builtin-rule-list {
+.panel-left .results-category--caution[open] > .caution-checklist,
+.panel-left .builtin-spelling-resize-body .results-category--builtin[open] .builtin-rule-list,
+.panel-left .builtin-spelling-resize-body .results-category--loanword[open] .builtin-rule-list {
   padding: var(--panel-gap-section-list) var(--criteria-pad-inline, 10px) 10px;
   margin: 0;
   box-sizing: border-box;
@@ -1161,6 +1159,21 @@
   white-space: nowrap;
 }
 
+.panel-left .results-category__meta--waiting {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.2em;
+  font-size: 0.72em;
+  font-weight: 500;
+  color: var(--c-soft, #6b5e52);
+}
+
+.panel-left .results-category__meta--waiting .panel-criteria-source-link {
+  font-size: inherit;
+  font-weight: 500;
+  padding: 0;
+}
+
 .panel-left .results-category__criteria-unit {
   font-size: 0.9em;
   font-weight: 700;
@@ -1493,9 +1506,9 @@
   margin-bottom: calc(var(--panel-gap-group) / 2);
   padding-top: 0;
 }
-.panel-left .builtin-spelling-details[open] .builtin-spelling-caution-scroll,
-.panel-left .builtin-spelling-details[open] .builtin-spelling-rules-scroll,
-.panel-left .loanword-check-details[open] .builtin-spelling-loanword-scroll {
+.panel-left .results-category--builtin[open] .builtin-spelling-caution-scroll,
+.panel-left .results-category--builtin[open] .builtin-spelling-rules-scroll,
+.panel-left .results-category--loanword[open] .builtin-spelling-loanword-scroll {
   padding-top: 0;
 }
 .panel-left .builtin-spelling-rules-scroll .builtin-rule-entry-wrap + .builtin-rule-tip-inline,
@@ -5076,36 +5089,18 @@
   padding-right: 0;
 }
 
+/* ①~④와 ⑤를 한 스크롤에 모두 넣는다. flex 수축이면 ⑤ 목록이 잘린다. */
+.spelling-tab-scroll.panel-left-work-scroll > * {
+  flex: 0 0 auto;
+}
+
 .spelling-tab-scroll .all-check-unify-find {
   width: auto;
   max-width: 100%;
   margin: 0 var(--spelling-block-inset-x, 12px) 10px;
   padding: 0;
   box-sizing: border-box;
-  border: 1px solid var(--panel-border-soft);
-  border-bottom: 1px solid var(--panel-border-soft);
-  border-radius: var(--radius-ui-sm);
-  background: var(--panel-surface-group);
-  overflow: hidden;
-}
-
-.spelling-tab-scroll .all-check-unify-find > .caution-checklist-summary {
-  width: 100%;
-  min-height: calc(2.35rem * var(--panel-ui-scale, 1));
-  padding: calc(10px * var(--panel-ui-scale, 1)) var(--criteria-pad-inline, 10px);
-  box-sizing: border-box;
-}
-
-.spelling-tab-scroll .all-check-unify-find:not([open]) > .caution-checklist-summary {
-  background: var(--panel-surface-group);
-}
-
-.spelling-tab-scroll .all-check-unify-find[open] {
-  background: var(--panel-surface-sheet, #fff);
-}
-
-.spelling-tab-scroll .all-check-unify-find[open] > .caution-checklist-summary {
-  background: var(--panel-accordion-bg-open);
+  overflow: visible;
 }
 
 .spelling-tab-scroll .all-check-unify-find .unify-candidate-find.loanword-converter {
@@ -5194,6 +5189,138 @@
 .all-check-unify-find__checkbox-spacer {
   cursor: default;
   pointer-events: none;
+}
+
+.spelling-tab-scroll .all-check-unify-find .unify-candidate-find__results {
+  margin-top: 0;
+}
+
+.spelling-tab-scroll .all-check-unify-find .results-panel {
+  flex: 0 0 auto;
+  min-height: auto;
+  overflow: visible;
+}
+
+.spelling-tab-scroll
+  .all-check-unify-find
+  .unify-candidate-find
+  .results-panel--unify-candidate {
+  --panel-surface-stage: #f6f1e7;
+  --panel-surface-group: #f6f1e7;
+  --panel-surface-sheet: #fff;
+}
+
+.spelling-tab-scroll
+  .all-check-unify-find
+  .results-header,
+.spelling-tab-scroll
+  .all-check-unify-find
+  .unify-candidate-find__phase-banner {
+  min-height: 2.35rem;
+  margin: 0;
+  padding: 8px var(--criteria-pad-inline, 10px);
+  box-sizing: border-box;
+  border: none;
+  border-radius: var(--radius-ui-sm);
+  background: var(--panel-surface-group, #f6f1e7);
+  box-shadow: none;
+  align-items: center;
+}
+
+.spelling-tab-scroll
+  .all-check-unify-find
+  .unify-candidate-find__phase-banner {
+  border-bottom: 1px solid var(--panel-border-soft);
+  border-radius: 0;
+}
+
+.spelling-tab-scroll
+  .all-check-unify-find
+  .results-panel--unify-candidate
+  .result-findings-count-circle,
+.spelling-tab-scroll
+  .all-check-unify-find
+  .unify-candidate-find__spacing-count-circle {
+  background: var(--color-surface-inset);
+  color: var(--c-soft);
+  box-shadow: none;
+  text-shadow: none;
+}
+
+.spelling-tab-scroll
+  .all-check-unify-find
+  .unify-candidate-find__series-spacing-btns {
+  align-self: center;
+  border-color: var(--panel-border-soft);
+  border-radius: var(--radius-ui-sm, 6px);
+  background: var(--color-surface-inset, #f0ebe0);
+}
+
+.spelling-tab-scroll
+  .all-check-unify-find
+  .unify-candidate-find__series-spacing-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(15px * var(--panel-ui-scale, 1) + 8px);
+  padding: 2px 6px;
+  font-size: calc(0.72rem * var(--panel-ui-scale, 1));
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--c-soft);
+}
+
+.spelling-tab-scroll
+  .all-check-unify-find
+  .unify-candidate-find__series-spacing-btn +
+  .unify-candidate-find__series-spacing-btn {
+  border-left-color: var(--panel-border-soft);
+}
+
+.spelling-tab-scroll
+  .all-check-unify-find
+  .unify-candidate-find__series-spacing-btn--chosen {
+  background: color-mix(in srgb, var(--panel-surface-group) 55%, #fff);
+  color: var(--c-ink);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.spelling-tab-scroll
+  .all-check-unify-find
+  .unify-candidate-find__series-spacing-btn--hint {
+  background: transparent;
+  color: var(--c-soft);
+}
+
+.spelling-tab-scroll
+  .all-check-unify-find
+  .unify-candidate-find__spacing-breakdown {
+  align-self: center;
+  font-size: calc(0.72rem * var(--panel-ui-scale, 1));
+}
+
+.spelling-tab-scroll
+  .all-check-unify-find
+  .results-panel--unify-candidate
+  .results-category__summary {
+  align-items: center;
+}
+
+.spelling-tab-scroll
+  .all-check-unify-find
+  .unify-candidate-find__ortho-spike {
+  background: var(--color-surface-inset);
+  border-color: var(--panel-border-soft);
+  color: var(--c-soft);
+  opacity: 0.78;
+}
+
+.spelling-tab-scroll
+  .all-check-unify-find
+  .unify-candidate-find__ortho-spike-title {
+  font-weight: 500;
+  color: var(--c-soft);
 }
 
 .spelling-tab-scroll .spelling-tab-layout__calibration {
@@ -5291,8 +5418,8 @@
    표기 통일 본용언 박스와 위 테두리 사이 gap과 동일 */
 .spelling-tab-layout .builtin-spelling-resize-body {
   scrollbar-gutter: auto;
-  padding: 0 var(--spelling-block-inset-x) 8px;
-  gap: calc(var(--panel-gap-section) * 0.5);
+  padding: 0 var(--spelling-block-inset-x) 0;
+  gap: 0;
 }
 
 .spelling-tab-layout .builtin-spelling-caution-scroll,
@@ -5303,10 +5430,10 @@
   max-width: 100%;
 }
 
-.spelling-tab-layout .builtin-spelling-resize-body .caution-checklist-details,
-.spelling-tab-layout .builtin-spelling-resize-body .builtin-spelling-details,
-.spelling-tab-layout .builtin-spelling-resize-body .loanword-check-details,
-.spelling-tab-layout .builtin-spelling-resize-body .consistency-auxiliary-details {
+.spelling-tab-layout .builtin-spelling-resize-body .results-category--caution,
+.spelling-tab-layout .builtin-spelling-resize-body .results-category--builtin,
+.spelling-tab-layout .builtin-spelling-resize-body .results-category--loanword,
+.spelling-tab-layout .builtin-spelling-resize-body .results-category--auxiliary {
   width: 100%;
   max-width: 100%;
 }
@@ -5329,33 +5456,39 @@
   display: contents;
 }
 
+.builtin-spelling-resize-body .auxiliary-checklist-intro {
+  margin: 0 0 6px;
+  padding-inline: var(--criteria-check-col-start, calc(10px + 23px))
+    var(--criteria-pad-inline, 10px);
+}
+
 /* 아코디언 — 테두리·면은 details 한 겹 (바깥 padding 이중 링 제거) */
-.builtin-spelling-resize-body .caution-checklist-details,
-.builtin-spelling-resize-body .builtin-spelling-details,
-.builtin-spelling-resize-body .loanword-check-details,
-.builtin-spelling-resize-body .consistency-auxiliary-details {
+.builtin-spelling-resize-body .results-category--caution,
+.builtin-spelling-resize-body .results-category--builtin,
+.builtin-spelling-resize-body .results-category--loanword,
+.builtin-spelling-resize-body .results-category--auxiliary {
   width: 100%;
   max-width: 100%;
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  border-radius: var(--radius-ui-sm);
+  border-radius: 0;
   overflow: hidden;
 }
 
-.builtin-spelling-resize-body .caution-checklist-details {
+.builtin-spelling-resize-body .results-category--caution {
   border: 1px solid var(--panel-border-soft, var(--panel-caution-border));
   background: var(--panel-surface-group, var(--panel-caution-surface));
   box-shadow: none;
 }
 
-.builtin-spelling-resize-body .builtin-spelling-details {
+.builtin-spelling-resize-body .results-category--builtin {
   border: 1px solid var(--panel-border-soft, var(--panel-spelling-border));
   background: var(--panel-surface-group, var(--panel-spelling-surface));
   box-shadow: none;
 }
 
-.builtin-spelling-resize-body .loanword-check-details {
+.builtin-spelling-resize-body .results-category--loanword {
   border: 1px solid var(--panel-border-soft, var(--panel-spelling-border));
   background: var(--panel-surface-group, var(--panel-spelling-surface));
   box-shadow: none;
@@ -5364,7 +5497,7 @@
 .builtin-spelling-resize-body .caution-checklist-summary,
 .builtin-spelling-resize-body .builtin-spelling-summary,
 .builtin-spelling-resize-body .loanword-check-summary,
-.builtin-spelling-resize-body .consistency-auxiliary-details > .caution-checklist-summary {
+.builtin-spelling-resize-body .results-category--auxiliary > .caution-checklist-summary {
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
@@ -5379,7 +5512,7 @@
 .builtin-spelling-resize-body .caution-checklist-select-all,
 .builtin-spelling-resize-body .builtin-spelling-select-all,
 .builtin-spelling-resize-body .loanword-check-select-all,
-.builtin-spelling-resize-body .consistency-auxiliary-details > .caution-checklist-summary .caution-checklist-select-all {
+.builtin-spelling-resize-body .results-category--auxiliary > .caution-checklist-summary .caution-checklist-select-all {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -5393,7 +5526,7 @@
 .builtin-spelling-resize-body .caution-checklist-select-all input,
 .builtin-spelling-resize-body .builtin-spelling-select-all input,
 .builtin-spelling-resize-body .loanword-check-select-all input,
-.builtin-spelling-resize-body .consistency-auxiliary-details > .caution-checklist-summary .caution-checklist-select-all input,
+.builtin-spelling-resize-body .results-category--auxiliary > .caution-checklist-summary .caution-checklist-select-all input,
 .builtin-spelling-resize-body .builtin-rule-list--guide .builtin-rule-row > input[type='checkbox'] {
   display: block;
   margin: 0;
@@ -5403,7 +5536,7 @@
 
 .builtin-spelling-resize-body .caution-rule-bundle-body .caution-chip > input[type='checkbox'],
 .builtin-spelling-resize-body .builtin-rule-bundle-body .builtin-rule-row > input[type='checkbox'],
-.builtin-spelling-resize-body .consistency-auxiliary-details .auxiliary-chip > input[type='checkbox'] {
+.builtin-spelling-resize-body .results-category--auxiliary .auxiliary-chip > input[type='checkbox'] {
   display: block;
   margin: 0;
   width: var(--criteria-item-checkbox-size, var(--criteria-checkbox-size, 15px));
@@ -5423,31 +5556,31 @@
   line-height: 1.2;
 }
 
-.builtin-spelling-resize-body .caution-checklist-details:not([open]) > .caution-checklist-summary {
+.builtin-spelling-resize-body .results-category--caution:not([open]) > .caution-checklist-summary {
   background: var(--panel-surface-group, var(--panel-caution-surface));
 }
 
-.builtin-spelling-resize-body .builtin-spelling-details:not([open]) > .builtin-spelling-summary,
-.builtin-spelling-resize-body .loanword-check-details:not([open]) > .loanword-check-summary {
+.builtin-spelling-resize-body .results-category--builtin:not([open]) > .builtin-spelling-summary,
+.builtin-spelling-resize-body .results-category--loanword:not([open]) > .loanword-check-summary {
   background: var(--panel-surface-group, var(--panel-spelling-surface));
 }
 
-.builtin-spelling-resize-body .caution-checklist-details[open] > .caution-checklist-summary,
-.builtin-spelling-resize-body .builtin-spelling-details[open] > .builtin-spelling-summary,
-.builtin-spelling-resize-body .loanword-check-details[open] > .loanword-check-summary {
+.builtin-spelling-resize-body .results-category--caution[open] > .caution-checklist-summary,
+.builtin-spelling-resize-body .results-category--builtin[open] > .builtin-spelling-summary,
+.builtin-spelling-resize-body .results-category--loanword[open] > .loanword-check-summary {
   background: var(--panel-accordion-bg-open);
 }
 
-.builtin-spelling-resize-body .caution-checklist-details[open] .caution-checklist.caution-checklist--bundles {
+.builtin-spelling-resize-body .results-category--caution[open] .caution-checklist.caution-checklist--bundles {
   padding-bottom: calc(10px * 0.7);
 }
 
-.builtin-spelling-resize-body .caution-checklist-details[open] .caution-checklist:not(.caution-checklist--bundles) {
+.builtin-spelling-resize-body .results-category--caution[open] .caution-checklist:not(.caution-checklist--bundles) {
   padding-bottom: 10px;
 }
 
-.builtin-spelling-resize-body .builtin-spelling-details[open] .builtin-rule-list,
-.builtin-spelling-resize-body .loanword-check-details[open] .builtin-rule-list {
+.builtin-spelling-resize-body .results-category--builtin[open] .builtin-rule-list,
+.builtin-spelling-resize-body .results-category--loanword[open] .builtin-rule-list {
   margin: 0;
   padding-bottom: 10px;
 }
@@ -5562,7 +5695,7 @@
 /* 편집자 검토 — 그룹 묶음 아코디언 (맞춤법 quota와 동일 패턴) */
 .panel-left
   .builtin-spelling-resize-body
-  .caution-checklist-details[open]
+  .results-category--caution[open]
   > .caution-checklist.caution-checklist--bundles,
 .builtin-spelling-resize-body .caution-checklist--bundles {
   list-style: none;
@@ -5664,7 +5797,7 @@
   justify-self: stretch;
 }
 
-.builtin-spelling-resize-body .builtin-spelling-details[open] .builtin-rule-list--guide {
+.builtin-spelling-resize-body .results-category--builtin[open] .builtin-rule-list--guide {
   padding-bottom: 0;
 }
 
@@ -5701,13 +5834,13 @@
   border: none;
 }
 
-.builtin-spelling-caution-scroll .caution-checklist-details {
+.builtin-spelling-caution-scroll .results-category--caution {
   margin: 0;
   padding: 0;
   border-bottom: none;
 }
-.builtin-spelling-rules-scroll .builtin-spelling-details:not([open]),
-.builtin-spelling-loanword-scroll .loanword-check-details:not([open]) {
+.builtin-spelling-rules-scroll .results-category--builtin:not([open]),
+.builtin-spelling-loanword-scroll .results-category--loanword:not([open]) {
   min-height: 0;
 }
 
@@ -6130,7 +6263,7 @@
 }
 
 /* 본용언+보조용언 — 맞춤법 탭 편집자 검토 필요 기준과 동일 박스·헤더 */
-.consistency-section-box[data-work-guide-step='auxiliary-box'] .caution-checklist-details {
+.consistency-section-box[data-work-guide-step='auxiliary-box'] .results-category--auxiliary {
   width: 100%;
   max-width: 100%;
   margin: 0;
@@ -6147,7 +6280,7 @@
   --criteria-check-col-start: calc(
     var(--criteria-pad-inline) + var(--criteria-summary-rail)
   );
-  border-radius: var(--radius-ui-sm);
+  border-radius: 0;
   overflow: hidden;
   border: 1px solid var(--panel-border-soft, var(--panel-caution-border));
   background: var(--panel-surface-group, var(--panel-caution-surface));
@@ -6165,19 +6298,19 @@
 }
 
 .consistency-section-box[data-work-guide-step='auxiliary-box']
-  .caution-checklist-details:not([open])
-  > .caution-checklist-summary {
+  .results-category--auxiliary:not([open])
+  > .results-category__summary {
   background: var(--panel-surface-group, var(--panel-caution-surface));
 }
 
 .consistency-section-box[data-work-guide-step='auxiliary-box']
-  .caution-checklist-details[open]
-  > .caution-checklist-summary {
+  .results-category--auxiliary[open]
+  > .results-category__summary {
   background: var(--panel-accordion-bg-open);
 }
 
 .consistency-section-box[data-work-guide-step='auxiliary-box']
-  .consistency-auxiliary-details[open] {
+  .results-category--auxiliary[open] {
   background: var(--panel-surface-sheet, #fff);
 }
 
@@ -6227,7 +6360,7 @@
 }
 
 .consistency-section-box[data-work-guide-step='auxiliary-box']
-  .caution-checklist-details[open]
+  .results-category--auxiliary[open]
   .auxiliary-checklist {
   margin-top: 0;
   padding-block: 0 calc(10px * 0.7);
@@ -7184,9 +7317,11 @@
   padding: calc(7px * var(--panel-ui-scale)) calc(10px * var(--panel-ui-scale));
 }
 
-.panel-left .caution-checklist-details,
-.panel-left .builtin-spelling-details,
-.panel-left .loanword-check-details {
+.panel-left .results-category--caution,
+.panel-left .results-category--builtin,
+.panel-left .results-category--loanword,
+.panel-left .results-category--auxiliary,
+.panel-left .results-category--unifyFind {
   --criteria-pad-inline: calc(10px * var(--panel-ui-scale));
   --criteria-checkbox-size: calc(15px * var(--panel-ui-scale));
   --criteria-summary-gap: calc(8px * var(--panel-ui-scale));
@@ -7198,19 +7333,17 @@
   --criteria-check-col-start: calc(
     var(--criteria-pad-inline) + var(--criteria-summary-rail)
   );
-  font-size: calc(1.05rem * var(--panel-ui-scale));
-  margin: 0 0 calc(10px * var(--panel-ui-scale));
-  padding: 0 0 calc(10px * var(--panel-ui-scale));
 }
 
-.panel-left .spelling-tab-scroll .all-check-unify-find.caution-checklist-details {
+.panel-left .spelling-tab-scroll .all-check-unify-find {
   margin: 0 var(--spelling-block-inset-x, 12px) 10px;
   padding: 0;
+  overflow: visible;
 }
 
-.panel-left .builtin-spelling-resize-body .caution-checklist-details,
-.panel-left .builtin-spelling-resize-body .builtin-spelling-details,
-.panel-left .builtin-spelling-resize-body .loanword-check-details {
+.panel-left .builtin-spelling-resize-body .results-category--caution,
+.panel-left .builtin-spelling-resize-body .results-category--builtin,
+.panel-left .builtin-spelling-resize-body .results-category--loanword {
   margin: 0;
   padding: 0;
 }
@@ -7692,7 +7825,7 @@
   border-radius: 0;
 }
 
-.panel-left .consistency-section-box[data-work-guide-step='auxiliary-box'] .caution-checklist-details {
+.panel-left .consistency-section-box[data-work-guide-step='auxiliary-box'] .results-category--auxiliary {
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
@@ -7717,7 +7850,7 @@
 
 .panel-left
   .consistency-section-box[data-work-guide-step='auxiliary-box']
-  .caution-checklist-details[open]
+  .results-category--auxiliary[open]
   .auxiliary-checklist {
   padding-block: 0 calc(10px * 0.7);
   padding-inline: var(--criteria-check-col-start) var(--criteria-pad-inline, 10px);

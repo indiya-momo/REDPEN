@@ -552,16 +552,13 @@ button {
   padding: 12px 24px 16px;
 }
 
-.caution-checklist-details {
+.results-category--caution {
   --criteria-pad-inline: 10px;
   font-size: 1.05rem;
   --criteria-chevron-inset: calc(var(--criteria-checkbox-size, 15px) + 8px);
   --criteria-summary-rail: var(--criteria-chevron-inset);
   --criteria-check-rail: calc(var(--criteria-pad-inline) + var(--criteria-chevron-inset));
   flex-shrink: 0;
-  margin: 0 0 10px;
-  padding: 0 0 10px;
-  border-bottom: 1px dashed var(--panel-caution-border);
 }
 
 .caution-checklist-summary,
@@ -576,9 +573,9 @@ button {
   transition: background 0.12s ease;
 }
 
-.caution-checklist-details[open] > .caution-checklist-summary,
-.builtin-spelling-details[open] > .builtin-spelling-summary,
-.loanword-check-details[open] > .loanword-check-summary {
+.results-category--caution[open] > .caution-checklist-summary,
+.results-category--builtin[open] > .builtin-spelling-summary,
+.results-category--loanword[open] > .loanword-check-summary {
   background: var(--panel-accordion-bg-open);
 }
 
@@ -675,12 +672,12 @@ details[open] > summary .details-chevron::before {
   padding: 0;
 }
 
-.caution-checklist-details[open] > .caution-checklist {
+.results-category--caution[open] > .caution-checklist {
   padding: 0 var(--criteria-pad-inline) 10px;
   box-sizing: border-box;
 }
 
-.loanword-check-details[open] > .builtin-rule-list {
+.results-category--loanword[open] > .builtin-rule-list {
   padding: 0 var(--criteria-pad-inline) 10px;
   box-sizing: border-box;
 }
@@ -859,8 +856,8 @@ details[open] > summary .details-chevron::before {
   white-space: pre-line;
 }
 
-.builtin-spelling-details,
-.loanword-check-details {
+.results-category--builtin,
+.results-category--loanword {
   --criteria-pad-inline: 10px;
   font-size: 1.05rem;
   --criteria-chevron-inset: calc(var(--criteria-checkbox-size, 15px) + 8px);
@@ -1792,30 +1789,29 @@ details[open] > summary .details-chevron::before {
   box-shadow: inset 4px 0 0 var(--pillar-caution);
 }
 
-.panel-left .builtin-spelling-resize-body .builtin-spelling-details {
+.panel-left .builtin-spelling-resize-body .results-category--builtin {
   box-shadow: inset 4px 0 0 var(--pillar-spelling);
 }
 
-.panel-left .builtin-spelling-resize-body .loanword-check-details {
+.panel-left .builtin-spelling-resize-body .results-category--loanword {
   box-shadow: inset 4px 0 0 var(--pillar-loanword);
 }
 
-.panel-left .builtin-spelling-resize-body .caution-checklist-details {
+.panel-left .builtin-spelling-resize-body .results-category--caution {
   box-shadow: inset 4px 0 0 var(--pillar-caution);
 }
 
-.loanword-check-details .results-category__num {
+.results-category--loanword .results-category__num {
   background: var(--pillar-loanword);
   color: #fffdfb;
 }
 
-.caution-checklist-details .results-category__num {
+.results-category--caution .results-category__num {
   background: var(--pillar-caution);
   box-shadow: 0 0 0 2px var(--pillar-caution-ring);
 }
 
-.results-category--auxiliary .results-category__num,
-.consistency-auxiliary-details .results-category__num {
+.results-category--auxiliary .results-category__num {
   background: var(--pillar-auxiliary);
   box-shadow: none;
 }
@@ -1835,7 +1831,7 @@ details[open] > summary .details-chevron::before {
   box-shadow: inset 4px 0 0 var(--pillar-consistency);
 }
 
-.panel-left .builtin-spelling-resize-body .consistency-auxiliary-details {
+.panel-left .builtin-spelling-resize-body .results-category--auxiliary {
   box-shadow: inset 4px 0 0 var(--pillar-auxiliary);
 }
 
@@ -6029,7 +6025,7 @@ html[data-build='prod'] .unify-candidate-find__list {
   cursor: pointer;
 }
 
-.caution-checklist-details .auxiliary-chip {
+.results-category--auxiliary .auxiliary-chip {
   padding-left: 0;
 }
 

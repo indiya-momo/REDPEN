@@ -31,6 +31,7 @@ export default function LoanwordCheckPanel({
       onBuiltInToggle={onBuiltInToggle}
       onBuiltInSetAll={onBuiltInSetAll}
       headingNumber={headingNumber}
+      categoryId="loanword"
       quotaRules={LOANWORD_QUOTA_RULES_UI}
       guideRules={[]}
       title={LOANWORD_FEATURE_LABEL}
@@ -38,7 +39,6 @@ export default function LoanwordCheckPanel({
       sourceHref={LOANWORD_ORTHOGRAPHY_URL}
       sourceLabel="「외래어 표기법」"
       sourceTip={LOANWORD_ORTHOGRAPHY_TIP}
-      classPrefix="loanword-check"
       dataWorkGuide="criteria-loanword-heading"
       selectAllAriaLabel={`${LOANWORD_FEATURE_LABEL} 전체 선택`}
     />

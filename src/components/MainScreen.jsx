@@ -23,7 +23,10 @@ import LoanwordConverter from './LoanwordConverter.jsx';
 import ConsistencyPanel from './ConsistencyPanel.jsx';
 import UnifyCandidateFindPanel from './consistency/UnifyCandidateFindPanel.jsx';
 import AuxiliaryVerbCriteriaSection from './consistency/AuxiliaryVerbCriteriaSection.jsx';
-import DetailsChevron from './DetailsChevron.jsx';
+import ResultsCategoryFolder, {
+  ResultsCategoryMeta,
+  ResultsCategoryWaitingMeta,
+} from './ResultsCategoryFolder.jsx';
 import PanelSectionRunButton from './PanelSectionRunButton.jsx';
 import CriteriaHoverTip from './CriteriaHoverTip.jsx';
 import PdfPreviewBar from './PdfPreviewBar.jsx';
@@ -51,7 +54,6 @@ import {
   isUnifyCandidateFindEnabled,
 } from '../lib/featureFlags.js';
 import { ALL_CHECK_TIMELINE_STEPS } from '../lib/allCheckEstimate.js';
-import { SPELLING_CRITERIA_HEADING_DESCRIPTIONS } from '../lib/spellingCriteriaHeadingTips.js';
 import { usePdfDocument } from '../hooks/usePdfDocument.js';
 import { usePdfZoom } from '../hooks/usePdfZoom.js';
 import { useRuleCheck } from '../hooks/useRuleCheck.js';
@@ -1556,6 +1558,11 @@ export default function MainScreen({
   const showSpellingRunRow = Boolean(pdf.pdf);
   const showConsistencyRunRow = Boolean(pdf.pdf);
   const showSpellingResultsSlot = tabCheckDone;
+  const [unifyFindStats, setUnifyFindStats] = useState({
+    searched: false,
+    itemCount: 0,
+    findings: 0,
+  });
 
   const handleCriteriaSpellingCheck = useCallback(() => {
     markGuestBrowseCriteriaClick();
@@ -1566,19 +1573,12 @@ export default function MainScreen({
       guestWorkGuide.dismiss(WORK_GUIDE_KEYS.LEFT_CRITERIA);
       guestWorkGuide.dismiss(WORK_GUIDE_KEYS.SPELLING_START_CHECK);
     }
-    if (!ruleCheck.spellingCheckDone && !ruleCheck.consistencyCheckDone) {
-      void ruleCheck.runAllCheck();
-      return;
-    }
-    void ruleCheck.runSpellingCheck();
+    void ruleCheck.runAllCheck();
   }, [
     guestWorkGuide.dismiss,
     guestWorkGuide.showLeftCriteriaGuide,
     guestWorkGuide.showSpellingStartCheckGuide,
-    ruleCheck.consistencyCheckDone,
     ruleCheck.runAllCheck,
-    ruleCheck.runSpellingCheck,
-    ruleCheck.spellingCheckDone,
   ]);
 
   /** 둘러보기 1번·1b — 말풍선 후 「변환」또는 「기준 검수」에 손 표시 */
@@ -1622,10 +1622,10 @@ export default function MainScreen({
   );
 
   useEffect(() => {
-    if (!ruleCheck.spellingCheckDone) return;
+    if (!showSpellingResultsSlot) return;
     const el = document.getElementById('all-check-unify-find');
     if (el instanceof HTMLDetailsElement) el.open = true;
-  }, [ruleCheck.spellingCheckDone]);
+  }, [showSpellingResultsSlot]);
 
   /** 다시 검수 — 결과 비우고 맞춤법 탭 검수 항목·기준 설정으로 복귀 */
   const handleSpellingRecheckFromScratch = useCallback(() => {
@@ -2237,7 +2237,7 @@ export default function MainScreen({
         onRemoveManualInstance={manuscript.removeManual}
         customRules={customRules}
         hasUnifyBundle={ruleCheck.spellingCheckDone}
-        unifyFindingCount={unifyCandidatePreviewResults.length}
+        unifyFindingCount={unifyFindStats.findings}
       />
     ) : null;
 
@@ -2919,38 +2919,45 @@ export default function MainScreen({
                 )
               ) : null}
               {isUnifyCandidateFindEnabled() ? (
-                <details
-                  id="all-check-unify-find"
-                  className="caution-checklist-details all-check-unify-find"
-                >
-                  <summary className="caution-checklist-summary panel-criteria-heading">
-                    <DetailsChevron />
-                    <span className="results-category__num" aria-hidden="true">
-                      {ALL_CHECK_TIMELINE_STEPS[4].number}
-                    </span>
+                <ResultsCategoryFolder
+                  id="unifyFind"
+                  detailsId="all-check-unify-find"
+                  className="all-check-unify-find"
+                  number={ALL_CHECK_TIMELINE_STEPS[4].number}
+                  label={
+                    unifyFindStats.searched
+                      ? ALL_CHECK_TIMELINE_STEPS[4].label
+                      : '명사 · 단위명사 표기 통일'
+                  }
+                  defaultOpen
+                  selectAll={
                     <span
-                      className="caution-checklist-select-all all-check-unify-find__checkbox-spacer"
+                      className="results-category__select-all all-check-unify-find__checkbox-spacer"
                       aria-hidden="true"
                     />
-                    <span className="caution-checklist-summary-title">
-                      <span className="caution-checklist-summary-label">
-                        {ALL_CHECK_TIMELINE_STEPS[4].label}
-                      </span>
-                      <span className="panel-criteria-heading-meta">
-                        {`(${unifyCandidatePreviewResults.length}건)`}
-                      </span>
-                      <span className="panel-criteria-heading-desc">
-                        {SPELLING_CRITERIA_HEADING_DESCRIPTIONS.unify}
-                      </span>
-                      <span
-                        className="all-check-unify-find__star"
-                        aria-hidden="true"
-                      >
-                        ⭐
-                      </span>
-                    </span>
-                  </summary>
+                  }
+                  meta={
+                    unifyFindStats.searched ? (
+                      <ResultsCategoryMeta
+                        criteriaCount={unifyFindStats.itemCount}
+                        findings={
+                          <span
+                            className="result-findings-count-circle results-category__findings"
+                            aria-label={`${unifyFindStats.findings}건`}
+                          >
+                            {unifyFindStats.findings}
+                          </span>
+                        }
+                      />
+                    ) : (
+                      <ResultsCategoryWaitingMeta>
+                        붙여쓰기 · 띄어쓰기
+                      </ResultsCategoryWaitingMeta>
+                    )
+                  }
+                >
                   <UnifyCandidateFindPanel
+                    onListStats={setUnifyFindStats}
                     hasPdf={pdf.pageTexts.length > 0}
                     pageTexts={pdf.pageTexts}
                     isProcessing={pdf.isProcessing}
@@ -3039,7 +3046,7 @@ export default function MainScreen({
                       handleConsistencyUnifySeriesSpacingGuide
                     }
                   />
-                </details>
+                </ResultsCategoryFolder>
               ) : null}
             </div>
           </div>

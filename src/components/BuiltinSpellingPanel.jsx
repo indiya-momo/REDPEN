@@ -10,8 +10,11 @@ import {
   buildSpellingRuleBundles,
   groupRulesByDivider,
 } from '../lib/spellingRuleBundles.js';
-import DetailsChevron, { detailsOpenOnceRef } from './DetailsChevron.jsx';
 import CriteriaHoverTip from './CriteriaHoverTip.jsx';
+import DetailsChevron from './DetailsChevron.jsx';
+import ResultsCategoryFolder, {
+  ResultsCategoryWaitingMeta,
+} from './ResultsCategoryFolder.jsx';
 import OrthographyRefText from './OrthographyRefText.jsx';
 import { spellingRuleChecklistParts } from '../lib/spellingRuleEntry.js';
 
@@ -29,7 +32,7 @@ import { spellingRuleChecklistParts } from '../lib/spellingRuleEntry.js';
  *   sourceLabel?: string,
  *   sourceTip?: string,
  *   sourceOnClick?: (event: import('react').MouseEvent<HTMLAnchorElement>) => void,
- *   classPrefix?: string,
+ *   categoryId?: string,
  *   dataWorkGuide?: string,
  *   selectAllAriaLabel?: string,
  *   extraBundleItems?: import('react').ReactNode,
@@ -50,7 +53,7 @@ export default function BuiltinSpellingPanel({
   sourceLabel = '',
   sourceTip = '',
   sourceOnClick,
-  classPrefix = 'builtin-spelling',
+  categoryId = 'builtin',
   dataWorkGuide = 'criteria-spelling-heading',
   selectAllAriaLabel = '맞춤법 확인 규칙 전체 선택',
   extraBundleItems = null,
@@ -261,23 +264,37 @@ export default function BuiltinSpellingPanel({
     });
   }
 
+  const sourceLink =
+    sourceHref && sourceLabel ? (
+      <CriteriaHoverTip tip={sourceTip || sourceLabel} variant="wrap">
+        <a
+          className="panel-criteria-source-link"
+          href={sourceHref}
+          target={sourceOnClick ? undefined : '_blank'}
+          rel={sourceOnClick ? undefined : 'noopener noreferrer'}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (sourceOnClick) {
+              e.preventDefault();
+              sourceOnClick(e);
+            }
+          }}
+        >
+          {sourceLabel}
+        </a>
+      </CriteriaHoverTip>
+    ) : null;
+
   return (
-    <details
-      className={`${classPrefix}-details`}
-      ref={detailsOpenOnceRef(defaultOpen)}
-    >
-      <summary
-        className={`${classPrefix}-summary panel-criteria-heading`}
-        data-work-guide={dataWorkGuide}
-      >
-        <DetailsChevron />
-        {headingNumber ? (
-          <span className="results-category__num" aria-hidden="true">
-            {headingNumber}
-          </span>
-        ) : null}
+    <ResultsCategoryFolder
+      id={categoryId}
+      number={headingNumber}
+      label={title}
+      defaultOpen={defaultOpen}
+      summaryProps={dataWorkGuide ? { 'data-work-guide': dataWorkGuide } : undefined}
+      selectAll={
         <label
-          className={`${classPrefix}-select-all`}
+          className="results-category__select-all"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >
@@ -289,35 +306,15 @@ export default function BuiltinSpellingPanel({
             aria-label={selectAllAriaLabel}
           />
         </label>
-        <span className={`${classPrefix}-summary-title`}>
-          {title}
-          <span className="panel-criteria-heading-meta">
-            {`(${enabled}/${total})`}
-          </span>
-          {description ? (
-            <span className="panel-criteria-heading-desc">{description}</span>
-          ) : null}
-          {sourceHref && sourceLabel ? (
-            <CriteriaHoverTip tip={sourceTip || sourceLabel} variant="wrap">
-              <a
-                className="panel-criteria-source-link"
-                href={sourceHref}
-                target={sourceOnClick ? undefined : '_blank'}
-                rel={sourceOnClick ? undefined : 'noopener noreferrer'}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (sourceOnClick) {
-                    e.preventDefault();
-                    sourceOnClick(e);
-                  }
-                }}
-              >
-                {sourceLabel}
-              </a>
-            </CriteriaHoverTip>
-          ) : null}
-        </span>
-      </summary>
+      }
+      meta={
+        sourceLink ? (
+          <ResultsCategoryWaitingMeta>
+            주 기준 : {sourceLink}
+          </ResultsCategoryWaitingMeta>
+        ) : null
+      }
+    >
       {guideRules.length > 0 ? (
         <ul className="rule-list builtin-rule-list builtin-rule-list--guide">
           {renderFlatRuleGroups(groupedGuideRules, 'guide')}
@@ -327,6 +324,6 @@ export default function BuiltinSpellingPanel({
         {renderQuotaBundles()}
         {extraBundleItems}
       </ul>
-    </details>
+    </ResultsCategoryFolder>
   );
 }

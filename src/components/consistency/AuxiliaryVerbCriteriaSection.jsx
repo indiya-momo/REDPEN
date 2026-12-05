@@ -7,13 +7,14 @@ import {
 } from '../../lib/auxiliaryVerbRegister.js';
 import { openHangulOrthographyWindow } from '../../lib/openHangulOrthographyWindow.js';
 import { HANGUL_ORTHOGRAPHY_TIP } from '../../lib/koreanNormsLinks.js';
-import DetailsChevron from '../DetailsChevron.jsx';
 import CriteriaHoverTip from '../CriteriaHoverTip.jsx';
+import ResultsCategoryFolder, {
+  ResultsCategoryWaitingMeta,
+} from '../ResultsCategoryFolder.jsx';
 import TooltipGuide from '../TooltipGuide.jsx';
 import AuxiliaryVerbBundleChecklist from './AuxiliaryVerbBundleChecklist.jsx';
-import { AUXILIARY_VERB_FEATURE_LABEL } from '../../lib/bonBojoRules.js';
 
-const AUXILIARY_CRITERIA_TITLE = AUXILIARY_VERB_FEATURE_LABEL;
+const AUXILIARY_CRITERIA_TITLE = '본용언 + 보조용언 표기 통일';
 
 /**
  * 자동 검수 ④ — 본용언·보조용언 기준 칸 (검수 전 대기).
@@ -65,22 +66,15 @@ export default function AuxiliaryVerbCriteriaSection({
       className="consistency-section-box"
       data-work-guide-step="auxiliary-box"
     >
-      <details
-        className="caution-checklist-details consistency-auxiliary-details"
-        open={defaultOpen || undefined}
-      >
-        <summary
-          id="consistency-aux-heading"
-          className="caution-checklist-summary panel-criteria-heading"
-        >
-          <DetailsChevron />
-          {headingNumber ? (
-            <span className="results-category__num" aria-hidden="true">
-              {headingNumber}
-            </span>
-          ) : null}
+      <ResultsCategoryFolder
+        id="auxiliary"
+        number={headingNumber}
+        label={AUXILIARY_CRITERIA_TITLE}
+        defaultOpen={defaultOpen}
+        summaryProps={{ id: 'consistency-aux-heading' }}
+        selectAll={
           <label
-            className="caution-checklist-select-all"
+            className="results-category__select-all"
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => e.stopPropagation()}
           >
@@ -97,42 +91,27 @@ export default function AuxiliaryVerbCriteriaSection({
               aria-label={`${AUXILIARY_CRITERIA_TITLE} 전체 선택`}
             />
           </label>
-          <span className="caution-checklist-summary-title">
-            <span className="caution-checklist-summary-label">
-              {AUXILIARY_CRITERIA_TITLE}
-            </span>
-            {auxiliaryTotal > 0 ? (
-              <span className="panel-criteria-heading-meta">
-                {`(${auxiliaryActiveCount}/${auxiliaryTotal})`}
-              </span>
-            ) : null}
-            <CriteriaHoverTip tip={HANGUL_ORTHOGRAPHY_TIP} variant="wrap">
-              <a
-                className="panel-criteria-source-link"
-                href="#art-47"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                  openHangulOrthographyWindow('art-47');
-                }}
-              >
-                「한글 맞춤법」
-              </a>
-            </CriteriaHoverTip>
-          </span>
-        </summary>
+        }
+        meta={
+          <ResultsCategoryWaitingMeta>
+            붙여쓰기 · 띄어쓰기
+          </ResultsCategoryWaitingMeta>
+        }
+      >
         <p className="auxiliary-checklist-intro hint">
-          <a
-            className="panel-criteria-source-link"
-            href="#art-47"
-            onClick={(e) => {
-              e.stopPropagation();
-              e.preventDefault();
-              openHangulOrthographyWindow('art-47');
-            }}
-          >
-            「한글 맞춤법」
-          </a>
+          <CriteriaHoverTip tip={HANGUL_ORTHOGRAPHY_TIP} variant="wrap">
+            <a
+              className="panel-criteria-source-link"
+              href="#art-47"
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                openHangulOrthographyWindow('art-47');
+              }}
+            >
+              「한글 맞춤법」
+            </a>
+          </CriteriaHoverTip>
           기준 붙여쓰기 · 띄어쓰기 · 표기 통일을 검수하며 사전 등재는 구분해
           표기합니다(보조용언의 쓰임이 맞는지 확인 필요)
         </p>
@@ -144,7 +123,7 @@ export default function AuxiliaryVerbCriteriaSection({
             )
           }
         />
-      </details>
+      </ResultsCategoryFolder>
       {auxiliaryVerbGuide ? (
         <TooltipGuide
           storageKey={auxiliaryVerbGuide.storageKey}

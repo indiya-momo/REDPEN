@@ -10,7 +10,10 @@ import {
   shouldShowAuxiliarySpacingBreakdown,
 } from '../lib/auxiliaryVerbSpacingSummary.js';
 import PhraseSlotResultSummary from './PhraseSlotResultSummary.jsx';
-import GroupVisibilityCheckbox from './GroupVisibilityCheckbox.jsx';import DetailsChevron, { detailsOpenOnceRef } from './DetailsChevron.jsx';
+import GroupVisibilityCheckbox from './GroupVisibilityCheckbox.jsx';
+import ResultsCategoryFolder, {
+  ResultsCategoryMeta,
+} from './ResultsCategoryFolder.jsx';
 import CriteriaHoverTip from './CriteriaHoverTip.jsx';
 import OrthographyRefText from './OrthographyRefText.jsx';
 import { Fragment, useEffect, useMemo, useRef } from 'react';
@@ -982,65 +985,57 @@ export default function CheckResultsPanel({
             ref={accordionRef}
           >
             {accordionSections.map((section) => (
-              <details
+              <ResultsCategoryFolder
                 key={section.id}
-                className={`results-category results-category--${section.id}`}
-                ref={detailsOpenOnceRef(openAccordionCategory === section.id)}
-              >
-                <summary className="results-category__summary panel-criteria-heading">
-                  <DetailsChevron />
+                id={section.id}
+                number={section.number}
+                label={section.label}
+                extraLabel={
+                  section.id === 'auxiliary'
+                    ? (() => {
+                        const solidTotal = section.entries.reduce(
+                          (n, entry) =>
+                            n +
+                            (entry.group.instances ?? []).filter(
+                              isAuxiliaryDictSolidInstance,
+                            ).length,
+                          0,
+                        );
+                        if (solidTotal <= 0) return null;
+                        return (
+                          <span className="aux-solid-count">
+                            합성어
+                            <ResultFindingsCountCircle
+                              count={solidTotal}
+                              ariaLabel={`합성어 ${solidTotal}`}
+                            />
+                          </span>
+                        );
+                      })()
+                    : null
+                }
+                selectAll={
                   <ResultsCategorySelectAll
                     label={section.label}
                     entries={section.entries}
                     isGroupVisible={isGroupVisible}
                     onToggleVisibility={onToggleVisibility}
                   />
-                  {section.number ? (
-                    <span className="results-category__num" aria-hidden="true">
-                      {section.number}
-                    </span>
-                  ) : null}
-                  <span className="results-category__label">
-                    {section.label}
-                    {section.id === 'auxiliary'
-                      ? (() => {
-                          const solidTotal = section.entries.reduce(
-                            (n, entry) =>
-                              n +
-                              (entry.group.instances ?? []).filter(
-                                isAuxiliaryDictSolidInstance,
-                              ).length,
-                            0,
-                          );
-                          if (solidTotal <= 0) return null;
-                          return (
-                            <span className="aux-solid-count">
-                              합성어
-                              <ResultFindingsCountCircle
-                                count={solidTotal}
-                                ariaLabel={`합성어 ${solidTotal}`}
-                              />
-                            </span>
-                          );
-                        })()
-                      : null}
-                  </span>
-                  <span className="results-category__meta results-findings-meta">
-                    <span className="results-findings-meta__label">
-                      <span className="results-category__criteria-num">
-                        {section.criteriaCount}
-                      </span>
-                      <span className="results-category__criteria-unit">
-                        기준
-                      </span>
-                    </span>
-                    <ResultFindingsCountCircle
-                      count={section.findingsTotal}
-                      shownCount={section.findingsCount}
-                      className="results-category__findings"
-                    />
-                  </span>
-                </summary>
+                }
+                meta={
+                  <ResultsCategoryMeta
+                    criteriaCount={section.criteriaCount}
+                    findings={
+                      <ResultFindingsCountCircle
+                        count={section.findingsTotal}
+                        shownCount={section.findingsCount}
+                        className="results-category__findings"
+                      />
+                    }
+                  />
+                }
+                defaultOpen={openAccordionCategory === section.id}
+              >
                 <ul className="results-list results-list--nested">
                   {section.id === 'common'
                     ? interleavePhraseSlotStemStyleSignals(section.entries).map(
@@ -1068,7 +1063,7 @@ export default function CheckResultsPanel({
                       )
                     : section.entries.map(renderResultEntry)}
                 </ul>
-              </details>
+              </ResultsCategoryFolder>
             ))}
           </div>
         </>

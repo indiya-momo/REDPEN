@@ -18,7 +18,7 @@ function placeBubble(rootEl, bubbleEl, variant) {
   const anchorEl =
     variant === 'heading'
       ? rootEl.closest(
-          '.caution-checklist-summary-title, .builtin-spelling-summary-title, .loanword-check-summary-title',
+          '.results-category__label, .caution-checklist-summary-title, .builtin-spelling-summary-title, .loanword-check-summary-title',
         ) ?? rootEl
       : rootEl;
 

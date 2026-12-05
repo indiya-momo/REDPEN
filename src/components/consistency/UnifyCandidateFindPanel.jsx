@@ -875,6 +875,11 @@ function Phase2ConditionSummary({
  *   onPreviewClear?: () => void,
  *   onPreviewHiddenChange?: (hiddenKeys: Set<string>) => void,
  *   onPrimaryCompleteChange?: (complete: boolean) => void,
+ *   onListStats?: (stats: {
+ *     searched: boolean,
+ *     itemCount: number,
+ *     findings: number,
+ *   }) => void,
  *   formatPageLabel?: (systemPage: number) => string,
  *   guideSpotlight?: boolean,
  *   onFindButtonClick?: () => void,
@@ -904,6 +909,7 @@ export default function UnifyCandidateFindPanel({
   onPreviewClear,
   onPreviewHiddenChange,
   onPrimaryCompleteChange,
+  onListStats,
   formatPageLabel = formatSystemPageLabel,
   guideSpotlight = false,
   seriesSpacingGuideAttr,
@@ -1340,6 +1346,14 @@ export default function UnifyCandidateFindPanel({
   useEffect(() => {
     onPrimaryCompleteChange?.(primaryUnifyComplete);
   }, [primaryUnifyComplete, onPrimaryCompleteChange]);
+
+  useEffect(() => {
+    onListStats?.({
+      searched,
+      itemCount: searched ? listItemCount : 0,
+      findings: searched ? visibleFindings : 0,
+    });
+  }, [searched, listItemCount, visibleFindings, onListStats]);
 
   useEffect(
     () => () => {
@@ -1844,6 +1858,7 @@ export default function UnifyCandidateFindPanel({
         .filter(Boolean)
         .join(' ')}
     >
+      {!searched || finding ? (
       <div className="unify-candidate-find__body">
         <div className="unify-candidate-find__intro-row">
           <p
@@ -1866,11 +1881,12 @@ export default function UnifyCandidateFindPanel({
           <UnifyFindLoadingStatus key={UNIFY_FIND_LOADING_TEXT} />
         ) : null}
       </div>
+      ) : null}
 
       {/* 표기 통일하기 — 「직접 지정」 접기 (ConsistencyPanel에서 전달) */}
       {directUnifySlot}
 
-      {import.meta.env.DEV ? (
+      {import.meta.env.DEV && (!searched || finding) ? (
         <OrthoSpikeDevPanel
           hasPdf={hasPdf}
           pageTexts={pageTexts}

@@ -14,7 +14,9 @@ import { useStdictLinkIndex } from '../hooks/useStdictLinkIndex.js';
 import CautionDictTip from './CautionDictTip.jsx';
 import DetailsChevron from './DetailsChevron.jsx';
 import CriteriaHoverTip from './CriteriaHoverTip.jsx';
-import { SPELLING_CRITERIA_HEADING_DESCRIPTIONS } from '../lib/spellingCriteriaHeadingTips.js';
+import ResultsCategoryFolder, {
+  ResultsCategoryWaitingMeta,
+} from './ResultsCategoryFolder.jsx';
 
 /**
  * @param {import('../lib/cautionRules.js').CautionItem} item
@@ -280,19 +282,14 @@ export default function CautionChecklist({
   }
 
   return (
-    <details className="caution-checklist-details">
-      <summary
-        className="caution-checklist-summary panel-criteria-heading"
-        data-work-guide="criteria-caution-heading"
-      >
-        <DetailsChevron />
-        {headingNumber ? (
-          <span className="results-category__num" aria-hidden="true">
-            {headingNumber}
-          </span>
-        ) : null}
+    <ResultsCategoryFolder
+      id="caution"
+      number={headingNumber}
+      label="편집자 검토 필요"
+      summaryProps={{ 'data-work-guide': 'criteria-caution-heading' }}
+      selectAll={
         <label
-          className="caution-checklist-select-all"
+          className="results-category__select-all"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >
@@ -304,14 +301,10 @@ export default function CautionChecklist({
             aria-label="편집자 검토 필요 전체 선택"
           />
         </label>
-        <span className="caution-checklist-summary-title">
-          편집자 검토 필요
-          <span className="panel-criteria-heading-meta">
-            {`(${activeCount}/${total})`}
-          </span>
-          <span className="panel-criteria-heading-desc">
-            {SPELLING_CRITERIA_HEADING_DESCRIPTIONS.caution}
-          </span>
+      }
+      meta={
+        <ResultsCategoryWaitingMeta>
+          주 기준:{' '}
           <CriteriaHoverTip tip={STANDARD_KOREAN_DICT_TIP} variant="wrap">
             <a
               className="panel-criteria-source-link"
@@ -323,8 +316,9 @@ export default function CautionChecklist({
               『표준국어대사전』
             </a>
           </CriteriaHoverTip>
-        </span>
-      </summary>
+        </ResultsCategoryWaitingMeta>
+      }
+    >
       <ul className="caution-checklist caution-checklist--bundles">
         {bundles.map((bundle) => {
           const bundleStateKey = `caution:${bundle.id}`;
@@ -352,6 +346,6 @@ export default function CautionChecklist({
           );
         })}
       </ul>
-    </details>
+    </ResultsCategoryFolder>
   );
 }
