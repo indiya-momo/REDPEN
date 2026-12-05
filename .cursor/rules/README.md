@@ -11,6 +11,7 @@
 | `user-work-form.mdc` | 사용자가 붙이거나 실행할 산출물 형태 |
 | `format-interop-golden-gate.mdc` | 외부 포맷·변환은 골든 대조 |
 | `internal-engine-first.mdc` | 제품 내부 엔진 우선(PDF·HWP 등 우회 금지) |
+| `ask-before-user-pc.mdc` | 사용자 PC(바탕화면·실제 Chrome·다른 앱)를 직접 쓰기 전 허락 |
 
 ## 파일을 열 때만 (`globs`)
 
@@ -30,7 +31,6 @@
 | `sheet-sync-all.mdc` | 시트 싱크 요청 |
 | `sheet-finds-paste.mdc` | 시트 finds를 줄 때 |
 | `vite-env-flag-commands.mdc` | `VITE_*` 플래그 안내 |
-| `kanana-local-shortcut.mdc` | `/카`, 카나나 켜기 |
 
 2026-12-03 정리 때 `always-core.mdc`로 합친 규칙 파일(`dev-localhost-5173`, `korean-honorific`, `korean-proofreading-index`, `mobile-worktree-pointer`, `pc-forbid-mobile`, `pre-commit-sensitive-check`, `product-url-vercel`, `report-mid-failure`, `hangul-orthography-not-sejong`)은 `tmp/_to_delete/cursor-rules-2026-12-03/`에 있다.
 
