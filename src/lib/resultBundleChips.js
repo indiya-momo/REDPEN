@@ -27,7 +27,7 @@ export function formatResultBundleChipText(id, findingsCount) {
 
 /**
  * 자동 검수 결과창(맞춤법 탭)과 같은 전체 발견·묶음 칩.
- * 표기 통일 칩은 기준 수이며, 그 수를 전체 발견에 더한다.
+ * 표기 통일 칩은 기준(세트) 수이며, 그 수를 전체 발견에 더한다.
  * @param {{
  *   spellingGroups?: import('./ruleEngine.js').RuleResultGroup[],
  *   consistencyGroups?: import('./ruleEngine.js').RuleResultGroup[],

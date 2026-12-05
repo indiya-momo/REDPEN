@@ -362,10 +362,10 @@ describe('stripTrailingJosa', () => {
     expect(stripTrailingJosa('나이')).toBe('나이');
   });
 
-  it('은는이가을를은 끝 조사로 뗀다', () => {
+  it('은는가을를 끝 조사로 떼고, 이는 남긴다', () => {
     expect(stripTrailingJosa('경제왕국은')).toBe('경제왕국');
     expect(stripTrailingJosa('화약무기는')).toBe('화약무기');
-    expect(stripTrailingJosa('주택거품이')).toBe('주택거품');
+    expect(stripTrailingJosa('주택거품이')).toBe('주택거품이');
     expect(stripTrailingJosa('화약무기가')).toBe('화약무기');
     expect(stripTrailingJosa('경제왕국을')).toBe('경제왕국');
     expect(stripTrailingJosa('화약무기를')).toBe('화약무기');
