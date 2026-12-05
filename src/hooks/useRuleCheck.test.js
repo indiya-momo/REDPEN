@@ -82,6 +82,22 @@ describe('allCheckProgressCopy', () => {
     });
   });
 
+  it('③만 고르면 ④는 빠진다', () => {
+    const steps = selectedAllCheckSteps({
+      spelling: false,
+      loanword: false,
+      caution: true,
+      auxiliary: false,
+      unify: false,
+    });
+    expect(steps.map((s) => s.id)).toEqual(['caution']);
+    expect(allCheckProgressCopy(0, steps)).toEqual({
+      current: 1,
+      total: 1,
+      label: '편집자 검토 필요',
+    });
+  });
+
   it('고른 칸만 분모에 넣는다', () => {
     const steps = selectedAllCheckSteps({
       spelling: true,

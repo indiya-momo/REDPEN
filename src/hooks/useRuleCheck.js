@@ -56,6 +56,7 @@ import {
   filterCustomRulesByConsistencyScope,
   LITERAL_SLOT_PATTERN_KINDS,
 } from '../lib/consistencyCheckScopes.js';
+import { countAuxiliaryVerbBundlesActive } from '../lib/auxiliaryVerbRegister.js';
 import { ensureDefaultAuxiliaryVerbs } from '../lib/defaultAuxiliaryVerbs.js';
 import { AUXILIARY_VERB_FEATURE_LABEL } from '../lib/bonBojoRules.js';
 import {
@@ -724,8 +725,9 @@ export function useRuleCheck({
       spellingActiveRules.length > 0 ||
       spacingModulesMayRun ||
       isAnyDictAutoSearchEnabled(builtInEnabled);
-    const consistencyMayRun = consistencyCriteriaActiveRules.length > 0;
-    if (!spellingMayRun && !consistencyMayRun && !unifyMayRun) {
+    const auxiliaryMayRun =
+      countAuxiliaryVerbBundlesActive(resolvedCustomRules) > 0;
+    if (!spellingMayRun && !auxiliaryMayRun && !unifyMayRun) {
       alert('검수를 진행할 기준을 선택해 주세요');
       return;
     }
@@ -749,7 +751,7 @@ export function useRuleCheck({
       return;
     }
 
-    if (consistencyMayRun) {
+    if (auxiliaryMayRun) {
       markConsistencyCheckStartedForExportGuide();
     }
 
@@ -774,7 +776,7 @@ export function useRuleCheck({
         spacingModulesMayRun,
       loanword: countLoanwordActiveRules({ builtInEnabled }) > 0,
       caution: countSpacingReviewActiveRules({ cautionEnabled }) > 0,
-      auxiliary: consistencyMayRun,
+      auxiliary: auxiliaryMayRun,
       unify: unifyMayRun,
     });
     const estimatedMinutes = estimateAllCheckMinutes(pages, timelineSteps);
@@ -880,7 +882,7 @@ export function useRuleCheck({
       }
 
       let consistencyMs = 0;
-      if (consistencyMayRun) {
+      if (auxiliaryMayRun) {
         const consistencyStarted = performance.now();
         consistencyOut = await runCheckScope('consistency', innerOptions);
         consistencyMs = performance.now() - consistencyStarted;
