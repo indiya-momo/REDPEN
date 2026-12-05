@@ -24,12 +24,9 @@ import {
 import { assertLoggedInForCheckOrAlert } from './checkAuthGate.js';
 import { AUXILIARY_VERB_FEATURE_LABEL } from './bonBojoRules.js';
 import { createElement } from 'react';
-import CheckResultSummaryContent from '../components/CheckResultSummaryContent.jsx';
-import ConsistencyCheckConfirmContent from '../components/ConsistencyCheckConfirmContent.jsx';
 import UnifyCandidateFindCompleteContent from '../components/UnifyCandidateFindCompleteContent.jsx';
 import UnifyCandidateFindConfirmContent from '../components/UnifyCandidateFindConfirmContent.jsx';
 import {
-  buildConsistencyResultSummaryStats,
   formatCategoryFindingCount,
   formatConsistencyResultsSummaryLine,
 } from './checkResultSummaryFormat.js';
@@ -39,7 +36,6 @@ import {
   canRunTabCheck,
   formatConsistencyCheckQuotaAvailabilityLine,
   getBetaDailyQuotaStatus,
-  getTabRemainingBreakdown,
   isBetaDailyQuotaEnabled,
   isBetaDailyQuotaEnforcedForUser,
 } from './betaDailyQuota.js';
@@ -469,7 +465,7 @@ export async function confirmConsistencyCheckBeforeRun(
   uid,
   email = '',
   customRules = [],
-  globalExcludePhrases = [],
+  _globalExcludePhrases = [],
 ) {
   if (!assertLoggedInForCheckOrAlert(uid)) {
     return false;
@@ -483,39 +479,12 @@ export async function confirmConsistencyCheckBeforeRun(
     return true;
   }
 
-  const {
-    literalActive,
-    unifyActive,
-    commonStringActive,
-    auxiliaryActive,
-    excludeActive,
-  } = countConsistencyCheckActiveRules(customRules, globalExcludePhrases);
-  const literalTotal = listConsistencyLiteralEntries(customRules).length;
-  const commonStringTotal = listPhraseSlotEntries(customRules).length;
-  const auxiliaryTotal = listAuxiliaryVerbBundles().length;
-  const pinnedTailWord = getConsistencyUnifyPinnedTailWord(customRules);
-
   const quotaDisplayEnabled =
     isBetaDailyQuotaEnabled() && Boolean(uid.trim());
-  const hideQuotaLines = shouldHideQuotaLines(readLocalTrialState(uid));
-
-  let message;
-  /** @type {import('react').ReactElement | null} */
-  let messageNode = null;
-  const criteriaProps = {
-    literalActive,
-    unifyActive,
-    pinnedTailWord,
-    commonStringActive,
-    excludeActive,
-    auxiliaryActive,
-    auxiliaryTotal,
-  };
   if (quotaDisplayEnabled) {
     const status = await getBetaDailyQuotaStatus(uid, email);
     const tabCount = status.consistencyCount;
-    const tabLimit =
-      status.consistencyTabLimit ?? status.tabLimit;
+    const tabLimit = status.consistencyTabLimit ?? status.tabLimit;
     if (
       isBetaDailyQuotaEnforcedForUser(uid, email) &&
       !canRunTabCheck(tabCount, tabLimit)
@@ -523,54 +492,8 @@ export async function confirmConsistencyCheckBeforeRun(
       alert(betaQuotaAlertForTab('consistency'));
       return false;
     }
-    const remaining = Math.max(0, tabLimit - tabCount);
-    const dailyLimit = status.dailyLimit ?? 1;
-    const bonusRemaining = status.signupBonusConsistencyRemaining ?? 0;
-    const { dailyRemaining } = getTabRemainingBreakdown(
-      tabCount,
-      dailyLimit,
-      bonusRemaining,
-    );
-    message = hideQuotaLines
-      ? formatConsistencyCheckConfirmMessageWithoutQuota({
-          ...criteriaProps,
-          literalTotal,
-          commonStringTotal,
-          hideCriteria: true,
-        })
-      : formatConsistencyCheckConfirmMessage({
-          remaining,
-          dailyRemaining,
-          bonusRemaining,
-          ...criteriaProps,
-          literalTotal,
-          commonStringTotal,
-          hideCriteria: hideQuotaLines,
-        });
-    messageNode = createElement(ConsistencyCheckConfirmContent, {
-      remaining,
-      dailyRemaining,
-      bonusRemaining,
-      showQuota: !hideQuotaLines,
-      hideCriteria: hideQuotaLines,
-      ...criteriaProps,
-    });
-  } else {
-    message = formatConsistencyCheckConfirmMessageWithoutQuota({
-      ...criteriaProps,
-      literalTotal,
-      commonStringTotal,
-      hideCriteria: hideQuotaLines,
-    });
-    messageNode = createElement(ConsistencyCheckConfirmContent, {
-      showQuota: false,
-      hideCriteria: hideQuotaLines,
-      ...criteriaProps,
-    });
   }
-
-  const { title, message: body } = parseBracketTitleMessage(message);
-  return showAppConfirm({ title, message: body, messageNode });
+  return true;
 }
 
 /**
@@ -605,13 +528,8 @@ export async function confirmConsistencyUnifyCheckBeforeRun(
     return false;
   }
 
-  const pinnedTailWord = getConsistencyUnifyPinnedTailWord(customRules);
-
   const quotaDisplayEnabled =
     isBetaDailyQuotaEnabled() && Boolean(uid.trim());
-  const hideQuotaLines = shouldHideQuotaLines(readLocalTrialState(uid));
-
-  let message;
   if (quotaDisplayEnabled) {
     const status = await getBetaDailyQuotaStatus(uid, email);
     const tabCount = status.consistencyCount ?? 0;
@@ -623,40 +541,8 @@ export async function confirmConsistencyUnifyCheckBeforeRun(
       alert(betaQuotaAlertForTab('consistency'));
       return false;
     }
-    const remaining = Math.max(0, tabLimit - tabCount);
-    const dailyLimit = status.dailyLimit ?? 1;
-    const bonusRemaining = status.signupBonusConsistencyRemaining ?? 0;
-    const { dailyRemaining } = getTabRemainingBreakdown(
-      tabCount,
-      dailyLimit,
-      bonusRemaining,
-    );
-    if (hideQuotaLines) {
-      message = formatConsistencyUnifyCheckConfirmMessageWithoutQuota({
-        unifyActive,
-        pinnedTailWord,
-        hideCriteria: true,
-      });
-    } else {
-      message = formatConsistencyUnifyCheckConfirmMessage({
-        remaining,
-        dailyRemaining,
-        bonusRemaining,
-        unifyActive,
-        pinnedTailWord,
-        hideCriteria: hideQuotaLines,
-      });
-    }
-  } else {
-    message = formatConsistencyUnifyCheckConfirmMessageWithoutQuota({
-      unifyActive,
-      pinnedTailWord,
-      hideCriteria: hideQuotaLines,
-    });
   }
-
-  const { title, message: body } = parseBracketTitleMessage(message);
-  return showAppConfirm({ title, message: body });
+  return true;
 }
 
 /**
@@ -776,54 +662,11 @@ export function formatConsistencyCheckCompleteMessage({
  * @param {{ uid?: string, email?: string, tab?: import('./betaDailyQuota.js').BetaQuotaTab }} [quotaContext]
  */
 export async function alertConsistencyCheckAfterRun(
-  groups = [],
-  totalFindings = 0,
-  customRules = [],
-  criteriaSelection = {},
+  _groups = [],
+  _totalFindings = 0,
+  _customRules = [],
+  _criteriaSelection = {},
   _quotaContext = {},
 ) {
-  const {
-    literalSelected = true,
-    unifySelected = true,
-    commonStringSelected = true,
-    auxiliarySelected = true,
-  } = criteriaSelection;
-  const withFindings = countConsistencyGroupsWithFindings(
-    groups,
-    customRules,
-  );
-  const findingsByType = countConsistencyFindingsByType(groups, customRules);
-  const summaryInput = {
-    literalWithFindings: withFindings.literalWithFindings,
-    unifyWithFindings: withFindings.unifyWithFindings,
-    commonStringWithFindings: withFindings.commonStringWithFindings,
-    auxiliaryWithFindings: withFindings.auxiliaryWithFindings,
-    totalFindings,
-    literalSelected,
-    unifySelected,
-    commonStringSelected,
-    auxiliarySelected,
-  };
-  const message = formatConsistencyCheckCompleteMessage(summaryInput);
-  const stats = buildConsistencyResultSummaryStats({
-    ...summaryInput,
-    literalFindings: findingsByType.find,
-    unifyFindings: findingsByType.unify,
-    commonStringFindings: findingsByType.commonString,
-    auxiliaryFindings: findingsByType.bonBojo,
-  });
-
-  await finishGuestBrowseConsistencyResultThenUnlockExportGuide(
-    async (extra = {}) => {
-      await showAppAlert({
-        title: '검수를 진행했습니다',
-        message,
-        messageNode: createElement(CheckResultSummaryContent, {
-          stats,
-          totalFindings,
-        }),
-        ...extra,
-      });
-    },
-  );
+  await finishGuestBrowseConsistencyResultThenUnlockExportGuide(async () => {});
 }

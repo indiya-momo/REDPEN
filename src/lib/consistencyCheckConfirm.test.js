@@ -16,7 +16,6 @@ import {
   alertUnifyCandidateFindAfterRun,
   alertUnifyCandidatePhase2AfterComplete,
 } from './consistencyCheckConfirm.js';
-import { parseBracketTitleMessage } from './appDialog.js';
 import { UNIFY_FEATURE_LABEL } from './consistencyRuleLimit.js';
 
 vi.mock('./checkAuthGate.js', () => ({
@@ -113,11 +112,11 @@ describe('countConsistencyCheckActiveRules', () => {
 });
 
 describe('confirmConsistencyCheckBeforeRun', () => {
-  it('한도 미적용이어도 한도 문장을 포함한다', async () => {
+  it('직접 작업은 시작 팝업 없이 바로 진행한다', async () => {
     const confirmMock = vi.fn(() => true);
     vi.stubGlobal('confirm', confirmMock);
 
-    await confirmConsistencyCheckBeforeRun('uid-1', 'a@b.c', [
+    const ok = await confirmConsistencyCheckBeforeRun('uid-1', 'a@b.c', [
       { enabled: true, patternKind: 'phrase-slot-find', tailWord: '@시대' },
       {
         enabled: true,
@@ -133,21 +132,8 @@ describe('confirmConsistencyCheckBeforeRun', () => {
       },
     ]);
 
-    const msg = formatConsistencyCheckConfirmMessage({
-        remaining: 11,
-        dailyRemaining: 1,
-        bonusRemaining: 10,
-        literalActive: 0,
-        literalTotal: 0,
-        commonStringActive: 1,
-        commonStringTotal: 1,
-        excludeActive: 0,
-        auxiliaryActive: 0,
-        // 본조 체크 묶음 3개(비아/어 줄은 2026-11-19 띄어쓰기 폴더로 이관)
-        auxiliaryTotal: 3,
-      });
-    const { title, message } = parseBracketTitleMessage(msg);
-    expect(confirmMock).toHaveBeenCalledWith(`${title}\n\n${message}`);
+    expect(ok).toBe(true);
+    expect(confirmMock).not.toHaveBeenCalled();
   });
 
   it('기준 검수는 통일형 항목이 있으면 📌 지정을 요구한다', async () => {
@@ -497,7 +483,7 @@ describe('formatConsistencyCheckCompleteMessage', () => {
 });
 
 describe('alertConsistencyCheckAfterRun', () => {
-  it('검수 완료 alert를 띄운다 — N기준은 발견 있는 그룹 수', async () => {
+  it('직접 작업은 완료 팝업을 띄우지 않는다', async () => {
     const alertMock = vi.fn();
     vi.stubGlobal('alert', alertMock);
 
@@ -516,9 +502,6 @@ describe('alertConsistencyCheckAfterRun', () => {
       },
     );
 
-    expect(alertMock).toHaveBeenCalledWith(
-      '검수를 진행했습니다\n\n' +
-        '표기 통일하기 0기준, 여러 항목 찾기 0기준, 공통 항목 찾기 1기준, 본용언+보조용언 1기준 전체 발견 3',
-    );
+    expect(alertMock).not.toHaveBeenCalled();
   });
 });
