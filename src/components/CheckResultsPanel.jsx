@@ -191,7 +191,8 @@ function ResultBundleChips({ sections, onOpen }) {
           onClick={() => onOpen(section.id)}
         >
           {SPELLING_BUNDLE_CHIP_LABEL[section.id] ?? section.id}{' '}
-          {section.findingsCount}건
+          {section.findingsCount}
+          {section.id === 'unifyFind' ? '세트' : '건'}
         </button>
       ))}
     </div>
