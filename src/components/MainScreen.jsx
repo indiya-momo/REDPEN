@@ -2914,6 +2914,8 @@ export default function MainScreen({
                 )
               ) : null}
               {isUnifyCandidateFindEnabled() ? (
+                // 검수 뒤에는 이번 검수에 넣은 묶음만 보인다. ⑤를 빼고 돌렸으면 숨기되, 찾기 실행 함수가 등록돼 있어야 하므로 내리지 않는다.
+                <div hidden={tabCheckDone && !lastRunIncludesUnify}>
                 <ResultsCategoryFolder
                   id="unifyFind"
                   detailsId="all-check-unify-find"
@@ -3059,6 +3061,7 @@ export default function MainScreen({
                     }
                   />
                 </ResultsCategoryFolder>
+                </div>
               ) : null}
             </div>
           </div>
