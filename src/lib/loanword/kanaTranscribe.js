@@ -109,6 +109,10 @@ export function normalizeKana(text) {
   return out;
 }
 
+const SOURCE_SPLIT_RE = /[\s,，、]+/;
+const KANA_RUN_RE =
+  /[\u3041-\u3096\u30A1-\u30F6ー]+(?:\s+[\u3041-\u3096\u30A1-\u30F6ー]+)*/g;
+
 /** 가나(+장음 부호·공백·가운뎃점)로만 이루어진 질의인지 */
 export function isKanaQuery(text) {
   const n = normalizeKana(text).replace(/[\s・･·]/g, '');
@@ -117,6 +121,33 @@ export function isKanaQuery(text) {
     const cp = ch.codePointAt(0);
     return (cp >= 0x3041 && cp <= 0x3096) || ch === 'ー';
   });
+}
+
+/**
+ * 한자·쉼표가 섞인 질의에서 가나만 고른다.
+ * (예: 孫正義, そん まさよし → そん まさよし)
+ * @param {string} text
+ * @returns {string}
+ */
+export function extractKanaPhrase(text) {
+  const raw = String(text ?? '').trim();
+  if (!raw) return '';
+  if (isKanaQuery(raw)) return raw;
+  const kanaTokens = raw.split(SOURCE_SPLIT_RE).filter((t) => isKanaQuery(t));
+  if (kanaTokens.length) return kanaTokens.join(' ');
+  const runs = raw.match(KANA_RUN_RE);
+  return runs?.length ? runs.join(' ') : '';
+}
+
+/**
+ * 원어 검색용 한자 토큰 (가나·라틴 제외).
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function extractHanSourceTokens(text) {
+  return String(text ?? '')
+    .split(SOURCE_SPLIT_RE)
+    .filter((t) => t && /\p{Script=Han}/u.test(t) && !isKanaQuery(t));
 }
 
 /**

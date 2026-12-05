@@ -2,16 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { loanwordResultRows } from './LoanwordConverter.jsx';
 
 describe('loanwordResultRows', () => {
-  it('찾기 전에는 추정 조 마치와 용례 모모를 예시로 보여 준다', () => {
-    const rows = loanwordResultRows(null, false, [], false);
-    expect(rows.map((row) => `${row.kind} ${row.hangul}`)).toEqual([
-      'est 조 마치',
-      'yongrye 모모',
-    ]);
-    expect(rows[1].detail).toBe('momo · 국립국어원 등재');
+  it('찾기 전에는 줄을 넣지 않는다', () => {
+    expect(loanwordResultRows(null, false, [], false)).toEqual([]);
   });
 
-  it('추정이면 실제 줄 뒤에 용례 모모 예시를 붙인다', () => {
+  it('추정이면 실제 줄만 둔다', () => {
     const rows = loanwordResultRows(
       {
         phrase: true,
@@ -27,11 +22,30 @@ describe('loanwordResultRows', () => {
     );
     expect(rows.map((row) => `${row.kind} ${row.hangul}`)).toEqual([
       'est 조 마치',
-      'yongrye 모모',
     ]);
   });
 
-  it('용례가 있으면 모모 예시를 붙이지 않는다', () => {
+  it('원어 가나 추정이면 추정 줄을 보여 준다', () => {
+    const rows = loanwordResultRows(
+      {
+        mode: 'source',
+        word: '孫正義 そん まさよし',
+        engine: {
+          found: true,
+          estimated: true,
+          results: [{ hangul: '손 마사요시' }],
+        },
+      },
+      false,
+      [],
+      true,
+    );
+    expect(rows.map((row) => `${row.kind} ${row.hangul}`)).toEqual([
+      'est 손 마사요시',
+    ]);
+  });
+
+  it('용례가 있으면 용례 줄만 둔다', () => {
     const rows = loanwordResultRows(
       { word: 'momo' },
       true,
@@ -43,7 +57,6 @@ describe('loanwordResultRows', () => {
         key: 'y-모모',
         kind: 'yongrye',
         hangul: '모모',
-        detail: 'momo · 국립국어원 등재',
       },
     ]);
   });

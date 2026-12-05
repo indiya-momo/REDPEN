@@ -154,29 +154,10 @@ const styles = {
 /** 같은 표기를 한 카드로 묶는다 (동명이인 존스 6건 → 존스 1장 + 의미 목록) */
 const groupOfficial = groupOfficialYongrye;
 
-const EST_RESULT_DETAIL = '용례 없음 · 표기법 규칙으로 만든 표기';
-
-function yongryeResultDetail(source) {
-  return `${source} · 국립국어원 등재`;
-}
-
-const LOANWORD_EXAMPLE_ROWS = [
-  {
-    key: 'ex-jo-march',
-    kind: 'est',
-    hangul: '조 마치',
-    detail: EST_RESULT_DETAIL,
-  },
-  {
-    key: 'ex-momo',
-    kind: 'yongrye',
-    hangul: '모모',
-    detail: yongryeResultDetail('momo'),
-  },
-];
+const LOANWORD_INPUT_PLACEHOLDER = '孫正義, そん まさよし';
 
 export function loanwordResultRows(outcome, hasOfficial, groupedOfficial, hasEngine) {
-  /** @type {{key: string, kind: string, hangul: string, detail: string}[]} */
+  /** @type {{key: string, kind: string, hangul: string}[]} */
   const rows = [];
   if (hasOfficial) {
     for (const entry of groupedOfficial) {
@@ -184,7 +165,6 @@ export function loanwordResultRows(outcome, hasOfficial, groupedOfficial, hasEng
         key: `y-${entry.h}`,
         kind: 'yongrye',
         hangul: entry.h,
-        detail: yongryeResultDetail(outcome.word),
       });
     }
   } else if (hasEngine) {
@@ -192,35 +172,34 @@ export function loanwordResultRows(outcome, hasOfficial, groupedOfficial, hasEng
       outcome.phrase && outcome.engine.words.every((w) => w.source === 'yongrye');
     const isEst = outcome.phrase
       ? !phraseAllYongrye
-      : Boolean(outcome.engine.estimated && outcome.mode !== 'source');
+      : Boolean(outcome.engine.estimated);
     rows.push({
       key: 'engine',
       kind: isEst ? 'est' : 'yongrye',
       hangul: outcome.phrase
         ? outcome.engine.hangul
         : outcome.engine.results[0]?.hangul,
-      detail: isEst ? EST_RESULT_DETAIL : yongryeResultDetail(outcome.word),
     });
-  }
-  if (!rows.length) return LOANWORD_EXAMPLE_ROWS;
-  if (!rows.some((row) => row.kind === 'yongrye')) {
-    return [...rows, LOANWORD_EXAMPLE_ROWS[1]];
   }
   return rows;
 }
 
-function LoanwordResultRow({ kind, hangul, detail }) {
+function LoanwordKindBadge({ kind }) {
+  const isYongrye = kind === 'yongrye';
+  return (
+    <span
+      className={`loanword-converter__tag ${isYongrye ? 'loanword-converter__tag--yongrye' : 'loanword-converter__tag--est'}`}
+    >
+      {isYongrye ? YONGRYE_BADGE_LABEL : EST_BADGE_LABEL}
+    </span>
+  );
+}
+
+function LoanwordResultRow({ kind, hangul }) {
   return (
     <div className="loanword-converter__result-row">
-      <span
-        className={`loanword-converter__tag ${kind === 'yongrye' ? 'loanword-converter__tag--yongrye' : 'loanword-converter__tag--est'}`}
-      >
-        {kind === 'yongrye' ? YONGRYE_BADGE_LABEL : EST_BADGE_LABEL}
-      </span>
+      <LoanwordKindBadge kind={kind} />
       <strong className="loanword-converter__result-hangul">{hangul}</strong>
-      {detail ? (
-        <span className="loanword-converter__result-detail">{detail}</span>
-      ) : null}
     </div>
   );
 }
@@ -252,8 +231,12 @@ export default function LoanwordConverter({
   }, []);
 
   const handleConvert = useCallback(async () => {
-    const word = normalizeLoanwordQuery(input);
+    const typed = normalizeLoanwordQuery(input);
+    const word = typed || normalizeLoanwordQuery(LOANWORD_INPUT_PLACEHOLDER);
     if (!word || busyRef.current) return;
+    if (!typed) {
+      setInput(LOANWORD_INPUT_PLACEHOLDER.replace(INPUT_DISALLOWED, ''));
+    }
     if (!/\p{L}/u.test(word)) {
       setError('영어·한글·원어 표기를 입력해 주세요');
       setOutcome(null);
@@ -374,7 +357,11 @@ export default function LoanwordConverter({
       </summary>
 
       <p className="hint consistency-hint-block" style={styles.noteAbove}>
-        국립국어원 용례를 먼저 찾고, 없으면 표기법으로 추정합니다
+        국립국어원 외래어 표기 용례를 찾고, 없으면 외래어 표기법에 따라 추정합니다
+        <br />
+        <span className="consistency-hint-example">
+          예:momo → <LoanwordKindBadge kind="yongrye" /> 모모, green → <LoanwordKindBadge kind="yongrye" /> 그린
+        </span>
       </p>
 
       <div className="loanword-converter__field" style={styles.form}>
@@ -399,7 +386,7 @@ export default function LoanwordConverter({
             setInput(e.currentTarget.value.replace(INPUT_DISALLOWED, ''));
           }}
           onKeyDown={onKeyDown}
-          placeholder="孫正義, そん まさよし"
+          placeholder={LOANWORD_INPUT_PLACEHOLDER}
           aria-label="외래어 표기로 변환·조회할 영어·한글·원어"
           inputMode="text"
           autoCapitalize="off"
@@ -435,7 +422,6 @@ export default function LoanwordConverter({
             key={row.key}
             kind={row.kind}
             hangul={row.hangul}
-            detail={row.detail}
           />
         ))
       )}

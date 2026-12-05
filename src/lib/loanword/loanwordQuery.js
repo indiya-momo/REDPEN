@@ -2,7 +2,11 @@
  * 외래어 표기 질의 — 영어 변환 + 한글/오표기 조회 + 원어(한자·가나·키릴 등) 조회.
  */
 import { convertPhraseAsync, convertWordAsync } from './convertLoanword.js';
-import { convertKanaPhrase, isKanaQuery } from './kanaTranscribe.js';
+import {
+  convertKanaPhrase,
+  extractHanSourceTokens,
+  extractKanaPhrase,
+} from './kanaTranscribe.js';
 import { isKornormsConfigured, searchKornormsExamples } from './kornormsApi.js';
 import {
   lookupYongrye,
@@ -397,21 +401,28 @@ export async function resolveSourceLangLoanwordQuery(raw, _yongrye, signal) {
   /** @type {Array<{ h: string, c?: string, m?: string, a?: string[], o?: string[], src?: string }>} */
   let items = [];
   let source = 'local';
+  const searchKeywords = [q];
+  for (const han of extractHanSourceTokens(q)) {
+    if (han !== q) searchKeywords.push(han);
+  }
 
   if (isKornormsConfigured() && qKey) {
     try {
-      const byEqual = await searchKornormsExamples({
-        searchKeyword: q,
-        searchCondition: 'srclang_mark',
-        searchEquals: 'equal',
-        numOfRows: 50,
-        signal,
-      });
       const merged = new Map();
-      for (const item of byEqual.items) {
-        if (!srcMatchesSourceQuery(item.src ?? '', q)) continue;
-        const key = `${item.h}|${item.src ?? ''}|${item.c ?? ''}|${item.m ?? ''}`;
-        if (!merged.has(key)) merged.set(key, item);
+      for (const keyword of searchKeywords) {
+        const byEqual = await searchKornormsExamples({
+          searchKeyword: keyword,
+          searchCondition: 'srclang_mark',
+          searchEquals: 'equal',
+          numOfRows: 50,
+          signal,
+        });
+        for (const item of byEqual.items) {
+          if (!srcMatchesSourceQuery(item.src ?? '', keyword)) continue;
+          const key = `${item.h}|${item.src ?? ''}|${item.c ?? ''}|${item.m ?? ''}`;
+          if (!merged.has(key)) merged.set(key, item);
+        }
+        if (merged.size) break;
       }
       items = [...merged.values()];
       if (items.length) source = 'kornorms';
@@ -420,8 +431,9 @@ export async function resolveSourceLangLoanwordQuery(raw, _yongrye, signal) {
     }
   }
 
-  // 가나 질의 — 규정 엔진 추정 표기 (등재가 없을 때 UI에 표시됨)
-  const kanaEngine = isKanaQuery(q) ? convertKanaPhrase(q) : null;
+  // 가나 — 한자·쉼표가 섞여도 읽기만 뽑아 표 4 추정
+  const kanaText = extractKanaPhrase(q);
+  const kanaEngine = kanaText ? convertKanaPhrase(kanaText) : null;
 
   return {
     mode: 'source',

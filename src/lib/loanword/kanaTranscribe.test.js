@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   convertKanaPhrase,
+  extractHanSourceTokens,
+  extractKanaPhrase,
   isKanaQuery,
   normalizeKana,
 } from './kanaTranscribe.js';
@@ -19,6 +21,29 @@ describe('isKanaQuery', () => {
     expect(isKanaQuery('伊藤ひろぶみ')).toBe(false);
     expect(isKanaQuery('tokyo')).toBe(false);
     expect(isKanaQuery('')).toBe(false);
+  });
+});
+
+describe('extractKanaPhrase', () => {
+  it('한자·쉼표가 섞여도 가나만 고른다', () => {
+    expect(extractKanaPhrase('孫正義, そん まさよし')).toBe('そん まさよし');
+    expect(extractKanaPhrase('孫正義 そん まさよし')).toBe('そん まさよし');
+    expect(extractKanaPhrase('伊藤ひろぶみ')).toBe('ひろぶみ');
+  });
+
+  it('가나만이면 그대로', () => {
+    expect(extractKanaPhrase('そん まさよし')).toBe('そん まさよし');
+  });
+
+  it('가나가 없으면 빈 문자열', () => {
+    expect(extractKanaPhrase('孫正義')).toBe('');
+    expect(extractKanaPhrase('tokyo')).toBe('');
+  });
+});
+
+describe('extractHanSourceTokens', () => {
+  it('한자 토큰만 남긴다', () => {
+    expect(extractHanSourceTokens('孫正義, そん まさよし')).toEqual(['孫正義']);
   });
 });
 
@@ -49,6 +74,11 @@ describe('convertKanaPhrase — 표 4·세칙', () => {
 
   it('ん은 ㄴ 받침, 단어별 어두 적용: そん まさよし → 손 마사요시', () => {
     expect(hangulOf('そん まさよし')).toBe('손 마사요시');
+  });
+
+  it('한자·쉼표 자리 표시 예는 가나만 변환한다', () => {
+    const kana = extractKanaPhrase('孫正義, そん まさよし');
+    expect(hangulOf(kana)).toBe('손 마사요시');
   });
 
   it('요음: しんじゅく → 신주쿠', () => {
