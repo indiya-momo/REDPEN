@@ -313,7 +313,8 @@ describe('unifyPatternRule', () => {
     );
     const froms = mismatches.map((m) => m.from);
     expect(froms).toContain('미국 의회');
-    expect(froms).not.toContain('미국 정부');
+    // 미국 정부가 → 끝 가 조사 제거 후 미국 정부 (붙임 확정과 어긋남)
+    expect(froms).toContain('미국 정부');
   });
 
   it('이중 key는 접미가 접두보다 우선', () => {

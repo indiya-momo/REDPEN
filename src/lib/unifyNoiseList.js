@@ -174,7 +174,9 @@ export function shouldRejectByNoiseList(spacedVariant, clusterKey = '') {
   for (const part of parts) {
     const h = hangulOnlyNoise(part);
     if (!h) continue;
-    if (shouldRejectByNoiseListEojeol(h) || isSpacedLeftNoiseEojeol(h)) return true;
+    if (shouldRejectByNoiseListEojeol(h) || isSpacedLeftNoiseEojeol(h)) {
+      return true;
+    }
   }
   // clusterKey(붙임) — 띄움 칸 경계에서만 관형/용언 왼쪽 판정.
   // 음절 전수 infix는 중앙은행금리→중앙은|행·공공인프라→공개인|프라 오탐.

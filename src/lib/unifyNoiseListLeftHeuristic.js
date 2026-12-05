@@ -15,6 +15,7 @@
  *
  * discover가 unifyNoiseList.js를 import하면 순환이 나서 분리.
  */
+import { isSubjectParticleGaEojeol } from './unifySubjectJosaGa.js';
 import {
   hangulOnlyNoise,
   UNIFY_NOISE_EXCEPTION_EOJEOLS,
@@ -118,7 +119,11 @@ export function isSpacedLeftJosaNoiseEojeol(eojeol) {
     // 대부분+의 — 예외 어절은 길이 제한 없이
     if (UNIFY_NOISE_EXCEPTION_EOJEOLS.has(stem)) return true;
     // 처소·여격·격조사·도/만·으로·이든·라도 — 음절 수와 무관
-    if (SPACED_LEFT_UNLIMITED_STEM_JOSA.has(josa)) return true;
+    // 가: 주격 조사일 때만 (분석가·작가는 명사 끝).
+    if (SPACED_LEFT_UNLIMITED_STEM_JOSA.has(josa)) {
+      if (josa === '가' && !isSubjectParticleGaEojeol(h)) continue;
+      return true;
+    }
     // 의·와·과·로·든 — 2음절 이상 (회의·사과·경로 1음절 어간 오탐 방지)
     if (SPACED_LEFT_MIN2_STEM_JOSA.has(josa) && n >= 2) return true;
     if (n > 2) continue;

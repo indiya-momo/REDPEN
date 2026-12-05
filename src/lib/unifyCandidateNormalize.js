@@ -13,6 +13,7 @@ import {
   UNIFY_SPACED_PART_MIN_HANGUL,
   UNIFY_TRAILING_JOSA,
 } from './unifyHangulBasics.js';
+import { isSubjectParticleGaEojeol } from './unifySubjectJosaGa.js';
 import {
   isDigitCountUnitGluedPart,
   isDigitCountUnitKey,
@@ -54,10 +55,9 @@ export function stripTrailingJosaHeuristic(
         (isDigitCountUnitSpacedPair(parts[parts.length - 2], stemLast) ||
           isHangulCountSpacedPair(parts[parts.length - 2], stemLast)));
     if (hangulSyllableCount(stemLast) < minStemHangul && !countUnitStem) continue;
-    // 가·이: 어간 끝 음절과 조사 구분 불가
-    // (가치평가·경제분석가·분석가). 휴리스틱은 떼지 않고 Kiwi만 제거.
-    // 단, 어간이 셈 단위 키(2명·두명·18가구)면 「명이」「가구가」의 조사로 본다.
-    if ((josa === '가' || josa === '이') && !countUnitStem) {
+    // 가: 앞 음절 받침 없고, 어절이 사전 명사가 아닐 때만 조사.
+    // 을·는·를·은은 그대로 뗀다. 나이처럼 어간 1음절은 위에서 유지.
+    if (josa === '가' && !countUnitStem && !isSubjectParticleGaEojeol(last)) {
       continue;
     }
     parts[parts.length - 1] = stemLast;

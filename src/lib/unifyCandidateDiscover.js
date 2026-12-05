@@ -53,7 +53,11 @@ import {
   hasHangulDigitNumeralMix,
   isDigitCountUnitKey,
 } from './unifyDigitCountUnit.js';
-import { lookupStdictPosHits, stdictPosIndexBareKeyCount } from './stdictPosIndex.js';
+import {
+  ensureStdictPosIndexLoaded,
+  lookupStdictPosHits,
+  stdictPosIndexBareKeyCount,
+} from './stdictPosIndex.js';
 import {
   isExcludedUnifyCandidateRaw,
   isValidSpacedUnifyVariant,
@@ -1876,7 +1880,8 @@ export function stripSubjectJosaIByDict(variant, minStemHangul = 2) {
 export function mergeSubjectJosaClusterKeys(byKey) {
   for (const key of [...byKey.keys()]) {
     const last = key[key.length - 1];
-    // 가는 평가·분석가·화가·전문가처럼 명사 끝인 경우가 많아 합치지 않는다 (이만 대상).
+    // 가는 분석가·전문가처럼 명사 끝인 경우가 많아 합치지 않는다 (이만 대상).
+    // 화약 무기가 → 화약 무기는 stripTrailingJosaHeuristic이 조건 맞춰 뗀다.
     if (last !== '이') continue;
     if (hangulSyllableCount(key) < 4) continue;
     const baseKey = key.slice(0, -1);
@@ -1997,6 +2002,8 @@ export async function buildUnifyOccurrenceIndexAsync(pageTexts, opts = {}) {
   /** @type {Map<string, ClusterAcc>} */
   const byKey = new Map();
   const pages = pageTexts ?? [];
+  // 끝 '가' ② 명사 표제어 판정 — 색인 1회. n-gram마다 fetch 없음.
+  await ensureStdictPosIndexLoaded();
 
   // 1차 = 정적 리스트만. 찾기 클릭에서 Kiwi boot·prefetch를 기다리지 않는다.
   // (PDF 준비 후 prefetchUnifyKiwiSurfaces가 백그라운드로 돈다.)

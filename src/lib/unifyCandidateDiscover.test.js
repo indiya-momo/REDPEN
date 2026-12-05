@@ -362,14 +362,32 @@ describe('stripTrailingJosa', () => {
     expect(stripTrailingJosa('나이')).toBe('나이');
   });
 
-  it('가·이는 휴리스틱으로 떼지 않는다(경제분석가·분석가)', () => {
-    expect(stripTrailingJosa('가치평가')).toBe('가치평가');
+  it('은는이가을를은 끝 조사로 뗀다', () => {
+    expect(stripTrailingJosa('경제왕국은')).toBe('경제왕국');
+    expect(stripTrailingJosa('화약무기는')).toBe('화약무기');
+    expect(stripTrailingJosa('주택거품이')).toBe('주택거품');
+    expect(stripTrailingJosa('화약무기가')).toBe('화약무기');
+    expect(stripTrailingJosa('경제왕국을')).toBe('경제왕국');
+    expect(stripTrailingJosa('화약무기를')).toBe('화약무기');
+    expect(stripTrailingJosa('화약 무기가')).toBe('화약 무기');
+    expect(stripTrailingJosa('화약 무기는')).toBe('화약 무기');
     expect(stripTrailingJosa('경제왕국')).toBe('경제왕국');
     expect(stripTrailingJosa('경제분석가')).toBe('경제분석가');
     expect(stripTrailingJosa('경제 분석가')).toBe('경제 분석가');
-    expect(stripTrailingJosa('분석가')).toBe('분석가');
-    expect(stripTrailingUnifyAffixes('가치평가')).toBe('가치평가');
     expect(stripTrailingUnifyAffixes('경제분석가')).toBe('경제분석가');
+  });
+
+  it('끝 가: 정치가·분석가는 두고 화약 무기가만 뗀다', () => {
+    setStdictPosIndexForTests({
+      index: { 정치가: [{ word: '정치가', pos: '명사' }] },
+    });
+    try {
+      expect(stripTrailingJosa('정치가')).toBe('정치가');
+      expect(stripTrailingJosa('분석가')).toBe('분석가');
+      expect(stripTrailingJosa('화약 무기가')).toBe('화약 무기');
+    } finally {
+      clearStdictPosIndexCache();
+    }
   });
 });
 
@@ -532,6 +550,36 @@ describe('discoverSpacingUnifyCandidates', () => {
     expect(hit.occurrencesByVariant['경제 성장'][0].pageNum).toBe(1);
   });
 
+  it('화약 무기가처럼 띄움형 끝 가는 붙임형과 한 세트로 묶는다', () => {
+    const clusters = discoverSpacingUnifyCandidates([
+      {
+        pageNum: 1,
+        text: '화약무기와 화약 무기가 함께 있다.',
+      },
+    ]);
+    const hit = clusters.find((c) => c.key === '화약무기');
+    expect(hit).toBeTruthy();
+    expect(hit.variants).toEqual(
+      expect.arrayContaining(['화약무기', '화약 무기']),
+    );
+    expect(hit.counts['화약무기']).toBe(1);
+    expect(hit.counts['화약 무기']).toBe(1);
+  });
+
+  it('경제 분석가의 가는 직업명 끝이라 떼지 않고 붙임형과 묶는다', () => {
+    const clusters = discoverSpacingUnifyCandidates([
+      {
+        pageNum: 1,
+        text: '경제분석가와 경제 분석가가 있다.',
+      },
+    ]);
+    const hit = clusters.find((c) => c.key === '경제분석가');
+    expect(hit).toBeTruthy();
+    expect(hit.variants).toEqual(
+      expect.arrayContaining(['경제분석가', '경제 분석가']),
+    );
+  });
+
   it('관형형 붉은 표시는 잡음 DROP — 붙임·띄움 후보로 안 묶는다', () => {
     const clusters = discoverSpacingUnifyCandidates([
       {
@@ -631,12 +679,16 @@ describe('discoverSpacingUnifyCandidates', () => {
     expect(hit.totalCount).toBeGreaterThanOrEqual(4);
   });
 
-  it('평가=평+가 조사 휴리스틱 — 가치 평가는 후보에서 DROP', () => {
+  it('가치 평가·가치평가는 평가 앞 받침이 있어 한 세트로 남는다', () => {
     const clusters = discoverNormalized([
       { pageNum: 90, text: '가치 평가에 가치평가에' },
       { pageNum: 114, text: '주식의 가치 평가도 비슷해서 가치평가도' },
     ]);
-    expect(clusters.find((c) => c.key === '가치평가')).toBeUndefined();
+    const hit = clusters.find((c) => c.key === '가치평가');
+    expect(hit).toBeTruthy();
+    expect(hit.variants).toEqual(
+      expect.arrayContaining(['가치평가', '가치 평가']),
+    );
   });
 
   it("경제 왕국'이기·이라 는 공통 접두로 경제 왕국으로 합친다", () => {

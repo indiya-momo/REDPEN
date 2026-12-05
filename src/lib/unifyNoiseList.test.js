@@ -111,6 +111,8 @@ describe('unifyNoiseList (1차 정적 리스트)', () => {
 
   it('띄움 왼쪽 조사·용언 연결 — 내가·들어서·등이·보면', () => {
     expect(shouldRejectByNoiseList('내가 공무원')).toBe(true);
+    expect(shouldRejectByNoiseList('경제 분석가')).toBe(false);
+    expect(shouldRejectByNoiseList('화약 무기')).toBe(false);
     expect(shouldRejectByNoiseList('들어서 공무원')).toBe(true);
     expect(shouldRejectByNoiseList('등이 공무원')).toBe(true);
     expect(shouldRejectByNoiseList('보면 공무원')).toBe(true);
