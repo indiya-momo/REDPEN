@@ -814,7 +814,12 @@ export default function PdfViewer({
 
   return (
     <div
-      className={['pdf-viewer', 'pdf-viewer--fit', className]
+      className={[
+        'pdf-viewer',
+        'pdf-viewer--fit',
+        zoomFactor <= 1 ? 'pdf-viewer--at-fit' : '',
+        className,
+      ]
         .filter(Boolean)
         .join(' ')}
     >

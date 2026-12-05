@@ -7093,6 +7093,12 @@
   overscroll-behavior: contain;
 }
 
+/* 100% 이하(패널 맞춤) — 한 면이 스테이지에 들어가므로 스크롤 없음.
+ * overflow 전환은 줌 값만 따른다. 측정 루프용 클래스 전환이 아니다. */
+.pdf-viewer--at-fit .pdf-canvas-stage {
+  overflow: hidden;
+}
+
 /* 원고 뷰어 레이아웃 (줌·스크롤)
  * - stage: 유일한 스크롤 컨테이너 (overflow: auto)
  * - align: 항상 flex center — 100% 이하일 때 시각적 가운데 정렬
