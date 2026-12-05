@@ -2229,7 +2229,7 @@ export default function MainScreen({
         onRemoveManualInstance={manuscript.removeManual}
         customRules={customRules}
         hasUnifyBundle={ruleCheck.spellingCheckDone}
-        unifyFindingCount={unifyFindStats.findings}
+        unifyFindingCount={unifyFindStats.itemCount}
       />
     ) : null;
 
@@ -2938,7 +2938,6 @@ export default function MainScreen({
                   meta={
                     unifyFindStats.searched ? (
                       <ResultsCategoryMeta
-                        criteriaCount={unifyFindStats.itemCount}
                         findings={
                           <span
                             className="result-findings-count-circle results-category__findings"

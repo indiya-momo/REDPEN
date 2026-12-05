@@ -53,6 +53,7 @@ import {
   formatPhraseSlotStemStyleSignalText,
   interleavePhraseSlotStemStyleSignals,
 } from '../lib/phraseSlotStyleSignal.js';
+import { formatResultBundleChipText } from '../lib/resultBundleChips.js';
 
 /**
  * @param {{
@@ -161,14 +162,6 @@ function ResultsCategorySelectAll({
  *   visibleTotalFindings?: number,
  * }} props
  */
-const SPELLING_BUNDLE_CHIP_LABEL = {
-  builtin: '맞춤법',
-  loanword: '외래어',
-  caution: '검토',
-  auxiliary: '본·보',
-  unifyFind: '표기 통일',
-};
-
 /**
  * ①~③ 요약 칩. 누르면 그 칸을 펼친다.
  * @param {{
@@ -188,9 +181,7 @@ function ResultBundleChips({ sections, onOpen }) {
           className={`results-bundle-chip results-bundle-chip--${section.id}`}
           onClick={() => onOpen(section.id)}
         >
-          {SPELLING_BUNDLE_CHIP_LABEL[section.id] ?? section.id}{' '}
-          {section.findingsCount}
-          {section.id === 'unifyFind' ? '세트' : '건'}
+          {formatResultBundleChipText(section.id, section.findingsCount)}
         </button>
       ))}
     </div>
@@ -927,11 +918,13 @@ export default function CheckResultsPanel({
     viewSource === 'spelling' ? spellingSections : consistencySections;
   const findingsEntriesAll =
     viewSource === 'spelling' ? spellingEntriesAll : consistencyEntriesAll;
-  const visibleTotalFindings = sumVisibleFindings(
-    findingsEntriesAll,
-    visibleInstanceCount,
-  );
-  const totalFindingsFromEntries = sumVisibleFindings(findingsEntriesAll);
+  const unifyChipCount =
+    viewSource === 'spelling' && showUnifyChip ? unifyFindingCount : 0;
+  const visibleTotalFindings =
+    sumVisibleFindings(findingsEntriesAll, visibleInstanceCount) +
+    unifyChipCount;
+  const totalFindingsFromEntries =
+    sumVisibleFindings(findingsEntriesAll) + unifyChipCount;
 
   return (
     <section
@@ -1011,7 +1004,6 @@ export default function CheckResultsPanel({
                 }
                 meta={
                   <ResultsCategoryMeta
-                    criteriaCount={section.criteriaCount}
                     findings={
                       <ResultFindingsCountCircle
                         count={section.findingsTotal}

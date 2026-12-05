@@ -1255,6 +1255,7 @@ export default function UnifyCandidateFindPanel({
         ok: true,
         groupCount: workingGroups.length,
         itemCount: snap.itemCount,
+        findings: snap.findings,
       };
     } finally {
       setFinding(false);
@@ -1913,7 +1914,7 @@ export default function UnifyCandidateFindPanel({
         <div
           className="unify-candidate-find__results"
           role="region"
-          aria-label="1차 표기 통일 반영"
+          aria-label="1차 표기 통일 대상 세트"
         >
           {clusters.length === 0 ? (
             <p className="unify-candidate-find__empty">
@@ -1921,23 +1922,9 @@ export default function UnifyCandidateFindPanel({
             </p>
           ) : (
             <section className="results-panel results-panel--consistency results-panel--unify-candidate">
-              <div className="results-header results-header--total-only">
-                <div className="unify-candidate-find__findings-stack">
-                  <div className="unify-candidate-find__findings-row">
-                    <span className="results-header__total-findings results-findings-meta">
-                      <span className="results-findings-meta__label">
-                        1차 표기 통일 반영
-                      </span>
-                      <span className="unify-candidate-find__badge-slot">
-                        <UnifyFindingsCount
-                          count={visibleFindings}
-                          shownCount={visibleFindings}
-                          className="results-header__total-count"
-                        />
-                      </span>
-                    </span>
-                  </div>
-                  {showPhase2Header ? (
+              {showPhase2Header ? (
+                <div className="results-header results-header--total-only">
+                  <div className="unify-candidate-find__findings-stack">
                     <div className="unify-candidate-find__findings-row">
                       <span className="results-header__total-findings results-findings-meta">
                         <span className="results-findings-meta__label">
@@ -1953,9 +1940,9 @@ export default function UnifyCandidateFindPanel({
                         </span>
                       </span>
                     </div>
-                  ) : null}
+                  </div>
                 </div>
-              </div>
+              ) : null}
               <div
                 className="results-accordion"
                 key={`unify-acc-${listEpoch}-${unifyPhase}`}
@@ -1982,20 +1969,34 @@ export default function UnifyCandidateFindPanel({
                         <li>띄어쓰기만 다른 표기를 찾습니다</li>
                         <li>80% 이상인 표기는 우선 선택됩니다</li>
                       </ul>
-                      {listClusters.length > 0 ? (
-                        <SeriesSpacingButtons
-                          withCheckbox
-                          tip="전체 단어 붙여쓰기/띄어쓰기 선택"
-                          spacing={globalListSpacing}
-                          onSelect={(spacing) =>
-                            handleSeriesSpacingSelect(
-                              listClusters,
-                              spacing,
-                              globalListSpacing,
-                            )
-                          }
-                        />
-                      ) : null}
+                      <div className="unify-candidate-find__phase-banner-end">
+                        <span className="results-header__total-findings results-findings-meta">
+                          <span className="results-findings-meta__label">
+                            1차 표기 통일 대상 세트
+                          </span>
+                          <span className="unify-candidate-find__badge-slot">
+                            <UnifyFindingsCount
+                              count={listItemCount}
+                              shownCount={listItemCount}
+                              className="results-category__findings"
+                            />
+                          </span>
+                        </span>
+                        {listClusters.length > 0 ? (
+                          <SeriesSpacingButtons
+                            withCheckbox
+                            tip="전체 단어 붙여쓰기/띄어쓰기 선택"
+                            spacing={globalListSpacing}
+                            onSelect={(spacing) =>
+                              handleSeriesSpacingSelect(
+                                listClusters,
+                                spacing,
+                                globalListSpacing,
+                              )
+                            }
+                          />
+                        ) : null}
+                      </div>
                     </div>
                   )}
                 </div>

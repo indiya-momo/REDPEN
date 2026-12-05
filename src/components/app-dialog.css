@@ -298,6 +298,47 @@
   font-size: calc(0.85rem * var(--dialog-result-ui-scale) * 0.9 * 1.1);
 }
 
+/* 자동 검수 완료 — 결과창 전체 발견·묶음 칩과 같은 표시 */
+.app-dialog__all-check-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+}
+
+.app-dialog__all-check-summary .results-header--total-only {
+  display: flex;
+  justify-content: center;
+  width: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.app-dialog__all-check-summary .results-findings-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.app-dialog__all-check-summary .results-findings-meta__label {
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.app-dialog__all-check-summary .results-bundle-chips {
+  justify-content: center;
+  width: 100%;
+  border-radius: 10px;
+  box-sizing: border-box;
+}
+
+.app-dialog__all-check-summary .results-bundle-chip {
+  cursor: default;
+}
+
 
 .app-dialog__project-name {
   font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;

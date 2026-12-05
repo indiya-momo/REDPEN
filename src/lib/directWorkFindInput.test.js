@@ -4,11 +4,11 @@ import { classifyDirectWorkFindTokens } from './directWorkFindInput.js';
 describe('classifyDirectWorkFindTokens', () => {
   it('쉼표 항목을 찾기·포함·제외로 나눈다', () => {
     expect(
-      classifyDirectWorkFindTokens('고구려, 백제, @시대, -소녀시대'),
+      classifyDirectWorkFindTokens('고구려, 백제, @시대, -고려'),
     ).toEqual({
       literals: ['고구려', '백제'],
       slots: ['@시대'],
-      excludes: ['소녀시대'],
+      excludes: ['고려'],
     });
   });
 

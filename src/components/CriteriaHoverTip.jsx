@@ -7,21 +7,15 @@ import {
 } from 'react';
 
 const VIEWPORT_MARGIN = 8;
-const TIP_GAP = 4;
+const TIP_GAP = 8;
 
 /**
+ * 커서(또는 포커스 앵커) 우측 상단에 말풍선을 둔다.
  * @param {HTMLElement} rootEl
  * @param {HTMLElement} bubbleEl
- * @param {'inline' | 'wrap' | 'block' | 'heading'} variant
+ * @param {{ x: number, y: number } | null} pointer
  */
-function placeBubble(rootEl, bubbleEl, variant) {
-  const anchorEl =
-    variant === 'heading'
-      ? rootEl.closest(
-          '.results-category__label, .caution-checklist-summary-title, .builtin-spelling-summary-title, .loanword-check-summary-title',
-        ) ?? rootEl
-      : rootEl;
-
+function placeBubble(rootEl, bubbleEl, pointer) {
   bubbleEl.style.position = 'fixed';
   bubbleEl.style.right = 'auto';
   bubbleEl.style.bottom = 'auto';
@@ -30,23 +24,27 @@ function placeBubble(rootEl, bubbleEl, variant) {
   bubbleEl.style.visibility = 'hidden';
   bubbleEl.style.opacity = '1';
 
-  const anchorRect = anchorEl.getBoundingClientRect();
-  let top = anchorRect.bottom + TIP_GAP;
-  // 왼쪽 가장자리 잘림 방지 — 앵커 왼쪽부터 오른쪽으로 펼침
-  let left = anchorRect.left;
+  const fallback = rootEl.getBoundingClientRect();
+  const originX = pointer?.x ?? fallback.right;
+  const originY = pointer?.y ?? fallback.top;
 
-  bubbleEl.style.top = `${top}px`;
-  bubbleEl.style.left = `${left}px`;
+  bubbleEl.style.top = `${originY}px`;
+  bubbleEl.style.left = `${originX}px`;
 
-  let bubbleRect = bubbleEl.getBoundingClientRect();
+  const bubbleRect = bubbleEl.getBoundingClientRect();
+  let left = originX + TIP_GAP;
+  let top = originY - bubbleRect.height - TIP_GAP;
 
   if (left + bubbleRect.width > window.innerWidth - VIEWPORT_MARGIN) {
-    left = window.innerWidth - VIEWPORT_MARGIN - bubbleRect.width;
+    left = originX - bubbleRect.width - TIP_GAP;
   }
   if (left < VIEWPORT_MARGIN) left = VIEWPORT_MARGIN;
 
+  if (top < VIEWPORT_MARGIN) {
+    top = originY + TIP_GAP;
+  }
   if (top + bubbleRect.height > window.innerHeight - VIEWPORT_MARGIN) {
-    top = anchorRect.top - bubbleRect.height - TIP_GAP;
+    top = window.innerHeight - VIEWPORT_MARGIN - bubbleRect.height;
   }
   if (top < VIEWPORT_MARGIN) top = VIEWPORT_MARGIN;
 
@@ -89,19 +87,53 @@ export default function CriteriaHoverTip({
   const tipId = useId();
   const rootRef = useRef(/** @type {HTMLSpanElement | null} */ (null));
   const bubbleRef = useRef(/** @type {HTMLSpanElement | null} */ (null));
+  const pointerRef = useRef(/** @type {{ x: number, y: number } | null} */ (null));
+  const rafRef = useRef(0);
 
   const reposition = useCallback(() => {
     const rootEl = rootRef.current;
     const bubbleEl = bubbleRef.current;
     if (!rootEl || !bubbleEl) return;
-    placeBubble(rootEl, bubbleEl, variant);
-  }, [variant]);
+    placeBubble(rootEl, bubbleEl, pointerRef.current);
+  }, []);
 
-  const handleShow = useCallback(() => {
-    reposition();
+  const schedulePlace = useCallback(() => {
+    if (rafRef.current) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = 0;
+      reposition();
+    });
   }, [reposition]);
 
+  const rememberPointer = useCallback(
+    (event) => {
+      pointerRef.current = { x: event.clientX, y: event.clientY };
+      schedulePlace();
+    },
+    [schedulePlace],
+  );
+
+  const handleShow = useCallback(
+    (event) => {
+      const type = event?.type;
+      if (
+        typeof event?.clientX === 'number' &&
+        type !== 'focus' &&
+        type !== 'focusin'
+      ) {
+        pointerRef.current = { x: event.clientX, y: event.clientY };
+      }
+      reposition();
+    },
+    [reposition],
+  );
+
   const handleHide = useCallback(() => {
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    }
+    pointerRef.current = null;
     const bubbleEl = bubbleRef.current;
     if (bubbleEl) resetBubble(bubbleEl);
   }, []);
@@ -147,6 +179,7 @@ export default function CriteriaHoverTip({
       ref={rootRef}
       className={rootClass}
       onMouseEnter={handleShow}
+      onMouseMove={rememberPointer}
       onMouseLeave={handleHide}
       onFocusCapture={handleShow}
       onBlur={handleBlur}

@@ -91,6 +91,8 @@ import {
   alertSpellingCheckAfterRun,
   confirmSpellingCheckBeforeRun,
 } from '../lib/spellingCheckConfirm.js';
+import { alertAllCheckAfterRun } from '../lib/allCheckComplete.js';
+import { buildAllCheckResultSummary } from '../lib/resultBundleChips.js';
 import { isLoanwordSpellingRule } from '../lib/loanwordCheckRules.js';
 import { countLoanwordActiveRules } from '../lib/activeRuleCount.js';
 import { markConsistencyCheckStartedForExportGuide } from '../lib/guestBrowsePolicy.js';
@@ -774,6 +776,8 @@ export function useRuleCheck({
     let spellingOut;
     /** @type {{ ok: true, scopeResults: import('../lib/ruleEngine.js').RuleResultGroup[], findingCount: number } | void} */
     let consistencyOut;
+    /** @type {{ ok?: boolean, findings?: number } | void} */
+    let unifyOut;
     try {
       const bumpDisplay = (index) => {
         if (!displayLive) return;
@@ -836,7 +840,7 @@ export function useRuleCheck({
       if (isUnifyCandidateFindEnabled()) {
         const unifyStarted = performance.now();
         try {
-          await runRegisteredUnifyCandidateFind({
+          unifyOut = await runRegisteredUnifyCandidateFind({
             skipQuota: true,
             skipConfirm: true,
             skipAfterAlert: true,
@@ -874,41 +878,17 @@ export function useRuleCheck({
       setProgress(null);
     }
 
-    if (spellingOut?.ok) {
-      const cautionCriteriaCount = countSpacingReviewActiveRules({
-        cautionEnabled,
-      });
-      const builtinCriteriaCount = countBuiltInActiveRules({
-        builtInEnabled,
-      });
-      await alertSpellingCheckAfterRun(
-        spellingOut.scopeResults,
-        spellingOut.findingCount,
-        {
-          cautionSelected: cautionCriteriaCount > 0,
-          builtinSelected: builtinCriteriaCount > 0,
-          loanwordSelected: countLoanwordActiveRules({ builtInEnabled }) > 0,
-        },
-        { uid: authUid, email: authEmail },
-      );
-    }
-    if (consistencyOut?.ok) {
-      const consistencyCriteria = countConsistencyCheckActiveRules(
+    if (spellingOut?.ok || consistencyOut?.ok) {
+      const summary = buildAllCheckResultSummary({
+        spellingGroups: spellingOut?.scopeResults ?? [],
+        consistencyGroups: consistencyOut?.scopeResults ?? [],
         customRules,
-        globalExcludePhrases,
-      );
-      await alertConsistencyCheckAfterRun(
-        consistencyOut.scopeResults,
-        consistencyOut.findingCount,
-        customRules,
-        {
-          literalSelected: consistencyCriteria.literalActive > 0,
-          unifySelected: consistencyCriteria.unifyActive > 0,
-          commonStringSelected: consistencyCriteria.commonStringActive > 0,
-          auxiliarySelected: consistencyCriteria.auxiliaryActive > 0,
-        },
-        { uid: authUid, email: authEmail, tab: 'consistency' },
-      );
+        unifyFindings: unifyOut?.ok ? (unifyOut.itemCount ?? 0) : 0,
+        includeUnifyChip: Boolean(spellingOut?.ok),
+      });
+      await alertAllCheckAfterRun(summary, {
+        unlockExportGuide: Boolean(consistencyOut?.ok),
+      });
     }
   }, [
     pageTexts,

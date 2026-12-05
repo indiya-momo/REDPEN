@@ -1177,17 +1177,10 @@
   background: var(--panel-surface-sheet, #fff);
 }
 
-.panel-left .spelling-tab-layout .results-category[open] {
-  padding: 0 4px 4px;
-}
-
-.panel-left .spelling-tab-layout .results-category[open] > .results-category__summary {
-  margin-inline: -4px;
-  width: calc(100% + 8px);
-}
-
 .panel-left .spelling-tab-layout .results-category[open] > .results-category__summary + * {
   margin-top: 4px;
+  padding: 0 4px 4px;
+  box-sizing: border-box;
 }
 
 .panel-left .results-category[open] > .results-category__summary {
@@ -2427,12 +2420,12 @@
 .panel-left .unify-candidate-find__phase-banner {
   margin: 0 0 8px;
   /* 행 버튼과 오른쪽 끝선 맞춤 — edge-pad와 동일 */
-  padding: 8px var(--unify-edge-pad, var(--space-sm));
+  padding: 0 var(--unify-edge-pad, var(--space-sm)) 8px;
   font-size: calc(0.78rem * var(--panel-ui-scale, 1));
   line-height: 1.45;
   color: var(--c-soft, #555);
-  background: var(--panel-surface-group, #f0f0f0);
-  border: 1px solid var(--panel-border-soft, #d0d0d0);
+  background: #fff;
+  border: none;
 }
 
 .panel-left .unify-candidate-find__phase-banner-title {
@@ -2730,9 +2723,16 @@
 .panel-left .unify-candidate-find__phase-banner-line-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 6px 10px;
+}
+
+.panel-left .unify-candidate-find__phase-banner-end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
 }
 
 .panel-left .unify-candidate-find__phase-banner-line-row .unify-candidate-find__phase-banner-line {
@@ -3014,13 +3014,13 @@
   margin-top: 10px;
 }
 
-/* 표기 통일 추천 결과 — 맞춤법 결과 리스트와 동일 구조, 회색조만 */
+/* 표기 통일 추천 결과 — 맞춤법 결과 리스트와 동일 구조, 안은 흰색 */
 .panel-left .unify-candidate-find .results-panel--unify-candidate {
-  --panel-surface-stage: #e8e8e8;
-  --panel-surface-group: #f0f0f0;
+  --panel-surface-stage: #fff;
+  --panel-surface-group: #fff;
   --panel-surface-sheet: #fff;
   --panel-border-soft: #d0d0d0;
-  --panel-accordion-bg-open: #e4e4e4;
+  --panel-accordion-bg-open: #fff;
   /*
    * 기준선「견」= 띄어쓰기 오른쪽 테두리
    * 레이아웃(오른쪽부터): [edge-pad][붙여쓰기][띄어쓰기]
@@ -3152,11 +3152,11 @@
   .unify-candidate-find
   .results-panel--unify-candidate
   .results-findings-meta
-  .result-findings-count-circle,
+  .result-findings-count-circle:not(.results-category__findings),
 .panel-left
   .unify-candidate-find
   .unify-candidate-find__badge-slot
-  .result-findings-count-circle {
+  .result-findings-count-circle:not(.results-category__findings) {
   justify-self: end;
   flex-shrink: 0;
   box-sizing: border-box;
@@ -5339,9 +5339,10 @@
   .all-check-unify-find
   .unify-candidate-find
   .results-panel--unify-candidate {
-  --panel-surface-stage: #f6f1e7;
-  --panel-surface-group: #f6f1e7;
+  --panel-surface-stage: #fff;
+  --panel-surface-group: #fff;
   --panel-surface-sheet: #fff;
+  --panel-accordion-bg-open: #fff;
 }
 
 .spelling-tab-scroll
@@ -5350,28 +5351,28 @@
 .spelling-tab-scroll
   .all-check-unify-find
   .unify-candidate-find__phase-banner {
-  min-height: 2.35rem;
+  min-height: 0;
   margin: 0;
-  padding: 8px var(--criteria-pad-inline, 10px);
+  padding: 0 var(--criteria-pad-inline, 10px) 8px;
   box-sizing: border-box;
   border: none;
-  border-radius: var(--radius-ui-sm);
-  background: var(--panel-surface-group, #f6f1e7);
+  border-radius: 0;
+  background: #fff;
   box-shadow: none;
-  align-items: center;
+  align-items: flex-start;
 }
 
 .spelling-tab-scroll
   .all-check-unify-find
   .unify-candidate-find__phase-banner {
-  border-bottom: 1px solid var(--panel-border-soft);
+  border-bottom: none;
   border-radius: 0;
 }
 
 .spelling-tab-scroll
   .all-check-unify-find
   .results-panel--unify-candidate
-  .result-findings-count-circle,
+  .result-findings-count-circle:not(.results-category__findings),
 .spelling-tab-scroll
   .all-check-unify-find
   .unify-candidate-find__spacing-count-circle {
@@ -6087,10 +6088,9 @@
   position: relative;
   width: 100%;
   box-sizing: border-box;
-  margin: 0 0 var(--consistency-section-gap, 14px);
-  padding: 0 0 var(--consistency-section-gap, 14px);
+  margin: 0;
+  padding: 0;
   border: none;
-  border-bottom: 1px solid var(--panel-border-soft, rgba(0, 0, 0, 0.08));
   border-radius: 0;
   background: transparent;
 }

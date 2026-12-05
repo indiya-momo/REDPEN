@@ -62,25 +62,17 @@ export default function ResultsCategoryFolder({
 }
 
 /**
- * 결과창 헤더 오른쪽 — N기준 · 발견 원.
+ * 결과창 헤더 오른쪽 — 발견 원.
+ * 라벨 칸은 비워 전체 발견 원과 오른쪽 끝선을 맞춘다.
  *
  * @param {{
- *   criteriaCount: number | string,
- *   criteriaUnit?: string,
  *   findings?: import('react').ReactNode,
  * }} props
  */
-export function ResultsCategoryMeta({
-  criteriaCount,
-  criteriaUnit = '기준',
-  findings = null,
-}) {
+export function ResultsCategoryMeta({ findings = null }) {
   return (
     <span className="results-category__meta results-findings-meta">
-      <span className="results-findings-meta__label">
-        <span className="results-category__criteria-num">{criteriaCount}</span>
-        <span className="results-category__criteria-unit">{criteriaUnit}</span>
-      </span>
+      <span className="results-findings-meta__label" aria-hidden="true" />
       {findings}
     </span>
   );

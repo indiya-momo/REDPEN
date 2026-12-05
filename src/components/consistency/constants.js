@@ -4,7 +4,7 @@ export const CONSISTENCY_LITERAL_INPUT_PLACEHOLDER = '고구려,백제,신라,Si
 
 /** 직접 작업 항목 찾기 — 여러 단어 · @포함 · -제외 */
 export const CONSISTENCY_FIND_INPUT_PLACEHOLDER =
-  '고구려, 백제, @시대, -소녀시대';
+  '고구려, 백제, @시대, -고려';
 
 /** 직접 작업 표기 통일하기 안내 */
 export const DIRECT_WORK_UNIFY_HINT =
@@ -19,7 +19,7 @@ export const DIRECT_WORK_FIND_EXAMPLE_CHIPS = [
   { label: '고구려' },
   { label: '백제' },
   { label: '@시대', note: '포함' },
-  { label: '-소녀시대', note: '제외' },
+  { label: '-고려', note: '제외' },
 ];
 
 /** 둘러보기 — 여러 항목 찾기 검색창 샘플 */

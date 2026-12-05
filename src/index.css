@@ -1710,6 +1710,7 @@ details[open] > summary .details-chevron::before {
 .results-bundle-chips {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 6px;
   padding: 8px var(--space-lg);
   background: #2a1c15;
@@ -1733,7 +1734,7 @@ details[open] > summary .details-chevron::before {
 
 .results-bundle-chip--loanword {
   background: var(--pillar-loanword);
-  color: var(--pillar-loanword-ink);
+  color: #fffdfb;
 }
 
 .results-bundle-chip--caution {

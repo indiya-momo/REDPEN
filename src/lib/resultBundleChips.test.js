@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildAllCheckResultSummary,
+  formatAllCheckCompleteMessage,
+  formatResultBundleChipText,
+} from './resultBundleChips.js';
+
+describe('formatResultBundleChipText', () => {
+  it('결과창과 같이 맞춤법 N · 외래어 N · 표기 통일 N', () => {
+    expect(formatResultBundleChipText('builtin', 5)).toBe('맞춤법 5');
+    expect(formatResultBundleChipText('loanword', 3)).toBe('외래어 3');
+    expect(formatResultBundleChipText('unifyFind', 1)).toBe('표기 통일 1');
+  });
+});
+
+describe('buildAllCheckResultSummary', () => {
+  it('전체 발견은 맞춤법·외래어·검토·본보 합에 표기 통일 기준을 더한다', () => {
+    const summary = buildAllCheckResultSummary({
+      spellingGroups: [
+        { category: 'spelling', instances: [{}, {}, {}, {}, {}] },
+        { category: 'loanword', instances: [{}, {}, {}] },
+      ],
+      consistencyGroups: [
+        { patternKind: 'auxiliary-verb', instances: [{}, {}] },
+      ],
+      unifyFindings: 1,
+    });
+    expect(summary).toEqual({
+      totalFindings: 11,
+      chips: [
+        { id: 'builtin', findingsCount: 5 },
+        { id: 'loanword', findingsCount: 3 },
+        { id: 'auxiliary', findingsCount: 2 },
+        { id: 'unifyFind', findingsCount: 1 },
+      ],
+    });
+    expect(formatAllCheckCompleteMessage(summary)).toBe(
+      '전체 발견 11\n맞춤법 5, 외래어 3, 본·보 2, 표기 통일 1',
+    );
+  });
+
+  it('발견 없는 칸은 칩을 만들지 않는다', () => {
+    const summary = buildAllCheckResultSummary({
+      spellingGroups: [{ category: 'spelling', instances: [{}] }],
+      includeUnifyChip: false,
+    });
+    expect(summary.chips).toEqual([{ id: 'builtin', findingsCount: 1 }]);
+  });
+});

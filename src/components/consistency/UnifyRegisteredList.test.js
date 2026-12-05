@@ -23,6 +23,6 @@ describe('직접 작업 카드 안내', () => {
       DIRECT_WORK_FIND_EXAMPLE_CHIPS.map((chip) =>
         chip.note ? `${chip.label}(${chip.note})` : chip.label,
       ),
-    ).toEqual(['고구려', '백제', '@시대(포함)', '-소녀시대(제외)']);
+    ).toEqual(['고구려', '백제', '@시대(포함)', '-고려(제외)']);
   });
 });
