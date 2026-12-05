@@ -193,7 +193,11 @@ export default function ResizableBuiltinSpelling({
             <BuiltinSpellingPanel
               builtInEnabled={builtInEnabled}
               onBuiltInToggle={onBuiltInToggle}
-              onBuiltInSetAll={onBuiltInSetAll}
+              onBuiltInSetAll={(enabled, rules) => {
+                onBuiltInSetAll(enabled, rules);
+                // ① 전체 선택은 그 안의 띄어쓰기 하위 폴더까지 함께 켜고 끈다.
+                if (showSpacingFolder) onSpacingFolderSetAll(enabled);
+              }}
               guideSpotlight={guideSpotlight}
               headingNumber={1}
               description={SPELLING_CRITERIA_HEADING_DESCRIPTIONS.spelling}

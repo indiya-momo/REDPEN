@@ -55,6 +55,8 @@ export function stripTrailingJosaHeuristic(
         (isDigitCountUnitSpacedPair(parts[parts.length - 2], stemLast) ||
           isHangulCountSpacedPair(parts[parts.length - 2], stemLast)));
     if (hangulSyllableCount(stemLast) < minStemHangul && !countUnitStem) continue;
+    // 이: 어간 끝 음절과 조사 구분 불가(어린이·거짓말쟁이). 셈 단위 어간(2명이)만 뗀다.
+    if (josa === '이' && !countUnitStem) continue;
     // 가: 앞 음절 받침 없고, 어절이 사전 명사가 아닐 때만 조사.
     // 을·는·를·은은 그대로 뗀다. 나이처럼 어간 1음절은 위에서 유지.
     if (josa === '가' && !countUnitStem && !isSubjectParticleGaEojeol(last)) {

@@ -1569,6 +1569,12 @@ export default function MainScreen({
 
   const handleCriteriaSpellingCheck = useCallback(() => {
     markGuestBrowseCriteriaClick();
+  /** 마지막 자동 검수에 ⑤를 넣었는지 — 빼고 돌렸으면 이전 ⑤ 결과를 칩·건수에 쓰지 않는다. */
+  const [lastRunIncludesUnify, setLastRunIncludesUnify] = useState(true);
+  const runAllCheckWithSelection = useCallback(() => {
+    setLastRunIncludesUnify(unifyHeaderAllVisible);
+    void ruleCheck.runAllCheck({ includeUnify: unifyHeaderAllVisible });
+  }, [ruleCheck.runAllCheck, unifyHeaderAllVisible]);
     if (
       guestWorkGuide.showLeftCriteriaGuide ||
       guestWorkGuide.showSpellingStartCheckGuide
@@ -1576,12 +1582,12 @@ export default function MainScreen({
       guestWorkGuide.dismiss(WORK_GUIDE_KEYS.LEFT_CRITERIA);
       guestWorkGuide.dismiss(WORK_GUIDE_KEYS.SPELLING_START_CHECK);
     }
-    void ruleCheck.runAllCheck();
+    runAllCheckWithSelection();
   }, [
     guestWorkGuide.dismiss,
     guestWorkGuide.showLeftCriteriaGuide,
     guestWorkGuide.showSpellingStartCheckGuide,
-    ruleCheck.runAllCheck,
+    runAllCheckWithSelection,
   ]);
 
   /** 둘러보기 1번·1b — 말풍선 후 「변환」또는 「기준 검수」에 손 표시 */
@@ -2228,7 +2234,7 @@ export default function MainScreen({
         formatPageLabel={formatMatchLabel}
         onRemoveManualInstance={manuscript.removeManual}
         customRules={customRules}
-        hasUnifyBundle={ruleCheck.spellingCheckDone}
+        hasUnifyBundle={lastRunIncludesUnify && unifyFindStats.searched}
         unifyFindingCount={unifyFindStats.itemCount}
       />
     ) : null;
@@ -2936,7 +2942,7 @@ export default function MainScreen({
                     </label>
                   }
                   meta={
-                    unifyFindStats.searched ? (
+                    lastRunIncludesUnify && unifyFindStats.searched ? (
                       <ResultsCategoryMeta
                         findings={
                           <span
@@ -3555,7 +3561,7 @@ export default function MainScreen({
               onFileChange={handleFileChangeGuarded}
               onLoadPdfFile={loadPdfFileGuarded}
               onClearSession={handleClearSessionGuarded}
-              onRunCheck={() => void ruleCheck.runAllCheck()}
+              onRunCheck={runAllCheckWithSelection}
               showRunButton={workTab === 'spelling' || workTab === 'consistency'}
               isProcessing={pdf.isProcessing}
               progressLabel={pdf.progressLabel}

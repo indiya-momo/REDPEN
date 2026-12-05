@@ -64,6 +64,11 @@ describe('표기 통일 정규화 — 셈 단위', () => {
     expect(isValidSpacedUnifyVariant('2024 년')).toBe(false);
   });
 
+  it('stripTrailingJosaHeuristic: 끝 이는 떼지 않는다(어린이·거짓말쟁이)', () => {
+    expect(stripTrailingJosaHeuristic('어린이')).toBe('어린이');
+    expect(stripTrailingJosaHeuristic('거짓말쟁이')).toBe('거짓말쟁이');
+  });
+
   it('stripTrailingJosaHeuristic: 셈 단위 1음절 어간도 조사를 뗀다', () => {
     expect(stripTrailingJosaHeuristic('3명을')).toBe('3명');
     expect(stripTrailingJosaHeuristic('3 명을')).toBe('3 명');

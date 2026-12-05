@@ -700,7 +700,9 @@ export function useRuleCheck({
     [runCheckScope],
   );
 
-  const runAllCheck = useCallback(async () => {
+  /** @param {{ includeUnify?: boolean }} [opts] includeUnify=false면 ⑤ 명사 표기 통일 찾기를 건너뛴다(⑤ 체크 해제). */
+  const runAllCheck = useCallback(async (opts = {}) => {
+    const unifyMayRun = isUnifyCandidateFindEnabled() && opts.includeUnify !== false;
     if (!pageTexts.length) {
       alert('먼저 PDF를 업로드하세요.');
       return;
@@ -712,12 +714,14 @@ export function useRuleCheck({
     const spacingModulesMayRun =
       isSpacingCategoryEnabled() &&
       isAnySpacingFolderEnabled(spacingEnabledMap);
-    if (
-      spellingActiveRules.length === 0 &&
-      !spacingModulesMayRun &&
-      !isAnyDictAutoSearchEnabled(builtInEnabled)
-    ) {
-      alert('맞춤법 검수를 진행할 기준을 등록해주세요');
+    // ①~③(맞춤법 규칙·띄어쓰기·사전 자동 검색·외래어·편집자 검토)이 하나라도 켜져 있을 때만 맞춤법 검수를 돈다.
+    const spellingMayRun =
+      spellingActiveRules.length > 0 ||
+      spacingModulesMayRun ||
+      isAnyDictAutoSearchEnabled(builtInEnabled);
+    const consistencyMayRun = consistencyCriteriaActiveRules.length > 0;
+    if (!spellingMayRun && !consistencyMayRun && !unifyMayRun) {
+      alert('검수를 진행할 기준을 선택해 주세요');
       return;
     }
 
@@ -740,7 +744,6 @@ export function useRuleCheck({
       return;
     }
 
-    const consistencyMayRun = consistencyCriteriaActiveRules.length > 0;
     if (consistencyMayRun) {
       markConsistencyCheckStartedForExportGuide();
     }
@@ -761,7 +764,7 @@ export function useRuleCheck({
 
     const pages = pageTexts.length;
     const estimatedMinutes = estimateAllCheckMinutes(pages);
-    const sliceMs = spellingDisplaySliceMs(pages);
+    const sliceMs = spellingMayRun ? spellingDisplaySliceMs(pages) : 0;
     setAllCheckTimeline({
       estimatedMinutes,
       statuses: initialAllCheckStatuses(),
@@ -804,7 +807,9 @@ export function useRuleCheck({
       };
 
       const spellingStarted = performance.now();
-      spellingOut = await runCheckScope('spelling', innerOptions);
+      if (spellingMayRun) {
+        spellingOut = await runCheckScope('spelling', innerOptions);
+      }
       const spellingMs = performance.now() - spellingStarted;
       displayLive = false;
       for (const timer of timers) clearTimeout(timer);
@@ -837,7 +842,7 @@ export function useRuleCheck({
       );
 
       let unifyMs = 0;
-      if (isUnifyCandidateFindEnabled()) {
+      if (unifyMayRun) {
         const unifyStarted = performance.now();
         try {
           unifyOut = await runRegisteredUnifyCandidateFind({
@@ -878,13 +883,13 @@ export function useRuleCheck({
       setProgress(null);
     }
 
-    if (spellingOut?.ok || consistencyOut?.ok) {
+    if (spellingOut?.ok || consistencyOut?.ok || unifyOut?.ok) {
       const summary = buildAllCheckResultSummary({
         spellingGroups: spellingOut?.scopeResults ?? [],
         consistencyGroups: consistencyOut?.scopeResults ?? [],
         customRules,
         unifyFindings: unifyOut?.ok ? (unifyOut.itemCount ?? 0) : 0,
-        includeUnifyChip: Boolean(spellingOut?.ok),
+        includeUnifyChip: Boolean(spellingOut?.ok || unifyOut?.ok),
       });
       await alertAllCheckAfterRun(summary, {
         unlockExportGuide: Boolean(consistencyOut?.ok),
