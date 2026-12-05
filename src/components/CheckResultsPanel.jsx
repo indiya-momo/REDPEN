@@ -44,8 +44,6 @@ import StdictCorrectionLink from './StdictCorrectionLink.jsx';
 import { useStdictLinkIndex } from '../hooks/useStdictLinkIndex.js';
 import {
   builtinFolderEntries,
-  defaultOpenConsistencyCategory,
-  defaultOpenSpellingCategory,
   partitionConsistencyResultEntries,
   partitionSpellingResultEntries,
   sumVisibleFindings,
@@ -449,7 +447,6 @@ export default function CheckResultsPanel({
     () => partitionSpellingResultEntries(displayEntries),
     [displayEntries],
   );
-  const openSpellingCategory = defaultOpenSpellingCategory(spellingParts);
   const accordionRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const openSpellingBundle = (id) => {
     if (id === 'unifyFind') {
@@ -470,16 +467,6 @@ export default function CheckResultsPanel({
     () => partitionConsistencyResultEntries(displayEntries, customRules),
     [displayEntries, customRules],
   );
-  const openConsistencyCategory =
-    defaultOpenConsistencyCategory(consistencyParts);
-
-  useEffect(() => {
-    if (viewSource !== 'spelling' || !openSpellingCategory) return;
-    const el = accordionRef.current?.querySelector(
-      `details.results-category--${openSpellingCategory}`,
-    );
-    if (el instanceof HTMLDetailsElement) el.open = true;
-  }, [viewSource, openSpellingCategory, displayEntries.length]);
 
   /** @param {ResultEntry} entry */
   const renderResultEntry = ({ group, source }) => {
@@ -588,17 +575,17 @@ export default function CheckResultsPanel({
                       <CriteriaHoverTip tip={AUXILIARY_SPACING_BREAKDOWN_TIP}>
                         <span className="aux-spacing-breakdown">
                           {auxiliarySpacingParts.map((part, index) => (
-                            <span key={part.text}>
-                              {index > 0 ? ' I ' : null}
-                              {part.text}
-                              {part.solid ? (
-                                <>
-                                  {' - '}
-                                  <span className="aux-spacing-solid">
-                                    {part.solid}
-                                  </span>
-                                </>
-                              ) : null}
+                            <span key={part.key}>
+                              {index > 0 ? part.sep : null}
+                              <span className="aux-spacing-solid">
+                                {part.label}
+                                <span
+                                  className="result-findings-count-circle results-category__findings"
+                                  aria-label={`${part.label} ${part.count}`}
+                                >
+                                  {part.count}
+                                </span>
+                              </span>
                             </span>
                           ))}
                         </span>
@@ -938,10 +925,6 @@ export default function CheckResultsPanel({
   ];
   const accordionSections =
     viewSource === 'spelling' ? spellingSections : consistencySections;
-  const openAccordionCategory =
-    viewSource === 'spelling'
-      ? openSpellingCategory
-      : openConsistencyCategory;
   const findingsEntriesAll =
     viewSource === 'spelling' ? spellingEntriesAll : consistencyEntriesAll;
   const visibleTotalFindings = sumVisibleFindings(
@@ -1005,10 +988,13 @@ export default function CheckResultsPanel({
                         if (solidTotal <= 0) return null;
                         return (
                           <span className="aux-solid-count">
-                            합성어
+                            <span className="results-category__criteria-unit">
+                              합성어
+                            </span>
                             <ResultFindingsCountCircle
                               count={solidTotal}
                               ariaLabel={`합성어 ${solidTotal}`}
+                              className="results-category__findings"
                             />
                           </span>
                         );
@@ -1035,7 +1021,7 @@ export default function CheckResultsPanel({
                     }
                   />
                 }
-                defaultOpen={openAccordionCategory === section.id}
+                defaultOpen={false}
               >
                 <ul className="results-list results-list--nested">
                   {section.id === 'common'

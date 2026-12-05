@@ -1563,6 +1563,10 @@ export default function MainScreen({
     itemCount: 0,
     findings: 0,
   });
+  const unifyHeaderToggleRef = useRef(
+    /** @type {((nextVisible: boolean) => void) | null} */ (null),
+  );
+  const [unifyHeaderAllVisible, setUnifyHeaderAllVisible] = useState(true);
 
   const handleCriteriaSpellingCheck = useCallback(() => {
     markGuestBrowseCriteriaClick();
@@ -1620,12 +1624,6 @@ export default function MainScreen({
     },
     [builtInEnabled, cautionEnabled, onCustomRulesChange],
   );
-
-  useEffect(() => {
-    if (!showSpellingResultsSlot) return;
-    const el = document.getElementById('all-check-unify-find');
-    if (el instanceof HTMLDetailsElement) el.open = true;
-  }, [showSpellingResultsSlot]);
 
   /** 다시 검수 — 결과 비우고 맞춤법 탭 검수 항목·기준 설정으로 복귀 */
   const handleSpellingRecheckFromScratch = useCallback(() => {
@@ -2924,17 +2922,24 @@ export default function MainScreen({
                   detailsId="all-check-unify-find"
                   className="all-check-unify-find"
                   number={ALL_CHECK_TIMELINE_STEPS[4].number}
-                  label={
-                    unifyFindStats.searched
-                      ? ALL_CHECK_TIMELINE_STEPS[4].label
-                      : '명사 · 단위명사 표기 통일'
-                  }
-                  defaultOpen
+                  label="표기 통일"
                   selectAll={
-                    <span
-                      className="results-category__select-all all-check-unify-find__checkbox-spacer"
-                      aria-hidden="true"
-                    />
+                    <label
+                      className="results-category__select-all"
+                      onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => e.stopPropagation()}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={unifyHeaderAllVisible}
+                        onChange={() => {
+                          const next = !unifyHeaderAllVisible;
+                          setUnifyHeaderAllVisible(next);
+                          unifyHeaderToggleRef.current?.(next);
+                        }}
+                        aria-label="표기 통일 PDF 표시"
+                      />
+                    </label>
                   }
                   meta={
                     unifyFindStats.searched ? (
@@ -2951,12 +2956,13 @@ export default function MainScreen({
                       />
                     ) : (
                       <ResultsCategoryWaitingMeta>
-                        붙여쓰기 · 띄어쓰기
+                        명사 · 단위명사
                       </ResultsCategoryWaitingMeta>
                     )
                   }
                 >
                   <UnifyCandidateFindPanel
+                    headerSelectAllToggleRef={unifyHeaderToggleRef}
                     onListStats={setUnifyFindStats}
                     hasPdf={pdf.pageTexts.length > 0}
                     pageTexts={pdf.pageTexts}

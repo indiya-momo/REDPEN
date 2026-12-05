@@ -196,7 +196,6 @@ export default function ResizableBuiltinSpelling({
               onBuiltInSetAll={onBuiltInSetAll}
               guideSpotlight={guideSpotlight}
               headingNumber={1}
-              defaultOpen
               description={SPELLING_CRITERIA_HEADING_DESCRIPTIONS.spelling}
               sourceHref="?window=orthography"
               sourceLabel="「한글 맞춤법」"

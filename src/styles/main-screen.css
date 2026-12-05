@@ -1217,8 +1217,18 @@
   letter-spacing: 0;
 }
 
-.panel-left .results-category__findings {
-  font-size: 0.95em;
+.panel-left .results-panel--spelling .results-category__meta .result-findings-count-circle,
+.panel-left .results-panel--consistency .results-category__meta .result-findings-count-circle,
+.panel-left .results-category__findings.result-findings-count-circle {
+  min-width: 1.15rem;
+  min-height: 1.15rem;
+  padding: 0.06em 0.38em;
+  font-size: 0.82em;
+  font-weight: 700;
+  color: #4a3b2c;
+  background: #f5eedb;
+  border: 1px solid #dfd3b8;
+  box-shadow: none;
 }
 
 .panel-left .results-list--nested {
@@ -1361,12 +1371,21 @@
   border-bottom: 1px solid var(--panel-border-soft, #cfc7bc);
 }
 
+.panel-left .result-card-head .result-findings-count-circle:not(.results-category__findings),
+.panel-left .result-card-head__findings-count.result-findings-count-circle {
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  color: #6b5e52;
+  font-weight: 600;
+}
+
 .panel-left
   .spelling-tab-layout
   .results-panel--spelling
   .results-list--nested
   .result-card-head
-  .result-findings-count-circle,
+  .result-findings-count-circle:not(.results-category__findings),
 .panel-left
   .spelling-tab-layout
   .results-panel--spelling
@@ -1377,7 +1396,7 @@
   .results-panel--consistency
   .results-list--nested
   .result-card-head
-  .result-findings-count-circle,
+  .result-findings-count-circle:not(.results-category__findings),
 .panel-left
   .panel-left-work-scroll
   .results-panel--consistency
@@ -1388,9 +1407,14 @@
   height: auto;
   min-width: var(--results-findings-circle-size, 1.35rem);
   min-height: var(--results-findings-circle-size, 1.35rem);
-  padding: 0.1em 0.45em;
-  border-radius: var(--radius-ui-sm, 6px);
-  font-size: calc(0.85rem * var(--panel-ui-scale, 1) * 0.9 * 1.1);
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #6b5e52;
+  font-size: calc(0.78rem * var(--panel-ui-scale, 1));
+  font-weight: 600;
 }
 
 .panel-left
@@ -1424,8 +1448,11 @@
 }
 
 .panel-left .aux-spacing-breakdown .aux-spacing-solid {
-  color: #c0392b;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  font-weight: inherit;
 }
 
 .panel-left .aux-spacing-pages {
@@ -1473,8 +1500,11 @@
 }
 
 .panel-left .aux-solid-count {
-  color: #c0392b;
-  font-weight: 400;
+  flex-shrink: 0;
+  align-self: center;
+  font-size: 0.8em;
+  color: inherit;
+  font-weight: inherit;
 }
 
 .panel-left .aux-solid-fold {

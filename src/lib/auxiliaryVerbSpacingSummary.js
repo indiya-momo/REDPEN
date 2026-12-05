@@ -53,31 +53,46 @@ export function formatAuxiliaryDocSpacingBreakdown(counts) {
 }
 
 /**
- * @param {string} text
- * @param {number} [solidCount]
- * @returns {{ text: string, solid: string }}
+ * @param {string} key
+ * @param {string} label
+ * @param {number} count
+ * @param {string} [sep]
+ * @returns {{ key: string, label: string, count: number, sep: string }}
  */
-function spacingLinePart(text, solidCount = 0) {
-  return {
-    text,
-    solid: solidCount > 0 ? `합성어 ${solidCount}` : '',
-  };
+function spacingLinePart(key, label, count, sep = ' I ') {
+  return { key, label, count, sep };
 }
 
 /**
- * 검사로 남은 표면. 합성어 문구는 해당 쪽에 1건 이상일 때만 둔다.
+ * 검사로 남은 표면. 붙여 쓴에 합성어가 있으면 합성어만 둔다.
  * @param {{ spaced: number, glued: number, spacedSolid?: number, gluedSolid?: number } | null | undefined} match
- * @returns {{ text: string, solid: string }[]}
+ * @returns {{ key: string, label: string, count: number, sep: string }[]}
  */
 export function listAuxiliarySpacingLineParts(match) {
   if (!match || !shouldShowAuxiliarySpacingBreakdown(match)) return [];
-  /** @type {{ text: string, solid: string }[]} */
+  /** @type {{ key: string, label: string, count: number, sep: string }[]} */
   const parts = [];
   if (match.spaced > 0) {
-    parts.push(spacingLinePart(`띄어 쓴 ${match.spaced}`, match.spacedSolid));
+    parts.push(spacingLinePart('spaced', '띄어 쓴', match.spaced, ''));
+    if ((match.spacedSolid ?? 0) > 0) {
+      parts.push(
+        spacingLinePart('spaced-solid', '합성어', match.spacedSolid, ' - '),
+      );
+    }
   }
-  if (match.glued > 0) {
-    parts.push(spacingLinePart(`붙여 쓴 ${match.glued}`, match.gluedSolid));
+  if ((match.gluedSolid ?? 0) > 0) {
+    parts.push(
+      spacingLinePart(
+        'glued-solid',
+        '합성어',
+        match.gluedSolid,
+        parts.length ? ' I ' : '',
+      ),
+    );
+  } else if (match.glued > 0) {
+    parts.push(
+      spacingLinePart('glued', '붙여 쓴', match.glued, parts.length ? ' I ' : ''),
+    );
   }
   return parts;
 }
@@ -87,6 +102,6 @@ export function listAuxiliarySpacingLineParts(match) {
  */
 export function formatAuxiliarySpacingDualLine({ match }) {
   return listAuxiliarySpacingLineParts(match)
-    .map((part) => (part.solid ? `${part.text} - ${part.solid}` : part.text))
-    .join(' I ');
+    .map((part, index) => `${index > 0 ? part.sep : ''}${part.label} ${part.count}`)
+    .join('');
 }

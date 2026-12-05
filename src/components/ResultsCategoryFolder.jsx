@@ -52,8 +52,8 @@ export default function ResultsCategoryFolder({
         ) : null}
         <span className="results-category__label">
           {label}
-          {extraLabel}
         </span>
+        {extraLabel}
         {meta}
       </summary>
       {children}

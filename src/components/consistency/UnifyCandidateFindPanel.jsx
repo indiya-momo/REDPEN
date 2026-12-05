@@ -4,7 +4,7 @@
  * 결과 목록은 맞춤법 결과 리스트와 같은 아코디언(N항목 전체 발견).
  * 페이지 칩은 접히면 최대 3개 +「더 보기」.
  */
-import { useState, useCallback, useMemo, useEffect, useRef, Fragment, startTransition } from 'react';
+import { useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef, Fragment, startTransition } from 'react';
 import { useUnifyCandidateFind, shouldSkipUnifyFindQuota } from '../../hooks/useUnifyCandidateFind.js';
 import { runUnifyCandidateFindPipeline } from '../../lib/runUnifyCandidateFind.js';
 import CriteriaHoverTip from '../CriteriaHoverTip.jsx';
@@ -470,8 +470,8 @@ function UnifyCategorySelectAll({
 }) {
   const ref = useRef(/** @type {HTMLInputElement | null} */ (null));
   const visibles = clusters.map((c) => !hiddenPdfKeys.has(c.key));
-  const allChecked = visibles.length > 0 && visibles.every(Boolean);
-  const noneChecked = visibles.every((v) => !v);
+  const allChecked = visibles.length === 0 || visibles.every(Boolean);
+  const noneChecked = visibles.length > 0 && visibles.every((v) => !v);
 
   useEffect(() => {
     if (ref.current) {
@@ -886,6 +886,7 @@ function Phase2ConditionSummary({
  *   seriesSpacingGuideAttr?: string,
  *   onSeriesSpacingGuideSelect?: () => void,
  *   directUnifySlot?: import('react').ReactNode,
+ *   headerSelectAllToggleRef?: import('react').MutableRefObject<((nextVisible: boolean) => void) | null>,
  * }} props
  */
 export default function UnifyCandidateFindPanel({
@@ -915,6 +916,7 @@ export default function UnifyCandidateFindPanel({
   seriesSpacingGuideAttr,
   onSeriesSpacingGuideSelect,
   directUnifySlot = null,
+  headerSelectAllToggleRef = null,
 }) {
   const [finding, setFinding] = useState(false);
   const [slmReviewing, setSlmReviewing] = useState(false);
@@ -1300,6 +1302,16 @@ export default function UnifyCandidateFindPanel({
     () => mergeUnifyChosenMaps(registeredVariants, preSelected),
     [registeredVariants, preSelected],
   );
+
+  useLayoutEffect(() => {
+    if (!headerSelectAllToggleRef) return undefined;
+    headerSelectAllToggleRef.current = (nextVisible) => {
+      handleToggleCategoryPdf(listClusters, nextVisible);
+    };
+    return () => {
+      headerSelectAllToggleRef.current = null;
+    };
+  }, [headerSelectAllToggleRef, listClusters, hiddenPdfKeys]);
 
   function handleTogglePdfVisibility(cluster) {
     const nextHidden = new Set(hiddenPdfKeys);
@@ -1901,7 +1913,7 @@ export default function UnifyCandidateFindPanel({
         <div
           className="unify-candidate-find__results"
           role="region"
-          aria-label="1차 표기 통일"
+          aria-label="1차 표기 통일 반영"
         >
           {clusters.length === 0 ? (
             <p className="unify-candidate-find__empty">
@@ -1914,8 +1926,7 @@ export default function UnifyCandidateFindPanel({
                   <div className="unify-candidate-find__findings-row">
                     <span className="results-header__total-findings results-findings-meta">
                       <span className="results-findings-meta__label">
-                        1차 표기 통일(띄어쓰기) : 추천 단어 세트 {listItemCount}{' '}
-                        전체 발견
+                        1차 표기 통일 반영
                       </span>
                       <span className="unify-candidate-find__badge-slot">
                         <UnifyFindingsCount
