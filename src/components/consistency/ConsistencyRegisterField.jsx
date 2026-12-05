@@ -41,6 +41,8 @@ export default function ConsistencyRegisterField({
     .filter(Boolean)
     .join(' ');
 
+  const isFindAction = addLabel === '찾기';
+
   const onKeyDown = (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -67,7 +69,7 @@ export default function ConsistencyRegisterField({
         .join(' ')}
       data-work-guide={addButtonGuideAttr || undefined}
       onClick={() => {
-        onAddButtonClick?.();
+        if (!isFindAction) onAddButtonClick?.();
         if (!registerDisabled) onRegister();
       }}
       disabled={registerDisabled}

@@ -11,9 +11,14 @@ import {
 } from '../../lib/consistencyRuleLimit.js';
 import { isGuestBrowseActive } from '../../lib/guestBrowsePolicy.js';
 import ConsistencyRegisterField from './ConsistencyRegisterField.jsx';
-import ConsistencyHintExample from './ConsistencyHintExample.jsx';
 import UnifyRegisteredList from './UnifyRegisteredList.jsx';
-import { CONSISTENCY_UNIFY_INPUT_PLACEHOLDER, GUEST_BROWSE_UNIFY_INPUT_PLACEHOLDER } from './constants.js';
+import {
+  CONSISTENCY_UNIFY_INPUT_PLACEHOLDER,
+  DIRECT_WORK_UNIFY_EXAMPLE_ENTRIES,
+  DIRECT_WORK_UNIFY_EXAMPLE_PINNED,
+  DIRECT_WORK_UNIFY_HINT,
+  GUEST_BROWSE_UNIFY_INPUT_PLACEHOLDER,
+} from './constants.js';
 
 /**
  * @param {{
@@ -30,6 +35,8 @@ import { CONSISTENCY_UNIFY_INPUT_PLACEHOLDER, GUEST_BROWSE_UNIFY_INPUT_PLACEHOLD
  *   guidePinTailWord?: string | null,
  *   onGuidePinClick?: (tailWord: string) => void,
  *   hideHeading?: boolean,
+ *   onFindRun?: () => void,
+ *   findRunDisabled?: boolean,
  * }} props
  */
 export default function ConsistencyUnifySection({
@@ -43,6 +50,8 @@ export default function ConsistencyUnifySection({
   guidePinTailWord = null,
   onGuidePinClick,
   hideHeading = false,
+  onFindRun,
+  findRunDisabled = false,
 }) {
   const [unifiedDraft, setUnifiedDraft] = useState('');
   const unifyEntries = useMemo(
@@ -108,49 +117,51 @@ export default function ConsistencyUnifySection({
     [customRules, onApplyRules],
   );
 
+  const showUnifyExample = unifyEntries.length === 0;
+  const unifyFindMode =
+    Boolean(onFindRun) && unifyEntries.length > 0 && !unifiedDraft.trim();
+  const actionLabel = unifyFindMode ? '찾기' : '등록';
+  const runAction = unifyFindMode ? onFindRun : registerUnified;
+  const actionDisabled = unifyFindMode ? findRunDisabled : registerBlocked;
+  const unifyListEntries = showUnifyExample
+    ? DIRECT_WORK_UNIFY_EXAMPLE_ENTRIES
+    : unifyEntries;
+  const unifyListPinned = showUnifyExample
+    ? DIRECT_WORK_UNIFY_EXAMPLE_PINNED
+    : pinnedTailWord;
+
   return (
     <div className="consistency-subsection consistency-unify-section">
       {hideHeading ? null : (
-        <>
-          <p className="printed-page-setup__title consistency-subsection-title panel-criteria-heading">
-            표기 통일하기
-          </p>
-          <p className="hint consistency-hint-block">
-            여러 단어를 입력하고 하나를 📌통일형으로 지정하세요
-            <br />
-            <ConsistencyHintExample>
-              <span className="consistency-hint-batang">
-                조선시대, 조선˅시대
-              </span>{' '}
-              등록 후{' '}
-              <span className="consistency-hint-batang">조선시대</span> 📌사용자
-              지정 →{' '}
-              <span className="consistency-hint-batang">조선˅시대</span> 찾아
-              변경 표시
-            </ConsistencyHintExample>
-          </p>
-        </>
+        <p className="printed-page-setup__title consistency-subsection-title panel-criteria-heading">
+          표기 통일하기
+        </p>
       )}
+      <p className="hint consistency-hint-block">
+        {DIRECT_WORK_UNIFY_HINT}
+      </p>
       {inlineRegisterRow ? (
         <div className="project-hub-consistency-register-row">
           <ConsistencyRegisterField
             value={unifiedDraft}
             onChange={setUnifiedDraft}
-            onRegister={registerUnified}
+            onRegister={runAction}
             placeholder={unifyPlaceholder}
             ariaLabel="표기 통일하기"
-            registerDisabled={registerBlocked}
+            registerDisabled={actionDisabled}
             hideLimitTitle={suppressLimitMessage}
             addButtonGuideAttr={addButtonGuideAttr}
             onAddButtonClick={onAddButtonClick}
-            addLabel="등록"
+            addLabel={actionLabel}
+            addAriaLabel={actionLabel}
           />
           <UnifyRegisteredList
-            entries={unifyEntries}
-            pinnedTailWord={pinnedTailWord}
+            entries={unifyListEntries}
+            pinnedTailWord={unifyListPinned}
             onPin={pinEntry}
             onRemove={removeEntry}
             guidePinTailWord={guidePinTailWord}
+            readOnly={showUnifyExample}
           />
         </div>
       ) : (
@@ -158,21 +169,23 @@ export default function ConsistencyUnifySection({
           <ConsistencyRegisterField
             value={unifiedDraft}
             onChange={setUnifiedDraft}
-            onRegister={registerUnified}
+            onRegister={runAction}
             placeholder={unifyPlaceholder}
             ariaLabel="표기 통일하기"
-            registerDisabled={registerBlocked}
+            registerDisabled={actionDisabled}
             hideLimitTitle={suppressLimitMessage}
             addButtonGuideAttr={addButtonGuideAttr}
             onAddButtonClick={onAddButtonClick}
-            addLabel="등록"
+            addLabel={actionLabel}
+            addAriaLabel={actionLabel}
           />
           <UnifyRegisteredList
-            entries={unifyEntries}
-            pinnedTailWord={pinnedTailWord}
+            entries={unifyListEntries}
+            pinnedTailWord={unifyListPinned}
             onPin={pinEntry}
             onRemove={removeEntry}
             guidePinTailWord={guidePinTailWord}
+            readOnly={showUnifyExample}
           />
         </>
       )}

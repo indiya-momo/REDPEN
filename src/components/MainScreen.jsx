@@ -1556,7 +1556,6 @@ export default function MainScreen({
   });
 
   const showSpellingRunRow = Boolean(pdf.pdf);
-  const showConsistencyRunRow = Boolean(pdf.pdf);
   const showSpellingResultsSlot = tabCheckDone;
   const [unifyFindStats, setUnifyFindStats] = useState({
     searched: false,
@@ -1629,11 +1628,6 @@ export default function MainScreen({
   const handleSpellingRecheckFromScratch = useCallback(() => {
     clearSpellingTabWork();
   }, [clearSpellingTabWork]);
-
-  /** 다시 검수 — 일관성·목차 결과 비우고 기준 설정으로 복귀 */
-  const handleConsistencyRecheckFromScratch = useCallback(() => {
-    clearConsistencyTabWork();
-  }, [clearConsistencyTabWork]);
 
   const handleRunConsistencyRulesCheck = useCallback(async () => {
     if (guestWorkGuide.showAuxiliaryVerbGuide) {
@@ -3063,70 +3057,6 @@ export default function MainScreen({
           aria-hidden={workTab !== 'consistency'}
         >
             {spellingCalibrationEl}
-            {showConsistencyRunRow ? (
-              <div
-                className="consistency-tab-layout__run-row spelling-tab-layout__run-row"
-                data-work-guide-step="2"
-              >
-                <div className="spelling-tab-layout__run-row-actions">
-                  <PanelSectionRunButton
-                    label="다시 검수"
-                    onClick={handleConsistencyRecheckFromScratch}
-                    disabled={
-                      pdf.pageTexts.length === 0 ||
-                      !consistencyWorkDone ||
-                      pdf.isProcessing ||
-                      checkSessionBlocked
-                    }
-                    isProcessing={pdf.isProcessing}
-                  />
-                </div>
-                {spellingExportEnabled ? (
-                <div className="spelling-tab-layout__run-row-actions--export">
-                  <button
-                    type="button"
-                    className="btn-add panel-section-run-btn btn-export-results"
-                    data-work-guide="consistency-export"
-                    onClick={() => void handleResultsDownload('consistency')}
-                    disabled={
-                      (!ruleCheck.consistencyCheckDone &&
-                        !unifySessionActive) ||
-                      proofreadPdfBusy
-                    }
-                    title={
-                      !ruleCheck.consistencyCheckDone &&
-                      !unifySessionActive
-                        ? '표기 통일 추천 찾기 또는 기준 검수 후 받을 수 있습니다'
-                        : '엑셀·디자인용 PDF 중 형식을 골라 받습니다'
-                    }
-                  >
-                    {proofreadPdfBusy
-                      ? 'PDF 만드는 중…'
-                      : '검수 결과 다운로드(EXCEL, PDF)'}
-                  </button>
-                </div>
-                ) : null}
-                <div className="spelling-tab-layout__run-row-actions spelling-tab-layout__run-row-actions--end">
-                  <span
-                    className="spelling-tab-layout__criteria-run-wrap"
-                    data-work-guide="consistency-criteria-run"
-                  >
-                    <PanelSectionRunButton
-                      label="기준 검수"
-                      className="panel-section-run-btn--primary"
-                      onClick={handleRunConsistencyRulesCheck}
-                      disabled={
-                        pdf.pageTexts.length === 0 ||
-                        pdf.isProcessing ||
-                        checkSessionBlocked
-                      }
-                      isProcessing={pdf.isProcessing}
-                      title={criteriaRunDisabledReason || undefined}
-                    />
-                  </span>
-                </div>
-              </div>
-            ) : null}
             {tocBodyCheckEnabled &&
             tocCheck.checkDone &&
             ruleCheck.consistencyCheckDone ? (
@@ -3216,6 +3146,12 @@ export default function MainScreen({
               <ConsistencyPanel
                   showFindPanel={false}
                   showAuxiliaryPanel={false}
+                  onFindRun={handleRunConsistencyRulesCheck}
+                  findRunDisabled={
+                    pdf.pageTexts.length === 0 ||
+                    pdf.isProcessing ||
+                    checkSessionBlocked
+                  }
                   guideSpotlight={guestWorkGuide.showConsistencyGuide}
                   auxiliaryVerbGuide={null}
                   consistencyUnifyPinGuide={null}

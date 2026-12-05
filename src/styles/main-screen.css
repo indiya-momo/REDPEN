@@ -835,6 +835,58 @@
   gap: 1px;
 }
 
+.panel-left .consistency-embed .registered-chip--unify-pinned {
+  background: #5c4033;
+  border-color: #5c4033;
+  color: #fff;
+}
+
+.panel-left .consistency-embed .registered-chip--unify-pinned .registered-chip__text,
+.panel-left .consistency-embed .registered-chip--unify-pinned .consistency-unify-chip-btn {
+  color: #fff;
+}
+
+.panel-left .consistency-embed .registered-chip--unify-pinned .btn-icon--dismiss {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.panel-left .consistency-embed .consistency-unify-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.panel-left .consistency-embed .consistency-unify-chip-btn:focus-visible {
+  outline: 2px solid var(--panel-accent);
+  outline-offset: 1px;
+}
+
+.panel-left .consistency-embed .consistency-unify-pin-mark {
+  line-height: 1;
+}
+
+.panel-left .consistency-embed .registered-chip__note {
+  color: var(--color-text-muted, #6b5e52);
+  font-size: 0.92em;
+}
+
+.panel-left .consistency-embed .direct-work-find-run {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.panel-left .consistency-embed > .consistency-unified-box + .consistency-unified-box {
+  margin-top: 8px;
+}
+
 .panel-left .consistency-embed .consistency-unify-pin-btn {
   display: inline-flex;
   align-items: center;
@@ -1023,6 +1075,10 @@
   padding: 0 0 12px;
 }
 
+.panel-left .spelling-tab-layout .results-accordion {
+  gap: 10px;
+}
+
 .panel-left .results-panel--spelling .results-header--total-only,
 .panel-left .results-panel--consistency .results-header--total-only {
   padding-inline-end: var(--results-findings-pad-end, var(--space-sm));
@@ -1119,6 +1175,19 @@
 .panel-left .results-category[open] {
   /* 카드 사이 스테이지 베이지가 비치지 않게 */
   background: var(--panel-surface-sheet, #fff);
+}
+
+.panel-left .spelling-tab-layout .results-category[open] {
+  padding: 0 4px 4px;
+}
+
+.panel-left .spelling-tab-layout .results-category[open] > .results-category__summary {
+  margin-inline: -4px;
+  width: calc(100% + 8px);
+}
+
+.panel-left .spelling-tab-layout .results-category[open] > .results-category__summary + * {
+  margin-top: 4px;
 }
 
 .panel-left .results-category[open] > .results-category__summary {
@@ -4996,7 +5065,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px var(--spelling-block-inset-x) 0;
+  padding: 4px var(--spelling-block-inset-x) 10px;
 }
 
 .spelling-tab-layout__run-row-actions {
@@ -5151,6 +5220,7 @@
   -webkit-overflow-scrolling: touch;
   scrollbar-gutter: auto;
   padding-right: 0;
+  padding-top: 10px;
 }
 
 /* ①~④와 ⑤를 한 스크롤에 모두 넣는다. flex 수축이면 ⑤ 목록이 잘린다. */
@@ -5483,7 +5553,7 @@
 .spelling-tab-layout .builtin-spelling-resize-body {
   scrollbar-gutter: auto;
   padding: 0 var(--spelling-block-inset-x) 12px;
-  gap: 8px;
+  gap: 10px;
 }
 
 .spelling-tab-layout .builtin-spelling-caution-scroll,
@@ -7657,6 +7727,49 @@
 .loanword-converter__submit:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.loanword-converter__tag {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  vertical-align: baseline;
+}
+
+.loanword-converter__tag--yongrye {
+  background: #e7efe4;
+  color: #3d6b3a;
+}
+
+.loanword-converter__tag--est {
+  background: #f3ead8;
+  color: #7a5a32;
+}
+
+.loanword-converter__result-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 8px;
+  margin-top: 8px;
+  padding: 0 2px 0 10px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.loanword-converter__result-hangul {
+  font-size: calc(16px * 0.95);
+  font-weight: 700;
+  color: var(--c-ink, #3d342c);
+}
+
+.loanword-converter__result-detail {
+  color: #6b5e52;
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .panel-left .caution-checklist-summary.panel-criteria-heading,

@@ -5,12 +5,9 @@ import {
   maxRulesExceededMessage,
 } from '../lib/activeRuleCount.js';
 import {
-  buildRulesForEntry,
-  isConsistencyEntryEnabled,
   listConsistencyLiteralEntries,
   planConsistencyEntries,
   removeConsistencyEntry,
-  toggleConsistencyEntry,
 } from '../lib/compoundPairRegister.js';
 import { registerConsistencyLiteralBatch } from '../lib/consistencyLiteralRegister.js';
 import {
@@ -20,40 +17,38 @@ import {
 import AuxiliaryVerbCriteriaSection from './consistency/AuxiliaryVerbCriteriaSection.jsx';
 import {
   buildRulesForPhraseSlot,
-  isPhraseSlotEntryEnabled,
   isPhraseSlotPattern,
   listPhraseSlotEntries,
   parsePhraseSlotInput,
   removePhraseSlotEntry,
-  togglePhraseSlotEntry,
 } from '../lib/phraseSlotRegister.js';
-import { parseCommaList } from '../lib/matchFilters.js';
 import {
   countPhraseSlotRegisteredEntries,
   MAX_PHRASE_SLOT_REGISTERED_ENTRIES,
   MAX_GLOBAL_EXCLUDE_REGISTERED_ENTRIES,
-  MAX_CONSISTENCY_CRITERIA_SLOTS,
-  canAddGlobalExcludeRegisteredEntries,
   globalExcludeRegistrationBlockedMessage,
   phraseSlotRegistrationBlockedMessage,
-  LITERAL_FIND_FEATURE_LABEL,
   listConsistencyUnifyEntries,
 } from '../lib/consistencyRuleLimit.js';
+import { classifyDirectWorkFindTokens } from '../lib/directWorkFindInput.js';
 import ConsistencyRegisterField from './consistency/ConsistencyRegisterField.jsx';
-import ConsistencyHintExample from './consistency/ConsistencyHintExample.jsx';
 import ConsistencyUnifySection from './consistency/ConsistencyUnifySection.jsx';
 import UnifyCandidateFindPanel from './consistency/UnifyCandidateFindPanel.jsx';
-import ExcludePhraseList from './consistency/ExcludePhraseList.jsx';
-import RegisteredList from './consistency/RegisteredList.jsx';
+import RegisteredChip from './consistency/RegisteredChip.jsx';
 import {
-  CONSISTENCY_EXCLUDE_INPUT_PLACEHOLDER,
-  CONSISTENCY_LITERAL_INPUT_PLACEHOLDER,
-  CONSISTENCY_PHRASE_SLOT_INPUT_PLACEHOLDER,
+  consistencyEntryKey,
+  consistencyEntryLabel,
+} from './consistency/entryLabel.js';
+import {
+  CONSISTENCY_FIND_INPUT_PLACEHOLDER,
+  DIRECT_WORK_FIND_EXAMPLE_CHIPS,
+  DIRECT_WORK_FIND_HINT,
   GUEST_BROWSE_LITERAL_INPUT_PLACEHOLDER,
 } from './consistency/constants.js';
 import TocBodySetupPanel from '../toc-body/components/TocBodySetupPanel.jsx';
 import { isTocBodyCheckEnabled, isUnifyCandidateFindEnabled } from '../lib/featureFlags.js';
 import { isGuestBrowseActive } from '../lib/guestBrowsePolicy.js';
+import { encodeSpacesVisible } from '../lib/spaceVisibleText.js';
 import DetailsChevron, { detailsOpenOnceRef } from './DetailsChevron.jsx';
 
 /**
@@ -133,6 +128,8 @@ import DetailsChevron, { detailsOpenOnceRef } from './DetailsChevron.jsx';
  *   } | null,
  *   showFindPanel?: boolean,
  *   showAuxiliaryPanel?: boolean,
+ *   onFindRun?: () => void,
+ *   findRunDisabled?: boolean,
  * }} props
  */
 export default function ConsistencyPanel({
@@ -185,25 +182,20 @@ export default function ConsistencyPanel({
   consistencyUnifyPinGuide = null,
   showFindPanel = true,
   showAuxiliaryPanel = true,
+  onFindRun,
+  findRunDisabled = false,
 }) {
-  const [literalInput, setLiteralInput] = useState('');
-  const [slotInput, setSlotInput] = useState('');
-  const [globalExcludeInput, setGlobalExcludeInput] = useState('');
-  const literalPlaceholder = isGuestBrowseActive()
+  const [findInput, setFindInput] = useState('');
+  const findPlaceholder = isGuestBrowseActive()
     ? GUEST_BROWSE_LITERAL_INPUT_PLACEHOLDER
-    : CONSISTENCY_LITERAL_INPUT_PLACEHOLDER;
-
-  useEffect(() => {
-    setGlobalExcludeInput('');
-  }, [globalExcludePhrases]);
+    : CONSISTENCY_FIND_INPUT_PLACEHOLDER;
 
   const literalEntries = listConsistencyLiteralEntries(customRules);
   const slotEntries = listPhraseSlotEntries(customRules);
-  const phraseSlotRegisteredCount = countPhraseSlotRegisteredEntries(customRules);
-  const phraseSlotRegisterFull =
-    phraseSlotRegisteredCount >= MAX_PHRASE_SLOT_REGISTERED_ENTRIES;
-  const excludeRegisterFull =
-    globalExcludePhrases.length >= MAX_GLOBAL_EXCLUDE_REGISTERED_ENTRIES;
+  const hasFindChips =
+    literalEntries.length > 0 ||
+    slotEntries.length > 0 ||
+    globalExcludePhrases.length > 0;
 
   /** 표기 통일하기 「표기 통일 직접 지정하기」 — 등록 항목이 있거나 📌 가이드 중이면 펼침 */
   const unifyEntryCount = listConsistencyUnifyEntries(customRules).length;
@@ -234,99 +226,97 @@ export default function ConsistencyPanel({
     return true;
   }
 
-  function assertSlots(toAdd, extra) {
-    return applyCustomRules([...customRules, ...toAdd], extra);
-  }
-
-  function registerLiteral() {
-    const input = literalInput.trim() || literalPlaceholder;
-    const before = new Set(
-      listConsistencyLiteralEntries(customRules).map((entry) => entry.tailWord),
-    );
-    if (
-      registerConsistencyLiteralBatch(input, customRules, (nextRules) => {
-        const added = listConsistencyLiteralEntries(nextRules)
-          .map((entry) => entry.tailWord)
-          .filter((tail) => !before.has(tail));
-        return applyCustomRules(nextRules, {
-          consistencyDecisions: appendFindDecisions(
-            consistencyDecisions,
-            added,
-            { byUid: decisionByUid },
-          ),
-        });
-      })
-    ) {
-      setLiteralInput('');
-    }
-  }
-
-  function registerSlot() {
-    const input = slotInput.trim() || CONSISTENCY_PHRASE_SLOT_INPUT_PLACEHOLDER;
-    const variants = parsePhraseSlotInput(input);
-    if (!variants.length) {
-      alert('패턴을 입력하세요. (예: @시대)');
+  function registerFindMixed() {
+    const input = findInput.trim() || findPlaceholder;
+    const { literals, slots, excludes } = classifyDirectWorkFindTokens(input);
+    if (!literals.length && !slots.length && !excludes.length) {
+      alert('찾을 단어를 입력하세요.');
       return;
     }
-    if (variants.length > 1) {
-      alert('공통 항목 찾기는 1단어만 등록할 수 있습니다.');
-      return;
-    }
-    if (phraseSlotRegisterFull) {
-      alert(
-        phraseSlotRegistrationBlockedMessage(phraseSlotRegisteredCount, 1),
+
+    let nextRules = customRules;
+    let nextDecisions = consistencyDecisions;
+    let nextExcludes = [...globalExcludePhrases];
+    let rulesChanged = false;
+    let excludesChanged = false;
+
+    if (literals.length) {
+      const before = new Set(
+        listConsistencyLiteralEntries(nextRules).map((entry) => entry.tailWord),
       );
-      return;
-    }
-    const raw = planConsistencyEntries(variants)[0];
-    if (!raw || !isPhraseSlotPattern(raw)) {
-      alert(`「${variants[0]}」에는 @가 필요합니다. (예: @시대)`);
-      return;
-    }
-    const batch = buildRulesForPhraseSlot(customRules, raw);
-    if (!batch.length) {
-      alert('입력한 패턴은 이미 등록되어 있습니다.');
-      return;
-    }
-    if (
-      !assertSlots(batch, {
-        consistencyDecisions: appendCommonStringDecision(
-          consistencyDecisions,
-          raw,
-          { byUid: decisionByUid },
-        ),
-      })
-    ) {
-      return;
-    }
-    setSlotInput('');
-  }
-
-  function addGlobalExcludePhrases() {
-    const input =
-      globalExcludeInput.trim() || CONSISTENCY_EXCLUDE_INPUT_PLACEHOLDER;
-    const parsed = parseCommaList(input);
-    if (!parsed.length) {
-      alert('제외할 단어를 입력하세요.');
-      return;
-    }
-    if (parsed.length > 1) {
-      alert('찾기 제외 항목은 1단어만 등록할 수 있습니다.');
-      return;
-    }
-    if (excludeRegisterFull) {
-      alert(
-        globalExcludeRegistrationBlockedMessage(globalExcludePhrases.length, 1),
+      registerConsistencyLiteralBatch(
+        literals.join(','),
+        nextRules,
+        (candidate) => {
+          const added = listConsistencyLiteralEntries(candidate)
+            .map((entry) => entry.tailWord)
+            .filter((tail) => !before.has(tail));
+          nextRules = candidate;
+          nextDecisions = appendFindDecisions(nextDecisions, added, {
+            byUid: decisionByUid,
+          });
+          rulesChanged = true;
+          return true;
+        },
       );
-      return;
     }
-    const phrase = parsed[0];
-    if (globalExcludePhrases.some((p) => p === phrase)) {
-      alert('입력한 단어는 이미 등록되어 있습니다.');
-      return;
+
+    for (const slotRaw of slots) {
+      const variants = parsePhraseSlotInput(slotRaw);
+      if (!variants.length) {
+        alert('패턴을 입력하세요. (예: @시대)');
+        continue;
+      }
+      if (variants.length > 1) {
+        alert('공통 항목 찾기는 1단어만 등록할 수 있습니다.');
+        continue;
+      }
+      const slotCount = countPhraseSlotRegisteredEntries(nextRules);
+      if (slotCount >= MAX_PHRASE_SLOT_REGISTERED_ENTRIES) {
+        alert(phraseSlotRegistrationBlockedMessage(slotCount, 1));
+        break;
+      }
+      const raw = planConsistencyEntries(variants)[0];
+      if (!raw || !isPhraseSlotPattern(raw)) {
+        alert(`「${variants[0]}」에는 @가 필요합니다. (예: @시대)`);
+        continue;
+      }
+      const batch = buildRulesForPhraseSlot(nextRules, raw);
+      if (!batch.length) {
+        alert('입력한 패턴은 이미 등록되어 있습니다.');
+        continue;
+      }
+      nextRules = [...nextRules, ...batch];
+      nextDecisions = appendCommonStringDecision(nextDecisions, raw, {
+        byUid: decisionByUid,
+      });
+      rulesChanged = true;
     }
-    onGlobalExcludePhrasesChange([...globalExcludePhrases, phrase]);
-    setGlobalExcludeInput('');
+
+    for (const phrase of excludes) {
+      if (nextExcludes.some((p) => p === phrase)) {
+        alert('입력한 단어는 이미 등록되어 있습니다.');
+        continue;
+      }
+      if (nextExcludes.length >= MAX_GLOBAL_EXCLUDE_REGISTERED_ENTRIES) {
+        alert(
+          globalExcludeRegistrationBlockedMessage(nextExcludes.length, 1),
+        );
+        break;
+      }
+      nextExcludes.push(phrase);
+      excludesChanged = true;
+    }
+
+    if (rulesChanged) {
+      applyCustomRules(nextRules, { consistencyDecisions: nextDecisions });
+    }
+    if (excludesChanged) {
+      onGlobalExcludePhrasesChange(nextExcludes);
+    }
+    if (rulesChanged || excludesChanged) {
+      setFindInput('');
+    }
   }
 
   function removeGlobalExclude(phrase) {
@@ -338,20 +328,6 @@ export default function ConsistencyPanel({
   /** 표기 통일하기 — 설명·입력·등록 목록 (추천 카드 「표기 통일 직접 지정하기」 또는 기존 자리) */
   const unifyBlockBody = (
     <div className="consistency-subsection consistency-subsection--first">
-      <p className="hint consistency-hint-block">
-        여러 단어를 입력하고 하나를 📌통일형으로 지정하세요(명사 외 가능)
-        <br />
-        <ConsistencyHintExample>
-          <span className="consistency-hint-batang">
-            조선시대, 조선˅시대
-          </span>{' '}
-          등록 후{' '}
-          <span className="consistency-hint-batang">조선시대</span>{' '}
-          📌사용자 지정 →{' '}
-          <span className="consistency-hint-batang">조선˅시대</span> 찾아
-          변경 표시
-        </ConsistencyHintExample>
-      </p>
       <ConsistencyUnifySection
         customRules={customRules}
         onApplyRules={applyCustomRules}
@@ -360,6 +336,8 @@ export default function ConsistencyPanel({
         guidePinTailWord={guidePinTailWord}
         onGuidePinClick={onGuidePinClick}
         hideHeading
+        onFindRun={onFindRun}
+        findRunDisabled={findRunDisabled}
       />
     </div>
   );
@@ -426,11 +404,11 @@ export default function ConsistencyPanel({
           }
         />
       ) : null}
-      <section
-        className="consistency-unified-box"
-        aria-label="표기 통일 검수 기준"
-      >
-        {hostFindPanel ? null : (
+      {hostFindPanel ? null : (
+        <section
+          className="consistency-unified-box"
+          aria-label="표기 통일하기"
+        >
           <div
             className="consistency-unify-block"
             data-work-guide="consistency-unify-hero"
@@ -440,114 +418,95 @@ export default function ConsistencyPanel({
             </p>
             {unifyBlockBody}
           </div>
-        )}
+        </section>
+      )}
 
+      <section className="consistency-unified-box" aria-label="항목 찾기">
         <p className="printed-page-setup__title consistency-panel-section-title panel-criteria-heading">
-          {LITERAL_FIND_FEATURE_LABEL}
+          항목 찾기
         </p>
         <div className="consistency-subsection consistency-subsection--first">
           <p className="hint consistency-hint-block">
-            최대 {MAX_CONSISTENCY_CRITERIA_SLOTS}단어까지 ,(쉼표)를 넣고 입력하면
-            한 번에 찾습니다(영문 대소문자 가능)
-            <br />
-            <ConsistencyHintExample>
-              <span className="consistency-hint-batang">
-                고구려,백제,신라,Silla
-              </span>{' '}
-              → 4단어 한 번에 찾기
-            </ConsistencyHintExample>
+            {DIRECT_WORK_FIND_HINT}
           </p>
           <ConsistencyRegisterField
-            value={literalInput}
-            onChange={setLiteralInput}
-            onRegister={registerLiteral}
-            placeholder={literalPlaceholder}
-            ariaLabel={LITERAL_FIND_FEATURE_LABEL}
+            value={findInput}
+            onChange={setFindInput}
+            onRegister={
+              hasFindChips && !findInput.trim() && onFindRun
+                ? onFindRun
+                : registerFindMixed
+            }
+            placeholder={findPlaceholder}
+            ariaLabel="항목 찾기"
             addButtonGuideAttr="literal-add"
             onAddButtonClick={onLiteralAddButtonClick}
-          />
-          <RegisteredList
-            entries={literalEntries}
-            customRules={customRules}
-            isEnabled={(rules, row) =>
-              isConsistencyEntryEnabled(rules, row.tailWord)
+            addLabel={
+              hasFindChips && !findInput.trim() && onFindRun ? '찾기' : '등록'
             }
-            onToggle={(row, on) =>
-              applyCustomRules(
-                toggleConsistencyEntry(customRules, row.tailWord, on),
-              )
+            addAriaLabel={
+              hasFindChips && !findInput.trim() && onFindRun ? '찾기' : '등록'
             }
-            onRemove={(tw) =>
-              onCustomRulesChange(removeConsistencyEntry(customRules, tw))
+            registerDisabled={
+              hasFindChips && !findInput.trim() && onFindRun
+                ? findRunDisabled
+                : false
             }
           />
-        </div>
-
-        <div className="consistency-subsection-row">
-          <div className="consistency-subsection consistency-subsection--half">
-            <p className="printed-page-setup__title consistency-subsection-title panel-criteria-heading">
-              공통 항목 찾기
-            </p>
-            <p className="hint consistency-hint-block">
-              @(아무 글자)를 포함한 단어를 찾아 표시합니다
-              <br />
-              <ConsistencyHintExample>
-                <span className="consistency-hint-batang">@시대</span>
-                {' → '}
-                <span className="consistency-hint-batang">조선시대</span> 4건,{' '}
-                <span className="consistency-hint-batang">고려시대</span> 3건,{' '}
-                <span className="consistency-hint-batang">신라시대</span> 2건⋯
-              </ConsistencyHintExample>
-            </p>
-            <ConsistencyRegisterField
-              value={slotInput}
-              onChange={setSlotInput}
-              onRegister={registerSlot}
-              placeholder={CONSISTENCY_PHRASE_SLOT_INPUT_PLACEHOLDER}
-              ariaLabel="공통 항목 찾기(1단어)"
-              registerDisabled={phraseSlotRegisterFull}
-            />
-            <RegisteredList
-              entries={slotEntries}
-              customRules={customRules}
-              isEnabled={(rules, row) =>
-                isPhraseSlotEntryEnabled(rules, row.tailWord)
-              }
-              onToggle={(row, on) =>
-                applyCustomRules(
-                  togglePhraseSlotEntry(customRules, row.tailWord, on),
-                )
-              }
-              onRemove={(tw) =>
-                onCustomRulesChange(removePhraseSlotEntry(customRules, tw))
-              }
-            />
-          </div>
-
-          <div className="consistency-subsection consistency-subsection--half consistency-subsection--exclude">
-            <p className="printed-page-setup__title consistency-subsection-title panel-criteria-heading">
-              찾기 제외 항목
-            </p>
-            <p className="hint consistency-hint-block">
-              입력한 단어는 찾지 않습니다
-              <br />
-              <ConsistencyHintExample>
-                <span className="consistency-hint-batang">소녀시대</span>
-              </ConsistencyHintExample>
-            </p>
-            <ConsistencyRegisterField
-              value={globalExcludeInput}
-              onChange={setGlobalExcludeInput}
-              onRegister={addGlobalExcludePhrases}
-              placeholder={CONSISTENCY_EXCLUDE_INPUT_PLACEHOLDER}
-              ariaLabel="찾기 제외 항목(1단어)"
-              registerDisabled={excludeRegisterFull}
-            />
-            <ExcludePhraseList
-              phrases={globalExcludePhrases}
-              onRemove={removeGlobalExclude}
-            />
-          </div>
+          {hasFindChips ? (
+            <ul className="tail-list">
+              {literalEntries.map((row) => {
+                const label = consistencyEntryLabel(row);
+                return (
+                  <RegisteredChip
+                    key={consistencyEntryKey(row)}
+                    label={label}
+                    onRemove={() =>
+                      onCustomRulesChange(
+                        removeConsistencyEntry(customRules, row.tailWord),
+                      )
+                    }
+                  />
+                );
+              })}
+              {slotEntries.map((row) => {
+                const label = consistencyEntryLabel(row);
+                return (
+                  <RegisteredChip
+                    key={consistencyEntryKey(row)}
+                    label={label}
+                    note="포함"
+                    onRemove={() =>
+                      onCustomRulesChange(
+                        removePhraseSlotEntry(customRules, row.tailWord),
+                      )
+                    }
+                  />
+                );
+              })}
+              {globalExcludePhrases.map((phrase) => {
+                const label = `-${encodeSpacesVisible(phrase)}`;
+                return (
+                  <RegisteredChip
+                    key={phrase}
+                    label={label}
+                    note="제외"
+                    onRemove={() => removeGlobalExclude(phrase)}
+                  />
+                );
+              })}
+            </ul>
+          ) : (
+            <ul className="tail-list">
+              {DIRECT_WORK_FIND_EXAMPLE_CHIPS.map((chip) => (
+                <RegisteredChip
+                  key={chip.label}
+                  label={chip.label}
+                  note={chip.note}
+                />
+              ))}
+            </ul>
+          )}
         </div>
       </section>
 

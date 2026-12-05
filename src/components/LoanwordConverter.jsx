@@ -24,18 +24,13 @@ import {
   resolveSourceLangLoanwordQuery,
 } from '../lib/loanword/loanwordQuery.js';
 import { loadYongryeDictionary } from '../lib/loanword/yongryeDictionary.js';
-import {
-  formatYongryeMeaningLine,
-  groupOfficialYongrye,
-} from '../lib/loanword/yongryeDisplay.js';
+import { groupOfficialYongrye } from '../lib/loanword/yongryeDisplay.js';
 import { preloadEspeak, espeakToIpa } from '../lib/loanword/espeakG2p.js';
-import ConsistencyHintExample from './consistency/ConsistencyHintExample.jsx';
 import { trackLoanwordConvert } from '../lib/analytics.js';
 
 /** 용례·추정 표기 뱃지 — UI 통일 라벨 */
 const YONGRYE_BADGE_LABEL = '용례';
-const EST_BADGE_LABEL = '추정 표기';
-const PARTIAL_EST_BADGE_LABEL = '일부 추정 표기';
+const EST_BADGE_LABEL = '추정';
 
 /**
  * 문자(모든 언어)·결합 기호·공백·하이픈·어깻점·이체자 선택자.
@@ -77,6 +72,7 @@ const styles = {
     display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'baseline',
+    columnGap: 6,
   },
   hangul: { fontSize: 'calc(18px * 0.9)', fontWeight: 700 },
   badge: {
@@ -158,54 +154,73 @@ const styles = {
 /** 같은 표기를 한 카드로 묶는다 (동명이인 존스 6건 → 존스 1장 + 의미 목록) */
 const groupOfficial = groupOfficialYongrye;
 
-function ApplicationTrace({ result, estimated }) {
-  const [traceOpen, setTraceOpen] = useState(false);
-  if (!result) return null;
-  return (
-    <>
-      <button
-        type="button"
-        style={styles.traceToggle}
-        aria-expanded={traceOpen}
-        onClick={() => setTraceOpen((v) => !v)}
-      >
-        ｢외래어 표기법｣ 적용 근거
-      </button>
-      {traceOpen ? (
-        <ul style={styles.traceList}>
-          {estimated ? (
-            <li>
-              발음 사전에 없는 단어라 철자·음성 엔진에서 발음을 추정했습니다
-              (근사치).
-            </li>
-          ) : null}
-          {result.trace
-            .filter((e) => e.rule)
-            .map((e, i) => (
-              // eslint-disable-next-line react/no-array-index-key
-              <li key={i}>
-                {e.ph} → {e.out || '(음절 결합)'}{' '}
-                <strong>{e.rule.id}</strong> {e.rule.text}
-              </li>
-            ))}
-          {result.notes.map((n) => (
-            <li key={n}>{n}</li>
-          ))}
-        </ul>
-      ) : null}
-    </>
-  );
+const EST_RESULT_DETAIL = '용례 없음 · 표기법 규칙으로 만든 표기';
+
+function yongryeResultDetail(source) {
+  return `${source} · 국립국어원 등재`;
 }
 
-function EngineResult({ result, label, estimated }) {
+const LOANWORD_EXAMPLE_ROWS = [
+  {
+    key: 'ex-jo-march',
+    kind: 'est',
+    hangul: '조 마치',
+    detail: EST_RESULT_DETAIL,
+  },
+  {
+    key: 'ex-momo',
+    kind: 'yongrye',
+    hangul: '모모',
+    detail: yongryeResultDetail('momo'),
+  },
+];
+
+export function loanwordResultRows(outcome, hasOfficial, groupedOfficial, hasEngine) {
+  /** @type {{key: string, kind: string, hangul: string, detail: string}[]} */
+  const rows = [];
+  if (hasOfficial) {
+    for (const entry of groupedOfficial) {
+      rows.push({
+        key: `y-${entry.h}`,
+        kind: 'yongrye',
+        hangul: entry.h,
+        detail: yongryeResultDetail(outcome.word),
+      });
+    }
+  } else if (hasEngine) {
+    const phraseAllYongrye =
+      outcome.phrase && outcome.engine.words.every((w) => w.source === 'yongrye');
+    const isEst = outcome.phrase
+      ? !phraseAllYongrye
+      : Boolean(outcome.engine.estimated && outcome.mode !== 'source');
+    rows.push({
+      key: 'engine',
+      kind: isEst ? 'est' : 'yongrye',
+      hangul: outcome.phrase
+        ? outcome.engine.hangul
+        : outcome.engine.results[0]?.hangul,
+      detail: isEst ? EST_RESULT_DETAIL : yongryeResultDetail(outcome.word),
+    });
+  }
+  if (!rows.length) return LOANWORD_EXAMPLE_ROWS;
+  if (!rows.some((row) => row.kind === 'yongrye')) {
+    return [...rows, LOANWORD_EXAMPLE_ROWS[1]];
+  }
+  return rows;
+}
+
+function LoanwordResultRow({ kind, hangul, detail }) {
   return (
-    <div style={styles.hangulResult}>
-      <span style={styles.hangul}>{result.hangul}</span>
-      <span style={{ ...styles.estBadge, marginLeft: 6 }}>{EST_BADGE_LABEL}</span>
-      <span style={styles.meta}>
-        {label ? `${label} · ` : ''}[{result.ipa}]
+    <div className="loanword-converter__result-row">
+      <span
+        className={`loanword-converter__tag ${kind === 'yongrye' ? 'loanword-converter__tag--yongrye' : 'loanword-converter__tag--est'}`}
+      >
+        {kind === 'yongrye' ? YONGRYE_BADGE_LABEL : EST_BADGE_LABEL}
       </span>
-      <ApplicationTrace result={result} estimated={estimated} />
+      <strong className="loanword-converter__result-hangul">{hangul}</strong>
+      {detail ? (
+        <span className="loanword-converter__result-detail">{detail}</span>
+      ) : null}
     </div>
   );
 }
@@ -350,7 +365,7 @@ export default function LoanwordConverter({
         <span className="loanword-converter__summary-title">
           외래어 표기
           <span className="panel-criteria-heading-meta">
-            (영어·일본어↔한국어)
+            (영어 · 일본어 ↔ 한국어)
           </span>
           <span className="loanword-converter__free-badge" aria-label="무제한">
             FREE
@@ -359,21 +374,7 @@ export default function LoanwordConverter({
       </summary>
 
       <p className="hint consistency-hint-block" style={styles.noteAbove}>
-        {'국립국어원 다국어 '}
-        <span style={styles.badge}>{YONGRYE_BADGE_LABEL}</span>
-        {' 검색, 미등재 영어·일본어(가나)는 '}
-        <span style={styles.estBadge}>{EST_BADGE_LABEL}</span>
-        {'를 제공합니다'}
-        <br />
-        <ConsistencyHintExample>
-          <span className="consistency-hint-batang">そん まさよし</span>
-          {' → '}
-          <span className="consistency-hint-batang">손 마사요시</span>
-          {', '}
-          <span className="consistency-hint-batang">momo</span>
-          {' → '}
-          <span className="consistency-hint-batang">모모</span>
-        </ConsistencyHintExample>
+        국립국어원 용례를 먼저 찾고, 없으면 표기법으로 추정합니다
       </p>
 
       <div className="loanword-converter__field" style={styles.form}>
@@ -415,111 +416,12 @@ export default function LoanwordConverter({
           disabled={loading}
           data-work-guide="loanword-convert"
         >
-          {loading ? '조회 중…' : '변환'}
+          {loading ? '조회 중…' : '찾기'}
         </button>
       </div>
 
       {error ? <p style={styles.error}>{error}</p> : null}
       {typoHint ? <p style={styles.meaning}>{typoHint}</p> : null}
-
-      {hasOfficial ? (
-        <>
-          <p style={styles.sectionLabel}>
-            {isLookupMode
-              ? '국립국어원 용례·어문 규범 조회 결과'
-              : '국립국어원 용례집 등재 표기 (공식 심의 결과)'}
-          </p>
-          {groupedOfficial.map((entry) => (
-            <div key={entry.h} style={styles.hangulResult}>
-              <span style={styles.hangul}>{entry.h}</span>
-              <span style={{ ...styles.badge, marginLeft: 6 }}>
-                {YONGRYE_BADGE_LABEL}
-              </span>
-              {entry.cats.length ? (
-                <span style={styles.meta}>{entry.cats.join(' · ')}</span>
-              ) : null}
-              <span style={styles.meta}>{entry.count}건</span>
-              {entry.alts.length ? (
-                <span style={styles.meta}>이표기: {entry.alts.join(', ')}</span>
-              ) : null}
-              {entry.lines.map((line, index) => {
-                const text = formatYongryeMeaningLine(line);
-                if (!text) return null;
-                return (
-                  <p
-                    key={`${entry.h}-${index}-${line.m}-${line.guk ?? ''}-${line.lang ?? ''}`}
-                    style={styles.meaning}
-                  >
-                    {text}
-                  </p>
-                );
-              })}
-            </div>
-          ))}
-        </>
-      ) : null}
-
-      {hasEngine && !outcome.phrase && !hasOfficial ? (
-        <>
-          <p style={styles.sectionLabel}>외래어 표기법 규정 적용 결과</p>
-          {outcome.engine.results.map((r, idx) => (
-            <EngineResult
-              key={r.arpabet}
-              result={r}
-              estimated={
-                outcome.engine.estimated && outcome.mode !== 'source'
-              }
-              label={outcome.engine.results.length > 1 ? `발음 ${idx + 1}` : ''}
-            />
-          ))}
-        </>
-      ) : null}
-
-      {hasEngine && outcome.phrase && !hasOfficial ? (
-        <>
-          <div style={styles.hangulResult}>
-            <span style={styles.hangul}>{outcome.engine.hangul}</span>
-            {outcome.engine.words.some((w) => w.source !== 'yongrye') ? (
-              outcome.engine.words.every((w) => w.source !== 'yongrye') ? (
-                <span style={{ ...styles.estBadge, marginLeft: 6 }}>
-                  {EST_BADGE_LABEL}
-                </span>
-              ) : (
-                <span style={{ ...styles.partialEstBadge, marginLeft: 6 }}>
-                  {PARTIAL_EST_BADGE_LABEL}
-                </span>
-              )
-            ) : null}
-          </div>
-          {outcome.engine.words.map((w) => (
-            <div key={w.word} style={{ ...styles.result, marginLeft: 12 }}>
-              <span style={{ fontWeight: 600 }}>{w.word}</span>
-              <span style={styles.meta}>→ {w.hangul}</span>
-              {w.source === 'yongrye' ? (
-                <span style={{ ...styles.badge, marginLeft: 6 }}>
-                {YONGRYE_BADGE_LABEL}
-              </span>
-              ) : null}
-              {w.source === 'dict' || w.source === 'g2p' ? (
-                <span style={{ ...styles.estBadge, marginLeft: 6 }}>
-                  {EST_BADGE_LABEL}
-                </span>
-              ) : null}
-              {w.officialForms.length > 1 ? (
-                <span style={styles.meta}>
-                  다른 표기: {w.officialForms.slice(1).join(', ')}
-                </span>
-              ) : null}
-              {w.source === 'dict' || w.source === 'g2p' ? (
-                <ApplicationTrace
-                  result={w.engine?.results?.[0]}
-                  estimated={Boolean(w.engine?.estimated) || w.source === 'g2p'}
-                />
-              ) : null}
-            </div>
-          ))}
-        </>
-      ) : null}
 
       {outcome && !hasOfficial && !hasEngine ? (
         <p style={styles.error}>
@@ -527,7 +429,16 @@ export default function LoanwordConverter({
             ? `‘${outcome.word}’에 대한 용례를 찾지 못했습니다. 다른 원어·한글 표기로 다시 검색해 보세요.`
             : `‘${outcome.word}’을(를) 변환하지 못했습니다. 철자를 확인해 주세요.`}
         </p>
-      ) : null}
+      ) : (
+        loanwordResultRows(outcome, hasOfficial, groupedOfficial, hasEngine).map((row) => (
+          <LoanwordResultRow
+            key={row.key}
+            kind={row.kind}
+            hangul={row.hangul}
+            detail={row.detail}
+          />
+        ))
+      )}
     </details>
   );
 }
