@@ -59,7 +59,7 @@ function joinPagesWithMarkers(pages) {
 }
 
 /**
- * 이음 지점이 형태소 한가운데면 붙인다.
+ * 이음 지점: 형태소 한가운데, 또는 조사·어미·접미사 앞 끊김.
  * @param {string} left
  * @param {string} right
  * @param {(s: string) => { tokens?: { position: number, length: number, str?: string, tag?: string }[] } | null} analyze
@@ -71,6 +71,9 @@ function hangulSyllableCount(s) {
   }
   return n;
 }
+
+/** 다음 줄 머리가 조사·어미·접미사로 이어질 때 */
+const JOIN_RIGHT_EDGE_TAG_RE = /^(?:J|E|XSN|XSV|XSA|VCP|VCN)/u;
 
 function shouldJoinByMorph(left, right, analyze) {
   const L = String(left ?? '').replace(/\s+$/u, '');
@@ -89,7 +92,7 @@ function shouldJoinByMorph(left, right, analyze) {
   // 다단 오접 흔한 패턴: …으/아/어 + 니다/까요 (다른 단의 어미)
   if (/[으아어]$/u.test(L) && /^(니다|까요)/u.test(R)) return false;
 
-  // 후보: 1음절 soft-wrap, 또는 짧은 끝+짧은은 이음(입니|다)
+  // 후보: 기존 soft-wrap + 앞줄 조사 글자 오판(이|루)도 형태소 판정으로 보냄
   const soft =
     isUnifyHangulMidWordSoftWrap(L, R) ||
     (!isLikelyHangulEojeolBoundary(L, R) &&
@@ -97,7 +100,8 @@ function shouldJoinByMorph(left, right, analyze) {
       rightSyl <= 4) ||
     (!isLikelyHangulEojeolBoundary(L, R) &&
       lastSyl <= 6 &&
-      rightSyl === 1);
+      rightSyl === 1) ||
+    (rightSyl >= 1 && rightSyl <= 6 && lastSyl >= 1 && lastSyl <= 8);
   if (!soft) return false;
 
   const leftTail = L.slice(Math.max(0, L.length - 10));
@@ -108,11 +112,33 @@ function shouldJoinByMorph(left, right, analyze) {
   const tokens = analyzed?.tokens ?? [];
   if (!tokens.length) return false;
 
+  // 1) 형태소 한가운데에서 끊김
   for (const t of tokens) {
     const start = Number(t.position) || 0;
     const len = Number(t.length) || 0;
     const end = start + len;
     if (start < at && end > at && len >= 2) return true;
+  }
+
+  // 2) 조사·어미·접미사 앞에서 끊김 (쉽|게, 사건들|을) — 공용 eojeol 함수는 그대로 둠
+  //    편집|이승민 처럼 조사 글자 뒤에 새 어휘가 이어지면 잇지 않음
+  const rightHangulEnd = at + rightFirstHangul.length;
+  for (const t of tokens) {
+    const start = Number(t.position) || 0;
+    if (start !== at) continue;
+    const tag = String(t.tag ?? '');
+    if (!JOIN_RIGHT_EDGE_TAG_RE.test(tag)) continue;
+    const edgeEnd = start + (Number(t.length) || 0);
+    let lexicalAfter = false;
+    for (const u of tokens) {
+      const us = Number(u.position) || 0;
+      if (us < edgeEnd || us >= rightHangulEnd) continue;
+      if (/^(?:NN|NP|NR|VV|VA|VX|MM|MA|IC|XR|SL|SH|SN)/u.test(String(u.tag ?? ''))) {
+        lexicalAfter = true;
+        break;
+      }
+    }
+    if (!lexicalAfter) return true;
   }
   return false;
 }
