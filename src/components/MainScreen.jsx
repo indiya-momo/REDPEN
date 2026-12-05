@@ -31,7 +31,6 @@ import PanelSectionRunButton from './PanelSectionRunButton.jsx';
 import CriteriaHoverTip from './CriteriaHoverTip.jsx';
 import PdfPreviewBar from './PdfPreviewBar.jsx';
 import ManuscriptToolbox from './ManuscriptToolbox.jsx';
-import FaqFabButton from './FaqFabButton.jsx';
 import PdfZoomBar from './PdfZoomBar.jsx';
 import CheckResultsPanel from './CheckResultsPanel.jsx';
 import TooltipGuide from './TooltipGuide.jsx';
@@ -145,6 +144,7 @@ import {
   isOverMaxRules,
   maxRulesExceededMessage,
 } from '../lib/activeRuleCount.js';
+import { partitionConsistencyResultEntries } from '../lib/checkResultsAccordion.js';
 import { countConsistencyCheckActiveRules, countConsistencyFindingsByType, countConsistencyGroupsWithFindings } from '../lib/consistencyCheckConfirm.js';
 import { countSpellingFindingsByCategory, countSpellingGroupsWithFindings } from '../lib/spellingCheckConfirm.js';
 import { formatRuleSetSavedDate } from '../lib/ruleSetsStorage.js';
@@ -1093,6 +1093,15 @@ export default function MainScreen({
     () => countTabTotalFindings(consistencyTabEntries),
     [consistencyTabEntries],
   );
+  const consistencyResultParts = useMemo(
+    () => partitionConsistencyResultEntries(consistencyTabEntries, customRules),
+    [consistencyTabEntries, customRules],
+  );
+  const directWorkUnifyEntries = consistencyResultParts.unify;
+  const directWorkFindEntries = [
+    ...consistencyResultParts.literal,
+    ...consistencyResultParts.common,
+  ];
 
   const tocBodyTabEntries = useMemo(
     () => buildTocBodyTabEntries(tocCheck.results),
@@ -1375,11 +1384,6 @@ export default function MainScreen({
     tocCheck.checkDone &&
     (!ruleCheck.consistencyCheckDone || consistencyFocus === 'toc');
 
-  const showConsistencyResultsPanel =
-    ruleCheck.consistencyCheckDone &&
-    (!tocCheck.checkDone ||
-      (tocCheck.checkDone && consistencyFocus === 'rules'));
-
   const visibleOnCurrentPage =
     tocBodyCheckEnabled &&
     workTab === 'consistency' &&
@@ -1555,7 +1559,6 @@ export default function MainScreen({
     onError: handleGuestDemoPdfError,
   });
 
-  const showSpellingRunRow = Boolean(pdf.pdf);
   const showSpellingResultsSlot = tabCheckDone;
   const [unifyFindStats, setUnifyFindStats] = useState({
     searched: false,
@@ -1566,15 +1569,15 @@ export default function MainScreen({
     /** @type {((nextVisible: boolean) => void) | null} */ (null),
   );
   const [unifyHeaderAllVisible, setUnifyHeaderAllVisible] = useState(true);
-
-  const handleCriteriaSpellingCheck = useCallback(() => {
-    markGuestBrowseCriteriaClick();
   /** 마지막 자동 검수에 ⑤를 넣었는지 — 빼고 돌렸으면 이전 ⑤ 결과를 칩·건수에 쓰지 않는다. */
   const [lastRunIncludesUnify, setLastRunIncludesUnify] = useState(true);
   const runAllCheckWithSelection = useCallback(() => {
     setLastRunIncludesUnify(unifyHeaderAllVisible);
     void ruleCheck.runAllCheck({ includeUnify: unifyHeaderAllVisible });
   }, [ruleCheck.runAllCheck, unifyHeaderAllVisible]);
+
+  const handleCriteriaSpellingCheck = useCallback(() => {
+    markGuestBrowseCriteriaClick();
     if (
       guestWorkGuide.showLeftCriteriaGuide ||
       guestWorkGuide.showSpellingStartCheckGuide
@@ -1635,24 +1638,30 @@ export default function MainScreen({
     clearSpellingTabWork();
   }, [clearSpellingTabWork]);
 
-  const handleRunConsistencyRulesCheck = useCallback(async () => {
+  const handleRunDirectWorkUnifyFind = useCallback(async () => {
     if (guestWorkGuide.showAuxiliaryVerbGuide) {
       guestWorkGuide.dismiss(WORK_GUIDE_KEYS.AUXILIARY_VERB_INTRO);
     }
     setConsistencyFocus('rules');
     setLastConsistencyPane('rules');
-    if (!ruleCheck.spellingCheckDone && !ruleCheck.consistencyCheckDone) {
-      await ruleCheck.runAllCheck();
-      return;
-    }
-    await ruleCheck.runConsistencyCheck();
+    await ruleCheck.runConsistencyUnifyCheck();
   }, [
     guestWorkGuide.showAuxiliaryVerbGuide,
     guestWorkGuide.dismiss,
-    ruleCheck.consistencyCheckDone,
-    ruleCheck.runAllCheck,
-    ruleCheck.runConsistencyCheck,
-    ruleCheck.spellingCheckDone,
+    ruleCheck.runConsistencyUnifyCheck,
+  ]);
+
+  const handleRunDirectWorkLiteralFind = useCallback(async () => {
+    if (guestWorkGuide.showAuxiliaryVerbGuide) {
+      guestWorkGuide.dismiss(WORK_GUIDE_KEYS.AUXILIARY_VERB_INTRO);
+    }
+    setConsistencyFocus('rules');
+    setLastConsistencyPane('rules');
+    await ruleCheck.runConsistencyLiteralCheck();
+  }, [
+    guestWorkGuide.showAuxiliaryVerbGuide,
+    guestWorkGuide.dismiss,
+    ruleCheck.runConsistencyLiteralCheck,
   ]);
 
   function switchTab(tab) {
@@ -2202,18 +2211,6 @@ export default function MainScreen({
     () => countTabTotalFindings(autoCheckEntries),
     [autoCheckEntries],
   );
-  const directWorkEntries = useMemo(
-    () =>
-      consistencyTabEntries.filter(
-        (entry) => entry.group?.patternKind !== 'auxiliary-verb',
-      ),
-    [consistencyTabEntries],
-  );
-  const directWorkTotalFindings = useMemo(
-    () => countTabTotalFindings(directWorkEntries),
-    [directWorkEntries],
-  );
-
   const spellingResultsPanel =
     workTab === 'spelling' && spellingListOpen ? (
       <CheckResultsPanel
@@ -2370,7 +2367,7 @@ export default function MainScreen({
     />
   );
 
-  const spellingRunRowEl = showSpellingRunRow ? (
+  const spellingRunRowEl = (
     <div
       className="spelling-tab-layout__run-row"
       data-work-guide-step="2"
@@ -2544,7 +2541,7 @@ export default function MainScreen({
         />
       </div>
     </div>
-  ) : null;
+  );
 
   const greetingInner = guestBrowseHidesGreetingText() ? null : (
     <>
@@ -2922,7 +2919,17 @@ export default function MainScreen({
                   detailsId="all-check-unify-find"
                   className="all-check-unify-find"
                   number={ALL_CHECK_TIMELINE_STEPS[4].number}
-                  label="표기 통일"
+                  label={
+                    <>
+                      표기 통일
+                      <span
+                        className="loanword-converter__free-badge"
+                        aria-label="추천"
+                      >
+                        BEST
+                      </span>
+                    </>
+                  }
                   selectAll={
                     <label
                       className="results-category__select-all"
@@ -2947,9 +2954,9 @@ export default function MainScreen({
                         findings={
                           <span
                             className="result-findings-count-circle results-category__findings"
-                            aria-label={`${unifyFindStats.findings}건`}
+                            aria-label={`${unifyFindStats.itemCount}세트`}
                           >
-                            {unifyFindStats.findings}
+                            {unifyFindStats.itemCount}
                           </span>
                         }
                       />
@@ -3116,42 +3123,76 @@ export default function MainScreen({
                 formatPageLabel={formatMatchLabel}
               />
             ) : null}
-            {showConsistencyResultsPanel && directWorkEntries.length > 0 ? (
-              <CheckResultsPanel
-                entries={directWorkEntries}
-                viewSource="consistency"
-                currentPage={pdf.currentPage}
-                activeGroup={ruleCheck.activeGroup}
-                totalFindings={directWorkTotalFindings}
-                ruleCount={directWorkEntries.length}
-                spellingCheckDone={ruleCheck.consistencyCheckDone}
-                isGroupVisible={isGroupVisibleWithManuals}
-                onToggleVisibility={ruleCheck.toggleResultVisibility}
-                {...ruleCheckInstanceVisibilityProps}
-                isSameGroupAsSelected={ruleCheck.isSameGroupAsSelected}
-                selectedInstance={ruleCheck.consistencySelected}
-                onSelectGroup={(group) => {
-                  setConsistencyFocus('rules');
-                  setLastConsistencyPane('rules');
-                  ruleCheck.selectGroup(group, 'consistency');
-                }}
-                onSelectPageInGroup={(pageNum, instances) => {
-                  setConsistencyFocus('rules');
-                  setLastConsistencyPane('rules');
-                  ruleCheck.selectPageInGroup(pageNum, instances, 'consistency');
-                }}
-                formatPageLabel={formatMatchLabel}
-                customRules={customRules}
-                pageTexts={pdf.pageTexts}
-              />
-            ) : null}
             <div
               className="consistency-rules-scroll custom-scrollbar"
             >
               <ConsistencyPanel
                   showFindPanel={false}
                   showAuxiliaryPanel={false}
-                  onFindRun={handleRunConsistencyRulesCheck}
+                  onFindRun={handleRunDirectWorkLiteralFind}
+                  onUnifyFindRun={handleRunDirectWorkUnifyFind}
+                  unifyResults={
+                    <CheckResultsPanel
+                      embedded
+                      entries={directWorkUnifyEntries}
+                      viewSource="consistency"
+                      currentPage={pdf.currentPage}
+                      activeGroup={ruleCheck.consistencyActiveGroup}
+                      totalFindings={countTabTotalFindings(
+                        directWorkUnifyEntries,
+                      )}
+                      ruleCount={directWorkUnifyEntries.length}
+                      spellingCheckDone={ruleCheck.consistencyCheckDone}
+                      isGroupVisible={ruleCheck.isGroupVisible}
+                      onToggleVisibility={ruleCheck.toggleResultVisibility}
+                      {...ruleCheckInstanceVisibilityProps}
+                      isSameGroupAsSelected={ruleCheck.isSameGroupAsSelected}
+                      selectedInstance={ruleCheck.consistencySelected}
+                      onSelectGroup={(group, source) => {
+                        setConsistencyFocus('rules');
+                        setLastConsistencyPane('rules');
+                        ruleCheck.selectGroup(group, source);
+                      }}
+                      onSelectPageInGroup={(pageNum, instances, source) => {
+                        setConsistencyFocus('rules');
+                        setLastConsistencyPane('rules');
+                        ruleCheck.selectPageInGroup(pageNum, instances, source);
+                      }}
+                      formatPageLabel={formatMatchLabel}
+                      customRules={customRules}
+                    />
+                  }
+                  findResults={
+                    <CheckResultsPanel
+                      embedded
+                      entries={directWorkFindEntries}
+                      viewSource="consistency"
+                      currentPage={pdf.currentPage}
+                      activeGroup={ruleCheck.consistencyActiveGroup}
+                      totalFindings={countTabTotalFindings(
+                        directWorkFindEntries,
+                      )}
+                      ruleCount={directWorkFindEntries.length}
+                      spellingCheckDone={ruleCheck.consistencyCheckDone}
+                      isGroupVisible={ruleCheck.isGroupVisible}
+                      onToggleVisibility={ruleCheck.toggleResultVisibility}
+                      {...ruleCheckInstanceVisibilityProps}
+                      isSameGroupAsSelected={ruleCheck.isSameGroupAsSelected}
+                      selectedInstance={ruleCheck.consistencySelected}
+                      onSelectGroup={(group, source) => {
+                        setConsistencyFocus('rules');
+                        setLastConsistencyPane('rules');
+                        ruleCheck.selectGroup(group, source);
+                      }}
+                      onSelectPageInGroup={(pageNum, instances, source) => {
+                        setConsistencyFocus('rules');
+                        setLastConsistencyPane('rules');
+                        ruleCheck.selectPageInGroup(pageNum, instances, source);
+                      }}
+                      formatPageLabel={formatMatchLabel}
+                      customRules={customRules}
+                    />
+                  }
                   findRunDisabled={
                     pdf.pageTexts.length === 0 ||
                     pdf.isProcessing ||
@@ -3539,10 +3580,14 @@ export default function MainScreen({
             {ruleCheck.allCheckTimeline ? (
               <CheckAllTimeline
                 estimatedMinutes={ruleCheck.allCheckTimeline.estimatedMinutes}
+                pageCount={ruleCheck.allCheckTimeline.pageCount}
+                steps={ruleCheck.allCheckTimeline.steps}
                 statuses={ruleCheck.allCheckTimeline.statuses}
                 runningIndex={ruleCheck.allCheckTimeline.runningIndex}
               />
-            ) : !showPdfViewer ? (
+            ) : (
+            <>
+            {!showPdfViewer ? (
               guestBrowsePreparingDemo ? (
                 <div
                   className="pdf-center-stage pdf-center-stage--guest-prep"
@@ -3604,12 +3649,9 @@ export default function MainScreen({
                     align="center"
                   />
                 ) : null}
-                <FaqFabButton className="pdf-faq-fab--on-stage" />
               </>
               )
-            ) : (
-            <>
-              {twoPage.pair ? (
+            ) : twoPage.pair ? (
                 <PdfSpreadPair
                   shared={{
                     pdf: pdf.pdf,
@@ -3669,8 +3711,8 @@ export default function MainScreen({
                 />
               )}
               <PdfPreviewBar
-                currentPage={pdf.currentPage}
-                numPages={pdf.pdf.numPages}
+                currentPage={pdf.currentPage || 1}
+                numPages={pdf.pdf?.numPages ?? 1}
                 onGoToPage={goToPdfPage}
                 onGoPrevPage={
                   twoPage.enabled
@@ -3688,10 +3730,14 @@ export default function MainScreen({
                 pdf={pdf.pdf}
                 formatPageLabel={formatMatchLabel}
                 thumbStripOpen={
-                  guestBrowseHidesThumbStrip() ? false : thumbStripOpen
+                  !pdf.pdf || guestBrowseHidesThumbStrip()
+                    ? false
+                    : thumbStripOpen
                 }
                 onToggleThumbStrip={
-                  guestBrowseHidesThumbStrip() ? undefined : toggleThumbStrip
+                  !pdf.pdf || guestBrowseHidesThumbStrip()
+                    ? undefined
+                    : toggleThumbStrip
                 }
                 printedPagesEnabled={pageDisplay.enabled}
                 printedPagesActive={pageDisplay.active}
@@ -3702,7 +3748,7 @@ export default function MainScreen({
                   ruleCheck.spellingCheckDone || unifyPreviewActive
                 }
                 pageMatch={{
-                  currentSystemPage: pdf.currentPage,
+                  currentSystemPage: pdf.currentPage || 1,
                   active: pageDisplay.active,
                   currentPrintedLabel: formatMatchLabel(pdf.currentPage),
                   previewPrintedLabel: pageDisplay.active

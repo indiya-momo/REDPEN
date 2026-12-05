@@ -236,7 +236,7 @@ function ResultHeaderSummary({
 }
 
 /**
- * 본조 페이지 뱃지 — 띄어 쓴 표면, 붙여 쓴 표면 순. 각 묶음은 페이지 순.
+ * 본조 페이지 뱃지 — 띄움 표면, 붙임 표면 순. 각 묶음은 페이지 순.
  * @param {import('../lib/ruleEngine.js').MatchInstance[]} instances
  */
 function auxiliarySpacingBadgeRows(instances) {
@@ -250,8 +250,8 @@ function auxiliarySpacingBadgeRows(instances) {
     else glued.push(inst);
   }
   return [
-    ['띄', spaced],
-    ['붙', glued],
+    ['띄움', spaced],
+    ['붙임', glued],
   ].filter(([, list]) => list.length > 0);
 }
 
@@ -294,7 +294,7 @@ function AuxiliarySpacingPageRows(props) {
             : visibleCount < list.length
               ? 'partial'
               : 'visible';
-        const toggleLabel = mark === '합' ? '합성어' : `${mark}어 쓴`;
+        const toggleLabel = mark === '합' ? '합성어' : mark;
         return (
           <div className="aux-spacing-pages__row" key={mark}>
             {onSetInstancesVisibility ? (
@@ -350,6 +350,10 @@ function AuxiliarySpacingPageRows(props) {
  *   customRules?: import('../lib/ruleTypes.js').Rule[],
  *   pageTexts?: { text?: string }[],
  *   onRemoveManualInstance?: (inst: import('../lib/ruleEngine.js').MatchInstance) => void,
+ *   unifySlot?: import('react').ReactNode,
+ *   unifyFindingCount?: number,
+ *   hasUnifyBundle?: boolean,
+ *   embedded?: boolean,
  * }} props
  */
 /**
@@ -416,6 +420,7 @@ export default function CheckResultsPanel({
   unifySlot = null,
   unifyFindingCount = 0,
   hasUnifyBundle = false,
+  embedded = false,
 }) {
   const showUnifyChip = Boolean(unifySlot) || hasUnifyBundle;
   const pageLabel = formatPageLabelProp ?? formatSystemPageLabel;
@@ -571,7 +576,7 @@ export default function CheckResultsPanel({
                               <span className="aux-spacing-solid">
                                 {part.label}
                                 <span
-                                  className="result-findings-count-circle results-category__findings"
+                                  className="result-findings-count-plain"
                                   aria-label={`${part.label} ${part.count}`}
                                 >
                                   {part.count}
@@ -748,6 +753,19 @@ export default function CheckResultsPanel({
       </li>
     );
   };
+
+  if (embedded) {
+    if (displayEntries.length === 0) return null;
+    return (
+      <div
+        className={`results-panel results-panel--embedded results-panel--${viewSource} results-panel--tone-${spellingTone}`}
+      >
+        <ul className="results-list">
+          {displayEntries.map(renderResultEntry)}
+        </ul>
+      </div>
+    );
+  }
 
   const builtinFolderAll = builtinFolderEntries(spellingParts);
 

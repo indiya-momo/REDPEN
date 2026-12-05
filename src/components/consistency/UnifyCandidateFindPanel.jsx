@@ -343,7 +343,6 @@ function ProgressiveClusterCards({
  *   spacing: 'glued' | 'spaced' | null,
  *   hintSpacing?: 'glued' | 'spaced' | null,
  *   onSelect: (spacing: 'glued' | 'spaced') => void,
- *   withCheckbox?: boolean,
  *   dataWorkGuide?: string,
  *   tip?: string,
  * }} props
@@ -352,18 +351,12 @@ function SeriesSpacingButtons({
   spacing,
   hintSpacing = null,
   onSelect,
-  withCheckbox = false,
   dataWorkGuide,
   tip,
 }) {
   const buttons = (
     <span
-      className={[
-        'unify-candidate-find__series-spacing-btns',
-        withCheckbox && 'unify-candidate-find__series-spacing-btns--with-check',
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      className="unify-candidate-find__series-spacing-btns unify-candidate-find__series-spacing-btns--with-check"
       data-work-guide={dataWorkGuide || undefined}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
@@ -387,20 +380,16 @@ function SeriesSpacingButtons({
           onSelect('glued');
         }}
       >
-        {withCheckbox ? (
-          <span className="unify-candidate-find__series-spacing-btn-inner">
-            <input
-              type="checkbox"
-              tabIndex={-1}
-              checked={spacing === 'glued'}
-              readOnly
-              aria-hidden
-            />
-            <span>붙여쓰기</span>
-          </span>
-        ) : (
-          '붙여쓰기'
-        )}
+        <span className="unify-candidate-find__series-spacing-btn-inner">
+          <input
+            type="checkbox"
+            tabIndex={-1}
+            checked={spacing === 'glued'}
+            readOnly
+            aria-hidden
+          />
+          <span>붙여쓰기</span>
+        </span>
       </button>
       <button
         type="button"
@@ -421,20 +410,16 @@ function SeriesSpacingButtons({
           onSelect('spaced');
         }}
       >
-        {withCheckbox ? (
-          <span className="unify-candidate-find__series-spacing-btn-inner">
-            <input
-              type="checkbox"
-              tabIndex={-1}
-              checked={spacing === 'spaced'}
-              readOnly
-              aria-hidden
-            />
-            <span>띄어쓰기</span>
-          </span>
-        ) : (
-          '띄어쓰기'
-        )}
+        <span className="unify-candidate-find__series-spacing-btn-inner">
+          <input
+            type="checkbox"
+            tabIndex={-1}
+            checked={spacing === 'spaced'}
+            readOnly
+            aria-hidden
+          />
+          <span>띄어쓰기</span>
+        </span>
       </button>
     </span>
   );
@@ -511,7 +496,11 @@ function UnifyFindingsCount({ count, shownCount = count, className = '' }) {
       variant="wrap"
     >
       <span
-        className={`result-findings-count-circle ${className}`.trim()}
+        className={
+          className.includes('result-findings-count-plain')
+            ? className.trim()
+            : `result-findings-count-circle ${className}`.trim()
+        }
         aria-label={
           partial ? `표시 ${shownCount}건 / 전체 ${count}건` : `${count}건`
         }
@@ -587,15 +576,13 @@ function UnifyFindLoadingStatus({ text = UNIFY_FIND_LOADING_TEXT }) {
 }
 
 /**
- * 계열 헤더 — 붙임·띄움 출현 횟수 (작은 금색 원).
- * 선택이 끝난 쪽 원에는 검정 테두리.
+ * 계열 헤더 — 붙임·띄움 출현 횟수.
  * @param {{
  *   glued: number,
  *   spaced: number,
- *   chosenSpacing?: 'glued' | 'spaced' | null,
  * }} props
  */
-function SeriesSpacingBreakdown({ glued, spaced, chosenSpacing = null }) {
+function SeriesSpacingBreakdown({ glued, spaced }) {
   return (
     <span
       className="unify-candidate-find__spacing-breakdown"
@@ -605,33 +592,11 @@ function SeriesSpacingBreakdown({ glued, spaced, chosenSpacing = null }) {
     >
       <span className="unify-candidate-find__spacing-breakdown-part">
         붙임{' '}
-        <span
-          className={[
-            'result-findings-count-circle',
-            'unify-candidate-find__spacing-count-circle',
-            chosenSpacing === 'glued' &&
-              'unify-candidate-find__spacing-count-circle--chosen',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        >
-          {glued}
-        </span>
+        <span className="result-findings-count-plain">{glued}</span>
       </span>
       <span className="unify-candidate-find__spacing-breakdown-part">
         띄움{' '}
-        <span
-          className={[
-            'result-findings-count-circle',
-            'unify-candidate-find__spacing-count-circle',
-            chosenSpacing === 'spaced' &&
-              'unify-candidate-find__spacing-count-circle--chosen',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        >
-          {spaced}
-        </span>
+        <span className="result-findings-count-plain">{spaced}</span>
       </span>
     </span>
   );
@@ -1142,7 +1107,6 @@ export default function UnifyCandidateFindPanel({
       onPreviewClear?.();
       setOpenUnifySectionIds(new Set());
       setListEpoch((n) => n + 1);
-      setSearched(false);
       await new Promise((r) => setTimeout(r, 0));
       setMorphFilterInactive(false);
       setFindListGroups(null);
@@ -1217,25 +1181,26 @@ export default function UnifyCandidateFindPanel({
       setSearched(true);
       setFinding(false);
 
-      if (!options.skipPreview) {
-        await afterPaint();
-        const focusInst = firstUnifyListChipInstance(
-          workingGroups,
-          softPre,
-          snap.hiddenPdfKeys,
-        );
-        const listClustersReady = workingGroups.flatMap((g) => g.clusters);
-        try {
-          onListReady?.({
-            clusters: listClustersReady,
-            chosenByKey: mergeUnifyChosenMaps(new Map(), softPre),
-            hiddenKeys: snap.hiddenPdfKeys,
-            focusInst,
-          });
-        } catch (err) {
-          if (import.meta.env.DEV) {
-            console.warn('[unify-preview] onListReady failed', err);
-          }
+      // 자동 검수는 skipPreview로 쪽만 유지한다. listReady(publish)는 1회 연다.
+      await afterPaint();
+      const focusInst = options.skipPreview
+        ? null
+        : firstUnifyListChipInstance(
+            workingGroups,
+            softPre,
+            snap.hiddenPdfKeys,
+          );
+      const listClustersReady = workingGroups.flatMap((g) => g.clusters);
+      try {
+        onListReady?.({
+          clusters: listClustersReady,
+          chosenByKey: mergeUnifyChosenMaps(new Map(), softPre),
+          hiddenKeys: snap.hiddenPdfKeys,
+          focusInst,
+        });
+      } catch (err) {
+        if (import.meta.env.DEV) {
+          console.warn('[unify-preview] onListReady failed', err);
         }
       }
       if (morphInactive && import.meta.env.DEV) {
@@ -1361,12 +1326,13 @@ export default function UnifyCandidateFindPanel({
   }, [primaryUnifyComplete, onPrimaryCompleteChange]);
 
   useEffect(() => {
+    if (finding) return;
     onListStats?.({
       searched,
       itemCount: searched ? listItemCount : 0,
       findings: searched ? visibleFindings : 0,
     });
-  }, [searched, listItemCount, visibleFindings, onListStats]);
+  }, [searched, listItemCount, visibleFindings, onListStats, finding]);
 
   useEffect(
     () => () => {
@@ -1914,7 +1880,7 @@ export default function UnifyCandidateFindPanel({
         <div
           className="unify-candidate-find__results"
           role="region"
-          aria-label="1차 표기 통일 대상 세트"
+          aria-label="1차 표기 통일 대상"
         >
           {clusters.length === 0 ? (
             <p className="unify-candidate-find__empty">
@@ -1972,19 +1938,18 @@ export default function UnifyCandidateFindPanel({
                       <div className="unify-candidate-find__phase-banner-end">
                         <span className="results-header__total-findings results-findings-meta">
                           <span className="results-findings-meta__label">
-                            1차 표기 통일 대상 세트
+                            1차 표기 통일 대상
                           </span>
                           <span className="unify-candidate-find__badge-slot">
                             <UnifyFindingsCount
-                              count={listItemCount}
-                              shownCount={listItemCount}
-                              className="results-category__findings"
+                              count={visibleFindings}
+                              shownCount={visibleFindings}
+                              className="result-findings-count-plain"
                             />
                           </span>
                         </span>
                         {listClusters.length > 0 ? (
                           <SeriesSpacingButtons
-                            withCheckbox
                             tip="전체 단어 붙여쓰기/띄어쓰기 선택"
                             spacing={globalListSpacing}
                             onSelect={(spacing) =>
@@ -2117,7 +2082,6 @@ export default function UnifyCandidateFindPanel({
                               <SeriesSpacingBreakdown
                                 glued={spacingFindings.glued}
                                 spaced={spacingFindings.spaced}
-                                chosenSpacing={seriesSpacing}
                               />
                               <span className="unify-candidate-find__summary-trail">
                                 <SeriesSpacingButtons
@@ -2310,7 +2274,6 @@ export default function UnifyCandidateFindPanel({
                             <SeriesSpacingBreakdown
                               glued={itemSpacingFindings.glued}
                               spaced={itemSpacingFindings.spaced}
-                              chosenSpacing={itemSpacing}
                             />
                             <span className="unify-candidate-find__summary-trail">
                               <SeriesSpacingButtons
@@ -2378,7 +2341,6 @@ export default function UnifyCandidateFindPanel({
                             hiddenPdfKeys,
                             seriesSpacing,
                           })}
-                          chosenSpacing={seriesSpacing}
                         />
                         <span className="unify-candidate-find__summary-trail">
                           <SeriesSpacingButtons
@@ -2637,7 +2599,7 @@ function ClusterCard({
                   <UnifyDictGluedText word={variant} index={dictIndex} />
                 </span>
                 <span className="unify-candidate-find__count">
-                  {count}회
+                  {/\s/.test(variant) ? '(띄움)' : '(붙임)'} {count}회
                 </span>
                 <CriteriaHoverTip tip="단어별 붙여쓰기/띄어쓰기 선택">
                   <button

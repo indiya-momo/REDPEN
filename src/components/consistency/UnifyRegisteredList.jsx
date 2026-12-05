@@ -63,12 +63,12 @@ export default function UnifyRegisteredList({
                   {chipText}
                 </button>
               )}
-              {readOnly ? null : (
+              {onRemove ? (
                 <DismissButton
                   label={label}
                   onClick={() => onRemove(row.tailWord)}
                 />
-              )}
+              ) : null}
             </li>
           );
         })}

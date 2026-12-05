@@ -43,6 +43,7 @@ import {
   CONSISTENCY_FIND_INPUT_PLACEHOLDER,
   DIRECT_WORK_FIND_EXAMPLE_CHIPS,
   DIRECT_WORK_FIND_HINT,
+  DIRECT_WORK_FIND_HINT_EXAMPLE,
   GUEST_BROWSE_LITERAL_INPUT_PLACEHOLDER,
 } from './consistency/constants.js';
 import TocBodySetupPanel from '../toc-body/components/TocBodySetupPanel.jsx';
@@ -129,7 +130,10 @@ import DetailsChevron, { detailsOpenOnceRef } from './DetailsChevron.jsx';
  *   showFindPanel?: boolean,
  *   showAuxiliaryPanel?: boolean,
  *   onFindRun?: () => void,
+ *   onUnifyFindRun?: () => void,
  *   findRunDisabled?: boolean,
+ *   unifyResults?: import('react').ReactNode,
+ *   findResults?: import('react').ReactNode,
  * }} props
  */
 export default function ConsistencyPanel({
@@ -183,9 +187,15 @@ export default function ConsistencyPanel({
   showFindPanel = true,
   showAuxiliaryPanel = true,
   onFindRun,
+  onUnifyFindRun,
   findRunDisabled = false,
+  unifyResults = null,
+  findResults = null,
 }) {
   const [findInput, setFindInput] = useState('');
+  const [dismissedFindExamples, setDismissedFindExamples] = useState(
+    () => /** @type {Set<string>} */ (new Set()),
+  );
   const findPlaceholder = isGuestBrowseActive()
     ? GUEST_BROWSE_LITERAL_INPUT_PLACEHOLDER
     : CONSISTENCY_FIND_INPUT_PLACEHOLDER;
@@ -196,6 +206,11 @@ export default function ConsistencyPanel({
     literalEntries.length > 0 ||
     slotEntries.length > 0 ||
     globalExcludePhrases.length > 0;
+  const visibleFindExamples = hasFindChips
+    ? []
+    : DIRECT_WORK_FIND_EXAMPLE_CHIPS.filter(
+        (chip) => !dismissedFindExamples.has(chip.label),
+      );
 
   /** 표기 통일하기 「표기 통일 직접 지정하기」 — 등록 항목이 있거나 📌 가이드 중이면 펼침 */
   const unifyEntryCount = listConsistencyUnifyEntries(customRules).length;
@@ -336,7 +351,7 @@ export default function ConsistencyPanel({
         guidePinTailWord={guidePinTailWord}
         onGuidePinClick={onGuidePinClick}
         hideHeading
-        onFindRun={onFindRun}
+        onFindRun={onUnifyFindRun ?? onFindRun}
         findRunDisabled={findRunDisabled}
       />
     </div>
@@ -406,28 +421,34 @@ export default function ConsistencyPanel({
       ) : null}
       {hostFindPanel ? null : (
         <section
-          className="consistency-unified-box"
-          aria-label="표기 통일하기"
+          className="consistency-unified-box consistency-unified-box--unify"
+          aria-label="표기 통일"
         >
           <div
             className="consistency-unify-block"
             data-work-guide="consistency-unify-hero"
           >
             <p className="printed-page-setup__title consistency-panel-section-title panel-criteria-heading">
-              표기 통일하기
+              표기 통일
             </p>
             {unifyBlockBody}
+            {unifyResults}
           </div>
         </section>
       )}
 
-      <section className="consistency-unified-box" aria-label="항목 찾기">
+      <section
+        className="consistency-unified-box"
+        aria-label="여러 항목 · 공통 항목 찾기"
+      >
         <p className="printed-page-setup__title consistency-panel-section-title panel-criteria-heading">
-          항목 찾기
+          여러 항목 · 공통 항목 찾기
         </p>
         <div className="consistency-subsection consistency-subsection--first">
           <p className="hint consistency-hint-block">
             {DIRECT_WORK_FIND_HINT}
+            <br />
+            {DIRECT_WORK_FIND_HINT_EXAMPLE}
           </p>
           <ConsistencyRegisterField
             value={findInput}
@@ -496,17 +517,25 @@ export default function ConsistencyPanel({
                 );
               })}
             </ul>
-          ) : (
+          ) : visibleFindExamples.length > 0 ? (
             <ul className="tail-list">
-              {DIRECT_WORK_FIND_EXAMPLE_CHIPS.map((chip) => (
+              {visibleFindExamples.map((chip) => (
                 <RegisteredChip
                   key={chip.label}
                   label={chip.label}
                   note={chip.note}
+                  onRemove={() =>
+                    setDismissedFindExamples((prev) => {
+                      const next = new Set(prev);
+                      next.add(chip.label);
+                      return next;
+                    })
+                  }
                 />
               ))}
             </ul>
-          )}
+          ) : null}
+          {findResults}
         </div>
       </section>
 

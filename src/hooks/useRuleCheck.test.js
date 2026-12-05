@@ -3,6 +3,8 @@ import { useRuleCheck } from './useRuleCheck.js';
 import {
   ALL_CHECK_TIMELINE_STEPS,
   allCheckProgressCopy,
+  allCheckBarSegmentMs,
+  allCheckEtaCopy,
   estimateAllCheckMinutes,
   estimateAllCheckSeconds,
   initialAllCheckStatuses,
@@ -11,6 +13,7 @@ import {
   markAuxiliaryComplete,
   markSpellingDisplayComplete,
   markUnifyComplete,
+  selectedAllCheckSteps,
   spellingDisplaySliceMs,
 } from '../lib/allCheckEstimate.js';
 import {
@@ -27,19 +30,26 @@ describe('useRuleCheck', () => {
 });
 
 describe('estimateAllCheckMinutes', () => {
-  it('98쪽은 4분으로 올린다', () => {
-    expect(estimateAllCheckSeconds(98)).toBeCloseTo(15 + 98 * 1.8, 5);
-    expect(estimateAllCheckMinutes(98)).toBe(4);
+  it('98쪽은 3분으로 올린다', () => {
+    expect(estimateAllCheckSeconds(98)).toBeCloseTo(7 + 98 * 1.5, 5);
+    expect(estimateAllCheckMinutes(98)).toBe(3);
   });
 
-  it('199쪽은 7분으로 올린다', () => {
-    expect(estimateAllCheckMinutes(199)).toBe(7);
+  it('199쪽은 6분으로 올린다', () => {
+    expect(estimateAllCheckMinutes(199)).toBe(6);
+  });
+
+  it('로딩 문구는 절반~최댓값 구간이다', () => {
+    expect(allCheckEtaCopy(4)).toBe('예상 시간 : 약 [2~4]분');
   });
 });
 
 describe('spellingDisplaySliceMs', () => {
-  it('①~③ 보기용 칸을 쪽당 0.5초를 셋으로 나눈다', () => {
-    expect(spellingDisplaySliceMs(90)).toBe(15_000);
+  it('①~③ 보기용 칸을 쪽당 0.4초를 셋으로 나눈다', () => {
+    expect(spellingDisplaySliceMs(90)).toBe(12_000);
+    expect(allCheckBarSegmentMs(0, 90)).toBe(12_000);
+    expect(allCheckBarSegmentMs(3, 90)).toBe(22_500);
+    expect(allCheckBarSegmentMs(4, 90)).toBe(76_500);
   });
 });
 
@@ -55,20 +65,41 @@ describe('manuscriptCheckKey', () => {
 });
 
 describe('allCheckProgressCopy', () => {
-  it('③ 진행은 3/5 편집자 검토 필요 확인 중이다', () => {
+  it('③ 진행은 3/5 편집자 검토 필요이다', () => {
     expect(allCheckProgressCopy(2)).toEqual({
       current: 3,
       total: 5,
-      label: '편집자 검토 필요 확인 중',
+      label: '편집자 검토 필요',
     });
   });
 
-  it('⑤ 진행은 5/5 명사 표기 통일 확인 중이다', () => {
+  it('⑤ 진행은 5/5 표기 통일이다', () => {
     expect(ALL_CHECK_TIMELINE_STEPS[4].deferred).toBeUndefined();
     expect(allCheckProgressCopy(4)).toEqual({
       current: 5,
       total: 5,
-      label: '명사 표기 통일 확인 중',
+      label: '표기 통일',
+    });
+  });
+
+  it('고른 칸만 분모에 넣는다', () => {
+    const steps = selectedAllCheckSteps({
+      spelling: true,
+      loanword: false,
+      caution: false,
+      auxiliary: false,
+      unify: true,
+    });
+    expect(steps.map((s) => s.id)).toEqual(['spelling', 'unify']);
+    expect(allCheckProgressCopy(0, steps)).toEqual({
+      current: 1,
+      total: 2,
+      label: '맞춤법 규칙',
+    });
+    expect(allCheckProgressCopy(1, steps)).toEqual({
+      current: 2,
+      total: 2,
+      label: '표기 통일',
     });
   });
 });

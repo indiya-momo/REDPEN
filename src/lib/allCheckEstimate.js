@@ -1,12 +1,13 @@
 /**
  * 검수 한 번(runAllCheck) 예상 시간·타임라인 단계.
- * 쪽당 초는 잠정값. 1단계 구현이 콘솔에 실제 ms를 남기면 그 값으로 바꾼다.
+ * 쪽당 초는 상한 1.5. 1단계 구현이 콘솔에 실제 ms를 남기면 그 값으로 바꾼다.
  */
 
-export const ALL_CHECK_KIWI_PREP_SEC = 15;
-export const ALL_CHECK_SPELLING_SEC_PER_PAGE = 0.5;
-export const ALL_CHECK_AUX_SEC_PER_PAGE = 0.3;
-export const ALL_CHECK_UNIFY_SEC_PER_PAGE = 1.0;
+/** 실제 대기 상한은 5초(KIWI_BROWSER_LOAD_MAX_MS). 콜드 약 2초. 넘기면 바른으로 넘어간다. */
+export const ALL_CHECK_KIWI_PREP_SEC = 7;
+export const ALL_CHECK_SPELLING_SEC_PER_PAGE = 0.4;
+export const ALL_CHECK_AUX_SEC_PER_PAGE = 0.25;
+export const ALL_CHECK_UNIFY_SEC_PER_PAGE = 0.85;
 export const ALL_CHECK_SEC_PER_PAGE =
   ALL_CHECK_SPELLING_SEC_PER_PAGE +
   ALL_CHECK_AUX_SEC_PER_PAGE +
@@ -28,35 +29,115 @@ export const ALL_CHECK_TIMELINE_STEPS = [
   { id: 'loanword', number: 2, label: '외래어 표기법', tone: 'loanword' },
   { id: 'caution', number: 3, label: '편집자 검토 필요', tone: 'caution' },
   { id: 'auxiliary', number: 4, label: '본용언·보조용언', tone: 'auxiliary' },
-  { id: 'unify', number: 5, label: '명사 표기 통일', tone: 'consistency' },
+  { id: 'unify', number: 5, label: '표기 통일', tone: 'consistency' },
 ];
 
+/** ①~③은 맞춤법 한 번에 돌리고, 보기만 칸을 나눈다. */
+export const ALL_CHECK_SPELLING_DISPLAY_IDS = /** @type {const} */ ([
+  'spelling',
+  'loanword',
+  'caution',
+]);
+
 /**
- * @param {number} pageCount
- * @returns {number}
+ * 고른 칸만 타임라인에 둔다. 칸 번호(①~⑤)는 그대로 둔다.
+ * @param {Partial<Record<AllCheckStepDef['id'], boolean>>} [selected]
+ * @returns {AllCheckStepDef[]}
  */
-export function estimateAllCheckSeconds(pageCount) {
-  const pages = Math.max(0, Number(pageCount) || 0);
-  return ALL_CHECK_KIWI_PREP_SEC + pages * ALL_CHECK_SEC_PER_PAGE;
+export function selectedAllCheckSteps(selected = {}) {
+  return ALL_CHECK_TIMELINE_STEPS.filter((step) => selected[step.id] === true);
 }
 
 /**
- * 분 단위 올림. 98쪽 → 4, 199쪽 → 7.
  * @param {number} pageCount
+ * @param {AllCheckStepDef[]} [steps]
  * @returns {number}
  */
-export function estimateAllCheckMinutes(pageCount) {
-  return Math.max(1, Math.ceil(estimateAllCheckSeconds(pageCount) / 60));
+export function estimateAllCheckSeconds(
+  pageCount,
+  steps = ALL_CHECK_TIMELINE_STEPS,
+) {
+  const pages = Math.max(0, Number(pageCount) || 0);
+  const ids = new Set((steps ?? ALL_CHECK_TIMELINE_STEPS).map((s) => s.id));
+  let sec = ALL_CHECK_KIWI_PREP_SEC;
+  if (ALL_CHECK_SPELLING_DISPLAY_IDS.some((id) => ids.has(id))) {
+    sec += pages * ALL_CHECK_SPELLING_SEC_PER_PAGE;
+  }
+  if (ids.has('auxiliary')) sec += pages * ALL_CHECK_AUX_SEC_PER_PAGE;
+  if (ids.has('unify')) sec += pages * ALL_CHECK_UNIFY_SEC_PER_PAGE;
+  return sec;
+}
+
+/**
+ * 분 단위 올림. 98쪽 → 3, 199쪽 → 6.
+ * @param {number} pageCount
+ * @param {AllCheckStepDef[]} [steps]
+ * @returns {number}
+ */
+export function estimateAllCheckMinutes(
+  pageCount,
+  steps = ALL_CHECK_TIMELINE_STEPS,
+) {
+  return Math.max(1, Math.ceil(estimateAllCheckSeconds(pageCount, steps) / 60));
+}
+
+/**
+ * 로딩 문구용 구간. 최댓값은 분 올림, 하한은 그 절반.
+ * @param {number} estimatedMinutes
+ * @returns {{ half: number, max: number }}
+ */
+export function allCheckEtaRange(estimatedMinutes) {
+  const max = Math.max(1, Math.round(Number(estimatedMinutes) || 0));
+  const half = Math.max(1, Math.round(max / 2));
+  return { half, max };
+}
+
+/**
+ * @param {number} estimatedMinutes
+ * @returns {string}
+ */
+export function allCheckEtaCopy(estimatedMinutes) {
+  const { half, max } = allCheckEtaRange(estimatedMinutes);
+  return `예상 시간 : 약 [${half}~${max}]분`;
 }
 
 /**
  * ①~③ 보기용 칸을 채우는 간격(ms). 실제 맞춤법 구간이 먼저 끝나면 남은 칸은 바로 채운다.
  * @param {number} pageCount
+ * @param {number} [spellingStepCount]
  * @returns {number}
  */
-export function spellingDisplaySliceMs(pageCount) {
+export function spellingDisplaySliceMs(pageCount, spellingStepCount = 3) {
   const pages = Math.max(0, Number(pageCount) || 0);
-  return ((pages * ALL_CHECK_SPELLING_SEC_PER_PAGE) / 3) * 1000;
+  const n = Math.max(1, Number(spellingStepCount) || 3);
+  return ((pages * ALL_CHECK_SPELLING_SEC_PER_PAGE) / n) * 1000;
+}
+
+/**
+ * 로딩바가 현재 칸을 채우는 시간(ms).
+ * @param {number} runningIndex
+ * @param {number} pageCount
+ * @param {AllCheckStepDef[]} [steps]
+ * @returns {number}
+ */
+export function allCheckBarSegmentMs(
+  runningIndex,
+  pageCount,
+  steps = ALL_CHECK_TIMELINE_STEPS,
+) {
+  const pages = Math.max(0, Number(pageCount) || 0);
+  const list = steps?.length ? steps : ALL_CHECK_TIMELINE_STEPS;
+  const step = list[runningIndex];
+  if (step?.id === 'auxiliary') {
+    return pages * ALL_CHECK_AUX_SEC_PER_PAGE * 1000;
+  }
+  if (step?.id === 'unify') {
+    return pages * ALL_CHECK_UNIFY_SEC_PER_PAGE * 1000;
+  }
+  const spellingCount = list.filter((s) =>
+    ALL_CHECK_SPELLING_DISPLAY_IDS.includes(s.id),
+  ).length;
+  return spellingDisplaySliceMs(pages, spellingCount || 3);
 }
 
 /**
@@ -82,29 +163,40 @@ export function isSameManuscriptRecheckFree(paidKey, pageTexts) {
 }
 
 /**
- * @param {number} runningIndex 0-based.
+ * @param {number} runningIndex 0-based. 고른 칸 안에서의 순서.
+ * @param {AllCheckStepDef[]} [steps]
  * @returns {{ current: number, total: number, label: string }}
  */
-export function allCheckProgressCopy(runningIndex) {
-  const steps = ALL_CHECK_TIMELINE_STEPS;
-  const total = steps.length;
-  const index = Math.min(Math.max(0, runningIndex), steps.length - 1);
-  const step = steps[index];
+export function allCheckProgressCopy(
+  runningIndex,
+  steps = ALL_CHECK_TIMELINE_STEPS,
+) {
+  const list = steps?.length ? steps : ALL_CHECK_TIMELINE_STEPS;
+  const total = list.length;
+  if (total === 0) return { current: 0, total: 0, label: '' };
+  const index = Math.min(Math.max(0, runningIndex), total - 1);
+  const step = list[index];
   return {
-    current: step.number,
+    current: index + 1,
     total,
-    label: `${step.label} 확인 중`,
+    label: step.label,
   };
 }
 
 /**
  * @param {AllCheckStepStatus[]} statuses
  * @param {number} runningIndex
+ * @param {AllCheckStepDef[]} [steps]
  * @returns {AllCheckStepStatus[]}
  */
-export function markTimelineRunning(statuses, runningIndex) {
+export function markTimelineRunning(
+  statuses,
+  runningIndex,
+  steps = ALL_CHECK_TIMELINE_STEPS,
+) {
+  const list = steps?.length ? steps : ALL_CHECK_TIMELINE_STEPS;
   return statuses.map((status, i) => {
-    const def = ALL_CHECK_TIMELINE_STEPS[i];
+    const def = list[i];
     if (def?.deferred) return 'deferred';
     if (i < runningIndex) return 'done';
     if (i === runningIndex) return 'running';
@@ -115,37 +207,58 @@ export function markTimelineRunning(statuses, runningIndex) {
 /**
  * ①~③을 모두 완료로 두고 ④를 검수 중.
  * @param {AllCheckStepStatus[]} statuses
+ * @param {AllCheckStepDef[]} [steps]
  * @returns {AllCheckStepStatus[]}
  */
-export function markSpellingDisplayComplete(statuses) {
-  return markTimelineRunning(statuses, 3);
-}
-
-/**
- * ④까지 완료. ⑤를 검수 중.
- * @returns {AllCheckStepStatus[]}
- */
-export function markAuxiliaryComplete() {
+export function markSpellingDisplayComplete(
+  statuses,
+  steps = ALL_CHECK_TIMELINE_STEPS,
+) {
+  const list = steps?.length ? steps : ALL_CHECK_TIMELINE_STEPS;
+  const next = list.findIndex(
+    (s) => s.id === 'auxiliary' || s.id === 'unify',
+  );
   return markTimelineRunning(
-    ALL_CHECK_TIMELINE_STEPS.map(() => 'pending'),
-    4,
+    statuses,
+    next < 0 ? Math.max(0, list.length - 1) : next,
+    list,
   );
 }
 
 /**
- * ①~⑤ 완료.
+ * ④까지 완료. ⑤를 검수 중.
+ * @param {AllCheckStepDef[]} [steps]
  * @returns {AllCheckStepStatus[]}
  */
-export function markUnifyComplete() {
-  return ALL_CHECK_TIMELINE_STEPS.map(() => 'done');
+export function markAuxiliaryComplete(steps = ALL_CHECK_TIMELINE_STEPS) {
+  const list = steps?.length ? steps : ALL_CHECK_TIMELINE_STEPS;
+  const next = list.findIndex((s) => s.id === 'unify');
+  return markTimelineRunning(
+    list.map(() => 'pending'),
+    next < 0 ? Math.max(0, list.length - 1) : next,
+    list,
+  );
 }
 
 /**
+ * 고른 칸 완료.
+ * @param {AllCheckStepDef[]} [steps]
  * @returns {AllCheckStepStatus[]}
  */
-export function initialAllCheckStatuses() {
+export function markUnifyComplete(steps = ALL_CHECK_TIMELINE_STEPS) {
+  const list = steps?.length ? steps : ALL_CHECK_TIMELINE_STEPS;
+  return list.map(() => 'done');
+}
+
+/**
+ * @param {AllCheckStepDef[]} [steps]
+ * @returns {AllCheckStepStatus[]}
+ */
+export function initialAllCheckStatuses(steps = ALL_CHECK_TIMELINE_STEPS) {
+  const list = steps?.length ? steps : ALL_CHECK_TIMELINE_STEPS;
   return markTimelineRunning(
-    ALL_CHECK_TIMELINE_STEPS.map(() => 'pending'),
+    list.map(() => 'pending'),
     0,
+    list,
   );
 }

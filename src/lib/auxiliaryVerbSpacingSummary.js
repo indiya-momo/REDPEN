@@ -43,7 +43,7 @@ export function shouldShowAuxiliarySpacingBreakdown(counts) {
 }
 
 export const AUXILIARY_SPACING_BREAKDOWN_TIP =
-  '띄어 쓴·붙여 쓴은 검사로 남은 표면입니다. 합성어는 사전에 등재되어 붙여 쓰기로 표시된 개수이며, 있을 때만 붙습니다.';
+  '띄움·붙임은 검사로 남은 표면입니다. 합성어는 사전에 등재되어 붙여 쓰기로 표시된 개수이며, 있을 때만 붙습니다.';
 
 /**
  * @param {{ spaced: number, glued: number }} counts
@@ -64,7 +64,7 @@ function spacingLinePart(key, label, count, sep = ' I ') {
 }
 
 /**
- * 검사로 남은 표면. 붙여 쓴에 합성어가 있으면 합성어만 둔다.
+ * 검사로 남은 표면. 붙임과 합성어가 같으면 합성어만, 다르면 붙임만 둔다.
  * @param {{ spaced: number, glued: number, spacedSolid?: number, gluedSolid?: number } | null | undefined} match
  * @returns {{ key: string, label: string, count: number, sep: string }[]}
  */
@@ -73,25 +73,26 @@ export function listAuxiliarySpacingLineParts(match) {
   /** @type {{ key: string, label: string, count: number, sep: string }[]} */
   const parts = [];
   if (match.spaced > 0) {
-    parts.push(spacingLinePart('spaced', '띄어 쓴', match.spaced, ''));
+    parts.push(spacingLinePart('spaced', '띄움', match.spaced, ''));
     if ((match.spacedSolid ?? 0) > 0) {
       parts.push(
         spacingLinePart('spaced-solid', '합성어', match.spacedSolid, ' - '),
       );
     }
   }
-  if ((match.gluedSolid ?? 0) > 0) {
+  const gluedSolid = match.gluedSolid ?? 0;
+  if (gluedSolid > 0 && match.glued === gluedSolid) {
     parts.push(
       spacingLinePart(
         'glued-solid',
         '합성어',
-        match.gluedSolid,
+        gluedSolid,
         parts.length ? ' I ' : '',
       ),
     );
   } else if (match.glued > 0) {
     parts.push(
-      spacingLinePart('glued', '붙여 쓴', match.glued, parts.length ? ' I ' : ''),
+      spacingLinePart('glued', '붙임', match.glued, parts.length ? ' I ' : ''),
     );
   }
   return parts;

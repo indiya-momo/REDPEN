@@ -27,28 +27,33 @@ describe('auxiliaryVerbSpacingSummary', () => {
     expect(AUXILIARY_SPACING_BREAKDOWN_TIP.length).toBeGreaterThan(10);
   });
 
-  it('띄어 쓴·붙여 쓴 뒤에 합성어 수를 있을 때만 붙인다', () => {
+  it('붙임과 합성어가 같으면 합성어만, 다르면 붙임만 둔다', () => {
     expect(
       formatAuxiliarySpacingDualLine({
         doc: { spaced: 5, glued: 9 },
         match: { spaced: 3, glued: 0 },
       }),
-    ).toBe('띄어 쓴 3');
+    ).toBe('띄움 3');
     expect(
       formatAuxiliarySpacingDualLine({
         doc: { spaced: 5, glued: 9 },
         match: { spaced: 3, glued: 9, spacedSolid: 1 },
       }),
-    ).toBe('띄어 쓴 3 - 합성어 1 I 붙여 쓴 9');
+    ).toBe('띄움 3 - 합성어 1 I 붙임 9');
     expect(
       formatAuxiliarySpacingDualLine({
         match: { spaced: 3, glued: 9, spacedSolid: 1, gluedSolid: 2 },
       }),
-    ).toBe('띄어 쓴 3 - 합성어 1 I 합성어 2');
+    ).toBe('띄움 3 - 합성어 1 I 붙임 9');
     expect(
       formatAuxiliarySpacingDualLine({
         match: { spaced: 0, glued: 3, gluedSolid: 2 },
       }),
-    ).toBe('합성어 2');
+    ).toBe('붙임 3');
+    expect(
+      formatAuxiliarySpacingDualLine({
+        match: { spaced: 0, glued: 11, gluedSolid: 11 },
+      }),
+    ).toBe('합성어 11');
   });
 });

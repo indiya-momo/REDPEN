@@ -54,6 +54,9 @@ export default function ConsistencyUnifySection({
   findRunDisabled = false,
 }) {
   const [unifiedDraft, setUnifiedDraft] = useState('');
+  const [dismissedUnifyExamples, setDismissedUnifyExamples] = useState(
+    () => /** @type {Set<string>} */ (new Set()),
+  );
   const unifyEntries = useMemo(
     () => listConsistencyUnifyEntries(customRules),
     [customRules],
@@ -112,9 +115,17 @@ export default function ConsistencyUnifySection({
 
   const removeEntry = useCallback(
     (tailWord) => {
+      if (unifyEntries.length === 0) {
+        setDismissedUnifyExamples((prev) => {
+          const next = new Set(prev);
+          next.add(tailWord);
+          return next;
+        });
+        return;
+      }
       onApplyRules(removeConsistencyUnifyEntry(customRules, tailWord));
     },
-    [customRules, onApplyRules],
+    [customRules, onApplyRules, unifyEntries.length],
   );
 
   const showUnifyExample = unifyEntries.length === 0;
@@ -124,7 +135,9 @@ export default function ConsistencyUnifySection({
   const runAction = unifyFindMode ? onFindRun : registerUnified;
   const actionDisabled = unifyFindMode ? findRunDisabled : registerBlocked;
   const unifyListEntries = showUnifyExample
-    ? DIRECT_WORK_UNIFY_EXAMPLE_ENTRIES
+    ? DIRECT_WORK_UNIFY_EXAMPLE_ENTRIES.filter(
+        (row) => !dismissedUnifyExamples.has(row.tailWord),
+      )
     : unifyEntries;
   const unifyListPinned = showUnifyExample
     ? DIRECT_WORK_UNIFY_EXAMPLE_PINNED

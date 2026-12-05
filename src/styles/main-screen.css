@@ -782,6 +782,52 @@
   padding-top: 0;
 }
 
+.panel-left .consistency-embed .results-panel--embedded {
+  margin-top: 0.55rem;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+}
+
+.panel-left .consistency-embed .results-panel--embedded .results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  flex: none;
+  background: transparent;
+}
+
+.panel-left .consistency-embed .results-panel--embedded .result-card,
+.panel-left .consistency-embed .results-panel--embedded .result-card:hover,
+.panel-left .consistency-embed .results-panel--embedded .result-card--active,
+.panel-left .consistency-embed .results-panel--embedded .result-card--on-page,
+.panel-left .consistency-embed .results-panel--embedded .result-card--consistency,
+.panel-left .consistency-embed .results-panel--embedded .result-card--consistency:hover,
+.panel-left .consistency-embed .results-panel--embedded .result-card--consistency.result-card--active,
+.panel-left .consistency-unified-box--unify .results-panel--embedded .result-card,
+.panel-left .consistency-unified-box--unify .results-panel--embedded .result-card--consistency,
+.panel-left .consistency-unified-box--unify .results-panel--embedded .result-card--consistency.result-card--active {
+  --results-card-bg: transparent;
+  margin: 0;
+  margin-inline: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  outline: none;
+}
+
+.panel-left .consistency-embed .results-panel--embedded .results-list > li:not(:last-child) .result-card {
+  border-bottom: 1px solid var(--panel-border-soft, #cfc7bc);
+  border-radius: 0;
+  padding-bottom: var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
 .panel-left .consistency-embed .registered-chip {
   gap: 1px;
   padding: 3px 2px 3px 4px;
@@ -917,9 +963,15 @@
 .panel-left .spelling-tab-layout__calibration .printed-page-setup,
 .panel-left .consistency-unified-box {
   border: 1px solid var(--panel-border-soft);
-  border-radius: var(--radius-ui-sm);
+  border-radius: 0;
   background: var(--color-surface-inset);
   box-shadow: none;
+}
+
+.panel-left .consistency-unified-box--unify {
+  border-left-width: 4px;
+  border-left-color: var(--pillar-consistency);
+  background: #fff;
 }
 
 /* ── 좌측 패널 간격: 제목↔설명 · 요약↔목록 · 그룹↔항목 ── */
@@ -1169,7 +1221,14 @@
 .panel-left .results-category--unifyFind,
 .panel-left .all-check-unify-find {
   --results-category-rail: var(--pillar-consistency);
+  --result-card-divider-pad: calc(var(--space-sm) * 0.6);
   box-shadow: none;
+}
+
+.panel-left
+  .all-check-unify-find
+  > .results-category__summary {
+  padding-block: var(--result-card-divider-pad, calc(var(--space-sm) * 0.6));
 }
 
 .panel-left .results-category[open] {
@@ -1181,6 +1240,22 @@
   margin-top: 4px;
   padding: 0 4px 4px;
   box-sizing: border-box;
+}
+
+.panel-left
+  .spelling-tab-layout
+  .results-category--unifyFind[open]
+  > .results-category__summary + *,
+.panel-left
+  .spelling-tab-layout
+  .all-check-unify-find[open]
+  > .results-category__summary + *,
+.panel-left
+  .unify-candidate-find
+  .results-panel--unify-candidate
+  .results-category[open]
+  > .results-category__summary + * {
+  padding-left: 0;
 }
 
 .panel-left .results-category[open] > .results-category__summary {
@@ -1517,6 +1592,28 @@
   font-weight: inherit;
 }
 
+.panel-left .result-findings-count-plain,
+.panel-left
+  .unify-candidate-find
+  .unify-candidate-find__badge-slot
+  .result-findings-count-plain,
+.panel-left
+  .unify-candidate-find
+  .results-findings-meta
+  .result-findings-count-plain {
+  display: inline;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .panel-left .aux-spacing-pages {
   display: flex;
   flex-direction: column;
@@ -1701,6 +1798,10 @@
   margin: 6px 0 0 !important;
   padding: var(--spelling-calibration-block-pad-y)
     var(--spelling-calibration-block-pad-x) !important;
+  border-radius: 0 !important;
+  border-left-width: 4px !important;
+  border-left-style: solid !important;
+  border-left-color: var(--pillar-loanword) !important;
 }
 
 /* 외래어 표기·표기 통일 추천 — 제목·설명·예 간격 (표기 통일하기와 동일) */
@@ -3030,13 +3131,12 @@
   --results-findings-pad-end: var(--unify-edge-pad);
   --results-findings-meta-gap: 0.35rem;
   --results-findings-circle-size: 1.35rem;
-  /* 양옆 여백 ≈ 이전(3.55rem×1.2)의 절반 — 글자폭에 가깝게 */
-  --unify-spacing-btn-width: 3.55rem;
+  /* 붙여쓰기·띄어쓰기 체크 포함 폭 */
+  --unify-spacing-btn-width: 4.35rem;
   --unify-badge-col-width: 2.75rem;
   --unify-btns-width: calc(var(--unify-spacing-btn-width) * 2 + 4px);
   /* 행 trail = 버튼만 (큰 발견 배지 제거) — 상단 배너 버튼 끝선과 동일 */
   --unify-trail-width: var(--unify-btns-width);
-  --unify-spacing-count-circle-size: 1.05rem;
   /* 제목「표기 통일」시작·찾기 버튼 끝과 맞추기 — 부모 카드 패딩만 쓰고 패널 inset 제거 */
   --results-panel-inset-x: 0px;
   padding-inline: 0;
@@ -3185,10 +3285,21 @@
   --criteria-summary-rail: calc(
     var(--criteria-checkbox-size) + var(--criteria-summary-gap)
   );
+  --result-card-divider-pad: calc(var(--space-sm) * 0.6);
   background: var(--panel-surface-group);
-  border-color: var(--panel-border-soft);
+  border: none;
+  box-shadow: none;
   /* 체크박스 툴팁이 카테고리 overflow에 잘리지 않게 */
   overflow: visible;
+}
+
+.panel-left
+  .unify-candidate-find
+  .results-panel--unify-candidate
+  .results-category
+  + .results-category {
+  padding-top: var(--result-card-divider-pad, calc(var(--space-sm) * 0.6));
+  border-top: 1px solid var(--panel-border-soft, #cfc7bc);
 }
 
 .panel-left
@@ -3226,7 +3337,7 @@
   font-weight: 600;
   line-height: 1.2;
   min-height: 0;
-  padding-block: calc(8px * var(--panel-ui-scale));
+  padding-block: var(--result-card-divider-pad, calc(var(--space-sm) * 0.6));
   padding-inline-start: var(
     --criteria-pad-inline,
     calc(14px * var(--panel-ui-scale))
@@ -3332,17 +3443,15 @@
   .unify-candidate-find
   .results-panel--unify-candidate
   .unify-candidate-find__card {
-  /* 표기 행 체크박스 — 기준 크기 대비 30% 축소 */
-  --unify-variant-checkbox-size: calc(
-    var(--criteria-checkbox-size, 15px) * 0.7
-  );
+  /* 표기 행 체크박스 — 세트 제목과 같은 크기 */
+  --unify-variant-checkbox-size: var(--criteria-checkbox-size, 15px);
   /*
    * 카드 시작 = 헤더 체크박스 열
    * 표기명·칩 시작 = 그 다음 gap 뒤 = 경제@ 라벨과 동일
    */
   margin-inline: 0;
   box-sizing: border-box;
-  padding-block: 4px;
+  padding-block: var(--result-card-divider-pad, var(--space-sm));
   padding-inline-start: calc(
     var(--criteria-pad-inline, 10px) + var(--criteria-summary-rail, 23px)
   );
@@ -3352,7 +3461,6 @@
   );
   border-radius: 0;
   border: none;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
   background: transparent;
 }
 
@@ -3657,7 +3765,7 @@
 .panel-left .unify-candidate-find__checkbox-spacer {
   height: var(
     --unify-variant-checkbox-size,
-    calc(var(--criteria-checkbox-size, 15px) * 0.7)
+    var(--criteria-checkbox-size, 15px)
   );
 }
 
@@ -3665,6 +3773,9 @@
   list-style: none;
   margin: 0;
   padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   font-size: calc(0.72rem * var(--panel-ui-scale, 1));
   color: var(--c-soft);
 }
@@ -3675,6 +3786,15 @@
   align-items: stretch;
   gap: 6px;
   line-height: 1.4;
+}
+
+.panel-left
+  .unify-candidate-find
+  .results-panel--unify-candidate
+  .unify-candidate-find__list
+  > .unify-candidate-find__card
+  + .unify-candidate-find__card {
+  border-top: 1px solid var(--panel-border-soft, #cfc7bc);
 }
 
 .panel-left .unify-candidate-find__variant {
@@ -3755,21 +3875,10 @@
 
 .panel-left
   .unify-candidate-find
-  .unify-candidate-find__spacing-count-circle.result-findings-count-circle {
-  box-sizing: border-box;
-  min-width: var(--unify-spacing-count-circle-size, 1.05rem);
-  min-height: var(--unify-spacing-count-circle-size, 1.05rem);
-  padding: 0 0.28em;
-  font-size: calc(0.62rem * var(--panel-ui-scale, 1));
-  font-weight: 700;
-  line-height: 1;
-}
-
-.panel-left
-  .unify-candidate-find
-  .unify-candidate-find__spacing-count-circle--chosen.result-findings-count-circle {
-  border: 1.5px solid var(--pillar-consistency, #5c6b7a);
-  box-shadow: none;
+  .unify-candidate-find__spacing-breakdown
+  .result-findings-count-plain {
+  font-size: calc(0.72rem * var(--panel-ui-scale, 1));
+  font-weight: 600;
 }
 
 .panel-left .unify-candidate-find__series-spacing-btns {
@@ -3849,7 +3958,6 @@
   font-weight: 600;
 }
 
-/* 1차 배너 일괄 — 붙여쓰기/띄어쓰기 앞에만 체크 표시 */
 .panel-left .unify-candidate-find__series-spacing-btns--with-check {
   --unify-spacing-btn-width: 4.35rem;
   --unify-btns-width: calc(var(--unify-spacing-btn-width) * 2 + 4px);
@@ -3873,9 +3981,7 @@
   padding-block: 4px;
   padding-inline: calc(2px * 1.2);
   line-height: 1.2;
-  min-height: calc(
-    var(--unify-banner-spacing-check-size) + 8px
-  );
+  min-height: calc(var(--unify-banner-spacing-check-size) + 8px);
 }
 
 .panel-left .unify-candidate-find__series-spacing-btn-inner {
@@ -3887,7 +3993,9 @@
   line-height: 1.2;
 }
 
-.panel-left .unify-candidate-find__series-spacing-btn-inner input[type='checkbox'] {
+.panel-left
+  .unify-candidate-find__series-spacing-btn-inner
+  input[type='checkbox'] {
   box-sizing: border-box;
   width: var(--unify-banner-spacing-check-size);
   height: var(--unify-banner-spacing-check-size);
@@ -5298,8 +5406,14 @@
   background: color-mix(in srgb, var(--panel-surface-group) 70%, #fff);
 }
 
-.spelling-tab-scroll .all-check-unify-find .loanword-converter__free-badge,
-.spelling-tab-scroll .all-check-unify-find .loanword-converter__free-badge--yellow {
+.spelling-tab-scroll
+  .all-check-unify-find
+  .unify-candidate-find
+  .loanword-converter__free-badge,
+.spelling-tab-scroll
+  .all-check-unify-find
+  .unify-candidate-find
+  .loanword-converter__free-badge--yellow {
   background: var(--color-surface-inset);
   color: var(--c-soft);
 }
@@ -5372,10 +5486,7 @@
 .spelling-tab-scroll
   .all-check-unify-find
   .results-panel--unify-candidate
-  .result-findings-count-circle:not(.results-category__findings),
-.spelling-tab-scroll
-  .all-check-unify-find
-  .unify-candidate-find__spacing-count-circle {
+  .result-findings-count-circle:not(.results-category__findings) {
   background: var(--color-surface-inset);
   color: var(--c-soft);
   box-shadow: none;

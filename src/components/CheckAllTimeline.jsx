@@ -1,32 +1,83 @@
+import { useEffect, useState } from 'react';
 import {
   ALL_CHECK_TIMELINE_STEPS,
+  allCheckBarSegmentMs,
+  allCheckEtaCopy,
   allCheckProgressCopy,
 } from '../lib/allCheckEstimate.js';
+
+/** 칸이 끝나기 전에는 끝까지 채우지 않음 */
+const SEGMENT_FILL_CAP = 0.96;
 
 /**
  * 검수 중 단계 타임라인. 문구는 소요 시간 한 줄과 진행 단계만.
  * @param {{
  *   estimatedMinutes: number,
+ *   pageCount?: number,
+ *   steps?: import('../lib/allCheckEstimate.js').AllCheckStepDef[],
  *   statuses: import('../lib/allCheckEstimate.js').AllCheckStepStatus[],
  *   runningIndex: number,
  * }} props
  */
 export default function CheckAllTimeline({
   estimatedMinutes,
+  pageCount = 0,
+  steps = ALL_CHECK_TIMELINE_STEPS,
   statuses,
   runningIndex,
 }) {
-  const progress = allCheckProgressCopy(runningIndex);
-  const barPercent = (progress.current / progress.total) * 100;
+  const list = steps?.length ? steps : ALL_CHECK_TIMELINE_STEPS;
+  const progress = allCheckProgressCopy(runningIndex, list);
+  const allDone = statuses.every(
+    (status) => status === 'done' || status === 'deferred',
+  );
+  const [barPercent, setBarPercent] = useState(() =>
+    progress.total > 0 ? (runningIndex / progress.total) * 100 : 0,
+  );
+
+  useEffect(() => {
+    if (allDone) {
+      setBarPercent(100);
+      return;
+    }
+    const total = progress.total;
+    if (!(total > 0)) {
+      setBarPercent(0);
+      return;
+    }
+    const start = (runningIndex / total) * 100;
+    const end = ((runningIndex + 1) / total) * 100;
+    const cap = start + (end - start) * SEGMENT_FILL_CAP;
+    const duration = allCheckBarSegmentMs(runningIndex, pageCount, list);
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    setBarPercent(start);
+    if (!(duration > 0) || reduced) {
+      setBarPercent(cap);
+      return;
+    }
+
+    let raf = 0;
+    const started = performance.now();
+    const tick = (now) => {
+      const t = Math.min(1, (now - started) / duration);
+      setBarPercent(start + (cap - start) * t);
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [allDone, list, pageCount, progress.total, runningIndex]);
 
   return (
     <div className="check-all-timeline" role="status" aria-live="polite">
-      <p className="check-all-timeline__title">검수 중입니다</p>
+      <p className="check-all-timeline__title">검수중입니다</p>
       <p className="check-all-timeline__eta">
-        검수에는 약 [{estimatedMinutes}분] 정도가 소요될 것으로 예상됩니다.
+        {allCheckEtaCopy(estimatedMinutes)}
       </p>
       <ol className="check-all-timeline__steps">
-        {ALL_CHECK_TIMELINE_STEPS.map((step, index) => {
+        {list.map((step, index) => {
           const status = statuses[index] ?? (step.deferred ? 'deferred' : 'pending');
           const statusLabel =
             status === 'done'
@@ -56,8 +107,8 @@ export default function CheckAllTimeline({
         className="check-all-timeline__bar"
         role="progressbar"
         aria-valuemin={0}
-        aria-valuemax={progress.total}
-        aria-valuenow={progress.current}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(barPercent)}
         aria-label={`${progress.current}/${progress.total} ${progress.label}`}
       >
         <span

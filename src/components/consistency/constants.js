@@ -12,7 +12,10 @@ export const DIRECT_WORK_UNIFY_HINT =
 
 /** 직접 작업 항목 찾기 안내 */
 export const DIRECT_WORK_FIND_HINT =
-  "여러 단어는 ,(쉼표)로 입력하며 @는 공통사항, -는 제외 사항 (예 고구려,백제,@시대-고려 → '고구려, 백제, 신라시대' 표시되며, '고려'는 제외됨)";
+  "여러 단어는 ,(쉼표)로 입력하며 @는 공통, -는 제외 사항";
+
+export const DIRECT_WORK_FIND_HINT_EXAMPLE =
+  "(예: 고구려,백제,@시대-고려 → '고구려, 백제, 신라시대' 표시, '고려'는 제외됨)";
 
 /** 직접 작업 항목 찾기 — 등록 전 시안 예시 칩 */
 export const DIRECT_WORK_FIND_EXAMPLE_CHIPS = [

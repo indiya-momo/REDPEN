@@ -44,7 +44,9 @@ import {
 import {
   countActiveRules,
   countBuiltInActiveRules,
+  countLoanwordActiveRules,
   countSpacingReviewActiveRules,
+  countSpellingRuleActiveRules,
   isOverMaxRules,
   maxRulesExceededMessage,
 } from '../lib/activeRuleCount.js';
@@ -67,14 +69,14 @@ import {
 import { normalizeConsistencyVariant } from '../lib/compoundPairRegister.js';
 import { assertBetaDailyCheckOrAlert } from '../lib/betaDailyQuota.js';
 import {
+  ALL_CHECK_SPELLING_DISPLAY_IDS,
   estimateAllCheckMinutes,
   initialAllCheckStatuses,
   isSameManuscriptRecheckFree,
   manuscriptCheckKey,
-  markAuxiliaryComplete,
-  markSpellingDisplayComplete,
   markTimelineRunning,
   markUnifyComplete,
+  selectedAllCheckSteps,
   spellingDisplaySliceMs,
 } from '../lib/allCheckEstimate.js';
 import {
@@ -94,7 +96,6 @@ import {
 import { alertAllCheckAfterRun } from '../lib/allCheckComplete.js';
 import { buildAllCheckResultSummary } from '../lib/resultBundleChips.js';
 import { isLoanwordSpellingRule } from '../lib/loanwordCheckRules.js';
-import { countLoanwordActiveRules } from '../lib/activeRuleCount.js';
 import { markConsistencyCheckStartedForExportGuide } from '../lib/guestBrowsePolicy.js';
 import {
   bootKiwiIfNeeded,
@@ -189,6 +190,7 @@ export function useRuleCheck({
   const [allCheckTimeline, setAllCheckTimeline] = useState(
     /** @type {null | {
      *   estimatedMinutes: number,
+     *   pageCount: number,
      *   statuses: import('../lib/allCheckEstimate.js').AllCheckStepStatus[],
      *   runningIndex: number,
      * }} */ (null),
@@ -345,6 +347,7 @@ export function useRuleCheck({
       const skipConfirm = Boolean(options.skipConfirm) || skipQuota;
       const skipAfterAlert = Boolean(options.skipAfterAlert);
       const manageProcessing = options.manageProcessing !== false;
+      const skipPageJump = Boolean(options.skipPageJump);
 
       const runSpelling = scope === 'spelling';
       const runConsistency = scope === 'consistency';
@@ -625,7 +628,9 @@ export function useRuleCheck({
         { uid: authUid, email: authEmail },
       );
       trackResultViewed({ scope, findingCount });
-      setCurrentPage(1);
+      if (!skipPageJump) {
+        setCurrentPage(1);
+      }
       if (manageProcessing) {
         setIsProcessing(false);
         setProgress(null);
@@ -763,11 +768,28 @@ export function useRuleCheck({
     rememberAllCheckPaidKey(paidKey);
 
     const pages = pageTexts.length;
-    const estimatedMinutes = estimateAllCheckMinutes(pages);
-    const sliceMs = spellingMayRun ? spellingDisplaySliceMs(pages) : 0;
+    const timelineSteps = selectedAllCheckSteps({
+      spelling:
+        countSpellingRuleActiveRules({ builtInEnabled }) > 0 ||
+        spacingModulesMayRun,
+      loanword: countLoanwordActiveRules({ builtInEnabled }) > 0,
+      caution: countSpacingReviewActiveRules({ cautionEnabled }) > 0,
+      auxiliary: consistencyMayRun,
+      unify: unifyMayRun,
+    });
+    const estimatedMinutes = estimateAllCheckMinutes(pages, timelineSteps);
+    const spellingDisplayCount = timelineSteps.filter((s) =>
+      ALL_CHECK_SPELLING_DISPLAY_IDS.includes(s.id),
+    ).length;
+    const sliceMs =
+      spellingDisplayCount > 0
+        ? spellingDisplaySliceMs(pages, spellingDisplayCount)
+        : 0;
     setAllCheckTimeline({
       estimatedMinutes,
-      statuses: initialAllCheckStatuses(),
+      pageCount: pages,
+      steps: timelineSteps,
+      statuses: initialAllCheckStatuses(timelineSteps),
       runningIndex: 0,
     });
     setIsProcessing(true);
@@ -789,14 +811,26 @@ export function useRuleCheck({
             ? {
                 ...prev,
                 runningIndex: index,
-                statuses: markTimelineRunning(prev.statuses, index),
+                statuses: markTimelineRunning(
+                  prev.statuses,
+                  index,
+                  prev.steps ?? timelineSteps,
+                ),
               }
             : prev,
         );
       };
+      const spellingIndices = timelineSteps
+        .map((s, i) =>
+          ALL_CHECK_SPELLING_DISPLAY_IDS.includes(s.id) ? i : -1,
+        )
+        .filter((i) => i >= 0);
       if (sliceMs > 0) {
-        timers.push(setTimeout(() => bumpDisplay(1), sliceMs));
-        timers.push(setTimeout(() => bumpDisplay(2), sliceMs * 2));
+        for (let k = 1; k < spellingIndices.length; k += 1) {
+          timers.push(
+            setTimeout(() => bumpDisplay(spellingIndices[k]), sliceMs * k),
+          );
+        }
       }
 
       const innerOptions = {
@@ -804,7 +838,23 @@ export function useRuleCheck({
         skipConfirm: true,
         skipAfterAlert: true,
         manageProcessing: false,
+        skipPageJump: true,
       };
+
+      const goToStep = (index, statuses) => {
+        setAllCheckTimeline((prev) =>
+          prev
+            ? {
+                ...prev,
+                runningIndex: index,
+                statuses,
+              }
+            : prev,
+        );
+      };
+      const pendingStatuses = () => timelineSteps.map(() => 'pending');
+      const indexOfIds = (...ids) =>
+        timelineSteps.findIndex((s) => ids.includes(s.id));
 
       const spellingStarted = performance.now();
       if (spellingMayRun) {
@@ -814,32 +864,39 @@ export function useRuleCheck({
       displayLive = false;
       for (const timer of timers) clearTimeout(timer);
 
-      setAllCheckTimeline((prev) =>
-        prev
-          ? {
-              ...prev,
-              runningIndex: 3,
-              statuses: markSpellingDisplayComplete(prev.statuses),
-            }
-          : prev,
-      );
+      if (spellingMayRun) {
+        const next = indexOfIds('auxiliary', 'unify');
+        if (next >= 0) {
+          goToStep(
+            next,
+            markTimelineRunning(pendingStatuses(), next, timelineSteps),
+          );
+        } else {
+          goToStep(
+            Math.max(0, timelineSteps.length - 1),
+            markUnifyComplete(timelineSteps),
+          );
+        }
+      }
 
       let consistencyMs = 0;
       if (consistencyMayRun) {
         const consistencyStarted = performance.now();
         consistencyOut = await runCheckScope('consistency', innerOptions);
         consistencyMs = performance.now() - consistencyStarted;
+        const unifyIndex = indexOfIds('unify');
+        if (unifyIndex >= 0) {
+          goToStep(
+            unifyIndex,
+            markTimelineRunning(pendingStatuses(), unifyIndex, timelineSteps),
+          );
+        } else {
+          goToStep(
+            Math.max(0, timelineSteps.length - 1),
+            markUnifyComplete(timelineSteps),
+          );
+        }
       }
-
-      setAllCheckTimeline((prev) =>
-        prev
-          ? {
-              ...prev,
-              runningIndex: 4,
-              statuses: markAuxiliaryComplete(),
-            }
-          : prev,
-      );
 
       let unifyMs = 0;
       if (unifyMayRun) {
@@ -858,14 +915,9 @@ export function useRuleCheck({
         unifyMs = performance.now() - unifyStarted;
       }
 
-      setAllCheckTimeline((prev) =>
-        prev
-          ? {
-              ...prev,
-              runningIndex: 4,
-              statuses: markUnifyComplete(),
-            }
-          : prev,
+      goToStep(
+        Math.max(0, timelineSteps.length - 1),
+        markUnifyComplete(timelineSteps),
       );
 
       console.info('[runAllCheck] step ms', {

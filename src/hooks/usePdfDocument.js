@@ -152,7 +152,8 @@ export function usePdfDocument() {
   }, [progress]);
 
   const currentPageData =
-    pageTexts.find((p) => p.pageNum === currentPage) ?? null;
+    pageTexts.find((p) => Number(p.pageNum) === Number(currentPage)) ??
+    null;
 
   const canPersist =
     Boolean(pdfFileNameRef.current || pdfFileName) &&

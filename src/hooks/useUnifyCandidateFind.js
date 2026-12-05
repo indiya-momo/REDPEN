@@ -11,7 +11,7 @@ import { isSameManuscriptRecheckFree } from '../lib/allCheckEstimate.js';
  *   skipConfirm?: boolean,
  *   skipAfterAlert?: boolean,
  *   skipBusyGuard?: boolean,
- *   skipPreview?: boolean,
+ *   skipPreview?: boolean, // listReady는 하고, 쪽 이동(focusInst)만 건너뜀
  * }} UnifyFindRunOptions */
 
 /** @type {null | ((opts?: UnifyFindRunOptions) => Promise<unknown>)} */

@@ -20,4 +20,11 @@ describe('highlightResultSources', () => {
       highlightResultSources('consistency', spelling, consistency),
     ).toEqual([['consistency', consistency]]);
   });
+
+  it('맞춤법만 돌려도 all 탭에 맞춤법 하이라이트가 남는다', () => {
+    expect(highlightResultSources('all', spelling, [])).toEqual([
+      ['spelling', spelling],
+      ['consistency', []],
+    ]);
+  });
 });

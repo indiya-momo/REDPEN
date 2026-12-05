@@ -180,6 +180,9 @@ body:has(.welcome-pc) {
   --pdf-highlight-fill-auxiliary: color-mix(in srgb, var(--pillar-auxiliary) 28%, transparent);
   --pdf-highlight-fill-auxiliary-hover: color-mix(in srgb, var(--pillar-auxiliary) 40%, transparent);
   --pdf-highlight-border-auxiliary: color-mix(in srgb, var(--pillar-auxiliary) 52%, transparent);
+  --pdf-highlight-fill-caution: color-mix(in srgb, var(--pillar-caution) 32%, transparent);
+  --pdf-highlight-fill-caution-hover: color-mix(in srgb, var(--pillar-caution) 44%, transparent);
+  --pdf-highlight-border-caution: color-mix(in srgb, var(--pillar-caution) 58%, transparent);
   /* 오버레이 교정문 ↔ 원문 세로 패딩 (기준 0.05 × 1.8) */
   --pdf-overlay-pad-y-ratio: 0.09;
 
@@ -1964,7 +1967,6 @@ details[open] > summary .details-chevron::before {
   height: 100%;
   border-radius: inherit;
   background: var(--pillar-spelling);
-  transition: width 0.35s ease;
 }
 
 @keyframes check-all-timeline-ring {
@@ -4622,16 +4624,24 @@ html[data-build='prod'] .unify-candidate-find__list {
   box-shadow: none;
 }
 
-/* ③ 편집자 검토 — 면 색 없이 물결 밑줄 */
+/* ③ 편집자 검토 — 면 색 + 물결 밑줄(①과 구분) */
 .pdf-highlight--pillar-caution {
-  background: transparent;
+  background: var(--pdf-highlight-fill-caution);
   box-shadow: none;
   border-bottom: 2px wavy var(--pillar-caution);
 }
 
-/* 맞춤법·통일형 — 칠만 두고 테두리는 투명 */
+/* 맞춤법 — 칠만 두고 테두리는 투명. 표기 통일은 빨간 네모 */
 .pdf-highlight--outline {
   outline: 1.5px solid transparent;
+  outline-offset: -1px;
+}
+
+.pdf-highlight--pillar-consistency.pdf-highlight--outline,
+.pdf-highlight--pillar-consistency.pdf-highlight--outline.pdf-highlight--has-tip:hover,
+.pdf-highlight--pillar-consistency.pdf-highlight--outline.pdf-highlight--tip-open,
+.pdf-highlight--pillar-consistency.pdf-highlight--outline.pdf-highlight--primary {
+  outline: 1.5px solid var(--editor-red-ink);
   outline-offset: -1px;
 }
 
@@ -4667,8 +4677,8 @@ html[data-build='prod'] .unify-candidate-find__list {
 
 .pdf-highlight--pillar-caution.pdf-highlight--has-tip:hover,
 .pdf-highlight--pillar-caution.pdf-highlight--tip-open {
-  background: transparent;
-  border-bottom-color: var(--pillar-caution-ring);
+  background: var(--pdf-highlight-fill-caution-hover);
+  border-bottom-color: var(--pillar-caution);
   outline: none;
 }
 
@@ -4695,8 +4705,8 @@ html[data-build='prod'] .unify-candidate-find__list {
 }
 
 .pdf-highlight--pillar-caution.pdf-highlight--primary {
-  background: transparent;
-  border-bottom-color: var(--pillar-caution-ring);
+  background: var(--pdf-highlight-fill-caution-hover);
+  border-bottom-color: var(--pillar-caution);
 }
 
 /* 수정 리스트 내용 교체 — 원문 가운데 취소선, 바꿀 말은 위 */
@@ -4777,8 +4787,8 @@ html[data-build='prod'] .unify-candidate-find__list {
 
 .pdf-highlight--pillar-caution.pdf-highlight--primary.pdf-highlight--has-tip:hover,
 .pdf-highlight--pillar-caution.pdf-highlight--primary.pdf-highlight--tip-open {
-  background: transparent;
-  border-bottom: 2px wavy var(--pillar-caution-ring);
+  background: var(--pdf-highlight-fill-caution-hover);
+  border-bottom: 2px wavy var(--pillar-caution);
 }
 
 .pdf-highlight-tip {
@@ -4994,11 +5004,7 @@ html[data-build='prod'] .unify-candidate-find__list {
 }
 
 .pdf-highlight-legend__swatch--caution {
-  width: 0.85em;
-  height: 0;
-  border-bottom: 2px wavy var(--pillar-caution);
-  border-radius: 0;
-  background: transparent;
+  background: var(--pillar-caution);
 }
 
 .pdf-highlight-legend__swatch--auxiliary {
