@@ -30,7 +30,7 @@ import { manualUserMemo } from '../manuscriptWorkbench/textPartDiff.js';
 function categoryName(category) {
   if (category === 'caution') return '검토';
   if (category === 'loanword') return '외래어 표기';
-  if (category === 'manual') return '수정 추가';
+  if (category === 'manual') return '텍스트 수정';
   return '맞춤법';
 }
 

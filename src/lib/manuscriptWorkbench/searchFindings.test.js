@@ -21,7 +21,7 @@ describe('searchHitsToGroups', () => {
     });
     expect(groups[0].instances).toHaveLength(3);
     expect(groups[0].instances.map((row) => row.pageNum)).toEqual([53, 58, 92]);
-    expect(SEARCH_BADGE_LABEL).toBe('검색');
+    expect(SEARCH_BADGE_LABEL).toBe('찾기');
   });
 
   it('빈 질의·빈 hit는 그룹이 없다', () => {

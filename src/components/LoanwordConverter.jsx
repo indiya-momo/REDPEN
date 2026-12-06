@@ -357,10 +357,10 @@ export default function LoanwordConverter({
       </summary>
 
       <p className="hint consistency-hint-block" style={styles.noteAbove}>
-        국립국어원 외래어 표기 용례를 찾고, 없으면 외래어 표기법에 따라 추정합니다
+        국립국어원의 표기 용례를 찾고, 없으면 「외래어 표기법」에 따라 추정합니다
         <br />
         <span className="consistency-hint-example">
-          예:momo → <LoanwordKindBadge kind="yongrye" /> 모모, green → <LoanwordKindBadge kind="yongrye" /> 그린
+          예: green → <LoanwordKindBadge kind="yongrye" /> 그린 momo → <LoanwordKindBadge kind="est" /> 모모
         </span>
       </p>
 

@@ -120,12 +120,12 @@ body:has(.welcome-pc) {
   --rule-start-x: var(--criteria-check-rail);
   --rule-text-start-offset: 20px;
 
-  /* 모서리 — 부드러운 책 모서리 (인트로·작업 UI 공통) */
-  --radius-ui: 12px;
-  --radius-ui-lg: 14px;
-  --radius-ui-sm: 8px;
+  /* 모서리 — 각진 네모 (인트로·작업 UI 공통) */
+  --radius-ui: 0;
+  --radius-ui-lg: 0;
+  --radius-ui-sm: 0;
   /* 찾기·변환 검색창 (외래어 변환 입력과 동일) */
-  --radius-search: 6px;
+  --radius-search: 0;
   --search-action-bg: #404a5a;
   --search-action-bg-hover: #343c48;
 
@@ -154,6 +154,7 @@ body:has(.welcome-pc) {
   --pillar-loanword-ink: #3e2723;
   --pillar-caution: #6e4a33;
   --pillar-caution-ring: #e2c6ad;
+  --pillar-manual: #c9a227;
   /* PDF 교정 하이라이트 — 형광펜 틴트 + 빨간펜(선택 1건) */
   --editor-red: #b91c1c;
   --editor-red-ink: #c62828;
@@ -995,7 +996,7 @@ details[open] > summary .details-chevron::before {
 .builtin-rule-item {
   width: auto;
   min-width: 0;
-  border-radius: 8px;
+  border-radius: 0;
   padding: 3px 0;
 }
 
@@ -1722,7 +1723,7 @@ details[open] > summary .details-chevron::before {
 .results-bundle-chip {
   appearance: none;
   border: 0;
-  border-radius: 999px;
+  border-radius: 0;
   padding: 0.28em 0.7em;
   font-size: 0.78rem;
   font-weight: 800;
@@ -1957,7 +1958,7 @@ details[open] > summary .details-chevron::before {
 .check-all-timeline__bar {
   width: min(36rem, 100%);
   height: 6px;
-  border-radius: 999px;
+  border-radius: 0;
   background: color-mix(in srgb, #2a1c15 12%, transparent);
   overflow: hidden;
 }
@@ -2475,7 +2476,7 @@ html[data-build='prod'] .unify-candidate-find__list {
   margin: 0;
   padding: var(--space-xs-tight) var(--space-md-tight);
   border: 1px solid var(--chip-border);
-  border-radius: var(--radius-ui-sm);
+  border-radius: 0;
   background: var(--chip-bg);
   color: var(--color-text-secondary);
   font-family: inherit;
@@ -2496,7 +2497,7 @@ html[data-build='prod'] .unify-candidate-find__list {
   display: inline-flex;
   align-items: center;
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: 0;
   background: rgb(0 0 0 / 6%);
   font-size: 0.68rem;
   font-weight: 600;
@@ -2866,7 +2867,7 @@ html[data-build='prod'] .unify-candidate-find__list {
   width: 100%;
   padding: 6px 8px;
   border: none;
-  border-radius: 4px;
+  border-radius: 0;
   background: transparent;
   color: var(--color-text-secondary);
   font-size: 0.75rem;
@@ -3007,85 +3008,113 @@ html[data-build='prod'] .unify-candidate-find__list {
 }
 
 .manuscript-toolbox__slot--empty {
-  width: 28px;
-  min-height: 32px;
-  border-radius: 8px;
-  border: 1px dashed color-mix(in srgb, var(--color-border, #d8d4cc) 80%, transparent);
-  opacity: 0.7;
+  width: 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: none;
 }
 
 .manuscript-toolbox__rail {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 3px;
-  padding: 3px;
-  border-radius: 4px;
-  background: #2b2b2b;
-  border: 1px solid #3a3a3a;
-  color: #fff;
+  gap: 2px;
+  padding: 4px 8px 4px 6px;
+  border-radius: 0;
+  background: #fff;
+  border: 1px solid var(--panel-border-soft, #cfc7bc);
+  border-left-width: 4px;
+  border-left-color: var(--pillar-manual);
+  color: var(--c-ink, var(--color-text));
+  box-shadow: none;
 }
 
 .manuscript-toolbox__rail--floating {
   position: fixed;
   z-index: 12010;
-  flex-direction: column;
-  padding: 6px 3px 8px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-  background: #2b2b2b;
+  flex-direction: row;
+  padding: 4px 8px 4px 6px;
+  box-shadow: none;
+  background: #fff;
 }
 
 .manuscript-toolbox__handle {
   flex-shrink: 0;
-  width: 8px;
-  height: 22px;
-  margin: 0 4px 0 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 28px;
+  margin: 0 2px 0 0;
   padding: 0;
   border: none;
-  border-radius: 2px;
-  background: #f0f0f0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text-muted, #5c564c);
   cursor: grab;
   touch-action: none;
 }
 
 .manuscript-toolbox__rail--floating .manuscript-toolbox__handle {
-  width: 28px;
-  height: 8px;
-  margin: 0 0 4px;
+  width: 18px;
+  height: 28px;
+  margin: 0 2px 0 0;
   align-self: center;
-  border-radius: 2px;
+  border-radius: 0;
 }
 
 .manuscript-toolbox__handle:active {
   cursor: grabbing;
 }
 
+.manuscript-toolbox__mode-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.manuscript-toolbox__sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--panel-border-soft, #cfc7bc);
+}
+
+.manuscript-toolbox__mode-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
 .manuscript-toolbox__rail .pdf-work-pane__aux-btn.manuscript-toolbox__mode--icon,
 .manuscript-toolbox__rail .manuscript-toolbox__mode--icon {
-  width: 32px;
+  width: auto;
   min-width: 32px;
   height: 32px;
-  padding: 0;
+  padding: 0 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 3px;
+  gap: 6px;
+  border-radius: 0;
   background: transparent;
   border: none;
-  color: #ffffff;
+  color: var(--c-ink, var(--color-text));
   box-shadow: none;
 }
 
 .manuscript-toolbox__rail .pdf-work-pane__aux-btn.manuscript-toolbox__mode--icon:hover,
 .manuscript-toolbox__rail .manuscript-toolbox__mode--icon:hover {
-  background: #3a3a3a;
-  color: #fff;
+  background: #dcdce0;
+  color: #3f3f46;
 }
 
 .manuscript-toolbox__rail .pdf-work-pane__aux-btn.manuscript-toolbox__mode--icon.manuscript-toolbox__mode--on,
 .manuscript-toolbox__rail .manuscript-toolbox__mode--icon.manuscript-toolbox__mode--on {
-  background: #2f6fed;
-  color: #fff;
+  background: #d4d4d8;
+  color: #3f3f46;
 }
 
 .manuscript-toolbox__mode--icon svg {
@@ -3094,15 +3123,27 @@ html[data-build='prod'] .unify-candidate-find__list {
 
 .manuscript-toolbox__rail .pdf-work-pane__aux-btn.manuscript-toolbox__mode--icon svg,
 .manuscript-toolbox__rail .manuscript-toolbox__mode--icon svg {
-  color: #ffffff;
-  stroke: #ffffff;
+  color: currentColor;
+  stroke: currentColor;
   opacity: 1;
 }
 
 .manuscript-toolbox__rail .pdf-work-pane__aux-btn.manuscript-toolbox__mode--icon svg path,
 .manuscript-toolbox__rail .manuscript-toolbox__mode--icon svg path {
-  stroke: #ffffff;
+  stroke: currentColor;
   stroke-opacity: 1;
+}
+
+@container pdf-chrome (max-width: 56rem) {
+  .manuscript-toolbox__mode-label {
+    display: none;
+  }
+
+  .manuscript-toolbox__rail .pdf-work-pane__aux-btn.manuscript-toolbox__mode--icon,
+  .manuscript-toolbox__rail .manuscript-toolbox__mode--icon {
+    padding: 0 6px;
+    gap: 0;
+  }
 }
 
 .manuscript-toolbox__mode--on {
@@ -3127,7 +3168,8 @@ html[data-build='prod'] .unify-candidate-find__list {
 /* overflow·dialog 뒤로 가리지 않게 body 포털 */
 .manuscript-toolbox__panel--portal {
   position: fixed;
-  z-index: 12000;
+  z-index: 12020;
+  bottom: auto;
 }
 
 .manuscript-toolbox__panel--list {
@@ -3448,7 +3490,7 @@ html[data-build='prod'] .unify-candidate-find__list {
   width: 100%;
   padding: 6px 8px;
   border: 1px solid var(--color-border, #d8d4cc);
-  border-radius: 6px;
+  border-radius: 0;
   font: inherit;
 }
 
@@ -3461,7 +3503,7 @@ html[data-build='prod'] .unify-candidate-find__list {
   position: relative;
   display: block;
   background: #fff;
-  border-radius: 6px;
+  border-radius: 0;
 }
 
 .manuscript-toolbox__space-mirror {
@@ -3471,7 +3513,7 @@ html[data-build='prod'] .unify-candidate-find__list {
   box-sizing: border-box;
   padding: 6px 8px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 0;
   pointer-events: none;
   overflow: hidden;
   white-space: pre;
@@ -3555,8 +3597,10 @@ html[data-build='prod'] .unify-candidate-find__list {
 
 .manuscript-toolbox__persist--float {
   position: absolute;
-  right: 0;
-  bottom: calc(100% + 8px);
+  left: 0;
+  right: auto;
+  top: calc(100% + 8px);
+  bottom: auto;
   width: min(320px, calc(100vw - 48px));
   margin: 0;
   padding: 8px 10px;
@@ -4215,7 +4259,7 @@ html[data-build='prod'] .unify-candidate-find__list {
 .pdf-txt-linebreak-review__chip {
   border: 1px solid var(--color-border, #d1d5db);
   background: #fff;
-  border-radius: 999px;
+  border-radius: 0;
   padding: 3px 10px;
   font-size: 0.78rem;
   font-weight: 700;
@@ -4804,7 +4848,7 @@ html[data-build='prod'] .unify-candidate-find__list {
   max-width: min(22rem, calc(100% - 16px));
   padding: 12px 14px 10px;
   border: 1.5px solid var(--editor-red-ink);
-  border-radius: 10px;
+  border-radius: 0;
   background: #fff;
   color: var(--color-text);
   box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
@@ -4878,7 +4922,7 @@ html[data-build='prod'] .unify-candidate-find__list {
   margin: 0;
   padding: 3px 8px;
   border: 1.5px solid transparent;
-  border-radius: 4px;
+  border-radius: 0;
   background: var(--pdf-highlight-fill-spelling, rgb(248 113 113 / 28%));
   color: var(--editor-red);
   font-size: 0.82rem;
@@ -4930,7 +4974,7 @@ html[data-build='prod'] .unify-candidate-find__list {
   margin: 0;
   padding: 3px 8px;
   border: 1px solid var(--color-border-strong);
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--color-surface-raised);
   color: var(--editor-red);
   font-size: 0.82rem;
@@ -4950,7 +4994,7 @@ html[data-build='prod'] .unify-candidate-find__list {
   margin: 10px 0 0 auto;
   padding: 4px 12px;
   border: 1px solid var(--color-border-strong);
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--color-surface-raised);
   color: var(--editor-red);
   font-size: 0.78rem;
@@ -5484,7 +5528,7 @@ html[data-build='prod'] .unify-candidate-find__list {
   align-items: center;
   padding: 1px 6px;
   border: none;
-  border-radius: 4px;
+  border-radius: 0;
   background: var(--pill);
   font-size: calc(0.72rem * var(--pdf-thumb-scale, 0.8));
   font-weight: var(--w-header);
@@ -5635,7 +5679,7 @@ html[data-build='prod'] .unify-candidate-find__list {
   appearance: none;
   -webkit-appearance: none;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 0;
   background: transparent;
   padding: 2px 6px;
   margin: 0;
@@ -5676,7 +5720,7 @@ html[data-build='prod'] .unify-candidate-find__list {
   color: #1f2937;
   background: #ffffff;
   border: 1px solid #d1d5db;
-  border-radius: 6px;
+  border-radius: 0;
   padding: 4px 6px;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
   pointer-events: none;
@@ -5753,7 +5797,7 @@ html[data-build='prod'] .unify-candidate-find__list {
 
 .caution-inline-tip-trigger {
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 0;
   padding: 1px 4px;
   cursor: pointer;
   position: relative;
@@ -6797,11 +6841,11 @@ html[data-build='prod'] .unify-candidate-find__list {
   max-width: 100%;
   height: auto;
   margin: 8px 0;
-  border-radius: 6px;
+  border-radius: 0;
 }
 
 .momo-room__notice-item--highlight {
-  border-radius: 6px;
+  border-radius: 0;
   animation: momo-room-notice-highlight 1.6s ease-out;
 }
 

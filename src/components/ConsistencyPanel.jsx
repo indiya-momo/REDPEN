@@ -134,6 +134,7 @@ import DetailsChevron, { detailsOpenOnceRef } from './DetailsChevron.jsx';
  *   findRunDisabled?: boolean,
  *   unifyResults?: import('react').ReactNode,
  *   findResults?: import('react').ReactNode,
+ *   manualList?: import('react').ReactNode,
  * }} props
  */
 export default function ConsistencyPanel({
@@ -191,6 +192,7 @@ export default function ConsistencyPanel({
   findRunDisabled = false,
   unifyResults = null,
   findResults = null,
+  manualList = null,
 }) {
   const [findInput, setFindInput] = useState('');
   const [dismissedFindExamples, setDismissedFindExamples] = useState(
@@ -436,6 +438,7 @@ export default function ConsistencyPanel({
           </div>
         </section>
       )}
+      {manualList}
 
       <section
         className="consistency-unified-box"

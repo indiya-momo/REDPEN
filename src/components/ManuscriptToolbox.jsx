@@ -1,18 +1,7 @@
-import { ArrowLeft, Maximize2, Minus, X } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  isLayoutMarkMode,
-  MANUAL_LIST_MODE,
-} from '../lib/manuscriptWorkbench/modes.js';
-import { LAYOUT_MARK_LABELS } from '../lib/layoutMark/layoutMarkTypes.js';
-import { countManualInstances } from '../lib/manuscriptWorkbench/findingsSink.js';
-import {
-  countManualSectionInstances,
-  groupManualListBySeries,
-} from '../lib/manuscriptWorkbench/groupManualListBySeries.js';
-import DetailsChevron from './DetailsChevron.jsx';
-import GroupVisibilityCheckbox from './GroupVisibilityCheckbox.jsx';
+import { isLayoutMarkMode } from '../lib/manuscriptWorkbench/modes.js';
 import {
   MANUAL_ADD_CANCEL_HINT,
   MANUAL_ADD_HINT,
@@ -20,18 +9,13 @@ import {
   MANUAL_LONG_RANGE_HINT,
   MANUAL_PERSIST_NOTICE,
   MANUAL_SEARCH_EMPTY,
-  manualListButtonLabel,
 } from '../lib/manuscriptWorkbench/types.js';
-import {
-  formatReplaceDiff,
-  manualUserMemo,
-} from '../lib/manuscriptWorkbench/textPartDiff.js';
+import { formatReplaceDiff } from '../lib/manuscriptWorkbench/textPartDiff.js';
 import {
   SPACE_VISIBLE_CHAR,
   decodeSpacesVisible,
   encodeSpacesVisible,
 } from '../lib/spaceVisibleText.js';
-import { formatSystemPageLabel } from '../lib/printedPageDisplay.js';
 import ManuscriptToolboxRail, {
   readRailPlacement,
 } from './ManuscriptToolboxRail.jsx';
@@ -55,14 +39,9 @@ export default function ManuscriptToolbox(props) {
   const slotRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const railRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const [placement, setPlacement] = useState(readRailPlacement);
-  const manualCount = countManualInstances(props.manualGroups);
-  const layoutCount = (props.layoutMarks ?? []).length;
-  const listCount = manualCount + layoutCount;
   const layoutMode = isLayoutMarkMode(props.mode);
   const panelOpen =
-    props.mode === 'search' ||
-    props.mode === 'manual-add' ||
-    props.mode === MANUAL_LIST_MODE;
+    props.mode === 'search' || props.mode === 'manual-add';
   const panelAnchorRef = placement.docked ? rootRef : railRef;
 
   return (
@@ -74,11 +53,6 @@ export default function ManuscriptToolbox(props) {
         setPlacement={setPlacement}
         slotRef={slotRef}
         railRef={railRef}
-      />
-      <ListModeButton
-        count={listCount}
-        mode={props.mode}
-        onModeChange={props.onModeChange}
       />
       {props.persistNotice && !panelOpen ? (
         <p className="manuscript-toolbox__persist manuscript-toolbox__persist--float" role="status">
@@ -95,9 +69,6 @@ export default function ManuscriptToolbox(props) {
       {panelOpen ? (
         <ToolboxPanel
           {...props}
-          listCount={listCount}
-          manualCount={manualCount}
-          layoutCount={layoutCount}
           anchorRef={panelAnchorRef}
           railPlacement={placement}
         />
@@ -106,51 +77,9 @@ export default function ManuscriptToolbox(props) {
   );
 }
 
-function FindingsCountCircle({ count, small = false }) {
-  const n = Number(count) || 0;
-  return (
-    <span
-      className={
-        small
-          ? 'result-findings-count-circle manuscript-toolbox__count-circle--sm'
-          : 'result-findings-count-circle'
-      }
-      aria-label={`${n}건`}
-    >
-      {n}
-    </span>
-  );
-}
-
-function ListModeButton({ count, mode, onModeChange }) {
-  const on = mode === MANUAL_LIST_MODE;
-  const empty = count <= 0;
-  const className = on
-    ? 'pdf-work-pane__aux-btn manuscript-toolbox__mode manuscript-toolbox__mode--on'
-    : 'pdf-work-pane__aux-btn manuscript-toolbox__mode';
-  return (
-    <button
-      type="button"
-      className={className}
-      aria-pressed={on}
-      aria-label={manualListButtonLabel(count)}
-      disabled={empty}
-      onClick={() => {
-        if (empty) return;
-        onModeChange(on ? null : MANUAL_LIST_MODE);
-      }}
-    >
-      수정 리스트
-      {empty ? null : <FindingsCountCircle count={count} />}
-    </button>
-  );
-}
-
 function ToolboxPanel(props) {
-  const listOpen = props.mode === MANUAL_LIST_MODE;
-  const [listLarge, setListLarge] = useState(false);
   const [pos, setPos] = useState(
-    /** @type {{ left: number, bottom: number } | null} */ (null),
+    /** @type {{ left: number, top: number } | null} */ (null),
   );
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const onDragStart = (e) => {
@@ -174,10 +103,13 @@ function ToolboxPanel(props) {
 
     const place = () => {
       const box = anchor.getBoundingClientRect();
-      const panelW = listOpen ? (listLarge ? 536 : 376) : 368;
+      const panelW = 368;
       setPos({
         left: Math.max(8, Math.min(box.left, window.innerWidth - panelW)),
-        bottom: Math.max(8, window.innerHeight - box.top + 8),
+        top: Math.max(
+          8,
+          Math.min(box.bottom + 8, window.innerHeight - 240),
+        ),
       });
     };
 
@@ -191,52 +123,35 @@ function ToolboxPanel(props) {
   }, [
     props.anchorRef,
     props.mode,
-    listOpen,
     props.railPlacement?.docked,
     props.railPlacement?.x,
     props.railPlacement?.y,
-    listLarge,
   ]);
-
-  useLayoutEffect(() => {
-    if (!listOpen) setListLarge(false);
-  }, [listOpen]);
 
   if (typeof document === 'undefined' || !pos) return null;
 
   return createPortal(
     <div
       className={`manuscript-toolbox__panel manuscript-toolbox__panel--portal${
-        listOpen
-          ? ` manuscript-toolbox__panel--list${listLarge ? ' manuscript-toolbox__panel--list-lg' : ''}`
-          : props.mode === 'search'
-            ? ' manuscript-toolbox__panel--search'
-            : ''
+        props.mode === 'search' ? ' manuscript-toolbox__panel--search' : ''
       }`}
       style={{
         left: `${pos.left}px`,
-        bottom: `${pos.bottom}px`,
+        top: `${pos.top}px`,
+        bottom: 'auto',
         transform: `translate(${offset.x}px, ${offset.y}px)`,
       }}
       onPointerDown={onDragStart}
       role="region"
-      aria-label={listOpen ? '수정 리스트' : '원고 작업대'}
+      aria-label="원고 작업대"
     >
-      {props.persistNotice && !listOpen ? (
+      {props.persistNotice ? (
         <p className="manuscript-toolbox__persist" role="status">
           {MANUAL_PERSIST_NOTICE}
         </p>
       ) : null}
       {props.mode === 'search' ? <SearchPanel {...props} /> : null}
       {props.mode === 'manual-add' ? <ManualAddPanel {...props} /> : null}
-      {listOpen ? (
-        <ManualListPanel
-          {...props}
-          onModeChange={props.onModeChange}
-          listLarge={listLarge}
-          onListLargeChange={setListLarge}
-        />
-      ) : null}
     </div>,
     document.body,
   );
@@ -324,8 +239,8 @@ function ManualBody({
         <button
           type="button"
           className="pdf-work-pane__aux-btn pdf-work-pane__aux-btn--icon manuscript-toolbox__list-dock"
-          onClick={() => onModeChange?.(MANUAL_LIST_MODE)}
-          aria-label="리스트로 돌아가기"
+          onClick={() => onModeChange?.(null)}
+          aria-label="창 닫기"
         >
           <ArrowLeft size={16} strokeWidth={2.25} aria-hidden />
         </button>
@@ -445,374 +360,5 @@ function DraftFields({
         <p className="manuscript-toolbox__hint">{commitBlockedReason}</p>
       ) : null}
     </div>
-  );
-}
-
-function ManualListPanel({
-  manualGroups,
-  layoutMarks,
-  listCount,
-  manualCount,
-  layoutCount,
-  formatPageLabel,
-  onSelectInstance,
-  onRemoveManualInstance,
-  onRemoveLayoutMark,
-  onModeChange,
-  listLarge = false,
-  onListLargeChange,
-  isManualGroupVisible,
-  onToggleManualVisibility,
-  manualGroupVisibilityMode,
-}) {
-  const pageLabel = formatPageLabel ?? formatSystemPageLabel;
-  const groups = (manualGroups ?? []).filter(
-    (group) => (group.instances ?? []).length > 0,
-  );
-  const sections = groupManualListBySeries(groups);
-  const marks = layoutMarks ?? [];
-  const rowProps = {
-    pageLabel,
-    listLarge,
-    onSelectInstance,
-    onRemoveManualInstance,
-    isManualGroupVisible,
-    onToggleManualVisibility,
-    manualGroupVisibilityMode,
-  };
-  return (
-    <div>
-      <div className="manuscript-toolbox__list-head">
-        <p className="manuscript-toolbox__list-title">
-          수정 리스트
-          <FindingsCountCircle count={listCount} />
-        </p>
-        <div className="manuscript-toolbox__list-actions">
-          <button
-            type="button"
-            className="pdf-work-pane__aux-btn pdf-work-pane__aux-btn--icon manuscript-toolbox__list-dock"
-            onClick={() => onListLargeChange?.(false)}
-            aria-label="작은 창으로 접기"
-          >
-            <Minus size={16} strokeWidth={2.25} aria-hidden />
-          </button>
-          <button
-            type="button"
-            className="pdf-work-pane__aux-btn pdf-work-pane__aux-btn--icon manuscript-toolbox__list-dock"
-            onClick={() => onListLargeChange?.(true)}
-            aria-label="크게 보기"
-            aria-pressed={listLarge}
-          >
-            <Maximize2 size={16} strokeWidth={2.25} aria-hidden />
-          </button>
-          <button
-            type="button"
-            className="pdf-work-pane__aux-btn pdf-work-pane__aux-btn--icon manuscript-toolbox__list-dock"
-            onClick={() => onModeChange?.(null)}
-            aria-label="창 닫기"
-          >
-            <X size={16} strokeWidth={2.25} aria-hidden />
-          </button>
-        </div>
-      </div>
-      {manualCount > 0 ? (
-        <section className="manuscript-toolbox__list-section" aria-label="텍스트 교체">
-          <div className="manuscript-toolbox__list-section-head">
-            <ManualSeriesSelectAll
-              label="텍스트 교체"
-              groups={groups}
-              isManualGroupVisible={isManualGroupVisible}
-              onToggleManualVisibility={onToggleManualVisibility}
-            />
-            <h3 className="manuscript-toolbox__list-section-title">
-              텍스트 교체
-              <FindingsCountCircle count={manualCount} small />
-            </h3>
-            {onRemoveManualInstance ? (
-              <button
-                type="button"
-                className="manuscript-toolbox__list-remove manuscript-toolbox__list-remove--section"
-                onClick={() => {
-                  for (const group of groups) {
-                    for (const row of group.instances ?? []) {
-                      onRemoveManualInstance(row);
-                    }
-                  }
-                }}
-                aria-label="텍스트 교체 모두 지우기"
-              >
-                <Minus size={14} strokeWidth={2.25} aria-hidden />
-              </button>
-            ) : null}
-          </div>
-          <ul className="manuscript-toolbox__list">
-            {sections.map((section) =>
-              section.type === 'series' ? (
-                <ManualSeriesBlock
-                  key={`series:${section.affixType}:${section.affix}`}
-                  section={section}
-                  {...rowProps}
-                />
-              ) : (
-                <ManualListRow
-                  key={
-                    section.group.cautionId ??
-                    `${section.group.find}\0${section.group.replace}`
-                  }
-                  group={section.group}
-                  {...rowProps}
-                />
-              ),
-            )}
-          </ul>
-        </section>
-      ) : null}
-      {layoutCount > 0 ? (
-        <section className="manuscript-toolbox__list-section" aria-label="교정 기호">
-          <h3 className="manuscript-toolbox__list-section-title">
-            교정 기호
-            <FindingsCountCircle count={layoutCount} small />
-          </h3>
-          <ul className="manuscript-toolbox__list">
-            {marks.map((m) => (
-              <LayoutListRow
-                key={m.id}
-                mark={m}
-                pageLabel={pageLabel}
-                onRemoveLayoutMark={onRemoveLayoutMark}
-              />
-            ))}
-          </ul>
-        </section>
-      ) : null}
-    </div>
-  );
-}
-
-function LayoutListRow({ mark, pageLabel, onRemoveLayoutMark }) {
-  const kindLabel = LAYOUT_MARK_LABELS[mark.kind] ?? mark.kind;
-  const after = String(mark.after ?? '').trim() || '—';
-  return (
-    <li className="manuscript-toolbox__list-item">
-      <div className="manuscript-toolbox__list-item-main">
-        <div className="manuscript-toolbox__list-card manuscript-toolbox__list-card--static">
-          <span className="manuscript-toolbox__list-pair">
-            {kindLabel}
-            {' · '}
-            <SpaceMarks text={after} />
-          </span>
-          <span className="manuscript-toolbox__list-meta">
-            {pageLabel(mark.pageNum)}
-          </span>
-        </div>
-        {onRemoveLayoutMark ? (
-          <button
-            type="button"
-            className="manuscript-toolbox__list-remove"
-            onClick={() => onRemoveLayoutMark(mark.id)}
-            aria-label={`${kindLabel} 지우기`}
-          >
-            <X size={14} strokeWidth={2.25} aria-hidden />
-          </button>
-        ) : null}
-      </div>
-    </li>
-  );
-}
-
-function ManualSeriesSelectAll({
-  label,
-  groups,
-  isManualGroupVisible,
-  onToggleManualVisibility,
-}) {
-  const inputRef = useRef(/** @type {HTMLInputElement | null} */ (null));
-  const visibles = (groups ?? []).map((group) =>
-    isManualGroupVisible ? isManualGroupVisible(group) !== false : true,
-  );
-  const allChecked = visibles.length > 0 && visibles.every(Boolean);
-  const noneChecked = visibles.every((v) => !v);
-
-  useEffect(() => {
-    if (inputRef.current) {
-      inputRef.current.indeterminate = !allChecked && !noneChecked;
-    }
-  }, [allChecked, noneChecked]);
-
-  return (
-    <label
-      className="result-visibility-toggle manuscript-toolbox__list-check"
-      onClick={(e) => e.stopPropagation()}
-      onKeyDown={(e) => e.stopPropagation()}
-    >
-      <input
-        ref={inputRef}
-        type="checkbox"
-        checked={allChecked}
-        onChange={() => {
-          if (!onToggleManualVisibility || !isManualGroupVisible) return;
-          const next = !allChecked;
-          for (const group of groups ?? []) {
-            if (isManualGroupVisible(group) !== next) {
-              onToggleManualVisibility(group);
-            }
-          }
-        }}
-        aria-label={`${label} PDF 표시`}
-      />
-    </label>
-  );
-}
-
-function ManualSeriesBlock({
-  section,
-  pageLabel,
-  listLarge = false,
-  onSelectInstance,
-  onRemoveManualInstance,
-  isManualGroupVisible,
-  onToggleManualVisibility,
-  manualGroupVisibilityMode,
-}) {
-  const count = countManualSectionInstances(section.groups);
-  const rowProps = {
-    pageLabel,
-    listLarge,
-    onSelectInstance,
-    onRemoveManualInstance,
-    isManualGroupVisible,
-    onToggleManualVisibility,
-    manualGroupVisibilityMode,
-  };
-  return (
-    <li className="manuscript-toolbox__list-series">
-      <details className="manuscript-toolbox__list-series-details">
-        <summary className="manuscript-toolbox__list-series-summary">
-          <DetailsChevron />
-          <ManualSeriesSelectAll
-            label={section.label}
-            groups={section.groups}
-            isManualGroupVisible={isManualGroupVisible}
-            onToggleManualVisibility={onToggleManualVisibility}
-          />
-          <span className="manuscript-toolbox__list-series-label">
-            {section.label}
-            <FindingsCountCircle count={count} small />
-          </span>
-        </summary>
-        {onRemoveManualInstance ? (
-          <button
-            type="button"
-            className="manuscript-toolbox__list-remove"
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              for (const group of section.groups) {
-                for (const row of group.instances ?? []) {
-                  onRemoveManualInstance(row);
-                }
-              }
-            }}
-            aria-label={`${section.label} 지우기`}
-          >
-            <Minus size={14} strokeWidth={2.25} aria-hidden />
-          </button>
-        ) : null}
-        <ul className="manuscript-toolbox__list-series-children">
-          {section.groups.map((group) => (
-            <ManualListRow
-              key={group.cautionId ?? `${group.find}\0${group.replace}`}
-              group={group}
-              {...rowProps}
-            />
-          ))}
-        </ul>
-      </details>
-    </li>
-  );
-}
-
-function ManualListRow({
-  group,
-  pageLabel,
-  listLarge = false,
-  onSelectInstance,
-  onRemoveManualInstance,
-  isManualGroupVisible,
-  onToggleManualVisibility,
-  manualGroupVisibilityMode,
-}) {
-  const instances = group.instances ?? [];
-  const inst = instances[0];
-  if (!inst) return null;
-  const find = String(inst.matchedText ?? group.find ?? '');
-  const replace = String(inst.suggestedText ?? inst.replace ?? group.replace ?? '');
-  const count = instances.length;
-  const memo = manualUserMemo(inst.tip ?? group.tip);
-  const visMode = manualGroupVisibilityMode?.(group) ?? 'visible';
-  const hidden = visMode === 'hidden';
-  return (
-    <li className="manuscript-toolbox__list-item">
-      <label
-        className="result-visibility-toggle manuscript-toolbox__list-check"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
-      >
-        <GroupVisibilityCheckbox
-          mode={visMode}
-          label={group.label || find}
-          onToggle={() => onToggleManualVisibility?.(group)}
-        />
-      </label>
-      <div className="manuscript-toolbox__list-item-main">
-        <button
-          type="button"
-          className={`manuscript-toolbox__list-card${
-            listLarge ? ' manuscript-toolbox__list-card--large' : ''
-          }${hidden ? ' manuscript-toolbox__list-card--hidden' : ''}`}
-          onClick={() =>
-            onSelectInstance?.({
-              ...inst,
-              matchedText: find,
-              find,
-              suggestedText: replace,
-              replace,
-              tip: inst.tip ?? group.tip ?? '',
-            })
-          }
-        >
-          <span className="manuscript-toolbox__list-pair">
-            <span className="manuscript-toolbox__list-pair-text">
-              <SpaceMarks text={find} />
-              {' → '}
-              <SpaceMarks text={replace} />
-            </span>
-            {count > 1 ? (
-              <FindingsCountCircle count={count} small />
-            ) : (
-              <span className="manuscript-toolbox__list-meta">
-                {pageLabel(inst.pageNum)}
-              </span>
-            )}
-          </span>
-          {listLarge ? (
-            <span className="manuscript-toolbox__list-memo">{memo}</span>
-          ) : null}
-        </button>
-        {onRemoveManualInstance ? (
-          <button
-            type="button"
-            className="manuscript-toolbox__list-remove"
-            onClick={(event) => {
-              event.stopPropagation();
-              for (const row of instances) onRemoveManualInstance(row);
-            }}
-            aria-label={count > 1 ? '이 수정 모두 지우기' : '이 수정 지우기'}
-          >
-            <Minus size={14} strokeWidth={2.25} aria-hidden />
-          </button>
-        ) : null}
-      </div>
-    </li>
   );
 }

@@ -24,7 +24,7 @@
 export const MANUAL_CATEGORY = 'manual';
 export const MANUAL_PATTERN_KIND = 'manual-add';
 export const MANUAL_SOURCE = 'manual';
-export const MANUAL_BADGE_LABEL = '수정 추가';
+export const MANUAL_BADGE_LABEL = '텍스트 수정';
 export const MANUAL_LIST_LABEL = '수정 리스트';
 
 /** @param {number} count */
@@ -34,7 +34,7 @@ export function manualListButtonLabel(count) {
 }
 export const SEARCH_CATEGORY = 'manuscript-search';
 export const SEARCH_PATTERN_KIND = 'manuscript-search';
-export const SEARCH_BADGE_LABEL = '검색';
+export const SEARCH_BADGE_LABEL = '찾기';
 
 /** @param {{ category?: string } | null | undefined} group */
 export function isManuscriptSearchGroup(group) {

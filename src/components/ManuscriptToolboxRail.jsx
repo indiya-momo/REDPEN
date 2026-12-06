@@ -1,3 +1,4 @@
+import { GripVertical } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useRef } from 'react';
 import { MANUSCRIPT_TOOLBOX_MODES } from '../lib/manuscriptWorkbench/modes.js';
@@ -99,6 +100,7 @@ function ModeButton({ item, mode, onModeChange }) {
       }}
     >
       <ModeIcon iconId={item.iconId} />
+      <span className="manuscript-toolbox__mode-label">{item.label}</span>
     </button>
   );
 }
@@ -162,16 +164,19 @@ export default function ManuscriptToolboxRail({
       dragRef.current = null;
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
-      const slotBox = slotRef.current?.getBoundingClientRect();
+      const headerEl = slotRef.current?.closest('.pdf-work-pane__header');
+      const dockBox =
+        headerEl?.getBoundingClientRect() ??
+        slotRef.current?.getBoundingClientRect();
       const railBox = railRef.current?.getBoundingClientRect();
-      if (slotBox && railBox) {
+      if (dockBox && railBox) {
         const cx = railBox.left + railBox.width / 2;
         const cy = railBox.top + railBox.height / 2;
         const near =
-          cx >= slotBox.left - DOCK_SNAP_PX &&
-          cx <= slotBox.right + DOCK_SNAP_PX &&
-          cy >= slotBox.top - DOCK_SNAP_PX &&
-          cy <= slotBox.bottom + DOCK_SNAP_PX;
+          cx >= dockBox.left - DOCK_SNAP_PX &&
+          cx <= dockBox.right + DOCK_SNAP_PX &&
+          cy >= dockBox.top - DOCK_SNAP_PX &&
+          cy <= dockBox.bottom + DOCK_SNAP_PX;
         if (near) {
           applyPlacement({ docked: true, x: drag.origX, y: drag.origY });
         }
@@ -200,21 +205,27 @@ export default function ManuscriptToolboxRail({
       <button
         type="button"
         className="manuscript-toolbox__handle"
-        aria-label="도구 상자 옮기기. 더블클릭하면 원래 자리에 붙습니다."
-        title="끌어서 떼기 · 더블클릭으로 붙이기"
+        aria-label="도구 상자 옮기기. 머리줄로 끌거나 더블클릭하면 붙습니다."
+        title="끌어서 떼기 · 머리줄로 끌어 붙이기"
         onPointerDown={onHandlePointerDown}
         onDoubleClick={(e) => {
           e.preventDefault();
           dock();
         }}
-      />
-      {MANUSCRIPT_TOOLBOX_MODES.map((item) => (
-        <ModeButton
-          key={item.id}
-          item={item}
-          mode={mode}
-          onModeChange={onModeChange}
-        />
+      >
+        <GripVertical size={14} strokeWidth={2.25} aria-hidden />
+      </button>
+      {MANUSCRIPT_TOOLBOX_MODES.map((item, index) => (
+        <span key={item.id} className="manuscript-toolbox__mode-wrap">
+          {index === 1 ? (
+            <span className="manuscript-toolbox__sep" aria-hidden />
+          ) : null}
+          <ModeButton
+            item={item}
+            mode={mode}
+            onModeChange={onModeChange}
+          />
+        </span>
       ))}
     </div>
   );

@@ -499,7 +499,7 @@ export function buildSpellingExportModel(options) {
     const category = isCaution
       ? '편집자 검토 필요'
       : isManual
-        ? '수정 추가'
+        ? '텍스트 수정'
         : isSpacing
           ? '띄어쓰기'
           : '맞춤법 규칙';

@@ -17,7 +17,6 @@ import { searchHitsToGroups } from '../lib/manuscriptWorkbench/searchFindings.js
 import {
   isLayoutMarkMode,
   layoutKindFromMode,
-  MANUAL_LIST_MODE,
 } from '../lib/manuscriptWorkbench/modes.js';
 import {
   MANUAL_LONG_RANGE_HINT_CHARS,
@@ -318,7 +317,7 @@ export function useManuscriptWorkbench({
       setManualGroups((groups) =>
         addUnifyChosenManualFindings(groups, manuals, pageTexts),
       );
-      setMode(MANUAL_LIST_MODE);
+      setMode(null);
     },
     [pageTexts],
   );
@@ -344,25 +343,11 @@ export function useManuscriptWorkbench({
     setDraft(null);
     setActiveHit(null);
     setEditingTarget(null);
-    setMode(MANUAL_LIST_MODE);
+    setMode(null);
   }, [draft, replace, tip, pageTexts, editingTarget]);
 
-  const layoutMarksRef = useRef(layoutMarks);
-  layoutMarksRef.current = layoutMarks;
-  const manualGroupsRef = useRef(manualGroups);
-  manualGroupsRef.current = manualGroups;
-
   const removeManual = useCallback((inst) => {
-    setManualGroups((groups) => {
-      const next = removeManualInstance(groups, inst);
-      if (
-        countManualInstances(next) === 0 &&
-        layoutMarksRef.current.length === 0
-      ) {
-        setMode((prev) => (prev === MANUAL_LIST_MODE ? null : prev));
-      }
-      return next;
-    });
+    setManualGroups((groups) => removeManualInstance(groups, inst));
   }, []);
 
   const searchGroups = useMemo(
@@ -406,16 +391,7 @@ export function useManuscriptWorkbench({
   }, [draft, currentPage, layoutMarks]);
 
   const removeLayoutMark = useCallback((id) => {
-    setLayoutMarks((prev) => {
-      const next = removeLayoutMarkById(prev, id);
-      if (
-        next.length === 0 &&
-        countManualInstances(manualGroupsRef.current) === 0
-      ) {
-        setMode((m) => (m === MANUAL_LIST_MODE ? null : m));
-      }
-      return next;
-    });
+    setLayoutMarks((prev) => removeLayoutMarkById(prev, id));
   }, []);
 
   const currentPageHasText = useMemo(() => {

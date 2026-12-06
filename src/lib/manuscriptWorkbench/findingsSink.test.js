@@ -6,7 +6,7 @@ import {
   removeManualInstance,
 } from './findingsSink.js';
 import { manualListButtonLabel } from './types.js';
-import { isManuscriptToolboxMode, MANUAL_LIST_MODE } from './modes.js';
+import { isManuscriptToolboxMode } from './modes.js';
 import { collectAnnotFindings } from '../pdfAnnotExport/collectAnnotFindings.js';
 
 const pageTexts = [
@@ -134,7 +134,7 @@ describe('addManualFinding', () => {
     expect(countManualInstances([])).toBe(0);
     expect(manualListButtonLabel(0)).toBe('수정 리스트');
     expect(manualListButtonLabel(3)).toBe('수정 리스트 3');
-    expect(isManuscriptToolboxMode(MANUAL_LIST_MODE)).toBe(true);
+    expect(isManuscriptToolboxMode('search')).toBe(true);
   });
 
   it('인스턴스를 지우면 빈 그룹도 빠진다', () => {

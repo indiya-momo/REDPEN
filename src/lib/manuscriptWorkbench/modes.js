@@ -1,5 +1,6 @@
-/** 원고 작업대 모드 레지스트리 — 1차는 검색·수정 추가·조판 기호. */
-export const MANUAL_LIST_MODE = 'manual-list';
+import { MANUAL_BADGE_LABEL } from './types.js';
+
+/** 원고 작업대 모드 레지스트리 — 1차는 찾기·텍스트 수정·조판 기호. */
 
 /**
  * @typedef {'search' | 'add' | 'paraSplit' | 'paraGap' | 'indent'} ManuscriptToolboxIconId
@@ -13,8 +14,8 @@ export const MANUAL_LIST_MODE = 'manual-list';
 
 /** @type {readonly ManuscriptToolboxMode[]} */
 export const MANUSCRIPT_TOOLBOX_MODES = Object.freeze([
-  { id: 'search', label: '검색', iconId: 'search' },
-  { id: 'manual-add', label: '수정 추가', iconId: 'add' },
+  { id: 'search', label: '찾기', iconId: 'search' },
+  { id: 'manual-add', label: MANUAL_BADGE_LABEL, iconId: 'add' },
   {
     id: 'layout-paraSplit',
     label: '줄바꿈',
@@ -37,10 +38,7 @@ export const MANUSCRIPT_TOOLBOX_MODES = Object.freeze([
 
 /** @param {string | null | undefined} modeId */
 export function isManuscriptToolboxMode(modeId) {
-  return (
-    modeId === MANUAL_LIST_MODE ||
-    MANUSCRIPT_TOOLBOX_MODES.some((mode) => mode.id === modeId)
-  );
+  return MANUSCRIPT_TOOLBOX_MODES.some((mode) => mode.id === modeId);
 }
 
 /** @param {string | null | undefined} modeId */

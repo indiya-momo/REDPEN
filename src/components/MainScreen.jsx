@@ -31,6 +31,7 @@ import PanelSectionRunButton from './PanelSectionRunButton.jsx';
 import CriteriaHoverTip from './CriteriaHoverTip.jsx';
 import PdfPreviewBar from './PdfPreviewBar.jsx';
 import ManuscriptToolbox from './ManuscriptToolbox.jsx';
+import ManualListCard from './ManualListCard.jsx';
 import PdfZoomBar from './PdfZoomBar.jsx';
 import CheckResultsPanel from './CheckResultsPanel.jsx';
 import TooltipGuide from './TooltipGuide.jsx';
@@ -2302,7 +2303,7 @@ export default function MainScreen({
   ) : null;
 
   const manuscriptToolboxEl = (
-    <div className="consistency-tab-toolbox">
+    <div className="pdf-work-pane__toolbox">
       <ManuscriptToolbox
         mode={manuscript.mode}
         onModeChange={manuscript.setMode}
@@ -3219,6 +3220,28 @@ export default function MainScreen({
                   onSeriesSpacingGuideSelect={
                     handleConsistencyUnifySeriesSpacingGuide
                   }
+                  manualList={
+                    <ManualListCard
+                      manualGroups={manuscript.manualGroups}
+                      layoutMarks={manuscript.layoutMarks}
+                      spellingGroups={ruleCheck.spellingResults}
+                      tocGroups={tocCheck.results}
+                      formatPageLabel={formatMatchLabel}
+                      reviewScope={`${activeSetId ?? ''}:${pdf.pdfFileName ?? ''}`}
+                      onSelectInstance={manuscript.beginEditManual}
+                      onSelectSpelling={(inst) =>
+                        ruleCheck.selectInstance(inst, 'spelling')
+                      }
+                      onSelectToc={tocCheck.selectInstance}
+                      onGoToPage={(pageNum) => {
+                        // 수정 리스트 조판 줄은 쪽만 옮긴다. 자동 검수 선택(ruleCheck.goToPage)은 건드리지 않는다.
+                        if (!pdf.pdf) return;
+                        pdf.setCurrentPage(clampPageNumber(pageNum, pdf.pdf.numPages));
+                      }}
+                      onRemoveManualInstance={manuscript.removeManual}
+                      onRemoveLayoutMark={manuscript.removeLayoutMark}
+                    />
+                  }
                   onLiteralAddButtonClick={handleConsistencyLiteralAddGuideClick}
                   onUnifyAddButtonClick={handleConsistencyUnifyAddGuideClick}
                   customRules={customRules}
@@ -3328,7 +3351,6 @@ export default function MainScreen({
                   onUnifyPreviewHiddenChange={unifyPreviewSetHidden}
                   formatPageLabel={formatMatchLabel}
                 />
-              {pdf.pdf ? manuscriptToolboxEl : null}
             </div>
           </div>
 
@@ -3356,14 +3378,21 @@ export default function MainScreen({
         <div className="pdf-work-pane">
           <header className="pdf-work-pane__header">
             <div className="pdf-work-pane__topbar">
-              <div className="pdf-work-pane__topbar-start">
-                {greetingParagraph}
-                {showDecemberCouponNotice ? (
-                  <p className="pdf-work-pane__coupon-notice">
-                    무제한 검수 쿠폰이 반영중입니다
-                  </p>
-                ) : null}
+              <div className="pdf-work-pane__chrome-start">
+                {pdf.pdf ? manuscriptToolboxEl : null}
               </div>
+              {showPdfViewer ? (
+                <div className="pdf-work-pane__zoom-axis">
+                  <PdfZoomBar
+                    zoomPercent={pdfZoom.zoomPercent}
+                    canZoomIn={pdfZoom.canZoomIn}
+                    canZoomOut={pdfZoom.canZoomOut}
+                    onZoomIn={pdfZoom.zoomIn}
+                    onZoomOut={pdfZoom.zoomOut}
+                    onZoomPercentChange={pdfZoom.setZoomFromPercent}
+                  />
+                </div>
+              ) : null}
               <GuideClickHand
                 active={
                   guestWorkGuide.showConsistencyGuide &&
@@ -3404,18 +3433,15 @@ export default function MainScreen({
                 anchorSelector='[data-work-guide="save-rules"]'
                 align="center"
               />
-              {showPdfViewer ? (
-                <div className="pdf-work-pane__zoom-axis">
-                  <PdfZoomBar
-                    zoomPercent={pdfZoom.zoomPercent}
-                    canZoomIn={pdfZoom.canZoomIn}
-                    canZoomOut={pdfZoom.canZoomOut}
-                    onZoomIn={pdfZoom.zoomIn}
-                    onZoomOut={pdfZoom.zoomOut}
-                    onZoomPercentChange={pdfZoom.setZoomFromPercent}
-                  />
-                </div>
-              ) : null}
+              <div className="pdf-work-pane__chrome-end">
+              <div className="pdf-work-pane__header-meta">
+                {greetingParagraph}
+                {showDecemberCouponNotice ? (
+                  <p className="pdf-work-pane__coupon-notice">
+                    무제한 검수 쿠폰이 반영중입니다
+                  </p>
+                ) : null}
+              </div>
               <div className="pdf-work-pane__topbar-actions">
                 <span className="pdf-work-pane__aux-btn-wrap">
                   <CriteriaHoverTip tip="마이페이지">
@@ -3576,6 +3602,7 @@ export default function MainScreen({
                     피드백
                   </button>
                 )}
+              </div>
               </div>
             </div>
           </header>
