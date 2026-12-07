@@ -20,17 +20,17 @@ describe('짝 맞춤 기호 → 띄어쓰기 결과 모양', () => {
     expect(findPunctShapeBookHits([{ text: '’여기’' }])).toEqual([]);
   });
 
-  it('collectSpacingFolderGroups에서 문장부호 묶음을 켜면 두 모듈 그룹이 나온다', () => {
+  it('collectSpacingFolderGroups에서 기호 모양 칸을 켜면 그 모듈 그룹이 나온다', () => {
     const pages = [{ pageNum: 7, text: '’여기’에서 말했다.' }];
-    const groups = collectSpacingFolderGroups(pages, { punct: true });
+    const groups = collectSpacingFolderGroups(pages, { punctShape: true });
     const shapeGroup = groups.find((g) => g.moduleId === 'punct-shape');
     expect(shapeGroup).toBeTruthy();
     expect(shapeGroup.instances[0]).toMatchObject({ pageNum: 7, index: 0, matchedText: '’' });
   });
 
-  it('문장부호 묶음이 꺼져 있으면 짝 맞춤 그룹은 나오지 않는다', () => {
+  it('기호 모양·짝 맞춤은 기본 꺼져서 칸을 켜기 전에는 그룹이 없다', () => {
     const pages = [{ pageNum: 7, text: '’여기’에서 말했다.' }];
-    const groups = collectSpacingFolderGroups(pages, { punct: false });
+    const groups = collectSpacingFolderGroups(pages, { punct: true });
     expect(groups.some((g) => g.moduleId === 'punct-shape' || g.moduleId === 'punct-pair')).toBe(false);
   });
 });

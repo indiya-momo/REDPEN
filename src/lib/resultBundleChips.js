@@ -8,6 +8,7 @@ import {
   partitionSpellingResultEntries,
   sumVisibleFindings,
 } from './checkResultsAccordion.js';
+import { omitCautionGroupsOverlappingUnify } from './omitUnlistedCautionUnifyOverlap.js';
 
 export const RESULT_BUNDLE_CHIP_LABEL = {
   builtin: '맞춤법',
@@ -29,12 +30,15 @@ export function formatResultBundleChipText(id, findingsCount) {
 /**
  * 자동 검수 결과창(맞춤법 탭)과 같은 전체 발견·묶음 칩.
  * 표기 통일 칩은 기준(세트) 수이며, 그 수를 전체 발견에 더한다.
+ * ⑤를 돌렸으면 ③ 편집자 검토는 결과창과 같이 미등재 복합명사·겹치는 말을 뺀 뒤 센다.
  * @param {{
  *   spellingGroups?: import('./ruleEngine.js').RuleResultGroup[],
  *   consistencyGroups?: import('./ruleEngine.js').RuleResultGroup[],
  *   customRules?: import('./ruleTypes.js').Rule[],
  *   unifyFindings?: number,
  *   includeUnifyChip?: boolean,
+ *   unifyClusters?: Array<{ variants?: string[] }> | null,
+ *   unifyRan?: boolean,
  *   ran?: Partial<Record<'spelling' | 'loanword' | 'caution' | 'auxiliary' | 'unify', boolean>> | null,
  * }} input
  * @returns {{
@@ -48,9 +52,16 @@ export function buildAllCheckResultSummary({
   customRules = [],
   unifyFindings = 0,
   includeUnifyChip = true,
+  unifyClusters = [],
+  unifyRan = false,
   ran = null,
 } = {}) {
-  const spellingEntries = (spellingGroups ?? []).map((group) => ({
+  const spellingForUi = omitCautionGroupsOverlappingUnify(
+    spellingGroups,
+    unifyClusters,
+    { unifyRan },
+  );
+  const spellingEntries = (spellingForUi ?? []).map((group) => ({
     group,
     source: 'spelling',
   }));

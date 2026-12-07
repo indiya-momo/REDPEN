@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PUNCT_PAIR_LABEL,
+  PUNCT_SHAPE_LABEL,
+} from './punctuationPairSpacing.js';
+import { PUNCT_SPACING_LABEL } from './punctSpacing.js';
+import {
   SPACING_FOLDER_BUNDLES,
   defaultSpacingFolderEnabled,
   getSpacingFolderBundle,
   isAnySpacingFolderEnabled,
+  isSpacingFolderAlwaysOn,
   listEnabledSpacingModuleRefs,
   normalizeSpacingFolderEnabled,
   spacingCategoryForBundle,
@@ -15,6 +21,8 @@ describe('spacingFolderBundles', () => {
       'numberUnit',
       'dependentRieulKka',
       'punct',
+      'punctShape',
+      'punctPair',
       'nonAeoAux',
       'unlistedNounNoun',
     ]);
@@ -29,11 +37,16 @@ describe('spacingFolderBundles', () => {
       'n-ba',
       'rieul-kka',
     ]);
-    expect(getSpacingFolderBundle('punct')?.moduleIds).toEqual([
-      'punct',
-      'punct-pair',
+    expect(getSpacingFolderBundle('punct')?.moduleIds).toEqual(['punct']);
+    expect(getSpacingFolderBundle('punct')?.label).toBe(PUNCT_SPACING_LABEL);
+    expect(getSpacingFolderBundle('punctShape')?.moduleIds).toEqual([
       'punct-shape',
     ]);
+    expect(getSpacingFolderBundle('punctShape')?.label).toBe(PUNCT_SHAPE_LABEL);
+    expect(getSpacingFolderBundle('punctPair')?.moduleIds).toEqual([
+      'punct-pair',
+    ]);
+    expect(getSpacingFolderBundle('punctPair')?.label).toBe(PUNCT_PAIR_LABEL);
     expect(getSpacingFolderBundle('nonAeoAux')?.moduleIds).toEqual([
       'non-aeo-aux',
     ]);
@@ -59,68 +72,88 @@ describe('spacingFolderBundles', () => {
     });
   });
 
-  it('defaults all bundles off except nonAeoAux (본조 탭에서 옮겨 옴)', () => {
+  it('띄어쓰기 폴더는 상시 켜고 기호 모양·짝 맞춤만 기본 끔', () => {
     expect(defaultSpacingFolderEnabled()).toEqual({
-      numberUnit: false,
-      dependentRieulKka: false,
-      punct: false,
+      numberUnit: true,
+      dependentRieulKka: true,
+      punct: true,
+      punctShape: false,
+      punctPair: false,
       nonAeoAux: true,
-      unlistedNounNoun: false,
+      unlistedNounNoun: true,
     });
+    expect(isSpacingFolderAlwaysOn('punct')).toBe(true);
+    expect(isSpacingFolderAlwaysOn('punctShape')).toBe(false);
+    expect(isSpacingFolderAlwaysOn('punctPair')).toBe(false);
   });
 
-  it('normalize ignores unknown keys and coerces non-boolean to the bundle default', () => {
+  it('normalize는 상시 칸을 켜고 기호 모양·짝 맞춤은 켠 값만 유지한다', () => {
     expect(
       normalizeSpacingFolderEnabled({
-        numberUnit: true,
-        dependentRieulKka: 'yes',
+        numberUnit: false,
+        dependentRieulKka: false,
+        punct: false,
+        punctShape: true,
+        punctPair: false,
+        nonAeoAux: false,
+        unlistedNounNoun: false,
         futureKey: true,
       }),
     ).toEqual({
       numberUnit: true,
-      dependentRieulKka: false,
-      punct: false,
+      dependentRieulKka: true,
+      punct: true,
+      punctShape: true,
+      punctPair: false,
       nonAeoAux: true,
-      unlistedNounNoun: false,
+      unlistedNounNoun: true,
     });
-    expect(normalizeSpacingFolderEnabled({ nonAeoAux: 'no' }).nonAeoAux).toBe(
-      true,
-    );
-    expect(normalizeSpacingFolderEnabled({ nonAeoAux: false }).nonAeoAux).toBe(
-      false,
-    );
     expect(normalizeSpacingFolderEnabled(null)).toEqual(
       defaultSpacingFolderEnabled(),
     );
   });
 
-  it('isAnySpacingFolderEnabled reflects known keys only', () => {
-    // nonAeoAux는 기본 켜짐 — 끈 것만 false
+  it('isAnySpacingFolderEnabled is always true', () => {
     expect(isAnySpacingFolderEnabled({})).toBe(true);
-    expect(isAnySpacingFolderEnabled({ nonAeoAux: false })).toBe(false);
-    expect(isAnySpacingFolderEnabled({ numberUnit: true })).toBe(true);
-    expect(
-      isAnySpacingFolderEnabled({ futureKey: true, nonAeoAux: false }),
-    ).toBe(false);
+    expect(isAnySpacingFolderEnabled({ nonAeoAux: false })).toBe(true);
   });
 
   it('listEnabledSpacingModuleRefs expands in bundle then module order', () => {
     const refs = listEnabledSpacingModuleRefs({
-      punct: true,
-      numberUnit: true,
-      dependentRieulKka: false,
-      nonAeoAux: false,
+      punct: false,
+      numberUnit: false,
     });
     expect(refs.map((r) => r.moduleId)).toEqual([
       'numeral',
       'man-eok-jo',
       'digit-unit',
+      'adnominal-dep',
+      'n-ji',
+      'n-ba',
+      'rieul-kka',
       'punct',
-      'punct-pair',
-      'punct-shape',
+      'non-aeo-aux',
+      'unlisted-noun-noun',
     ]);
     expect(refs[0].bundleId).toBe('numberUnit');
-    expect(refs[3].bundleId).toBe('punct');
+    expect(
+      listEnabledSpacingModuleRefs({ punctShape: true, punctPair: true }).map(
+        (r) => r.moduleId,
+      ),
+    ).toEqual([
+      'numeral',
+      'man-eok-jo',
+      'digit-unit',
+      'adnominal-dep',
+      'n-ji',
+      'n-ba',
+      'rieul-kka',
+      'punct',
+      'punct-shape',
+      'punct-pair',
+      'non-aeo-aux',
+      'unlisted-noun-noun',
+    ]);
   });
 
   it('spacingCategoryForBundle matches spacing:{bundleId}', () => {

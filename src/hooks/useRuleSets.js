@@ -15,6 +15,11 @@ import {
   migrateBuiltInEnabled,
 } from '../lib/builtInRules.js';
 import {
+  DICT_AUTO_SEARCH_NOUN_ID,
+  DICT_AUTO_SEARCH_PRONOUN_ID,
+  applyDictAutoSearchEnabled,
+} from '../lib/dictAutoSearch.js';
+import {
   countActiveRules,
   countBuiltInActiveRules,
   countConsistencyActiveRules,
@@ -46,8 +51,8 @@ import { formatProjectDialogLabel } from '../lib/projectDialogLabel.js';
 import { normalizeRuleSet } from '../lib/ruleSetNormalize.js';
 import { buildCriteriaCheckpoint } from '../lib/criteriaCheckpoint.js';
 import {
-  SPACING_FOLDER_BUNDLE_IDS,
   defaultSpacingFolderEnabled,
+  isSpacingFolderAlwaysOn,
   normalizeSpacingFolderEnabled,
 } from '../lib/spacingFolderBundles.js';
 import {
@@ -942,6 +947,12 @@ export function useRuleSets(authUid = '', authEmail = '', options = {}) {
       if (!activeSet) return;
       // 시트 sync로 새 규칙이 들어와도 키가 비어 있으면 꺼진 것처럼 보이므로
       // 토글 전에 지문 기준으로 맵을 채운다.
+      if (
+        enabledKey === DICT_AUTO_SEARCH_NOUN_ID ||
+        enabledKey === DICT_AUTO_SEARCH_PRONOUN_ID
+      ) {
+        return;
+      }
       const prev = migrateBuiltInEnabled(
         activeSet.builtInEnabled ?? {},
         activeSet.spellingRulesFingerprint,
@@ -990,11 +1001,12 @@ export function useRuleSets(authUid = '', authEmail = '', options = {}) {
           nextBuiltIn[builtInEnabledKey(r)] = enabled;
         }
       }
+      const nextAlwaysOn = applyDictAutoSearchEnabled(nextBuiltIn);
       if (
         enabled &&
         isOverMaxRules(
           countActiveRules({
-            builtInEnabled: nextBuiltIn,
+            builtInEnabled: nextAlwaysOn,
             cautionEnabled: activeSet.cautionEnabled,
             customRules: activeSet.customRules,
           }),
@@ -1004,7 +1016,7 @@ export function useRuleSets(authUid = '', authEmail = '', options = {}) {
         return;
       }
       updateActiveSet({
-        builtInEnabled: nextBuiltIn,
+        builtInEnabled: nextAlwaysOn,
         spellingRulesFingerprint: SPELLING_RULES_FP,
       });
     },
@@ -1071,36 +1083,29 @@ export function useRuleSets(authUid = '', authEmail = '', options = {}) {
 
   const handleSpacingFolderToggle = useCallback(
     (bundleId) => {
+      if (isSpacingFolderAlwaysOn(bundleId)) return;
       const activeSet = ruleSetsRef.current.find(
         (s) => s.id === activeSetIdRef.current,
       );
       if (!activeSet) return;
-      if (!SPACING_FOLDER_BUNDLE_IDS.includes(bundleId)) return;
       const prev = normalizeSpacingFolderEnabled(activeSet.spacingFolderEnabled);
       updateActiveSet({
         spacingFolderEnabled: {
           ...prev,
-          [bundleId]: !prev[bundleId],
+          [bundleId]: prev[bundleId] !== true,
         },
       });
     },
     [updateActiveSet],
   );
 
-  const handleSpacingFolderSetAll = useCallback(
-    (enabled) => {
-      const activeSet = ruleSetsRef.current.find(
-        (s) => s.id === activeSetIdRef.current,
-      );
-      if (!activeSet) return;
-      const next = defaultSpacingFolderEnabled();
-      for (const id of SPACING_FOLDER_BUNDLE_IDS) {
-        next[id] = enabled === true;
-      }
-      updateActiveSet({ spacingFolderEnabled: next });
-    },
-    [updateActiveSet],
-  );
+  const handleSpacingFolderSetAll = useCallback(() => {
+    const activeSet = ruleSetsRef.current.find(
+      (s) => s.id === activeSetIdRef.current,
+    );
+    if (!activeSet) return;
+    updateActiveSet({ spacingFolderEnabled: defaultSpacingFolderEnabled() });
+  }, [updateActiveSet]);
 
   return {
     rulesReady,

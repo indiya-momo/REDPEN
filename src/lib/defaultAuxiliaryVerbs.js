@@ -92,14 +92,10 @@ function rebuildAuxiliaryVerbRulesFromSheet(nonAux, enabledByItem) {
 
       const logicOnly = isBonBojoLogicOnlyItem(itemId);
       const gateOnly = isBonBojoGateOnlyItem(itemId);
-      // 게이트: 기본 off. 그 외: 저장값 없으면 시트 enabled(필수 하다·지다 및 시트가 켠 항목).
-      const enabled = logicOnly
-        ? true
-        : enabledByItem.has(itemId)
-          ? enabledByItem.get(itemId)
-          : gateOnly
-            ? false
-            : item.enabled === true || isBonBojoRequiredItem(itemId);
+      // ④ 본조는 상시 켜짐. 비아/어 게이트·말다만 맞춤법 띄어쓰기 폴더가 대신하므로 끈다.
+      const enabled =
+        logicOnly ||
+        !(gateOnly || isBonBojoNonAeoAuxItem(itemId));
 
       if (gateOnly) {
         aux.push({

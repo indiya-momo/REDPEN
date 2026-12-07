@@ -75,7 +75,7 @@ export const DICT_AUTO_SEARCH_NOUN_RULE = {
   displayLabel: DICT_AUTO_SEARCH_NOUN_LABEL,
   dividerGroup: 'A1',
   dividerLabel: DICT_AUTO_NOUN_DIVIDER,
-  enabled: false,
+  enabled: true,
   builtIn: true,
   visible: true,
   countsInQuota: true,
@@ -90,7 +90,7 @@ export const DICT_AUTO_SEARCH_PRONOUN_RULE = {
   displayLabel: DICT_AUTO_SEARCH_PRONOUN_LABEL,
   dividerGroup: 'A2',
   dividerLabel: DICT_AUTO_PRONOUN_DIVIDER,
-  enabled: false,
+  enabled: true,
   builtIn: true,
   visible: true,
   countsInQuota: true,
@@ -217,10 +217,10 @@ export function insertDictAutoSearchRules(rules) {
  * @param {Record<string, boolean>} map
  * @param {Record<string, boolean> | null | undefined} saved
  */
-export function applyDictAutoSearchEnabled(map, saved) {
+export function applyDictAutoSearchEnabled(map, _saved) {
   const next = { ...map };
-  next[DICT_AUTO_SEARCH_NOUN_ID] = saved?.[DICT_AUTO_SEARCH_NOUN_ID] === true;
-  next[DICT_AUTO_SEARCH_PRONOUN_ID] = saved?.[DICT_AUTO_SEARCH_PRONOUN_ID] === true;
+  next[DICT_AUTO_SEARCH_NOUN_ID] = true;
+  next[DICT_AUTO_SEARCH_PRONOUN_ID] = true;
   return next;
 }
 

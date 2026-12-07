@@ -1433,6 +1433,15 @@
   box-sizing: border-box;
 }
 
+/* ④⑤ 설명줄은 헤더·항목 체크박스 열에 맞춘다 (위 4px 패딩 덮음) */
+.panel-left
+  .spelling-tab-layout
+  .consistency-section-box[data-work-guide-step='auxiliary-box']
+  .results-category[open]
+  > .auxiliary-checklist-intro {
+  padding-inline: var(--criteria-check-col-start) var(--criteria-pad-inline, 10px);
+}
+
 .panel-left
   .spelling-tab-layout
   .results-category--unifyFind[open]
@@ -5678,6 +5687,7 @@
 .spelling-tab-scroll
   .all-check-unify-find
   .unify-candidate-find__phase-banner {
+  padding-inline-start: var(--criteria-check-col-start);
   border-bottom: none;
   border-radius: 0;
 }

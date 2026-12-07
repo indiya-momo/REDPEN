@@ -212,9 +212,12 @@ describe('띄어쓰기 폴더 등록', () => {
       'non-aeo-aux',
     ]);
     expect(defaultSpacingFolderEnabled().nonAeoAux).toBe(true);
-    // 옛 저장(키 없음)도 켜짐, 사용자가 끈 것은 유지
-    expect(normalizeSpacingFolderEnabled({ numberUnit: true }).nonAeoAux).toBe(true);
-    expect(normalizeSpacingFolderEnabled({ nonAeoAux: false }).nonAeoAux).toBe(false);
+    expect(normalizeSpacingFolderEnabled({ numberUnit: true }).nonAeoAux).toBe(
+      true,
+    );
+    expect(normalizeSpacingFolderEnabled({ nonAeoAux: false }).nonAeoAux).toBe(
+      true,
+    );
   });
 });
 

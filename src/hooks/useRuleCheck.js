@@ -1004,6 +1004,8 @@ export function useRuleCheck({
         customRules,
         unifyFindings: unifyOut?.ok ? (unifyOut.itemCount ?? 0) : 0,
         includeUnifyChip: Boolean(ranThisCheck.unify),
+        unifyClusters: unifyOut?.clusters ?? [],
+        unifyRan: Boolean(ranThisCheck.unify && unifyOut?.ok),
         ran: ranThisCheck,
       });
       await alertAllCheckAfterRun(summary, {

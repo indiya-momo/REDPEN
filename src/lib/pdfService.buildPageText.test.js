@@ -713,7 +713,7 @@ describe('buildPageText — 역할을 해 왔다 추출·검사 (가설 검증)'
     expect(text).toMatch(/역할을\s+해\s+왔다/);
     expect(textLayout).toMatch(/역할을\s+해\s+왔다/);
     const page = { pageNum: 99, text, items, itemRefs: [] };
-    expect(matchCountsOnPage(page)).toEqual({ literal: 1, auxiliary: 0 });
+    expect(matchCountsOnPage(page)).toEqual({ literal: 1, auxiliary: 1 });
   });
 
   it('항목이 한 덩어리(역할을해왔다)면 띄어쓴 등록과는 별도 — 붙임 규칙으로 등록', () => {
@@ -747,7 +747,7 @@ describe('buildPageText — 역할을 해 왔다 추출·검사 (가설 검증)'
     const { text } = buildPageText(items);
     expect(text).toMatch(/역할을\s+해\s+왔다/);
     const page = { pageNum: 99, text, items, itemRefs: [] };
-    expect(matchCountsOnPage(page)).toEqual({ literal: 1, auxiliary: 0 });
+    expect(matchCountsOnPage(page)).toEqual({ literal: 1, auxiliary: 1 });
   });
 
   it('인용문(작은 글씨) — 본문과 줄 분리돼도 역할을 해 왔다·본조 둘 다', () => {
@@ -767,7 +767,7 @@ describe('buildPageText — 역할을 해 왔다 추출·검사 (가설 검증)'
     const quoteLine = text.split('\n').find((l) => /역할을/.test(l)) ?? '';
     expect(quoteLine).toMatch(/역할을\s+해\s+왔다/);
     const page = { pageNum: 99, text, items, itemRefs: [] };
-    expect(matchCountsOnPage(page)).toEqual({ literal: 1, auxiliary: 0 });
+    expect(matchCountsOnPage(page)).toEqual({ literal: 1, auxiliary: 1 });
   });
 
   it('해·왔 gap이 자간 수준이면 text는 해왔 붙음 — 본조만 빠질 수 있음', () => {

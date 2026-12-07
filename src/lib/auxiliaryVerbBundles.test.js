@@ -111,7 +111,7 @@ describe('auxiliaryVerbBundles', () => {
     ).toBe(true);
   });
 
-  it('3음절 칸이 켜져 있어도 보이다는 제47항 칸 소속이라 재시드에서 같이 켜지지 않는다', () => {
+  it('본조 상시라 보이다도 재시드에서 켜진다', () => {
     let rules = ensureDefaultAuxiliaryVerbs([])
       .filter((r) => r.bonBojoItemId !== 'verb-boida')
       .map((r) =>
@@ -124,6 +124,6 @@ describe('auxiliaryVerbBundles', () => {
       isAuxiliaryVerbBundleEnabled(rules, BON_BOJO_UI_GROUP.SPACE_REQUIRED),
     ).toBe(true);
     const boida = rules.find((r) => r.bonBojoItemId === 'verb-boida');
-    expect(boida?.enabled).toBe(false);
+    expect(boida?.enabled).toBe(true);
   });
 });

@@ -47,6 +47,44 @@ describe('buildAllCheckResultSummary', () => {
     expect(summary.chips).toEqual([{ id: 'builtin', findingsCount: 1 }]);
   });
 
+  it('⑤를 돌렸으면 결과창과 같이 미등재 복합명사를 검토에서 빼고 센다', () => {
+    const summary = buildAllCheckResultSummary({
+      spellingGroups: [
+        { category: 'spelling', instances: [{}, {}] },
+        {
+          category: 'caution',
+          unlistedCompoundNoun: true,
+          instances: [{}, {}, {}],
+        },
+        {
+          category: 'caution',
+          find: '결딴',
+          cautionStems: ['결딴'],
+          instances: [{}],
+        },
+      ],
+      unifyFindings: 2,
+      includeUnifyChip: true,
+      unifyRan: true,
+      unifyClusters: [{ variants: ['공공 역사', '공공역사'] }],
+      ran: {
+        spelling: true,
+        loanword: true,
+        caution: true,
+        unify: true,
+      },
+    });
+    expect(summary).toEqual({
+      totalFindings: 5,
+      chips: [
+        { id: 'builtin', findingsCount: 2 },
+        { id: 'loanword', findingsCount: 0 },
+        { id: 'caution', findingsCount: 1 },
+        { id: 'unifyFind', findingsCount: 2 },
+      ],
+    });
+  });
+
   it('이번 검수에 넣은 칸은 발견 0이어도 칩을 둔다', () => {
     const summary = buildAllCheckResultSummary({
       spellingGroups: [],

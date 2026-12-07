@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { isBonBojoRequiredItem } from './bonBojoRules.js';
+import {
+  isBonBojoGateOnlyItem,
+  isBonBojoNonAeoAuxItem,
+  isBonBojoRequiredItem,
+} from './bonBojoRules.js';
 import { ensureDefaultAuxiliaryVerbs } from './defaultAuxiliaryVerbs.js';
 import { enrichAuxiliaryGluedFromSpaced } from './auxiliaryGluedFromSpaced.js';
 
@@ -14,10 +18,9 @@ import { ruleDisplayLabel } from './regexFromFind.js';
 
 import { matches } from '../test/matchText.js';
 
-const DEFAULT_ON_BON_BOJO_ITEM_IDS = new Set([
-  'verb-jida',
-  'verb-hada',
-]);
+function isAlwaysOnBonBojoItem(itemId) {
+  return !isBonBojoGateOnlyItem(itemId) && !isBonBojoNonAeoAuxItem(itemId);
+}
 
 /** 테스트용 — 표면을 용언으로 인정 (실 Kiwi 없이 glue 경로 검증) */
 function confirmAll(text) {
@@ -41,33 +44,27 @@ describe('bonBojoRules', () => {
 
 describe('ensureDefaultAuxiliaryVerbs', () => {
 
-  it('기본 선택은 하다·지다만 켜진다(시트 enabled)', () => {
+  it('본조 상시 체크 — 말다·게이트 제외 전부 켠다', () => {
     const rules = ensureDefaultAuxiliaryVerbs([]);
     const list = listAuxiliaryVerbEntries(rules);
     for (const entry of list) {
       const on = isAuxiliaryVerbEntryEnabled(rules, entry);
-      expect(on).toBe(DEFAULT_ON_BON_BOJO_ITEM_IDS.has(entry.bonBojoItemId));
+      expect(on).toBe(isAlwaysOnBonBojoItem(entry.bonBojoItemId));
     }
   });
 
-  it('주다·보다·두다는 시트에서 꺼져 기본 매칭하지 않고, 켜면 붙임도 잡는다', async () => {
+  it('주다·보다·두다는 기본으로 잡고, 켜면 붙임도 잡는다', async () => {
     const rules = ensureDefaultAuxiliaryVerbs([]);
     const enabled = rules.filter(
       (r) => r.patternKind === 'auxiliary-verb' && r.enabled === true,
     );
     const hit = (text) => enabled.some((r) => matches(r, text));
 
-    expect(hit('보여 주다')).toBe(false);
-    expect(hit('가정해 보자')).toBe(false);
-    expect(hit('알아 두어라')).toBe(false);
+    expect(hit('보여 주다')).toBe(true);
+    expect(hit('가정해 보자')).toBe(true);
+    expect(hit('알아 두어라')).toBe(true);
 
-    let withJuda = rules;
-    for (const entry of listAuxiliaryVerbEntries(rules)) {
-      if (entry.bonBojoItemId === 'verb-juda1') {
-        withJuda = toggleAuxiliaryVerbEntry(withJuda, entry, true);
-      }
-    }
-    const judaOn = withJuda.filter(
+    const judaOn = rules.filter(
       (r) => r.patternKind === 'auxiliary-verb' && r.bonBojoItemId === 'verb-juda1' && r.enabled === true,
     );
     expect(judaOn.some((r) => matches(r, '보여 주다'))).toBe(true);
@@ -84,23 +81,23 @@ describe('ensureDefaultAuxiliaryVerbs', () => {
     ).toBe(true);
   });
 
-  it('필수 본조(하다·지다)도 사용자가 끌 수 있다', () => {
+  it('본조를 꺼도 상시라 다시 켠다', () => {
     let rules = ensureDefaultAuxiliaryVerbs([]);
     const hadaEntry = listAuxiliaryVerbEntries(rules).find(
       (e) => e.bonBojoItemId === 'verb-hada',
     );
-    const jidaEntry = listAuxiliaryVerbEntries(rules).find(
-      (e) => e.bonBojoItemId === 'verb-jida',
+    const judaEntry = listAuxiliaryVerbEntries(rules).find(
+      (e) => e.bonBojoItemId === 'verb-juda1',
     );
     expect(hadaEntry).toBeTruthy();
-    expect(jidaEntry).toBeTruthy();
+    expect(judaEntry).toBeTruthy();
 
     rules = toggleAuxiliaryVerbEntry(rules, hadaEntry, false);
-    rules = toggleAuxiliaryVerbEntry(rules, jidaEntry, false);
+    rules = toggleAuxiliaryVerbEntry(rules, judaEntry, false);
     rules = ensureDefaultAuxiliaryVerbs(rules);
 
-    expect(isAuxiliaryVerbEntryEnabled(rules, hadaEntry)).toBe(false);
-    expect(isAuxiliaryVerbEntryEnabled(rules, jidaEntry)).toBe(false);
+    expect(isAuxiliaryVerbEntryEnabled(rules, hadaEntry)).toBe(true);
+    expect(isAuxiliaryVerbEntryEnabled(rules, judaEntry)).toBe(true);
   });
 
   it('빈 규칙에 bon-bojo 시드 — 목록은 item당 1칸, stems는 검색용만', () => {
@@ -380,9 +377,9 @@ describe('ensureDefaultAuxiliaryVerbs', () => {
       (r) => r.bonBojoItemId === 'verb-oda' && r.tailWord === '해 왔',
     );
     expect(haeWat).toBeTruthy();
-    expect(haeWat.enabled).toBe(false);
+    expect(haeWat.enabled).toBe(true);
     expect(haeWat.find).toContain('해');
-    expect(matches({ ...haeWat, enabled: true }, '역할을 해 왔다.')).toBe(true);
+    expect(matches(haeWat, '역할을 해 왔다.')).toBe(true);
   });
 
   it('verb-oda 려 왔 — 달려 왔다(ㄹ 본용언+오다)', () => {
@@ -391,8 +388,8 @@ describe('ensureDefaultAuxiliaryVerbs', () => {
       (r) => r.bonBojoItemId === 'verb-oda' && r.tailWord === '려 왔',
     );
     expect(ryoWat).toBeTruthy();
-    expect(ryoWat.enabled).toBe(false);
-    expect(matches({ ...ryoWat, enabled: true }, '달려 왔다.')).toBe(true);
+    expect(ryoWat.enabled).toBe(true);
+    expect(matches(ryoWat, '달려 왔다.')).toBe(true);
   });
 
   it('오다 올게·올까·올래는 두고, 올라·올랐·올려는 오다에서 뺀다', () => {
@@ -418,7 +415,7 @@ describe('ensureDefaultAuxiliaryVerbs', () => {
     expect(hit(oreuda, '끌어 올려')).toBe(false);
 
     const enabledNow = rules.filter((r) => r.enabled);
-    expect(hit(enabledNow, '높이 날아 올라갔다.')).toBe(false);
+    expect(hit(enabledNow, '높이 날아 올라갔다.')).toBe(true);
   });
 
 });

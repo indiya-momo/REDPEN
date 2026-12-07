@@ -4,7 +4,18 @@
  * @see docs/superpowers/specs/2026-11-19-spacing-folder-in-spelling-tab-design.md
  */
 
-/** @typedef {'numberUnit' | 'dependentRieulKka' | 'punct' | 'nonAeoAux' | 'unlistedNounNoun'} SpacingFolderBundleId */
+import { PUNCT_SPACING_LABEL, PUNCT_SPACING_TIP } from './punctSpacing.js';
+import {
+  PUNCT_PAIR_LABEL,
+  PUNCT_PAIR_TIP,
+  PUNCT_SHAPE_LABEL,
+  PUNCT_SHAPE_TIP,
+} from './punctuationPairSpacing.js';
+
+/** @typedef {'numberUnit' | 'dependentRieulKka' | 'punct' | 'punctShape' | 'punctPair' | 'nonAeoAux' | 'unlistedNounNoun'} SpacingFolderBundleId */
+
+/** 저장값과 상관없이 켠다. 기호 모양·짝 맞춤만 기본 끔. */
+const SPACING_FOLDER_OPTIONAL_IDS = new Set(['punctShape', 'punctPair']);
 
 /**
  * @typedef {{
@@ -43,13 +54,22 @@ export const SPACING_FOLDER_BUNDLES = Object.freeze([
   }),
   Object.freeze({
     bundleId: 'punct',
-    label: '문장부호 뒤 띄움 (맞춤법 부록)',
+    label: PUNCT_SPACING_LABEL,
     example: Object.freeze({ find: '갔다.또', replace: '갔다.˅또' }),
-    moduleIds: Object.freeze(['punct', 'punct-pair', 'punct-shape']),
-    tipLines: Object.freeze([
-      '문장 부호 뒤는 띄고, 닫는 부호·따옴표와 조사(라고)는 붙여 씀',
-      '짝 맞춤: 여는·닫는 기호가 짝이 맞지 않는 자리와 기호 모양이 어긋난 자리를 확인 (자동 수정 없음)',
-    ]),
+    moduleIds: Object.freeze(['punct']),
+    tipLines: Object.freeze([PUNCT_SPACING_TIP]),
+  }),
+  Object.freeze({
+    bundleId: 'punctShape',
+    label: PUNCT_SHAPE_LABEL,
+    moduleIds: Object.freeze(['punct-shape']),
+    tipLines: Object.freeze([PUNCT_SHAPE_TIP]),
+  }),
+  Object.freeze({
+    bundleId: 'punctPair',
+    label: PUNCT_PAIR_LABEL,
+    moduleIds: Object.freeze(['punct-pair']),
+    tipLines: Object.freeze([PUNCT_PAIR_TIP]),
   }),
   // 2026-11-19: 본조 탭의 비아/어 띄움 필수 줄을 옮겨 옴. 기본 켜짐(아래 default).
   Object.freeze({
@@ -83,32 +103,33 @@ export function listSpacingFolderBundles() {
   return SPACING_FOLDER_BUNDLES;
 }
 
+/**
+ * @param {string} bundleId
+ */
+export function isSpacingFolderAlwaysOn(bundleId) {
+  return !SPACING_FOLDER_OPTIONAL_IDS.has(bundleId);
+}
+
 /** @returns {Record<SpacingFolderBundleId, boolean>} */
 export function defaultSpacingFolderEnabled() {
-  return {
-    numberUnit: false,
-    dependentRieulKka: false,
-    punct: false,
-    // 본조 탭에서 보이던 카드를 대신하므로 기본 켜짐.
-    nonAeoAux: true,
-    unlistedNounNoun: false,
-  };
+  return Object.fromEntries(
+    SPACING_FOLDER_BUNDLE_IDS.map((id) => [id, isSpacingFolderAlwaysOn(id)]),
+  );
 }
 
 /**
- * 알려진 묶음 키만 · 비-boolean·없는 키 → 묶음 기본값(대부분 false) · 알 수 없는 키 무시.
- * @param {unknown} raw
+ * 상시 칸은 저장값이 꺼져 있어도 켠다. 기호 모양·짝 맞춤은 켠 값만 유지한다.
+ * @param {unknown} [raw]
  * @returns {Record<SpacingFolderBundleId, boolean>}
  */
 export function normalizeSpacingFolderEnabled(raw) {
-  const base = defaultSpacingFolderEnabled();
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
-  /** @type {Record<string, unknown>} */
-  const obj = /** @type {Record<string, unknown>} */ (raw);
-  for (const id of SPACING_FOLDER_BUNDLE_IDS) {
-    if (typeof obj[id] === 'boolean') base[id] = obj[id];
-  }
-  return base;
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  return Object.fromEntries(
+    SPACING_FOLDER_BUNDLE_IDS.map((id) => [
+      id,
+      isSpacingFolderAlwaysOn(id) ? true : src[id] === true,
+    ]),
+  );
 }
 
 /**

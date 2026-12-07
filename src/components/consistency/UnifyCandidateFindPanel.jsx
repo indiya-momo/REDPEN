@@ -1221,6 +1221,7 @@ export default function UnifyCandidateFindPanel({
         groupCount: workingGroups.length,
         itemCount: snap.itemCount,
         findings: snap.findings,
+        clusters: listClustersReady,
       };
     } finally {
       setFinding(false);

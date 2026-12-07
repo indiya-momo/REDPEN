@@ -112,8 +112,7 @@ export default function AuxiliaryVerbCriteriaSection({
               「한글 맞춤법」
             </a>
           </CriteriaHoverTip>
-          기준 붙여쓰기 · 띄어쓰기 · 표기 통일을 검수하며 사전 등재는 구분해
-          표기합니다(보조용언의 쓰임이 맞는지 확인 필요)
+          {'을 기준으로 검수, 사전 등재는 밑줄로 표시합니다(보조용언이 맞는지 문맥 확인 필요)'}
         </p>
         <AuxiliaryVerbBundleChecklist
           customRules={customRules}

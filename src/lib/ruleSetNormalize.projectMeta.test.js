@@ -2,21 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { normalizeRuleSet } from './ruleSetNormalize.js';
 
 describe('normalizeRuleSet project meta', () => {
-  it('spacingFolderEnabled를 기본 끔으로 정규화한다', () => {
+  it('spacingFolderEnabled는 상시 칸을 켜고 기호 모양·짝 맞춤은 끈다', () => {
     const normalized = normalizeRuleSet({
       id: 'set_1',
       name: '테스트',
       builtInEnabled: {},
       cautionEnabled: {},
       customRules: [],
-      spacingFolderEnabled: { numberUnit: true, futureKey: true },
+      spacingFolderEnabled: { numberUnit: false, futureKey: true },
     });
     expect(normalized.spacingFolderEnabled).toEqual({
       numberUnit: true,
-      dependentRieulKka: false,
-      punct: false,
+      dependentRieulKka: true,
+      punct: true,
+      punctShape: false,
+      punctPair: false,
       nonAeoAux: true,
-      unlistedNounNoun: false,
+      unlistedNounNoun: true,
     });
   });
 

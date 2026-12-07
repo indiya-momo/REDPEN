@@ -154,15 +154,13 @@ describe('spacingFolderCheck', () => {
     expect(next.map((g) => g.label)).toEqual(['B']);
   });
 
-  it('mergeSpacingFolderIntoSpellingResults returns [] when all off', () => {
-    expect(
-      mergeSpacingFolderIntoSpellingResults(
-        [{ pageNum: 1, text: '할까보다' }],
-        [],
-        // nonAeoAux는 기본 켜짐이라 명시적으로 끈다
-        { nonAeoAux: false },
-      ),
-    ).toEqual([]);
+  it('띄어쓰기 폴더는 상시라 빈 맵도 모듈을 돌린다', () => {
+    const groups = mergeSpacingFolderIntoSpellingResults(
+      [{ pageNum: 1, text: '할까보다' }],
+      [],
+      { nonAeoAux: false },
+    );
+    expect(groups.length).toBeGreaterThan(0);
   });
 
   it('merge collects rieul-kka hit when dependent bundle on', () => {
