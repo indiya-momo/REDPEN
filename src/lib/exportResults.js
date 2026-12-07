@@ -1,7 +1,6 @@
 import { buildInstancePills } from '../components/ResultPageSummary.jsx';
 import { getBuiltInTip } from './builtInRules.js';
 import { cautionResultChipLabel } from './cautionRules.js';
-import { AUXILIARY_VERB_BADGE_LABEL } from './bonBojoRules.js';
 import {
   formatAllCheckSheetSummaryLine,
   formatConsistencyExcelSummaryLine,
@@ -29,7 +28,11 @@ import {
   setExcelTextCell,
 } from './exportExcelRoundtrip.js';
 
-const AUXILIARY_EXPORT_CATEGORY = AUXILIARY_VERB_BADGE_LABEL;
+/** 구분 열 — 시트·결과 화면 묶음 이름(번호 없음). */
+const EXPORT_CATEGORY_CAUTION = '편집자 검토';
+const EXPORT_CATEGORY_AUXILIARY = '본용언·보조용언';
+const EXPORT_CATEGORY_UNIFY = '표기 통일';
+const AUXILIARY_EXPORT_CATEGORY = EXPORT_CATEGORY_AUXILIARY;
 const UNIFY_CANDIDATE_EXPORT_CATEGORY = '표기 통일 추천';
 const UNIFY_PINNED_EXPORT_TIP = '통일형 📌';
 const UNIFY_NEED_EXPORT_TIP = '통일 필요 항목';
@@ -40,8 +43,15 @@ const CAUTION_BG = 'FFD7CCC8';
 const BUILTIN_BG = 'FFEFEBE9';
 const MACHINE_HEADER_BG = 'FF5D4037';
 const THIN_BORDER_COLOR = 'FFBBBBBB';
+/** 기준이 바뀌는 행 위 — 묶음 구분 가로선 */
+const DARK_HLINE_COLOR = 'FF4E342E';
+/** 같은 기준 안 발견·수정안·페이지 가로선 */
+const LIGHT_HLINE_COLOR = 'FFA1887F';
 
 const THIN = { style: 'thin', color: { argb: THIN_BORDER_COLOR } };
+const VERT = THIN;
+const DARK_HLINE = { style: 'medium', color: { argb: DARK_HLINE_COLOR } };
+const LIGHT_HLINE = { style: 'thin', color: { argb: LIGHT_HLINE_COLOR } };
 const CELL_BORDER = { top: THIN, bottom: THIN, left: THIN, right: THIN };
 
 const EXCEL_GUIDE_FONT = { name: 'Arial', size: 9, color: { argb: 'FF555555' } };
@@ -131,7 +141,9 @@ function applySameAsAboveHideFont(ws, cols, startRow, endRow, hideArgb) {
         {
           type: 'expression',
           priority: i + 1,
-          formulae: [`${col}${startRow}=${col}${startRow - 1}`],
+          formulae: [
+            `AND(${col}${startRow}=${col}${startRow - 1},SUBTOTAL(103,${col}${startRow - 1})=1)`,
+          ],
           style: {
             font: { color: { argb: hideArgb } },
           },
@@ -139,6 +151,43 @@ function applySameAsAboveHideFont(ws, cols, startRow, endRow, hideArgb) {
       ],
     });
   });
+}
+
+/**
+ * 기준이 바뀌는 행 위에만 진한 가로선.
+ * 같은 기준 안: 구분·묶음·기준·설명은 가로선 없음, 발견 문구·수정안·페이지는 옅은 가로선.
+ * @param {import('exceljs').Worksheet} ws
+ * @param {{
+ *   startRow: number,
+ *   endRow: number,
+ *   criterionCol: number,
+ *   hideCols: number[],
+ *   findingCols: number[],
+ * }} spec
+ */
+function applyCriterionGroupBorders(ws, spec) {
+  const { startRow, endRow, criterionCol, hideCols, findingCols } = spec;
+  if (endRow < startRow) return;
+  const finding = new Set(findingCols);
+  const lastCol = Math.max(0, ...hideCols, ...findingCols);
+  for (let r = startRow; r <= endRow; r++) {
+    const prev =
+      r === startRow ? null : String(ws.getCell(r - 1, criterionCol).value ?? '');
+    const cur = String(ws.getCell(r, criterionCol).value ?? '');
+    const criterionChanged = prev === null || prev !== cur;
+    const isLast = r === endRow;
+    for (let c = 1; c <= lastCol; c++) {
+      const inFinding = finding.has(c);
+      const top = criterionChanged ? DARK_HLINE : inFinding ? LIGHT_HLINE : undefined;
+      const bottom = isLast ? DARK_HLINE : undefined;
+      ws.getCell(r, c).border = {
+        top,
+        bottom,
+        left: VERT,
+        right: VERT,
+      };
+    }
+  }
 }
 
 /**
@@ -169,7 +218,12 @@ function partitionSpellingRowsForAllCheck(rows) {
   /** @type {SpellingExportRow[]} */
   const caution = [];
   for (const row of rows ?? []) {
-    if (row.category === '편집자 검토 필요') caution.push(row);
+    if (
+      row.category === EXPORT_CATEGORY_CAUTION ||
+      row.category === '편집자 검토 필요'
+    ) {
+      caution.push(row);
+    }
     else if (row.category === '외래어 표기') loanword.push(row);
     else spelling.push(row);
   }
@@ -198,9 +252,14 @@ function partitionConsistencyRowsForAllCheck(model) {
   /** @type {ConsistencyExportRow[]} */
   const unify = [...(model?.recommend?.rows ?? [])];
   for (const row of model?.rows ?? []) {
-    if (row.isAuxiliary || row.category === AUXILIARY_EXPORT_CATEGORY) {
+    if (
+      row.isAuxiliary ||
+      row.category === AUXILIARY_EXPORT_CATEGORY ||
+      row.category === '본용언+보조용언'
+    ) {
       auxiliary.push(row);
     } else if (
+      row.category === EXPORT_CATEGORY_UNIFY ||
       row.category === UNIFY_FEATURE_LABEL ||
       row.category === UNIFY_CANDIDATE_EXPORT_CATEGORY
     ) {
@@ -290,11 +349,20 @@ function rowHeightPt(...linesArr) {
 
 // ── 셀 스타일·레이블 ──────────────────────────────────────────────
 
-function applyStyle(cell, { bg, fg = 'FF000000', bold = false, size = 10, hAlign = 'left', vAlign = 'center', wrap = false }) {
+function applyStyle(cell, {
+  bg,
+  fg = 'FF000000',
+  bold = false,
+  size = 10,
+  hAlign = 'left',
+  vAlign = 'center',
+  wrap = false,
+  border = CELL_BORDER,
+}) {
   cell.font = { name: 'Arial', size, bold, color: { argb: fg } };
   cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
   cell.alignment = { horizontal: hAlign, vertical: vAlign, wrapText: wrap };
-  cell.border = CELL_BORDER;
+  if (border) cell.border = border;
 }
 
 function getEntryLabel(group, source) {
@@ -604,7 +672,7 @@ export function buildSpellingExportModel(options) {
     const isManual = group.category === 'manual';
     const isSpacing = String(group.category ?? '').startsWith('spacing:');
     const category = isCaution
-      ? '편집자 검토 필요'
+      ? EXPORT_CATEGORY_CAUTION
       : isLoanword
         ? '외래어 표기'
         : isManual
@@ -893,39 +961,41 @@ function addSpellingWorksheet(wb, model) {
     const excelRowNum = i + 4;
     const rowData = rows[i];
     const bg = rowData.isCaution ? CAUTION_BG : BUILTIN_BG;
+    const isFirstOfCriterion = i === 0 || rows[i - 1].label !== rowData.label;
     const linesMatch = estimateLines(rowData.matchedText, 18);
     const linesSuggest = estimateLines(rowData.suggestedText, 16);
     const linesPage = estimateLines(rowData.pageText, 12);
+    const linesTip = isFirstOfCriterion ? estimateLines(rowData.tip, 28) : 1;
     const row = ws.getRow(excelRowNum);
-    row.height = rowHeightPt(linesMatch, linesSuggest, linesPage, 2);
+    row.height = rowHeightPt(linesMatch, linesSuggest, linesPage, linesTip, 2);
 
     const catCell = row.getCell(1);
     catCell.value = rowData.category;
-    applyStyle(catCell, { bg, hAlign: 'center', vAlign: 'top' });
+    applyStyle(catCell, { bg, hAlign: 'center', vAlign: 'top', border: null });
 
     const groupCell = row.getCell(2);
     groupCell.value = rowData.groupLabel;
-    applyStyle(groupCell, { bg, hAlign: 'center', vAlign: 'top' });
+    applyStyle(groupCell, { bg, hAlign: 'center', vAlign: 'top', border: null });
 
     const labelCell = row.getCell(3);
     labelCell.value = rowData.label;
-    applyStyle(labelCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true });
+    applyStyle(labelCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true, border: null });
 
     const tipCell = row.getCell(4);
     tipCell.value = rowData.tip;
-    applyStyle(tipCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true });
+    applyStyle(tipCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true, border: null });
 
     const matchCell = row.getCell(5);
     setExcelTextCell(matchCell, rowData.matchedText);
-    applyStyle(matchCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true });
+    applyStyle(matchCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true, border: null });
 
     const suggestCell = row.getCell(6);
     setExcelTextCell(suggestCell, rowData.suggestedText);
-    applyStyle(suggestCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true });
+    applyStyle(suggestCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true, border: null });
 
     const pagesCell = row.getCell(7);
     pagesCell.value = rowData.pageText || '';
-    applyStyle(pagesCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true });
+    applyStyle(pagesCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true, border: null });
 
     writeMachineExportCells(row, SPELLING_HUMAN_HEADERS.length + 1, rowData, bg);
   }
@@ -945,6 +1015,13 @@ function addSpellingWorksheet(wb, model) {
     lastDataRow,
     hideColor,
   );
+  applyCriterionGroupBorders(ws, {
+    startRow: 4,
+    endRow: lastDataRow,
+    criterionCol: 3,
+    hideCols: [1, 2, 3, 4],
+    findingCols: [5, 6, 7],
+  });
 }
 
 /**
@@ -981,7 +1058,7 @@ function consistencyCategoryOf(group, customRules = []) {
     return '공통 항목 찾기';
   }
   if (isConsistencyUnifyResultGroup(customRules, group)) {
-    return UNIFY_FEATURE_LABEL;
+    return EXPORT_CATEGORY_UNIFY;
   }
   return LITERAL_FIND_FEATURE_LABEL;
 }
@@ -1317,7 +1394,7 @@ export function buildConsistencyExportModel(options) {
       recommendRows.push(
         withMachineFields(
           {
-            category: UNIFY_CANDIDATE_EXPORT_CATEGORY,
+            category: EXPORT_CATEGORY_UNIFY,
             label: criteriaLabel,
             tip,
             matchedText: String(inst.matchedText ?? '').trim(),
@@ -1399,35 +1476,37 @@ function addConsistencyWorksheet(wb, sheet) {
     const excelRowNum = i + 4;
     const rowData = rows[i];
     const bg = rowData.isAuxiliary ? CAUTION_BG : BUILTIN_BG;
+    const isFirstOfCriterion = i === 0 || rows[i - 1].label !== rowData.label;
     const linesMatch = estimateLines(rowData.matchedText, 18);
     const linesSuggest = estimateLines(rowData.suggestedText, 16);
     const linesPage = estimateLines(rowData.pageText, 12);
+    const linesTip = isFirstOfCriterion ? estimateLines(rowData.tip, 28) : 1;
     const row = ws.getRow(excelRowNum);
-    row.height = rowHeightPt(linesMatch, linesSuggest, linesPage, 2);
+    row.height = rowHeightPt(linesMatch, linesSuggest, linesPage, linesTip, 2);
 
     const catCell = row.getCell(1);
     catCell.value = rowData.category;
-    applyStyle(catCell, { bg, hAlign: 'center', vAlign: 'top' });
+    applyStyle(catCell, { bg, hAlign: 'center', vAlign: 'top', border: null });
 
     const labelCell = row.getCell(2);
     labelCell.value = rowData.label;
-    applyStyle(labelCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true });
+    applyStyle(labelCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true, border: null });
 
     const tipCell = row.getCell(3);
     tipCell.value = rowData.tip;
-    applyStyle(tipCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true });
+    applyStyle(tipCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true, border: null });
 
     const matchCell = row.getCell(4);
     setExcelTextCell(matchCell, rowData.matchedText);
-    applyStyle(matchCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true });
+    applyStyle(matchCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true, border: null });
 
     const suggestCell = row.getCell(5);
     setExcelTextCell(suggestCell, rowData.suggestedText);
-    applyStyle(suggestCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true });
+    applyStyle(suggestCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true, border: null });
 
     const pagesCell = row.getCell(6);
     pagesCell.value = rowData.pageText || '';
-    applyStyle(pagesCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true });
+    applyStyle(pagesCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true, border: null });
 
     writeMachineExportCells(row, CONSISTENCY_HUMAN_HEADERS.length + 1, rowData, bg);
   }
@@ -1447,6 +1526,13 @@ function addConsistencyWorksheet(wb, sheet) {
     lastDataRow,
     hideColor,
   );
+  applyCriterionGroupBorders(ws, {
+    startRow: 4,
+    endRow: lastDataRow,
+    criterionCol: 2,
+    hideCols: [1, 2, 3],
+    findingCols: [4, 5, 6],
+  });
 }
 
 /**

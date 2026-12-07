@@ -61,6 +61,14 @@ async function sheetNamesOf(buffer) {
   return wb.worksheets.map((ws) => ws.name);
 }
 
+function topStyle(cell) {
+  return cell.border?.top?.style ?? '';
+}
+
+function topArgb(cell) {
+  return String(cell.border?.top?.color?.argb ?? '');
+}
+
 describe('맞춤법·표기 통일 합본 xlsx', () => {
   it('한 워크북에 맞춤법 시트를 먼저, 표기 통일 시트를 뒤에 둔다', async () => {
     const buffer = await writeCombinedWorkbook({
@@ -116,6 +124,18 @@ describe('맞춤법·표기 통일 합본 xlsx', () => {
   });
 
   it('데이터·안내 행을 병합하지 않고 구분~설명만 윗행과 같으면 글자색=배경색', async () => {
+    const jali = {
+      category: 'builtin',
+      find: '자리잡',
+      replace: '자리 잡',
+      label: '자리잡 → 자리 잡',
+      tip: '자리를 잡는다는 뜻으로 붙여 쓰지 않고 띄어 쓴다. 자리를 잡는다는 뜻으로 붙여 쓰지 않고 띄어 쓴다.',
+      dividerGroup: 'g0',
+      dividerLabel: '묶음0',
+      instances: [
+        { pageNum: 12, matchedText: '자리잡', suggestedText: '자리 잡', start: 0, end: 3 },
+      ],
+    };
     const group = {
       category: 'builtin',
       find: '월 말',
@@ -131,14 +151,17 @@ describe('맞춤법·표기 통일 합본 xlsx', () => {
       ],
     };
     const spelling = buildSpellingExportModel({
-      entries: [{ group, source: 'spelling' }],
+      entries: [
+        { group: jali, source: 'spelling' },
+        { group, source: 'spelling' },
+      ],
       formatPageLabel,
       isInstanceVisible: alwaysVisible,
       groupVisibilityMode: allVisibleMode,
       visibleInstanceCount: visibleCount,
-      builtinCriteriaCount: 1,
-      builtinFindingsCount: 3,
-      totalFindings: 3,
+      builtinCriteriaCount: 2,
+      builtinFindingsCount: 4,
+      totalFindings: 4,
     });
     const buffer = await writeCombinedWorkbook({
       spelling,
@@ -154,17 +177,18 @@ describe('맞춤법·표기 통일 합본 xlsx', () => {
     await wb.xlsx.load(buffer);
     const ws = wb.getWorksheet('① 맞춤법 규칙');
     expect(ws.model.merges ?? []).toEqual([]);
-    expect([ws.getCell('C4').value, ws.getCell('C5').value, ws.getCell('C6').value]).toEqual([
+    expect(ws.getCell('C4').value).toBe('자리잡 → 자리 잡');
+    expect([ws.getCell('C5').value, ws.getCell('C6').value, ws.getCell('C7').value]).toEqual([
       '월 말 → 월말',
       '월 말 → 월말',
       '월 말 → 월말',
     ]);
-    expect([ws.getCell('F4').value, ws.getCell('F5').value, ws.getCell('F6').value]).toEqual([
+    expect([ws.getCell('F5').value, ws.getCell('F6').value, ws.getCell('F7').value]).toEqual([
       '월말',
       '월말',
       '월말',
     ]);
-    expect([ws.getCell('G4').value, ws.getCell('G5').value, ws.getCell('G6').value]).toEqual([
+    expect([ws.getCell('G5').value, ws.getCell('G6').value, ws.getCell('G7').value]).toEqual([
       '51P',
       '82P',
       '87P',
@@ -172,12 +196,24 @@ describe('맞춤법·표기 통일 합본 xlsx', () => {
     const cfRefs = (ws.conditionalFormattings ?? []).flatMap((cf) =>
       String(cf.ref ?? '').split(/\s+/),
     );
-    expect(cfRefs).toEqual(expect.arrayContaining(['A4:A6', 'B4:B6', 'C4:C6', 'D4:D6']));
-    expect(cfRefs.join(' ')).not.toMatch(/E4:E6|F4:F6|G4:G6/);
+    expect(cfRefs).toEqual(expect.arrayContaining(['A4:A7', 'B4:B7', 'C4:C7', 'D4:D7']));
+    expect(cfRefs.join(' ')).not.toMatch(/E4:E7|F4:F7|G4:G7/);
     const hideRule = ws.conditionalFormattings[0].rules[0];
     expect(hideRule.type).toBe('expression');
-    expect(hideRule.formulae[0]).toBe('A4=A3');
+    expect(hideRule.formulae[0]).toBe(
+      'AND(A4=A3,SUBTOTAL(103,A3)=1)',
+    );
     expect(hideRule.style.font.color.argb).toBe('FFEFEBE9');
+    expect(ws.getCell('D4').alignment.wrapText).toBe(true);
+    expect(ws.getCell('D4').alignment.vertical).toBe('top');
+    expect(ws.getCell('D5').alignment.wrapText).toBe(true);
+    expect(topStyle(ws.getCell('A4'))).toBe('medium');
+    expect(topArgb(ws.getCell('A4'))).toMatch(/4E342E$/i);
+    expect(topStyle(ws.getCell('A5'))).toBe('medium');
+    expect(topStyle(ws.getCell('A6'))).toBe('');
+    expect(topStyle(ws.getCell('E6'))).toBe('thin');
+    expect(topArgb(ws.getCell('E6'))).toMatch(/A1887F$/i);
+    expect(Number(ws.getRow(4).height)).toBeGreaterThan(Number(ws.getRow(6).height));
   });
 
   it('ran.unify가 아니면 ⑤ 시트를 만들지 않는다', async () => {

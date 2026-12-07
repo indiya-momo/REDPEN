@@ -72,7 +72,7 @@ describe('exportResults compose', () => {
     expect(model.filename).toBe('test.xlsx');
     expect(model.rows).toHaveLength(2);
     expect(model.rows[0].category).toBe('맞춤법 규칙');
-    expect(model.rows[1].category).toBe('편집자 검토 필요');
+    expect(model.rows[1].category).toBe('편집자 검토');
     expect(model.rows[0].label).toBe('되요 → 돼요');
     expect(model.rows[0].groupLabel).toBe('묶음A');
     expect(model.rows[0].dividerGroupKey).toBe('g1');
@@ -182,7 +182,7 @@ describe('exportResults compose', () => {
       ],
     });
     const ruleRow = model.rows.find((r) => r.category === '맞춤법 규칙');
-    const cautionRow = model.rows.find((r) => r.category === '편집자 검토 필요');
+    const cautionRow = model.rows.find((r) => r.category === '편집자 검토');
     expect(ruleRow?.suggestedText).toBe('돼요');
     expect(ruleRow?.pageNum).toBe(1);
     expect(ruleRow?.start).toBe(0);
@@ -307,6 +307,7 @@ describe('exportResults compose', () => {
       totalFindings: 3,
     });
     expect(model.rows).toHaveLength(3);
+    expect(model.rows[0].category).toBe('본용언·보조용언');
     expect(model.rows.map((r) => r.matchedText)).toEqual([
       '쉬어 가라고',
       '되어 간다는',
@@ -368,9 +369,9 @@ describe('exportResults compose', () => {
       totalFindings: 2,
       customRules,
     });
-    expect(model.rows[0].category).toBe('표기 통일하기');
+    expect(model.rows[0].category).toBe('표기 통일');
     expect(model.rows[0].tip).toBe('통일형 📌');
-    expect(model.rows[1].category).toBe('표기 통일하기');
+    expect(model.rows[1].category).toBe('표기 통일');
     expect(model.rows[1].tip).toBe('통일 필요 항목');
   });
 
@@ -405,7 +406,7 @@ describe('exportResults compose', () => {
       '표기 통일 추천 1항목 전체 발견 2',
     );
     expect(model.recommend?.rows).toHaveLength(2);
-    expect(model.recommend?.rows[0].category).toBe('표기 통일 추천');
+    expect(model.recommend?.rows[0].category).toBe('표기 통일');
     expect(model.recommend?.rows[0].label).toBe('조선 시대');
     expect(model.recommend?.rows[0].pageText).toBe('2P');
     expect(model.recommend?.rows[1].pageText).toBe('5P');
