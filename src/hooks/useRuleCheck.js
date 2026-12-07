@@ -200,6 +200,11 @@ export function useRuleCheck({
      *   runningIndex: number,
      * }} */ (null),
   );
+  const [lastAllCheckRan, setLastAllCheckRan] = useState(
+    /** @type {Partial<Record<'spelling' | 'loanword' | 'caution' | 'auxiliary' | 'unify', boolean>> | null} */ (
+      null
+    ),
+  );
   const sameManuscriptRecheckFree = isSameManuscriptRecheckFree(
     paidManuscriptKey,
     pageTexts,
@@ -303,6 +308,7 @@ export function useRuleCheck({
     setResultVisibility(emptyResultVisibilityState());
     setSpellingCheckDone(false);
     setConsistencyCheckDone(false);
+    setLastAllCheckRan(null);
   }, []);
 
   /** 맞춤법 검사 결과만 비움 */
@@ -793,6 +799,13 @@ export function useRuleCheck({
       caution: countSpacingReviewActiveRules({ cautionEnabled }) > 0,
       auxiliary: auxiliaryMayRun,
       unify: unifyMayRun,
+    });
+    setLastAllCheckRan({
+      spelling: timelineSteps.some((s) => s.id === 'spelling'),
+      loanword: timelineSteps.some((s) => s.id === 'loanword'),
+      caution: timelineSteps.some((s) => s.id === 'caution'),
+      auxiliary: timelineSteps.some((s) => s.id === 'auxiliary'),
+      unify: timelineSteps.some((s) => s.id === 'unify'),
     });
     const estimatedMinutes = estimateAllCheckMinutes(pages, timelineSteps);
     const spellingDisplayCount = timelineSteps.filter((s) =>
@@ -1446,6 +1459,7 @@ export function useRuleCheck({
     runConsistencyCheck,
     runAllCheck,
     allCheckTimeline,
+    lastAllCheckRan,
     sameManuscriptRecheckFree,
     runConsistencyLiteralCheck,
     runConsistencyAuxiliaryCheck,

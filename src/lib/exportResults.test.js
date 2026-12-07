@@ -83,6 +83,27 @@ describe('exportResults compose', () => {
     expect(JSON.parse(JSON.stringify(model))).toEqual(model);
   });
 
+  it('buildSpellingExportModel: 외래어는 구분 외래어 표기', () => {
+    const loanword = makeSpellingGroup({
+      category: 'loanword',
+      find: '컴퓨터',
+      replace: '컴퓨터',
+    });
+    const model = buildSpellingExportModel({
+      entries: [{ group: loanword, source: 'spelling' }],
+      formatPageLabel,
+      isInstanceVisible: alwaysVisible,
+      groupVisibilityMode: allVisibleMode,
+      visibleInstanceCount: visibleCount,
+      cautionCriteriaCount: 0,
+      cautionFindingsCount: 0,
+      builtinCriteriaCount: 0,
+      builtinFindingsCount: 0,
+      totalFindings: 1,
+    });
+    expect(model.rows[0].category).toBe('외래어 표기');
+  });
+
   it('buildSpellingExportModel: hidden 그룹은 행을 넣지 않는다', () => {
     const group = makeSpellingGroup();
     const model = buildSpellingExportModel({

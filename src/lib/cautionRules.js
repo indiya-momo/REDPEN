@@ -250,13 +250,15 @@ export function cautionRulesFingerprint(raw = cautionRulesJson) {
 export const CAUTION_RULES_FP = cautionRulesFingerprint();
 export const CAUTION_ENABLED_POLICY_VERSION = 3;
 
-/** 편집자 검토 기본은 켜짐. 「되, 돼」만 끈다. */
-export const CAUTION_DEFAULT_OFF_IDS = new Set(['eogan-eomi-doei']);
+/** 편집자 검토 기본은 켜짐. 「되, 돼」와 사전에 없는 명사+명사는 끈다. */
+export const CAUTION_DEFAULT_OFF_IDS = new Set([
+  'eogan-eomi-doei',
+  UNLISTED_COMPOUND_NOUN_CAUTION_ID,
+]);
 
 /** @param {string} id */
 export function isCautionDefaultOn(id) {
   if (id === MEANING_SPLIT_TOGGLE_ID) return true;
-  if (id === UNLISTED_COMPOUND_NOUN_CAUTION_ID) return true;
   return !CAUTION_DEFAULT_OFF_IDS.has(id);
 }
 
@@ -324,13 +326,16 @@ export const MEANING_SPLIT_TOGGLE_LABEL = '사전 자동 검색(뜻 갈림)';
 export const MEANING_SPLIT_TOGGLE_FOLDER = '띄어쓰기로 뜻이 달라지는 경우(명사)';
 
 /**
- * 편집자 검토 칸의 켜짐 여부. 뜻 갈림·미등재 복합명사 칸은 값이 없으면 켜짐.
+ * 편집자 검토 칸의 켜짐 여부. 뜻 갈림은 값이 없으면 켜짐.
+ * 사전에 없는 명사+명사는 값이 없으면 끔(저장 true만 켠다).
  * @param {Record<string, boolean> | null | undefined} cautionEnabled
  * @param {string} id
  */
 export function isCautionToggleOn(cautionEnabled, id) {
   if (id === MEANING_SPLIT_TOGGLE_ID) return cautionEnabled?.[id] !== false;
-  if (id === UNLISTED_COMPOUND_NOUN_CAUTION_ID) return cautionEnabled?.[id] !== false;
+  if (id === UNLISTED_COMPOUND_NOUN_CAUTION_ID) {
+    return cautionEnabled?.[id] === true;
+  }
   return cautionEnabled?.[id] === true;
 }
 
@@ -341,7 +346,7 @@ export function defaultCautionEnabled() {
       CAUTION_RULES.map((r) => [r.id, isCautionDefaultOn(r.id)]),
     ),
     [MEANING_SPLIT_TOGGLE_ID]: true,
-    [UNLISTED_COMPOUND_NOUN_CAUTION_ID]: true,
+    [UNLISTED_COMPOUND_NOUN_CAUTION_ID]: false,
   };
 }
 
@@ -427,7 +432,7 @@ export function migrateCautionEnabled(
     UNLISTED_COMPOUND_NOUN_CAUTION_ID,
   )
     ? toEnabledBool(migrated[UNLISTED_COMPOUND_NOUN_CAUTION_ID])
-    : true;
+    : isCautionDefaultOn(UNLISTED_COMPOUND_NOUN_CAUTION_ID);
   return merged;
 }
 

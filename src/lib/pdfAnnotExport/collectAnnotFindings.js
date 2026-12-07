@@ -28,10 +28,10 @@ import { manualUserMemo } from '../manuscriptWorkbench/textPartDiff.js';
 
 /** @param {string | undefined} category */
 function categoryName(category) {
-  if (category === 'caution') return '검토';
+  if (category === 'caution') return '편집자 검토';
   if (category === 'loanword') return '외래어 표기';
   if (category === 'manual') return '텍스트 수정';
-  return '맞춤법';
+  return '맞춤법 규칙';
 }
 
 /**
@@ -133,14 +133,14 @@ export function collectAnnotFindings({
         } catch {
           overlay = null;
         }
-        label = markCandidateSpacing(String(overlay || group.label || '검토').trim());
-        contents = `[검토] ${group.label ?? ''}${tip ? `\n${tip}` : ''}\n찾은 말: ${oneLine}`;
+        label = markCandidateSpacing(String(overlay || group.label || '편집자 검토').trim());
+        contents = `[편집자 검토] ${group.label ?? ''}${tip ? `\n${tip}` : ''}\n찾은 말: ${oneLine}`;
       } else {
         label = style === 'strike' ? replacement : '';
         const tag =
           source === 'consistency'
             ? group.patternKind === 'auxiliary-verb'
-              ? '본용언+보조용언'
+              ? '본용언·보조용언'
               : '표기 통일'
             : '';
         contents = tag
@@ -171,10 +171,10 @@ export function collectAnnotFindings({
         contents,
         subject:
           style === 'review'
-            ? '검토'
+            ? '편집자 검토'
             : source === 'consistency'
               ? group.patternKind === 'auxiliary-verb'
-                ? '본용언+보조용언'
+                ? '본용언·보조용언'
                 : '표기 통일'
               : categoryName(group.category),
         fromManual: group.category === 'manual',

@@ -327,8 +327,8 @@ describe('pdf 문자열·파일 쓰기', () => {
     });
     expect(findings).toHaveLength(1);
     expect(findings[0].style).toBe('spacing-mark');
-    expect(findings[0].subject).toBe('본용언+보조용언');
-    expect(findings[0].contents).toContain('본용언+보조용언');
+    expect(findings[0].subject).toBe('본용언·보조용언');
+    expect(findings[0].contents).toContain('본용언·보조용언');
   });
 
   it('주석 제한 PDF는 풀지 않고 멈춘다', async () => {

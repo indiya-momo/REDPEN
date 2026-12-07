@@ -78,6 +78,38 @@ describe('맞춤법·표기 통일 합본 xlsx', () => {
     expect(await sheetNamesOf(buffer)).toEqual(['맞춤법 확인']);
   });
 
+  it('ran이면 ①~⑤ 중 돌린 시트만 두고 0건은 발견 없음, 3행 필터는 ※수정하지 마세요 앞까지', async () => {
+    const buffer = await writeCombinedWorkbook({
+      spelling: spellingModel(),
+      consistency: consistencyModel(),
+      ran: {
+        spelling: true,
+        loanword: true,
+        caution: true,
+        auxiliary: false,
+        unify: true,
+      },
+    });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buffer);
+    expect(wb.worksheets.map((ws) => ws.name)).toEqual([
+      '맞춤법 규칙',
+      '외래어 표기',
+      '편집자 검토',
+      '표기 통일',
+    ]);
+    const loan = wb.getWorksheet('외래어 표기');
+    expect(loan.getCell('A4').value).toBe('발견 없음');
+    expect(String(loan.autoFilter)).toMatch(/^A3:G/);
+    const spelling = wb.getWorksheet('맞춤법 규칙');
+    expect(spelling.getCell('A4').value).not.toBe('발견 없음');
+    expect(String(spelling.autoFilter)).toMatch(/^A3:G/);
+    const unify = wb.getWorksheet('표기 통일');
+    expect(unify.getCell('A4').value).toBe('발견 없음');
+    expect(String(unify.autoFilter)).toMatch(/^A3:F/);
+    expect(wb.getWorksheet('본용언·보조용언')).toBeUndefined();
+  });
+
   it('합본 파일명 라벨은 검수결과다', () => {
     expect(proofreadExportLabelForKind('combined')).toBe('검수결과');
     expect(proofreadExportLabelForKind('spelling')).toBe('맞춤법검수');

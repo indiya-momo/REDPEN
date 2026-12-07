@@ -138,7 +138,7 @@ export function exportModelFromSnapshot(snapshot) {
     kind: snapshot.kind,
     sheetName:
       snapshot.sheetName ||
-      (snapshot.kind === 'consistency' ? '표기 통일 확인' : '맞춤법 확인'),
+      (snapshot.kind === 'consistency' ? '표기 통일 확인' : '맞춤법 확인'), // 옛 시트 이름 유지
     filename: snapshot.filename || defaultFilename(snapshot.kind),
     summaryLine: String(snapshot.summaryLine ?? ''),
     summary: snapshot.summary && typeof snapshot.summary === 'object' ? snapshot.summary : {},

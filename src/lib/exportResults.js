@@ -81,6 +81,86 @@ const CONSISTENCY_HUMAN_HEADERS = [
   '페이지',
 ];
 
+/** ①~⑤ 엑셀·PDF 시트 이름. 옛 이름(맞춤법 확인·표기 통일 추천·표기 통일 확인)은 스냅숏 읽기용. */
+export const ALL_CHECK_EXPORT_SHEET_DEFS = [
+  { id: 'spelling', name: '맞춤법 규칙', kind: 'spelling' },
+  { id: 'loanword', name: '외래어 표기', kind: 'spelling' },
+  { id: 'caution', name: '편집자 검토', kind: 'spelling' },
+  { id: 'auxiliary', name: '본용언·보조용언', kind: 'consistency' },
+  { id: 'unify', name: '표기 통일', kind: 'consistency' },
+];
+
+export const EMPTY_EXPORT_FINDING_LABEL = '발견 없음';
+
+/**
+ * @param {import('exceljs').Worksheet} ws
+ * @param {number} humanColCount
+ * @param {number} lastDataRow
+ */
+function applyHumanAutoFilter(ws, humanColCount, lastDataRow) {
+  const endRow = Math.max(Number(lastDataRow) || 3, 3);
+  ws.autoFilter = {
+    from: { row: 3, column: 1 },
+    to: { row: endRow, column: humanColCount },
+  };
+}
+
+/**
+ * @param {import('exceljs').Worksheet} ws
+ * @param {number} colCount
+ * @param {number} excelRowNum
+ * @param {string} bg
+ */
+function writeEmptyFindingRow(ws, colCount, excelRowNum, bg) {
+  const row = ws.getRow(excelRowNum);
+  row.height = 22;
+  const label = row.getCell(1);
+  label.value = EMPTY_EXPORT_FINDING_LABEL;
+  applyStyle(label, { bg, hAlign: 'left', vAlign: 'top' });
+  for (let i = 2; i <= colCount; i++) {
+    applyStyle(row.getCell(i), { bg, hAlign: 'left', vAlign: 'top' });
+  }
+}
+
+/**
+ * @param {SpellingExportRow[] | null | undefined} rows
+ */
+function partitionSpellingRowsForAllCheck(rows) {
+  /** @type {SpellingExportRow[]} */
+  const spelling = [];
+  /** @type {SpellingExportRow[]} */
+  const loanword = [];
+  /** @type {SpellingExportRow[]} */
+  const caution = [];
+  for (const row of rows ?? []) {
+    if (row.category === '편집자 검토 필요') caution.push(row);
+    else if (row.category === '외래어 표기') loanword.push(row);
+    else spelling.push(row);
+  }
+  return { spelling, loanword, caution };
+}
+
+/**
+ * @param {ConsistencyExportModel | null | undefined} model
+ */
+function partitionConsistencyRowsForAllCheck(model) {
+  /** @type {ConsistencyExportRow[]} */
+  const auxiliary = [];
+  /** @type {ConsistencyExportRow[]} */
+  const unify = [...(model?.recommend?.rows ?? [])];
+  for (const row of model?.rows ?? []) {
+    if (row.isAuxiliary || row.category === AUXILIARY_EXPORT_CATEGORY) {
+      auxiliary.push(row);
+    } else if (
+      row.category === UNIFY_FEATURE_LABEL ||
+      row.category === UNIFY_CANDIDATE_EXPORT_CATEGORY
+    ) {
+      unify.push(row);
+    }
+  }
+  return { auxiliary, unify };
+}
+
 // ── 행 높이 계산 ──────────────────────────────────────────────────
 
 /** 한글·CJK 여부 (Excel에서 약 2배 너비로 렌더링) */
@@ -494,15 +574,18 @@ export function buildSpellingExportModel(options) {
       if (!hasReplace) continue;
     }
     const isCaution = group.category === 'caution';
+    const isLoanword = group.category === 'loanword';
     const isManual = group.category === 'manual';
     const isSpacing = String(group.category ?? '').startsWith('spacing:');
     const category = isCaution
       ? '편집자 검토 필요'
-      : isManual
-        ? '텍스트 수정'
-        : isSpacing
-          ? '띄어쓰기'
-          : '맞춤법 규칙';
+      : isLoanword
+        ? '외래어 표기'
+        : isManual
+          ? '텍스트 수정'
+          : isSpacing
+            ? '띄어쓰기'
+            : '맞춤법 규칙';
     const tipText =
       (group.tip || '').trim() ||
       (source === 'spelling' && !isCaution && !isSpacing && !isManual
@@ -806,6 +889,13 @@ function addSpellingWorksheet(wb, model) {
 
     writeMachineExportCells(row, SPELLING_HUMAN_HEADERS.length + 1, rowData, bg);
   }
+
+  let lastDataRow = 3 + rows.length;
+  if (rows.length === 0) {
+    writeEmptyFindingRow(ws, colCount, 4, BUILTIN_BG);
+    lastDataRow = 4;
+  }
+  applyHumanAutoFilter(ws, SPELLING_HUMAN_HEADERS.length, lastDataRow);
 }
 
 /**
@@ -1292,6 +1382,13 @@ function addConsistencyWorksheet(wb, sheet) {
 
     writeMachineExportCells(row, CONSISTENCY_HUMAN_HEADERS.length + 1, rowData, bg);
   }
+
+  let lastDataRow = 3 + rows.length;
+  if (rows.length === 0) {
+    writeEmptyFindingRow(ws, colCount, 4, BUILTIN_BG);
+    lastDataRow = 4;
+  }
+  applyHumanAutoFilter(ws, CONSISTENCY_HUMAN_HEADERS.length, lastDataRow);
 }
 
 /**
@@ -1341,13 +1438,52 @@ function addConsistencySheets(wb, model) {
 
 /**
  * 맞춤법 시트 + 표기 통일 시트를 한 워크북에 담아 버퍼로 만든다.
- * @param {{ spelling: SpellingExportModel, consistency?: ConsistencyExportModel | null }} parts
+ * ran이 있으면 ①~⑤ 중 이번 검수에 돌린 묶음만(0건이면 「발견 없음」).
+ * @param {{
+ *   spelling: SpellingExportModel,
+ *   consistency?: ConsistencyExportModel | null,
+ *   ran?: Partial<Record<'spelling' | 'loanword' | 'caution' | 'auxiliary' | 'unify', boolean>> | null,
+ * }} parts
  * @returns {Promise<ArrayBuffer>}
  */
-export async function writeCombinedWorkbook({ spelling, consistency = null }) {
+export async function writeCombinedWorkbook({
+  spelling,
+  consistency = null,
+  ran = null,
+}) {
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
   wb.creator = '인디야';
+  if (ran) {
+    const spellParts = partitionSpellingRowsForAllCheck(spelling?.rows);
+    const consParts = partitionConsistencyRowsForAllCheck(consistency);
+    const byId = {
+      spelling: spellParts.spelling,
+      loanword: spellParts.loanword,
+      caution: spellParts.caution,
+      auxiliary: consParts.auxiliary,
+      unify: consParts.unify,
+    };
+    for (const def of ALL_CHECK_EXPORT_SHEET_DEFS) {
+      if (ran[def.id] !== true) continue;
+      const rows = byId[def.id] ?? [];
+      const summaryLine = `${def.name} ${rows.length}건`;
+      if (def.kind === 'spelling') {
+        addSpellingWorksheet(wb, {
+          sheetName: def.name,
+          summaryLine,
+          rows,
+        });
+      } else {
+        addConsistencyWorksheet(wb, {
+          sheetName: def.name,
+          summaryLine,
+          rows,
+        });
+      }
+    }
+    return wb.xlsx.writeBuffer();
+  }
   addSpellingWorksheet(wb, spelling);
   if (consistency) addConsistencySheets(wb, consistency);
   return wb.xlsx.writeBuffer();
@@ -1363,9 +1499,25 @@ export async function writeCombinedWorkbook({ spelling, consistency = null }) {
  * }} args
  * @returns {Promise<{ downloaded: boolean }>}
  */
-export async function exportCombinedResults({ spellingOptions, consistencyOptions, filename }) {
+export async function exportCombinedResults({
+  spellingOptions,
+  consistencyOptions,
+  filename,
+  ran,
+}) {
   const spelling = buildSpellingExportModel(spellingOptions);
   const consistencyModel = buildConsistencyExportModel(consistencyOptions);
+  if (ran) {
+    const anyRan = ALL_CHECK_EXPORT_SHEET_DEFS.some((def) => ran[def.id] === true);
+    if (!anyRan) return { downloaded: false };
+    const buffer = await writeCombinedWorkbook({
+      spelling,
+      consistency: consistencyModel,
+      ran,
+    });
+    downloadXlsxBuffer(buffer, filename);
+    return { downloaded: true };
+  }
   const hasConsistency =
     Boolean(consistencyModel.recommend?.rows?.length) ||
     (consistencyModel.rows ?? []).length > 0;

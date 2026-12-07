@@ -96,4 +96,19 @@ describe('checkResultSnapshot', () => {
     expect(remainingRetentionDays(Date.now() + 2.5 * 24 * 60 * 60 * 1000)).toBe(3);
     expect(remainingRetentionDays(Date.now() - 1000)).toBe(0);
   });
+
+  it('시트 이름이 없어도 옛 이름(맞춤법 확인·표기 통일 추천)으로 읽는다', () => {
+    const spelling = exportModelFromSnapshot({
+      kind: 'spelling',
+      rows: [],
+    });
+    expect(spelling?.sheetName).toBe('맞춤법 확인');
+    const consistency = exportModelFromSnapshot({
+      kind: 'consistency',
+      rows: [{ category: '표기 통일하기' }],
+      recommend: { rows: [{ category: '표기 통일 추천' }] },
+    });
+    expect(consistency?.sheetName).toBe('표기 통일 확인');
+    expect(consistency?.recommend?.sheetName).toBe('표기 통일 추천');
+  });
 });

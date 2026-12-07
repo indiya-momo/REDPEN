@@ -119,6 +119,7 @@ import {
 import { criteriaNameForInput } from '../lib/criteriaName.js';
 import { buildProjectContextWorkPatch } from '../lib/projectMeta.js';
 import { countUnifyClusterFindings } from '../lib/projectWorkHistory.js';
+import { omitUnlistedCautionGroupsOverlappingUnify } from '../lib/omitUnlistedCautionUnifyOverlap.js';
 import { getLocalUserPlan, getUserProfile } from '../lib/userProfileStorage.js';
 import { useUserProfileSync } from '../hooks/useUserProfileSync.js';
 import { WORK_GUIDE_KEYS } from '../lib/workGuideKeys.js';
@@ -862,6 +863,7 @@ export default function MainScreen({
   /** 새 PDF 업로드 — 발견 리스트·표기통일 미리보기만 비우고 현재 작업 탭은 유지 */
   const resetUiForNewPdf = useCallback(() => {
     unifyPreviewClear();
+    setUnifyListClusters([]);
     setConsistencyFocus('rules');
     setLastConsistencyPane('rules');
     if (workTab === 'spelling' || workTab === 'consistency') {
@@ -881,13 +883,30 @@ export default function MainScreen({
     onManualFindingsChange,
     goToPdfPage: (pageNum) => goToPdfPageRef.current(pageNum),
   });
+  const [unifyListClusters, setUnifyListClusters] = useState(
+    /** @type {Array<{ variants?: string[] }>} */ ([]),
+  );
+  /** 마지막 자동 검수에 ⑤를 넣었는지 — 빼고 돌렸으면 이전 ⑤ 결과를 칩·건수에 쓰지 않는다. */
+  const [lastRunIncludesUnify, setLastRunIncludesUnify] = useState(true);
   const spellingResultsWithManual = useMemo(
     () => [...(ruleCheck.spellingResults ?? []), ...manuscript.manualGroups],
     [ruleCheck.spellingResults, manuscript.manualGroups],
   );
   const spellingResultsForUi = useMemo(
-    () => [...spellingResultsWithManual, ...manuscript.searchGroups],
-    [spellingResultsWithManual, manuscript.searchGroups],
+    () => [
+      ...omitUnlistedCautionGroupsOverlappingUnify(
+        spellingResultsWithManual,
+        unifyListClusters,
+        { unifyRan: lastRunIncludesUnify },
+      ),
+      ...manuscript.searchGroups,
+    ],
+    [
+      spellingResultsWithManual,
+      manuscript.searchGroups,
+      unifyListClusters,
+      lastRunIncludesUnify,
+    ],
   );
   const confirmManualsLeave = useCallback(async () => true, []);
   const openWelcomeGuarded = useCallback(async () => {
@@ -1570,8 +1589,6 @@ export default function MainScreen({
     /** @type {((nextVisible: boolean) => void) | null} */ (null),
   );
   const [unifyHeaderAllVisible, setUnifyHeaderAllVisible] = useState(true);
-  /** 마지막 자동 검수에 ⑤를 넣었는지 — 빼고 돌렸으면 이전 ⑤ 결과를 칩·건수에 쓰지 않는다. */
-  const [lastRunIncludesUnify, setLastRunIncludesUnify] = useState(true);
   const runAllCheckWithSelection = useCallback(() => {
     setLastRunIncludesUnify(unifyHeaderAllVisible);
     void ruleCheck.runAllCheck({ includeUnify: unifyHeaderAllVisible });
@@ -2074,6 +2091,7 @@ export default function MainScreen({
               pdf.pdfFileName,
               proofreadExportLabelForKind('combined'),
             ),
+            ran: ruleCheck.lastAllCheckRan ?? undefined,
           });
           if (!downloaded) {
             await showAppAlert({
@@ -2999,6 +3017,9 @@ export default function MainScreen({
                       hiddenKeys,
                       focusInst,
                     }) => {
+                      setUnifyListClusters(
+                        Array.isArray(clusters) ? clusters : [],
+                      );
                       const page =
                         focusInst?.pageNum != null
                           ? Number(focusInst.pageNum)

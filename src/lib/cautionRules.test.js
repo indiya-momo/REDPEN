@@ -456,14 +456,26 @@ describe('뜻 갈림 체크박스(cautionEnabled)', () => {
     expect(defaultCautionEnabled()[MEANING_SPLIT_TOGGLE_ID]).toBe(true);
     expect(isCautionToggleOn({}, MEANING_SPLIT_TOGGLE_ID)).toBe(true);
     expect(isCautionToggleOn({ [MEANING_SPLIT_TOGGLE_ID]: false }, MEANING_SPLIT_TOGGLE_ID)).toBe(false);
-    expect(defaultCautionEnabled()[UNLISTED_COMPOUND_NOUN_CAUTION_ID]).toBe(true);
-    expect(isCautionToggleOn({}, UNLISTED_COMPOUND_NOUN_CAUTION_ID)).toBe(true);
+    expect(defaultCautionEnabled()[UNLISTED_COMPOUND_NOUN_CAUTION_ID]).toBe(false);
+    expect(isCautionToggleOn({}, UNLISTED_COMPOUND_NOUN_CAUTION_ID)).toBe(false);
+    expect(
+      isCautionToggleOn(
+        { [UNLISTED_COMPOUND_NOUN_CAUTION_ID]: true },
+        UNLISTED_COMPOUND_NOUN_CAUTION_ID,
+      ),
+    ).toBe(true);
   });
 
-  it('저장된 맵에 키가 없으면 켜짐, false면 끔을 유지한다', () => {
+  it('저장된 맵에 키가 없으면 명사+명사는 끔, 켠 값은 유지한다', () => {
     const legacy = migrateCautionEnabled({}, CAUTION_RULES_FP, CAUTION_ENABLED_POLICY_VERSION);
     expect(legacy[MEANING_SPLIT_TOGGLE_ID]).toBe(true);
-    expect(legacy[UNLISTED_COMPOUND_NOUN_CAUTION_ID]).toBe(true);
+    expect(legacy[UNLISTED_COMPOUND_NOUN_CAUTION_ID]).toBe(false);
+    const savedOn = migrateCautionEnabled(
+      { [UNLISTED_COMPOUND_NOUN_CAUTION_ID]: true },
+      CAUTION_RULES_FP,
+      CAUTION_ENABLED_POLICY_VERSION,
+    );
+    expect(savedOn[UNLISTED_COMPOUND_NOUN_CAUTION_ID]).toBe(true);
     const off = migrateCautionEnabled(
       { [MEANING_SPLIT_TOGGLE_ID]: false, [UNLISTED_COMPOUND_NOUN_CAUTION_ID]: false },
       CAUTION_RULES_FP,
