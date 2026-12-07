@@ -9,6 +9,7 @@ import {
   cautionHighlightSpan,
   cautionItemTip,
   MEANING_SPLIT_TOGGLE_ID,
+  UNLISTED_COMPOUND_NOUN_CAUTION_ID,
   defaultCautionEnabled,
   dictAutoSearchSkipSpacedSurfaces,
   isCautionToggleOn,
@@ -455,21 +456,28 @@ describe('뜻 갈림 체크박스(cautionEnabled)', () => {
     expect(defaultCautionEnabled()[MEANING_SPLIT_TOGGLE_ID]).toBe(true);
     expect(isCautionToggleOn({}, MEANING_SPLIT_TOGGLE_ID)).toBe(true);
     expect(isCautionToggleOn({ [MEANING_SPLIT_TOGGLE_ID]: false }, MEANING_SPLIT_TOGGLE_ID)).toBe(false);
+    expect(defaultCautionEnabled()[UNLISTED_COMPOUND_NOUN_CAUTION_ID]).toBe(true);
+    expect(isCautionToggleOn({}, UNLISTED_COMPOUND_NOUN_CAUTION_ID)).toBe(true);
   });
 
   it('저장된 맵에 키가 없으면 켜짐, false면 끔을 유지한다', () => {
     const legacy = migrateCautionEnabled({}, CAUTION_RULES_FP, CAUTION_ENABLED_POLICY_VERSION);
     expect(legacy[MEANING_SPLIT_TOGGLE_ID]).toBe(true);
+    expect(legacy[UNLISTED_COMPOUND_NOUN_CAUTION_ID]).toBe(true);
     const off = migrateCautionEnabled(
-      { [MEANING_SPLIT_TOGGLE_ID]: false },
+      { [MEANING_SPLIT_TOGGLE_ID]: false, [UNLISTED_COMPOUND_NOUN_CAUTION_ID]: false },
       CAUTION_RULES_FP,
       CAUTION_ENABLED_POLICY_VERSION,
     );
     expect(off[MEANING_SPLIT_TOGGLE_ID]).toBe(false);
+    expect(off[UNLISTED_COMPOUND_NOUN_CAUTION_ID]).toBe(false);
   });
 
   it('검사 규칙으로는 만들지 않는다', () => {
     const rules = buildCautionCheckRules(defaultCautionEnabled());
     expect(rules.some((r) => String(r.ruleId ?? r.find).includes(MEANING_SPLIT_TOGGLE_ID))).toBe(false);
+    expect(
+      rules.some((r) => String(r.ruleId ?? r.find).includes(UNLISTED_COMPOUND_NOUN_CAUTION_ID)),
+    ).toBe(false);
   });
 });

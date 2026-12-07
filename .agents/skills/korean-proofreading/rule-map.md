@@ -20,7 +20,7 @@
 |------|------|------|------|------|------|------|
 | numeral | `src/lib/numeralSpacing.js` | numberUnit | 44 | 쓰임 | | 묶음 라벨 「수·단위 [43항]」에 44항이 없음. 기록만. |
 | man-eok-jo | `src/lib/manEokJoSpacing.js` | numberUnit | 44 | 쓰임 | | 위와 같음. |
-| digit-unit | `src/lib/digitUnitSpacing.js` | numberUnit | 43 | 쓰임 | | 깨진 참조: 파일 `@see docs/superpowers/specs/2026-11-19-digit-unit-hangul-guard-design.md`. 주석은 지금 고치지 않음. |
+| digit-unit | `src/lib/digitUnitSpacing.js` | numberUnit | 43 | 쓰임 | | 아라비아↔단위 + 관형사(첫 등)+숫자 붙여 씀(「첫6주」→「첫 6주」). 깨진 참조: 파일 `@see docs/superpowers/specs/2026-11-19-digit-unit-hangul-guard-design.md`. |
 | adnominal-dep | `src/lib/adnominalDependentNoun.js` | dependentRieulKka | 42 | 쓰임 | kiwi, 바른, stdictPosIndex | |
 | n-ji | `src/lib/nJiDurationSpacing.js` | dependentRieulKka | 미확인 | 쓰임 | | 파일에 항 번호 없음. |
 | n-ba | `src/lib/nBaDependentNoun.js` | dependentRieulKka | 미확인 | 쓰임 | | 파일에 항 번호 없음. |
@@ -48,7 +48,8 @@
 
 | 모듈 | 경로 | 묶음 | 조항 | 기능 | 상태 | 연관 | 비고 |
 |------|------|------|------|------|------|------|------|
-| dictAutoSearch | `src/lib/dictAutoSearch.js` | (없음) | 2 | 맞춤법 탭 · 맞춤법 규칙 · 표준국어대사전 등재(명사) | 쓰임 | 시트 「표준국어대사전 등재(명사)」, kiwi, 바른, stdictPosIndex | 화면이 세 곳이라 자세한 위치는 이 칸. (1) 맞춤법 규칙 · 표준국어대사전 등재(명사) 「사전 자동 검색(명사)」 (2) 같은 탭 · 표준국어대사전 등재(대명사) 「사전 자동 검색(대명사)」 (3) 편집자 검토 필요 · 띄어쓰기로 뜻이 달라지는 경우(명사) 「사전 자동 검색(뜻 갈림)」. 마지막 조각 형태소는 `dictAutoSearchMorph.js`(이 표에 행 없음, dictAutoSearch가 씀). 붙여 쓰기(명사·대명사)는 조각·붙인 꼴이 조사·수사 동음이면 내지 않음(이 네). 뜻 갈림은 그대로. |
+| dictAutoSearch | `src/lib/dictAutoSearch.js` | (없음) | 2 | 맞춤법 탭 · 맞춤법 규칙 · 표준국어대사전 등재(명사) | 쓰임 | 시트 「표준국어대사전 등재(명사)」, kiwi, 바른, stdictPosIndex | 화면이 세 곳이라 자세한 위치는 이 칸. (1) 맞춤법 규칙 · 표준국어대사전 등재(명사) 「사전 자동 검색(명사)」 (2) 같은 탭 · 표준국어대사전 등재(대명사) 「사전 자동 검색(대명사)」 (3) 편집자 검토 필요 · 띄어쓰기로 뜻이 달라지는 경우(명사) 「사전 자동 검색(뜻 갈림)」. 마지막 조각 형태소는 `dictAutoSearchMorph.js`(이 표에 행 없음, dictAutoSearch가 씀). 붙여 쓰기(명사·대명사)는 조각·붙인 꼴이 조사·수사 동음이면 내지 않음(이 네). 뜻 갈림은 그대로. 뒤 조각 「자」+자다 활용(자지·자고·자는·자도·자기)은 제외. |
+| unlisted-compound-noun-caution | `src/lib/unlistedCompoundNounCaution.js` | (없음 · 편집자 검토 토글) | 2 | 쓰임 | stdictPosIndex | 편집자 검토 · 「띄어 쓰는 경우」 「사전에 없는 복합명사 붙임(검토)」 기본 켬. 이분·검토만(제50항·붙여 써도 됨). 카드 라벨 「띄움, 붙임」. 문서 내 줄기 최소 4회(그 미만은 설계상 범위 밖). |
 | determinerNounSpacing | `src/lib/determinerNounSpacing.js` | (없음) | 2 | 화면 없음 | 안 쓰임 | | 레지스트리·묶음·체크리스트에 없음. 테스트만. |
 
 ---
@@ -72,7 +73,9 @@
 
 | 모듈 | 경로 | 묶음 | 조항 | 기능 | 상태 | 연관 | 비고 |
 |------|------|------|------|------|------|------|------|
-| unifyCandidateDiscover | `src/lib/unifyCandidateDiscover.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | kiwi, 바른, stdictPosIndex | 1차 찾기. |
+| unifyCandidateDiscover | `src/lib/unifyCandidateDiscover.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | kiwi, 바른, stdictPosIndex, unifyCandidateNormalize | 1차 찾기. |
+| unifyCandidateNormalize | `src/lib/unifyCandidateNormalize.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | unifyArt46MonoAllow, unifyDigitCountUnit | 띄움/붙임 정규화·유효. 띄움 어절 ≥2음절 가드. |
+| unifyArt46MonoAllow | `src/lib/unifyArt46MonoAllow.js` | 제46항 | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | | 단음절 연이음 허용 쌍만 ≥2음절 가드 우회. 뜻 갈림(한번·잘못·또한) 제외. 「잘 할」은 조항 예시가 아니라 사용자 지정 1차(같은 꼴). 더할·못할 등은 미포함. |
 | unifyCandidateGrouping | `src/lib/unifyCandidateGrouping.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | | 계열 묶음. |
 | unifyCandidateCollapse | `src/lib/unifyCandidateCollapse.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | | 이형태 클러스터 합침. |
 | unifyCandidateSatellites | `src/lib/unifyCandidateSatellites.js` | (없음) | 해당 없음 | 표기 통일 탭 · 표기 통일 추천 | 쓰임 | unifyNoiseList | 위성. |

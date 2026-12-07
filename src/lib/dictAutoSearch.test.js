@@ -629,6 +629,18 @@ describe('dictAutoSearch', () => {
     expect(byLabel['하루 이틀 → 하루이틀']?.category).toBe('spelling');
   });
 
+  it('뒤 조각 「자」+자다 활용(자지·자고)이면 이상자를 내지 않는다', () => {
+    const pages = [
+      { pageNum: 1, text: '3~4시간 이상 자\n지 않는다면' },
+      { pageNum: 2, text: '2시간 이상 자\n고 깨우면' },
+      { pageNum: 3, text: '아기 방' },
+    ];
+    const groups = buildDictAutoSearchGroups(pages, [], { noun: true }, { analyze: nngRuns });
+    const labels = groups.map((group) => group.label);
+    expect(labels.some((label) => label.includes('이상 자'))).toBe(false);
+    expect(labels.some((label) => label.includes('아기 방'))).toBe(true);
+  });
+
   it('분석이 없으면 붙여 쓰기 제안도 검토 카드도 내지 않는다', () => {
     const pages = [
       { pageNum: 1, text: '전통 문화' },

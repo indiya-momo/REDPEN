@@ -3,6 +3,7 @@ import {
   defaultCautionEnabled,
   CAUTION_SEARCH_RULES,
   MEANING_SPLIT_TOGGLE_ID,
+  UNLISTED_COMPOUND_NOUN_CAUTION_ID,
   isCautionToggleOn,
 } from '../lib/cautionRules.js';
 import {
@@ -1049,6 +1050,7 @@ export function useRuleSets(authUid = '', authEmail = '', options = {}) {
         nextCaution[rule.id] = enabled;
       }
       nextCaution[MEANING_SPLIT_TOGGLE_ID] = enabled;
+      nextCaution[UNLISTED_COMPOUND_NOUN_CAUTION_ID] = enabled;
       if (
         enabled &&
         isOverMaxRules(

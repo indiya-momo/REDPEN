@@ -129,6 +129,10 @@ import {
 } from '../lib/dictAutoSearch.js';
 import { prepareDictAutoSearchMorph } from '../lib/dictAutoSearchMorphPrepare.js';
 import {
+  UNLISTED_COMPOUND_NOUN_CAUTION_ID,
+  buildUnlistedCompoundNounCautionGroups,
+} from '../lib/unlistedCompoundNounCaution.js';
+import {
   finalizeVerbBoidaSpacingGroups,
   isVerbBoidaItem,
   verbBoidaRulesForSpacingCheck,
@@ -509,6 +513,17 @@ export function useRuleCheck({
           );
           if (autoGroups.length) {
             merged = [...merged, ...autoGroups];
+          }
+        }
+        const unlistedCompoundOn = isCautionToggleOn(
+          cautionEnabled,
+          UNLISTED_COMPOUND_NOUN_CAUTION_ID,
+        );
+        if (unlistedCompoundOn) {
+          await ensureStdictPosIndexLoaded();
+          const compoundGroups = buildUnlistedCompoundNounCautionGroups(pageTexts);
+          if (compoundGroups.length) {
+            merged = [...merged, ...compoundGroups];
           }
         }
         const boidaRules = verbBoidaRulesForSpacingCheck(

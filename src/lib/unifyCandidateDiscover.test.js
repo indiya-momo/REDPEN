@@ -295,6 +295,15 @@ describe('isValidSpacedUnifyVariant', () => {
     expect(isValidSpacedUnifyVariant('1차 세계')).toBe(false);
     expect(isValidSpacedUnifyVariant('2024 년도')).toBe(false);
   });
+
+  it('제46항 허용 단음절 연이음만 가드 우회', () => {
+    expect(isValidSpacedUnifyVariant('좀 더')).toBe(true);
+    expect(isValidSpacedUnifyVariant('잘 할')).toBe(true);
+    expect(isValidSpacedUnifyVariant('한 번')).toBe(false);
+    expect(isValidSpacedUnifyVariant('잘 못')).toBe(false);
+    expect(isValidSpacedUnifyVariant('또 한')).toBe(false);
+    expect(isValidSpacedUnifyVariant('분 이')).toBe(false);
+  });
 });
 
 describe('isExcludedUnifyCandidateRaw', () => {

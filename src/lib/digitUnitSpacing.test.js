@@ -150,3 +150,20 @@ describe('findDigitUnitSpacingHits — 제43항 가드·except', () => {
     expect(findDigitUnitSpacingHits('삼백 명')).toEqual([]);
   });
 });
+
+describe('findDigitUnitSpacingHits — 관형사+숫자 붙여 씀', () => {
+  it('첫6주 → 첫 6주', () => {
+    expect(findDigitUnitSpacingHits('첫6주 동안')).toEqual([
+      expect.objectContaining({
+        matchedText: '첫6주',
+        suggestedText: '첫 6주',
+        kind: 'determiner-digit-space',
+      }),
+    ]);
+  });
+
+  it('첫째·첫날은 합성어라 안 걸린다', () => {
+    expect(findDigitUnitSpacingHits('첫째 아이')).toEqual([]);
+    expect(findDigitUnitSpacingHits('첫날 밤')).toEqual([]);
+  });
+});

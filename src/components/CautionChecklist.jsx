@@ -5,6 +5,7 @@ import {
   CAUTION_GROUPS,
   CAUTION_SEARCH_RULES,
   MEANING_SPLIT_TOGGLE_ID,
+  UNLISTED_COMPOUND_NOUN_CAUTION_ID,
   cautionDisplayLabel,
   cautionItemTip,
   isCautionToggleOn,
@@ -49,10 +50,11 @@ export default function CautionChecklist({
   const [activeTipByBundle, setActiveTipByBundle] = useState(
     /** @type {Record<string, string | null>} */ ({}),
   );
-  const total = CAUTION_SEARCH_RULES.length + 1;
+  const total = CAUTION_SEARCH_RULES.length + 2;
   const activeCount =
     CAUTION_SEARCH_RULES.filter((r) => cautionEnabled[r.id] === true).length +
-    (isCautionToggleOn(cautionEnabled, MEANING_SPLIT_TOGGLE_ID) ? 1 : 0);
+    (isCautionToggleOn(cautionEnabled, MEANING_SPLIT_TOGGLE_ID) ? 1 : 0) +
+    (isCautionToggleOn(cautionEnabled, UNLISTED_COMPOUND_NOUN_CAUTION_ID) ? 1 : 0);
   const allChecked = total > 0 && activeCount === total;
   const someChecked = activeCount > 0 && activeCount < total;
 

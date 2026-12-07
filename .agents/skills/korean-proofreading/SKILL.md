@@ -40,6 +40,7 @@ node scripts/build-proofreading-skill.mjs --out tmp/korean-proofreading
 - 형태소: 저장소에서는 `node scripts/morph-lookup.mjs "문장"` (제품 `kiwiMorph`). `morph.py`는 배포판 전용.
 - 사전: 등재 여부·품사는 `stdict` skill(`node scripts/stdict-lookup.mjs "단어"`)로 확인한다. 추측 금지.
 - 표기 통일 1차 찾기: `npx vite-node scripts/unify-lookup.mjs "<검수전.txt>"` (제품 엔진). 글로 된 절차(`consistency.md`)는 배포판용.
+- 인디야 모두 검수 ①~⑤ TSV 덤프: `indiya-all-check` skill (`npx vite-node scripts/indiya-all-check.mjs --txt="<검수전.txt>"`).
 
 ## 설계 문서 위치
 

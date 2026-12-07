@@ -2,8 +2,12 @@ import {
   MEANING_SPLIT_TOGGLE_FOLDER,
   MEANING_SPLIT_TOGGLE_ID,
   MEANING_SPLIT_TOGGLE_LABEL,
+  UNLISTED_COMPOUND_NOUN_CAUTION_FOLDER,
+  UNLISTED_COMPOUND_NOUN_CAUTION_ID,
+  UNLISTED_COMPOUND_NOUN_CAUTION_LABEL,
   isCautionSearchItem,
 } from './cautionRules.js';
+import { UNLISTED_COMPOUND_NOUN_CAUTION_TIP } from './unlistedCompoundNounCaution.js';
 
 /**
  * @param {import('./cautionRules.js').CautionItem} item
@@ -108,6 +112,21 @@ const MEANING_SPLIT_TOGGLE_ENTRY = {
     tip: MEANING_SPLIT_TOGGLE_TIP,
   },
   group: { id: MEANING_SPLIT_TOGGLE_ID, title: MEANING_SPLIT_TOGGLE_FOLDER, items: [] },
+};
+
+/** 「사전에 없는 복합명사 붙임(검토)」 칸 — 폴더 안 체크박스 */
+const UNLISTED_COMPOUND_TOGGLE_ENTRY = {
+  item: {
+    id: UNLISTED_COMPOUND_NOUN_CAUTION_ID,
+    label: UNLISTED_COMPOUND_NOUN_CAUTION_LABEL,
+    displayLabel: UNLISTED_COMPOUND_NOUN_CAUTION_LABEL,
+    tip: UNLISTED_COMPOUND_NOUN_CAUTION_TIP,
+  },
+  group: {
+    id: UNLISTED_COMPOUND_NOUN_CAUTION_ID,
+    title: UNLISTED_COMPOUND_NOUN_CAUTION_FOLDER,
+    items: [],
+  },
 };
 
 /**
@@ -238,18 +257,48 @@ function singleEntryCell(entry) {
  * 화면 칸(cells)은 항목 하나이거나(label 없음), 이 폴더만 같은 낱말 항목 묶음(wordGroups)이 한 칸(label=「^속」 꼴)이다.
  * @param {import('./cautionRules.js').CautionGroup[]} groups
  */
+/**
+ * @param {ReturnType<typeof buildCautionRuleBundles>[number] & {
+ *   looseEntries?: unknown[],
+ *   wordGroups?: unknown[],
+ *   cells?: unknown[],
+ * }} bundle
+ * @param {{ item: object, group: object }} entry
+ * @param {'start' | 'end'} [where]
+ */
+function prependToggleToBundle(bundle, entry, where = 'start') {
+  const { loose, groups: wordGroups } = groupEntriesByCommonWord(bundle.entries);
+  const entries =
+    where === 'start' ? [entry, ...bundle.entries] : [...bundle.entries, entry];
+  const looseEntries =
+    where === 'start' ? [entry, ...loose] : [...loose, entry];
+  const cells =
+    where === 'start'
+      ? [singleEntryCell(entry), ...loose.map(singleEntryCell), ...wordGroups]
+      : [...loose.map(singleEntryCell), ...wordGroups, singleEntryCell(entry)];
+  return {
+    ...bundle,
+    entries,
+    ruleCount: bundle.ruleCount + 1,
+    looseEntries,
+    wordGroups,
+    cells,
+  };
+}
+
 export function buildCautionChecklistBundles(groups) {
-  const bundles = buildCautionRuleBundles(groups).map((bundle) => ({
+  let bundles = buildCautionRuleBundles(groups).map((bundle) => ({
     ...bundle,
     looseEntries: bundle.entries,
     wordGroups: [],
     cells: bundle.entries.map(singleEntryCell),
   }));
-  const index = bundles.findIndex(
+
+  const meaningIndex = bundles.findIndex(
     (bundle) => bundle.label === MEANING_SPLIT_TOGGLE_FOLDER,
   );
-  if (index < 0) {
-    return [
+  if (meaningIndex < 0) {
+    bundles = [
       ...bundles,
       {
         id: MEANING_SPLIT_TOGGLE_FOLDER,
@@ -262,23 +311,38 @@ export function buildCautionChecklistBundles(groups) {
         cells: [singleEntryCell(MEANING_SPLIT_TOGGLE_ENTRY)],
       },
     ];
-  }
-  return bundles.map((bundle, i) => {
-    if (i !== index) return bundle;
-    const { loose, groups: wordGroups } = groupEntriesByCommonWord(
-      bundle.entries,
+  } else {
+    bundles = bundles.map((bundle, i) =>
+      i === meaningIndex
+        ? prependToggleToBundle(bundle, MEANING_SPLIT_TOGGLE_ENTRY, 'start')
+        : bundle,
     );
-    return {
-      ...bundle,
-      entries: [MEANING_SPLIT_TOGGLE_ENTRY, ...bundle.entries],
-      ruleCount: bundle.ruleCount + 1,
-      looseEntries: [MEANING_SPLIT_TOGGLE_ENTRY, ...loose],
-      wordGroups,
-      cells: [
-        singleEntryCell(MEANING_SPLIT_TOGGLE_ENTRY),
-        ...loose.map(singleEntryCell),
-        ...wordGroups,
-      ],
-    };
-  });
+  }
+
+  const spaceIndex = bundles.findIndex(
+    (bundle) => bundle.label === UNLISTED_COMPOUND_NOUN_CAUTION_FOLDER,
+  );
+  if (spaceIndex < 0) {
+    bundles = [
+      ...bundles,
+      {
+        id: UNLISTED_COMPOUND_NOUN_CAUTION_FOLDER,
+        key: UNLISTED_COMPOUND_NOUN_CAUTION_FOLDER,
+        label: UNLISTED_COMPOUND_NOUN_CAUTION_FOLDER,
+        entries: [UNLISTED_COMPOUND_TOGGLE_ENTRY],
+        ruleCount: 1,
+        looseEntries: [UNLISTED_COMPOUND_TOGGLE_ENTRY],
+        wordGroups: [],
+        cells: [singleEntryCell(UNLISTED_COMPOUND_TOGGLE_ENTRY)],
+      },
+    ];
+  } else {
+    bundles = bundles.map((bundle, i) =>
+      i === spaceIndex
+        ? prependToggleToBundle(bundle, UNLISTED_COMPOUND_TOGGLE_ENTRY, 'start')
+        : bundle,
+    );
+  }
+
+  return bundles;
 }

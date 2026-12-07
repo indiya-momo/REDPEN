@@ -90,6 +90,27 @@ export function nextLineFirstHangulPiece(text, lastPieceEnd) {
   return piece ? piece[1] : '';
 }
 
+/** 「자다」 활용이 「자」+이어짐으로 잘릴 때 (자지·자고·자는·자도·자기). */
+const JA_SLEEP_CONTINUATION = new Set(['지', '고', '는', '도', '기']);
+
+/**
+ * 뒤 조각이 「자」 한 음절이고, 바로 뒤(같은 줄·다음 줄)가 「자다」 활용형이면 true.
+ * 「이상 자\n지 않는다면」「이상 자\n고」 오탐을 막는다.
+ * @param {string} text
+ * @param {number} lastPieceStart
+ * @param {number} lastPieceEnd
+ */
+export function lastPieceIsJaSleepVerb(text, lastPieceStart, lastPieceEnd) {
+  if (String(text ?? '').slice(lastPieceStart, lastPieceEnd) !== '자') return false;
+  const after = String(text ?? '').slice(lastPieceEnd);
+  const glued = after.match(/^([지고는도기])/);
+  if (glued && JA_SLEEP_CONTINUATION.has(glued[1])) return true;
+  const spaced = after.match(/^[ \t\u00A0\u3000]+([지고는도기])/);
+  if (spaced && JA_SLEEP_CONTINUATION.has(spaced[1])) return true;
+  const next = nextLineFirstHangulPiece(text, lastPieceEnd);
+  return Boolean(next && JA_SLEEP_CONTINUATION.has(next[0]));
+}
+
 /**
  * 마지막 조각 바로 뒤가 줄바꿈이고 다음 줄 첫 글자가 한글이 아니면 true.
  * 줄 끝에서 잘린 말이 이어질 수 없으므로(예: 「이상 자」 다음 줄이 30) 붙여 쓰기를 제안하지 않는다.

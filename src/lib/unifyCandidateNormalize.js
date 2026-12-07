@@ -21,6 +21,7 @@ import {
   isHangulCountGluedPart,
   isHangulCountSpacedPair,
 } from './unifyDigitCountUnit.js';
+import { isUnifyArt46MonoSpacedAllow } from './unifyArt46MonoAllow.js';
 
 /** 인용부호 — 어절 중간에 끼어도 제거 (경제왕국’이기 → 경제왕국이기) */
 const UNIFY_QUOTE_CHARS_RE = /[''`´‘’“”„«»「」『』]/gu;
@@ -143,6 +144,7 @@ export function unifySpacingKey(s) {
 
 /**
  * 띄움 variant 유효 — 각 덩어리 한글 ≥2음절 (숫자만·1음절 부정부사 등 탈락).
+ * 제46항 단음절 연이음 허용 쌍만 가드 우회(`unifyArt46MonoAllow.js`).
  * @param {string} variant
  * @returns {boolean}
  */
@@ -151,6 +153,7 @@ export function isValidSpacedUnifyVariant(variant) {
   if (!/\s/.test(v)) return false;
   const parts = v.split(/\s+/).filter(Boolean);
   if (parts.length < 2) return false;
+  if (isUnifyArt46MonoSpacedAllow(v)) return true;
   return parts.every((part, i) => {
     // 18 가구 — 숫자 덩어리·셈 단위 덩어리 (단위는 1음절 가능)
     if (isDigitCountUnitSpacedPair(part, parts[i + 1] ?? '')) return true;

@@ -1,5 +1,16 @@
 import cautionRulesJson from '../data/caution-rules.json';
 import { tailRegexFragmentForFind } from './compoundPatternCommon.js';
+import {
+  UNLISTED_COMPOUND_NOUN_CAUTION_FOLDER,
+  UNLISTED_COMPOUND_NOUN_CAUTION_ID,
+  UNLISTED_COMPOUND_NOUN_CAUTION_LABEL,
+} from './unlistedCompoundNounCaution.js';
+
+export {
+  UNLISTED_COMPOUND_NOUN_CAUTION_FOLDER,
+  UNLISTED_COMPOUND_NOUN_CAUTION_ID,
+  UNLISTED_COMPOUND_NOUN_CAUTION_LABEL,
+};
 
 /**
  * @typedef {'any-before' | 'spaced-before' | 'attached-before' | 'stem-list' | 'fixed-phrase' | 'sentence-end' | 'numeral-det-before'} CautionMatchMode
@@ -245,6 +256,7 @@ export const CAUTION_DEFAULT_OFF_IDS = new Set(['eogan-eomi-doei']);
 /** @param {string} id */
 export function isCautionDefaultOn(id) {
   if (id === MEANING_SPLIT_TOGGLE_ID) return true;
+  if (id === UNLISTED_COMPOUND_NOUN_CAUTION_ID) return true;
   return !CAUTION_DEFAULT_OFF_IDS.has(id);
 }
 
@@ -312,12 +324,13 @@ export const MEANING_SPLIT_TOGGLE_LABEL = '사전 자동 검색(뜻 갈림)';
 export const MEANING_SPLIT_TOGGLE_FOLDER = '띄어쓰기로 뜻이 달라지는 경우(명사)';
 
 /**
- * 편집자 검토 칸의 켜짐 여부. 뜻 갈림 칸만 값이 없으면 켜짐.
+ * 편집자 검토 칸의 켜짐 여부. 뜻 갈림·미등재 복합명사 칸은 값이 없으면 켜짐.
  * @param {Record<string, boolean> | null | undefined} cautionEnabled
  * @param {string} id
  */
 export function isCautionToggleOn(cautionEnabled, id) {
   if (id === MEANING_SPLIT_TOGGLE_ID) return cautionEnabled?.[id] !== false;
+  if (id === UNLISTED_COMPOUND_NOUN_CAUTION_ID) return cautionEnabled?.[id] !== false;
   return cautionEnabled?.[id] === true;
 }
 
@@ -328,6 +341,7 @@ export function defaultCautionEnabled() {
       CAUTION_RULES.map((r) => [r.id, isCautionDefaultOn(r.id)]),
     ),
     [MEANING_SPLIT_TOGGLE_ID]: true,
+    [UNLISTED_COMPOUND_NOUN_CAUTION_ID]: true,
   };
 }
 
@@ -407,6 +421,12 @@ export function migrateCautionEnabled(
     MEANING_SPLIT_TOGGLE_ID,
   )
     ? toEnabledBool(migrated[MEANING_SPLIT_TOGGLE_ID])
+    : true;
+  merged[UNLISTED_COMPOUND_NOUN_CAUTION_ID] = Object.prototype.hasOwnProperty.call(
+    migrated,
+    UNLISTED_COMPOUND_NOUN_CAUTION_ID,
+  )
+    ? toEnabledBool(migrated[UNLISTED_COMPOUND_NOUN_CAUTION_ID])
     : true;
   return merged;
 }

@@ -10,7 +10,7 @@
 export const DIGIT_UNIT_CATEGORY = '수·단위';
 export const DIGIT_UNIT_LABEL = '숫자·단위 띄어쓰기';
 export const DIGIT_UNIT_TIP =
-  '「한글 맞춤법」 제43항: 아라비아 숫자와 단위는 붙이고, 한글로 적은 수와 단위는 띄어 씀';
+  '「한글 맞춤법」 제43항: 아라비아 숫자와 단위는 붙이고, 한글로 적은 수와 단위는 띄어 씀. 관형사(첫 등)+숫자 붙여 씀도 띄어 씀';
 
 /** @typedef {'A'|'B'|'C'|'D'|'Y'} UnitGroup */
 /** @typedef {'N1'|'N2'|'N3_MULTI'|'N3_ALONE'} NumeralClass */
@@ -113,6 +113,12 @@ const TRAILING_JOSA =
 const RIGHT_BOUND = `(?=$|[^가-힣]|(?:${TRAILING_JOSA})(?![가-힣]))`;
 const LEFT_BOUND = '(?<![가-힣0-9])';
 
+/** 관형사(닫힌 목록). 이 책·용례에서 「첫」이 핵심. */
+const DETERMINER_ALT = '첫|두|세|네|다섯|여섯|일곱|여덟|아홉|몇';
+
+/** 관형사+숫자 뒤 단위. digit UNITS + 「주」(수·단위 목록에 없음). */
+const DETERMINER_DIGIT_UNIT_ALT = `${UNIT_ALT}|주`;
+
 /**
  * @param {string} head
  * @returns {NumeralClass | null}
@@ -154,11 +160,11 @@ function isAllowedByMatrix(num, group) {
 
 /**
  * @param {string} text
- * @returns {{ index: number, matchedText: string, suggestedText: string, kind: 'digit-attach'|'hangul-space' }[]}
+ * @returns {{ index: number, matchedText: string, suggestedText: string, kind: 'digit-attach'|'hangul-space'|'determiner-digit-space' }[]}
  */
 export function findDigitUnitSpacingHits(text) {
   if (!text) return [];
-  /** @type {{ index: number, matchedText: string, suggestedText: string, kind: 'digit-attach'|'hangul-space' }[]} */
+  /** @type {{ index: number, matchedText: string, suggestedText: string, kind: 'digit-attach'|'hangul-space'|'determiner-digit-space' }[]} */
   const hits = [];
   const occupied = [];
 
@@ -221,6 +227,28 @@ export function findDigitUnitSpacingHits(text) {
       if (!isAllowedByMatrix(numClass, group)) continue;
 
       take(m.index, m.index + matched.length, matched, `${head} ${unit}`, 'hangul-space');
+    }
+  }
+
+  // 4) 관형사 + 아라비아 숫자(+단위) 붙여 씀 → 띄어 (제43항 · 관형사 띄어쓰기)
+  // 「첫6주」→「첫 6주」. 「첫째」「첫날」은 숫자 없어 걸리지 않음.
+  {
+    const re = new RegExp(
+      `${LEFT_BOUND}(${DETERMINER_ALT})(\\d{1,3}(?:,\\d{3})*|\\d+)(${DETERMINER_DIGIT_UNIT_ALT})?${RIGHT_BOUND}`,
+      'g',
+    );
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      const det = m[1];
+      const num = m[2];
+      const unit = m[3] || '';
+      take(
+        m.index,
+        m.index + m[0].length,
+        m[0],
+        `${det} ${num}${unit}`,
+        'determiner-digit-space',
+      );
     }
   }
 

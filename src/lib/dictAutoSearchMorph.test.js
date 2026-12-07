@@ -6,6 +6,7 @@ import {
   judgeFrontPieceMeaningSplit,
   judgeNounJoinByMorph,
   lastPieceBlockedByNonHangulNextLine,
+  lastPieceIsJaSleepVerb,
   nextLineFirstHangulPiece,
 } from './dictAutoSearchMorph.js';
 
@@ -241,6 +242,17 @@ describe('줄 끝 다음 조각', () => {
     expect(lastPieceBlockedByNonHangulNextLine('분 이상 자', end)).toBe(false);
     expect(lastPieceBlockedByNonHangulNextLine('분 이상 자\n', end)).toBe(false);
     expect(lastPieceBlockedByNonHangulNextLine('분 이상 자 30', end)).toBe(false);
+  });
+
+  it('「자」 뒤가 자다 활용(자지·자고·자는·자도·자기)이면 잡는다', () => {
+    const check = (t, want) => {
+      const s = t.indexOf('자');
+      expect(lastPieceIsJaSleepVerb(t, s, s + 1)).toBe(want);
+    };
+    check('이상 자\n지 않는다면', true);
+    check('이상 자\n고 깨우면', true);
+    check('이상 자\n는 법이', true);
+    check('이상 자\n들고', false);
   });
 
   it('줄 끝이면 창에 다음 조각을 붙여 한 말로 본다', () => {

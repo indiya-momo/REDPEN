@@ -38,6 +38,7 @@ import {
   judgeFrontPieceMeaningSplit,
   judgeNounJoinByMorph,
   lastPieceBlockedByNonHangulNextLine,
+  lastPieceIsJaSleepVerb,
 } from './dictAutoSearchMorph.js';
 import {
   isStdictCommonNoun,
@@ -465,6 +466,11 @@ export function buildDictAutoSearchGroups(pages, sheetGroups, enabled, opts = {}
         if (blocked) continue;
         const hit = { ...found, dest: found.dest ?? 'spelling' };
         if (lastPieceBlockedByNonHangulNextLine(text, hit.lastPieceEnd)) continue;
+        if (
+          lastPieceIsJaSleepVerb(text, hit.lastPieceStart, hit.lastPieceEnd)
+        ) {
+          continue;
+        }
         if (spec.kind === 'noun' && hit.dest === 'spelling') {
           const ctx = dictAutoSearchMorphWindow(text, start, end, hit.lastPieceEnd);
           const windowFrom = start - ctx.relStart;
