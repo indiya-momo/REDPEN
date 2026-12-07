@@ -94,6 +94,12 @@ const CONSISTENCY_HUMAN_HEADERS = [
   '페이지',
 ];
 
+/** ①②③ 구분·묶음·기준·설명·발견 문구·수정안·페이지 */
+const SPELLING_HUMAN_COL_WIDTHS = [14, 26, 30, 46, 22, 22, 10];
+/** ④⑤ 묶음 열 없이 같은 비율 */
+const CONSISTENCY_HUMAN_COL_WIDTHS = [14, 30, 46, 22, 22, 10];
+const MACHINE_COL_WIDTHS = [22, 10, 10, 10, 18, 10, 12];
+
 /** ①~⑤ 엑셀 시트. 옛 이름(맞춤법 확인·표기 통일 추천·표기 통일 확인)은 스냅숏 읽기용. */
 export const ALL_CHECK_EXPORT_SHEET_DEFS = [
   { id: 'spelling', name: ALL_CHECK_EXPORT_SHEET_NAMES.spelling, kind: 'spelling' },
@@ -196,14 +202,17 @@ function applyCriterionGroupBorders(ws, spec) {
  * @param {number} excelRowNum
  * @param {string} bg
  */
-function writeEmptyFindingRow(ws, colCount, excelRowNum, bg) {
+function writeEmptyFindingRow(ws, colCount, excelRowNum, bg, humanColCount) {
   const row = ws.getRow(excelRowNum);
-  row.height = 22;
   const label = row.getCell(1);
   label.value = EMPTY_EXPORT_FINDING_LABEL;
-  applyStyle(label, { bg, hAlign: 'left', vAlign: 'top' });
-  for (let i = 2; i <= colCount; i++) {
-    applyStyle(row.getCell(i), { bg, hAlign: 'left', vAlign: 'top' });
+  for (let i = 1; i <= colCount; i++) {
+    applyStyle(row.getCell(i), {
+      bg,
+      hAlign: 'left',
+      vAlign: 'top',
+      wrap: i <= humanColCount,
+    });
   }
 }
 
@@ -267,84 +276,6 @@ function partitionConsistencyRowsForAllCheck(model) {
     }
   }
   return { auxiliary, unify };
-}
-
-// ── 행 높이 계산 ──────────────────────────────────────────────────
-
-/** 한글·CJK 여부 (Excel에서 약 2배 너비로 렌더링) */
-function isWideChar(ch) {
-  const cp = ch.codePointAt(0);
-  return (
-    (cp >= 0xAC00 && cp <= 0xD7AF) || // 한글 음절
-    (cp >= 0x1100 && cp <= 0x11FF) || // 한글 자모
-    (cp >= 0x3130 && cp <= 0x318F) || // 한글 호환 자모
-    (cp >= 0xA960 && cp <= 0xA97C) || // 한글 자모 확장 A
-    (cp >= 0xD7B0 && cp <= 0xD7C6) || // 한글 자모 확장 B
-    (cp >= 0x4E00 && cp <= 0x9FFF) || // CJK 통합 한자
-    (cp >= 0xFF00 && cp <= 0xFFEF) // 전각 문자
-  );
-}
-
-/**
- * 일반 텍스트(한글 포함) 줄 수 추정 — 글자 단위 줄바꿈
- * @param {string} text
- * @param {number} colWidth
- */
-function estimateLines(text, colWidth) {
-  if (!text || text.length === 0) return 1;
-  const usable = Math.max(4, Math.floor(colWidth * 0.78));
-  let lines = 1;
-  let pos = 0;
-  for (const ch of String(text)) {
-    if (ch === '\n') {
-      lines++;
-      pos = 0;
-      continue;
-    }
-    const w = isWideChar(ch) ? 2 : 1;
-    pos += w;
-    if (pos > usable) {
-      lines++;
-      pos = w;
-    }
-  }
-  return lines;
-}
-
-/**
- * 페이지 레이블 텍스트 줄 수 추정 — Excel과 동일하게 공백(space) 기준 단어 단위 줄바꿈.
- * @param {string} pillText
- * @param {number} colWidth
- */
-function estimatePillLines(pillText, colWidth) {
-  if (!pillText) return 1;
-  const usable = Math.max(4, Math.floor(colWidth * 0.72));
-  const words = pillText.split(' ').filter((w) => w.length > 0);
-  let lines = 1;
-  let lineW = 0;
-  for (const word of words) {
-    const w = word.length;
-    if (lineW === 0) {
-      lineW = w;
-    } else if (lineW + 1 + w > usable) {
-      lines++;
-      lineW = w;
-    } else {
-      lineW += 1 + w;
-    }
-  }
-  return lines;
-}
-
-const LINE_H_PT = 15;
-const ROW_PAD_PT = 8;
-const MIN_ROW_H = 24;
-const MAX_ROW_H = 800;
-
-/** 줄 수 배열 중 최대값으로 행 높이(pt) 결정 */
-function rowHeightPt(...linesArr) {
-  const maxLines = Math.max(1, ...linesArr);
-  return Math.min(MAX_ROW_H, Math.max(MIN_ROW_H, maxLines * LINE_H_PT + ROW_PAD_PT));
 }
 
 // ── 셀 스타일·레이블 ──────────────────────────────────────────────
@@ -793,8 +724,9 @@ function normalizeSpellingExportRow(row) {
  * @param {import('exceljs').Worksheet} ws
  * @param {number} colCount
  * @param {string} summaryLine
+ * @param {number} humanColCount ①~③=7(A:G), ④·⑤=6(A:F)
  */
-function writeExportGuideRows(ws, colCount, summaryLine) {
+function writeExportGuideRows(ws, colCount, summaryLine, humanColCount) {
   const lastCol = colCount;
   const guideFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF9C4' } };
   const summaryFill = {
@@ -802,30 +734,39 @@ function writeExportGuideRows(ws, colCount, summaryLine) {
     pattern: 'solid',
     fgColor: { argb: 'FFFFFFFF' },
   };
+  const mergeEnd = humanColCount;
+  ws.mergeCells(1, 1, 1, mergeEnd);
+  ws.mergeCells(2, 1, 2, mergeEnd);
+
   const guideCell = ws.getCell('A1');
   guideCell.value = { richText: EXCEL_CLIP_GUIDE_RICHTEXT };
   guideCell.fill = guideFill;
-  guideCell.alignment = { horizontal: 'left', vertical: 'center', wrapText: true };
+  guideCell.alignment = { horizontal: 'left', vertical: 'center', wrapText: false };
   guideCell.border = CELL_BORDER;
-  for (let c = 2; c <= lastCol; c++) {
+  for (let c = mergeEnd + 1; c <= lastCol; c++) {
     const cell = ws.getCell(1, c);
     cell.fill = guideFill;
     cell.border = CELL_BORDER;
   }
-  ws.getRow(1).height = 36;
 
   const summaryCell = ws.getCell('A2');
   summaryCell.value = summaryLine;
   summaryCell.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FF000000' } };
   summaryCell.fill = summaryFill;
-  summaryCell.alignment = { horizontal: 'left', vertical: 'center', indent: 1, wrapText: true };
+  summaryCell.alignment = { horizontal: 'left', vertical: 'center', indent: 1, wrapText: false };
   summaryCell.border = CELL_BORDER;
-  for (let c = 2; c <= lastCol; c++) {
+  for (let c = mergeEnd + 1; c <= lastCol; c++) {
     const cell = ws.getCell(2, c);
     cell.fill = summaryFill;
     cell.border = CELL_BORDER;
   }
-  ws.getRow(2).height = 30;
+}
+
+/** @param {import('exceljs').Worksheet} ws @param {number[]} widths */
+function applyExportColumnWidths(ws, widths) {
+  for (let i = 0; i < widths.length; i++) {
+    ws.getColumn(i + 1).width = widths[i];
+  }
 }
 
 /**
@@ -875,7 +816,7 @@ function writeMachineExportCells(row, startCol, rowData, bg) {
     } else {
       setExcelTextCell(cell, value);
     }
-    applyStyle(cell, { bg, hAlign: 'left', vAlign: 'top', wrap: true, size: 9 });
+    applyStyle(cell, { bg, hAlign: 'left', vAlign: 'top', wrap: false, size: 9 });
   });
 }
 
@@ -935,24 +876,16 @@ function addSpellingWorksheet(wb, model) {
   const ws = wb.addWorksheet(model.sheetName || '맞춤법 확인');
   const colCount = SPELLING_HUMAN_HEADERS.length + MACHINE_COL_HEADERS.length;
 
-  ws.columns = [
-    { width: 14 },
-    { width: 14 },
-    { width: 24 },
-    { width: 28 },
-    { width: 18 },
-    { width: 16 },
-    { width: 12 },
-    { width: 22 },
-    { width: 10 },
-    { width: 10 },
-    { width: 10 },
-    { width: 18 },
-    { width: 10 },
-    { width: 12 },
-  ];
+  ws.columns = [...SPELLING_HUMAN_COL_WIDTHS, ...MACHINE_COL_WIDTHS].map(
+    (width) => ({ width }),
+  );
 
-  writeExportGuideRows(ws, colCount, model.summaryLine || '');
+  writeExportGuideRows(
+    ws,
+    colCount,
+    model.summaryLine || '',
+    SPELLING_HUMAN_HEADERS.length,
+  );
   writeExportHeaderRow(ws.getRow(3), SPELLING_HUMAN_HEADERS);
 
   const rows = (model.rows ?? []).map(normalizeSpellingExportRow);
@@ -961,21 +894,15 @@ function addSpellingWorksheet(wb, model) {
     const excelRowNum = i + 4;
     const rowData = rows[i];
     const bg = rowData.isCaution ? CAUTION_BG : BUILTIN_BG;
-    const isFirstOfCriterion = i === 0 || rows[i - 1].label !== rowData.label;
-    const linesMatch = estimateLines(rowData.matchedText, 18);
-    const linesSuggest = estimateLines(rowData.suggestedText, 16);
-    const linesPage = estimateLines(rowData.pageText, 12);
-    const linesTip = isFirstOfCriterion ? estimateLines(rowData.tip, 28) : 1;
     const row = ws.getRow(excelRowNum);
-    row.height = rowHeightPt(linesMatch, linesSuggest, linesPage, linesTip, 2);
 
     const catCell = row.getCell(1);
     catCell.value = rowData.category;
-    applyStyle(catCell, { bg, hAlign: 'center', vAlign: 'top', border: null });
+    applyStyle(catCell, { bg, hAlign: 'center', vAlign: 'top', wrap: true, border: null });
 
     const groupCell = row.getCell(2);
     groupCell.value = rowData.groupLabel;
-    applyStyle(groupCell, { bg, hAlign: 'center', vAlign: 'top', border: null });
+    applyStyle(groupCell, { bg, hAlign: 'center', vAlign: 'top', wrap: true, border: null });
 
     const labelCell = row.getCell(3);
     labelCell.value = rowData.label;
@@ -1002,7 +929,13 @@ function addSpellingWorksheet(wb, model) {
 
   let lastDataRow = 3 + rows.length;
   if (rows.length === 0) {
-    writeEmptyFindingRow(ws, colCount, 4, BUILTIN_BG);
+    writeEmptyFindingRow(
+      ws,
+      colCount,
+      4,
+      BUILTIN_BG,
+      SPELLING_HUMAN_HEADERS.length,
+    );
     lastDataRow = 4;
   }
   applyHumanAutoFilter(ws, SPELLING_HUMAN_HEADERS.length, lastDataRow);
@@ -1022,6 +955,7 @@ function addSpellingWorksheet(wb, model) {
     hideCols: [1, 2, 3, 4],
     findingCols: [5, 6, 7],
   });
+  applyExportColumnWidths(ws, [...SPELLING_HUMAN_COL_WIDTHS, ...MACHINE_COL_WIDTHS]);
 }
 
 /**
@@ -1451,23 +1385,16 @@ function addConsistencyWorksheet(wb, sheet) {
   const ws = wb.addWorksheet(sheet.sheetName || '표기 통일 확인');
   const colCount = CONSISTENCY_HUMAN_HEADERS.length + MACHINE_COL_HEADERS.length;
 
-  ws.columns = [
-    { width: 16 },
-    { width: 24 },
-    { width: 28 },
-    { width: 18 },
-    { width: 16 },
-    { width: 12 },
-    { width: 22 },
-    { width: 10 },
-    { width: 10 },
-    { width: 10 },
-    { width: 18 },
-    { width: 10 },
-    { width: 12 },
-  ];
+  ws.columns = [...CONSISTENCY_HUMAN_COL_WIDTHS, ...MACHINE_COL_WIDTHS].map(
+    (width) => ({ width }),
+  );
 
-  writeExportGuideRows(ws, colCount, sheet.summaryLine || '');
+  writeExportGuideRows(
+    ws,
+    colCount,
+    sheet.summaryLine || '',
+    CONSISTENCY_HUMAN_HEADERS.length,
+  );
   writeExportHeaderRow(ws.getRow(3), CONSISTENCY_HUMAN_HEADERS);
 
   const rows = (sheet.rows ?? []).map(normalizeConsistencyExportRow);
@@ -1476,17 +1403,11 @@ function addConsistencyWorksheet(wb, sheet) {
     const excelRowNum = i + 4;
     const rowData = rows[i];
     const bg = rowData.isAuxiliary ? CAUTION_BG : BUILTIN_BG;
-    const isFirstOfCriterion = i === 0 || rows[i - 1].label !== rowData.label;
-    const linesMatch = estimateLines(rowData.matchedText, 18);
-    const linesSuggest = estimateLines(rowData.suggestedText, 16);
-    const linesPage = estimateLines(rowData.pageText, 12);
-    const linesTip = isFirstOfCriterion ? estimateLines(rowData.tip, 28) : 1;
     const row = ws.getRow(excelRowNum);
-    row.height = rowHeightPt(linesMatch, linesSuggest, linesPage, linesTip, 2);
 
     const catCell = row.getCell(1);
     catCell.value = rowData.category;
-    applyStyle(catCell, { bg, hAlign: 'center', vAlign: 'top', border: null });
+    applyStyle(catCell, { bg, hAlign: 'center', vAlign: 'top', wrap: true, border: null });
 
     const labelCell = row.getCell(2);
     labelCell.value = rowData.label;
@@ -1513,7 +1434,13 @@ function addConsistencyWorksheet(wb, sheet) {
 
   let lastDataRow = 3 + rows.length;
   if (rows.length === 0) {
-    writeEmptyFindingRow(ws, colCount, 4, BUILTIN_BG);
+    writeEmptyFindingRow(
+      ws,
+      colCount,
+      4,
+      BUILTIN_BG,
+      CONSISTENCY_HUMAN_HEADERS.length,
+    );
     lastDataRow = 4;
   }
   applyHumanAutoFilter(ws, CONSISTENCY_HUMAN_HEADERS.length, lastDataRow);
@@ -1533,6 +1460,10 @@ function addConsistencyWorksheet(wb, sheet) {
     hideCols: [1, 2, 3],
     findingCols: [4, 5, 6],
   });
+  applyExportColumnWidths(ws, [
+    ...CONSISTENCY_HUMAN_COL_WIDTHS,
+    ...MACHINE_COL_WIDTHS,
+  ]);
 }
 
 /**
