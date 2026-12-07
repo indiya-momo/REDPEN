@@ -9,6 +9,7 @@ import {
 import { markCandidateSpacing, getHighlightOverlayReplace } from '../highlightOverlayReplace.js';
 import { classifyAnnotStyle } from './annotClassify.js';
 import { manualUserMemo } from '../manuscriptWorkbench/textPartDiff.js';
+import { ALL_CHECK_EXPORT_SHEET_NAMES } from '../allCheckEstimate.js';
 
 /**
  * @typedef {Object} AnnotFinding
@@ -28,10 +29,10 @@ import { manualUserMemo } from '../manuscriptWorkbench/textPartDiff.js';
 
 /** @param {string | undefined} category */
 function categoryName(category) {
-  if (category === 'caution') return '편집자 검토';
-  if (category === 'loanword') return '외래어 표기';
+  if (category === 'caution') return ALL_CHECK_EXPORT_SHEET_NAMES.caution;
+  if (category === 'loanword') return ALL_CHECK_EXPORT_SHEET_NAMES.loanword;
   if (category === 'manual') return '텍스트 수정';
-  return '맞춤법 규칙';
+  return ALL_CHECK_EXPORT_SHEET_NAMES.spelling;
 }
 
 /**
@@ -133,15 +134,17 @@ export function collectAnnotFindings({
         } catch {
           overlay = null;
         }
-        label = markCandidateSpacing(String(overlay || group.label || '편집자 검토').trim());
-        contents = `[편집자 검토] ${group.label ?? ''}${tip ? `\n${tip}` : ''}\n찾은 말: ${oneLine}`;
+        label = markCandidateSpacing(
+          String(overlay || group.label || ALL_CHECK_EXPORT_SHEET_NAMES.caution).trim(),
+        );
+        contents = `[${ALL_CHECK_EXPORT_SHEET_NAMES.caution}] ${group.label ?? ''}${tip ? `\n${tip}` : ''}\n찾은 말: ${oneLine}`;
       } else {
         label = style === 'strike' ? replacement : '';
         const tag =
           source === 'consistency'
             ? group.patternKind === 'auxiliary-verb'
-              ? '본용언·보조용언'
-              : '표기 통일'
+              ? ALL_CHECK_EXPORT_SHEET_NAMES.auxiliary
+              : ALL_CHECK_EXPORT_SHEET_NAMES.unify
             : '';
         contents = tag
           ? `[${tag}] ${oneLine} → ${replacement}${tip ? `\n${tip}` : ''}`
@@ -171,11 +174,11 @@ export function collectAnnotFindings({
         contents,
         subject:
           style === 'review'
-            ? '편집자 검토'
+            ? ALL_CHECK_EXPORT_SHEET_NAMES.caution
             : source === 'consistency'
               ? group.patternKind === 'auxiliary-verb'
-                ? '본용언·보조용언'
-                : '표기 통일'
+                ? ALL_CHECK_EXPORT_SHEET_NAMES.auxiliary
+                : ALL_CHECK_EXPORT_SHEET_NAMES.unify
               : categoryName(group.category),
         fromManual: group.category === 'manual',
         ...(join
@@ -210,8 +213,8 @@ export function collectAnnotFindings({
         found,
         replacement: chosen,
         label: style === 'unify-box' ? String(group.overlayReplace) : '',
-        contents: `[표기 통일] ${found.replace(/\s*\n\s*/g, ' ')} → ${chosen}`,
-        subject: '표기 통일',
+        contents: `[${ALL_CHECK_EXPORT_SHEET_NAMES.unify}] ${found.replace(/\s*\n\s*/g, ' ')} → ${chosen}`,
+        subject: ALL_CHECK_EXPORT_SHEET_NAMES.unify,
       });
     }
   }

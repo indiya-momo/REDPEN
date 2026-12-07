@@ -1,15 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
   hangulOnlyKey,
-  omitUnlistedCautionGroupsOverlappingUnify,
+  omitCautionGroupsOverlappingUnify,
 } from './omitUnlistedCautionUnifyOverlap.js';
 
 const UNLISTED = {
+  category: 'caution',
   unlistedCompoundNoun: true,
   dividerGroup: 'unlisted-compound',
   cautionId: 'unlisted-compound-noun-caution:박물관 연구',
   find: '박물관 연구',
   cautionStems: ['박물관 연구', '박물관연구'],
+};
+
+const CAUTION = {
+  category: 'caution',
+  find: '한 번',
+  cautionStems: ['한 번', '한번'],
+  label: '한 번, 한번',
 };
 
 describe('hangulOnlyKey', () => {
@@ -19,36 +27,39 @@ describe('hangulOnlyKey', () => {
   });
 });
 
-describe('omitUnlistedCautionGroupsOverlappingUnify', () => {
+describe('omitCautionGroupsOverlappingUnify', () => {
   it('⑤를 안 돌렸으면 ③을 그대로 둔다', () => {
-    const groups = [UNLISTED, { find: '띄어쓰기' }];
+    const groups = [UNLISTED, CAUTION, { find: '띄어쓰기' }];
     expect(
-      omitUnlistedCautionGroupsOverlappingUnify(groups, [
-        { variants: ['박물관 연구', '박물관연구'] },
+      omitCautionGroupsOverlappingUnify(groups, [
+        { variants: ['박물관 연구', '한 번'] },
       ]),
     ).toEqual(groups);
   });
 
-  it('⑤ 세트와 한글만 같으면 ③ 명사+명사만 뺀다', () => {
-    const other = { find: '띄어쓰기', rule: 'builtin' };
-    const keptUnlisted = {
-      ...UNLISTED,
+  it('⑤ 세트와 한글만 같으면 편집자 검토만 빼고 ⑤에 둔다', () => {
+    const other = { category: 'builtin', find: '띄어쓰기' };
+    const keptCaution = {
+      ...CAUTION,
       find: '별도 말',
-      cautionStems: ['별도 말', '별도말'],
-      cautionId: 'unlisted-compound-noun-caution:별도 말',
+      cautionStems: ['별도 말'],
+      label: '별도 말',
     };
-    const out = omitUnlistedCautionGroupsOverlappingUnify(
-      [UNLISTED, keptUnlisted, other],
-      [{ variants: ['박물관연구', '박물관 연구'] }],
+    const out = omitCautionGroupsOverlappingUnify(
+      [UNLISTED, CAUTION, keptCaution, other],
+      [
+        { variants: ['박물관연구', '박물관 연구'] },
+        { variants: ['한번', '한 번'] },
+      ],
       { unifyRan: true },
     );
-    expect(out).toEqual([keptUnlisted, other]);
+    expect(out).toEqual([keptCaution, other]);
   });
 
   it('⑤ 세트가 비면 ③을 그대로 둔다', () => {
-    const groups = [UNLISTED];
+    const groups = [UNLISTED, CAUTION];
     expect(
-      omitUnlistedCautionGroupsOverlappingUnify(groups, [], { unifyRan: true }),
+      omitCautionGroupsOverlappingUnify(groups, [], { unifyRan: true }),
     ).toEqual(groups);
   });
 });

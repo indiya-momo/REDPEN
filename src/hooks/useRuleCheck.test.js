@@ -30,13 +30,13 @@ describe('useRuleCheck', () => {
 });
 
 describe('estimateAllCheckMinutes', () => {
-  it('98쪽은 3분으로 올린다', () => {
+  it('98쪽은 화면 60%로 2분이다', () => {
     expect(estimateAllCheckSeconds(98)).toBeCloseTo(7 + 98 * 1.5, 5);
-    expect(estimateAllCheckMinutes(98)).toBe(3);
+    expect(estimateAllCheckMinutes(98)).toBe(2);
   });
 
-  it('199쪽은 6분으로 올린다', () => {
-    expect(estimateAllCheckMinutes(199)).toBe(6);
+  it('199쪽은 화면 60%로 4분이다', () => {
+    expect(estimateAllCheckMinutes(199)).toBe(4);
   });
 
   it('로딩 문구는 절반~최댓값 구간이다', () => {
@@ -45,9 +45,9 @@ describe('estimateAllCheckMinutes', () => {
 });
 
 describe('spellingDisplaySliceMs', () => {
-  it('①~③ 보기용 칸을 쪽당 0.4초를 셋으로 나눈다', () => {
-    expect(spellingDisplaySliceMs(90)).toBe(12_000);
-    expect(allCheckBarSegmentMs(0, 90)).toBe(12_000);
+  it('①~③ 보기용 칸은 쪽당 0.4초를 셋으로 나눈 뒤 2배로 움직인다', () => {
+    expect(spellingDisplaySliceMs(90)).toBe(6_000);
+    expect(allCheckBarSegmentMs(0, 90)).toBe(6_000);
     expect(allCheckBarSegmentMs(3, 90)).toBe(22_500);
     expect(allCheckBarSegmentMs(4, 90)).toBe(76_500);
   });

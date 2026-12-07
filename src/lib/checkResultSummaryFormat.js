@@ -30,6 +30,11 @@ export function formatExcelCategoryStat(label, criteriaCount, findingsCount) {
   return `${label} ${criteriaCount}기준 ${findingsCount}발견`;
 }
 
+/** ①~⑤ 시트 2행 — `N기준 N건` */
+export function formatAllCheckSheetSummaryLine(criteriaCount, findingsCount) {
+  return `${Number(criteriaCount) || 0}기준 ${Number(findingsCount) || 0}건`;
+}
+
 /**
  * 맞춤법 엑셀 2행 요약 — N기준은 화면과 동일(발견 있는 기준 그룹 수)
  * 예: `편집자 검토 필요 2기준 10발견 · 맞춤법 규칙 5기준 20발견 · 전체 발견 30`

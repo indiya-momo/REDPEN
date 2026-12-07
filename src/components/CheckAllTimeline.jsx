@@ -5,12 +5,13 @@ import {
   allCheckEtaCopy,
   allCheckProgressCopy,
 } from '../lib/allCheckEstimate.js';
+import pdfFullIcon from '../assets/momo/pdf-full.png';
 
 /** 칸이 끝나기 전에는 끝까지 채우지 않음 */
 const SEGMENT_FILL_CAP = 0.96;
 
 /**
- * 검수 중 단계 타임라인. 문구는 소요 시간 한 줄과 진행 단계만.
+ * 검수 중 단계 타임라인. 모모 로딩·제목·전송 안내·소요 시간·진행 단계.
  * @param {{
  *   estimatedMinutes: number,
  *   pageCount?: number,
@@ -72,7 +73,13 @@ export default function CheckAllTimeline({
 
   return (
     <div className="check-all-timeline" role="status" aria-live="polite">
-      <p className="check-all-timeline__title">검수중입니다</p>
+      <div className="check-all-timeline__momo">
+        <img src={pdfFullIcon} alt="" />
+      </div>
+      <p className="check-all-timeline__title">모모가 열심히 검수중입니다</p>
+      <p className="check-all-timeline__privacy">
+        원고는 브라우저에 있으며, 서버로 전송되지 않습니다
+      </p>
       <p className="check-all-timeline__eta">
         {allCheckEtaCopy(estimatedMinutes)}
       </p>

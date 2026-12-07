@@ -13,6 +13,9 @@ export const ALL_CHECK_SEC_PER_PAGE =
   ALL_CHECK_AUX_SEC_PER_PAGE +
   ALL_CHECK_UNIFY_SEC_PER_PAGE;
 
+/** 화면에 쓰는 예상 분은 계산값의 60%. */
+export const ALL_CHECK_ETA_DISPLAY_SCALE = 0.6;
+
 /** @typedef {'pending' | 'running' | 'done' | 'deferred'} AllCheckStepStatus */
 
 /** @typedef {{
@@ -31,6 +34,15 @@ export const ALL_CHECK_TIMELINE_STEPS = [
   { id: 'auxiliary', number: 4, label: '본용언·보조용언', tone: 'auxiliary' },
   { id: 'unify', number: 5, label: '표기 통일', tone: 'consistency' },
 ];
+
+/** 엑셀 시트·PDF 주석 이름. 옛 이름(맞춤법 확인 등)은 스냅숏 읽기용. */
+export const ALL_CHECK_EXPORT_SHEET_NAMES = {
+  spelling: '① 맞춤법 규칙',
+  loanword: '② 외래어 표기',
+  caution: '③ 편집자 검토',
+  auxiliary: '④ 본용언·보조용언',
+  unify: '⑤ 표기 통일',
+};
 
 /** ①~③은 맞춤법 한 번에 돌리고, 보기만 칸을 나눈다. */
 export const ALL_CHECK_SPELLING_DISPLAY_IDS = /** @type {const} */ ([
@@ -69,7 +81,7 @@ export function estimateAllCheckSeconds(
 }
 
 /**
- * 분 단위 올림. 98쪽 → 3, 199쪽 → 6.
+ * 분 단위 올림. 화면은 계산값의 60%(98쪽 → 2, 199쪽 → 4).
  * @param {number} pageCount
  * @param {AllCheckStepDef[]} [steps]
  * @returns {number}
@@ -78,7 +90,14 @@ export function estimateAllCheckMinutes(
   pageCount,
   steps = ALL_CHECK_TIMELINE_STEPS,
 ) {
-  return Math.max(1, Math.ceil(estimateAllCheckSeconds(pageCount, steps) / 60));
+  return Math.max(
+    1,
+    Math.ceil(
+      (estimateAllCheckSeconds(pageCount, steps) *
+        ALL_CHECK_ETA_DISPLAY_SCALE) /
+        60,
+    ),
+  );
 }
 
 /**
@@ -103,6 +122,7 @@ export function allCheckEtaCopy(estimatedMinutes) {
 
 /**
  * ①~③ 보기용 칸을 채우는 간격(ms). 실제 맞춤법 구간이 먼저 끝나면 남은 칸은 바로 채운다.
+ * 처음부터 2배로 움직인다.
  * @param {number} pageCount
  * @param {number} [spellingStepCount]
  * @returns {number}
@@ -110,7 +130,7 @@ export function allCheckEtaCopy(estimatedMinutes) {
 export function spellingDisplaySliceMs(pageCount, spellingStepCount = 3) {
   const pages = Math.max(0, Number(pageCount) || 0);
   const n = Math.max(1, Number(spellingStepCount) || 3);
-  return ((pages * ALL_CHECK_SPELLING_SEC_PER_PAGE) / n) * 1000;
+  return ((pages * ALL_CHECK_SPELLING_SEC_PER_PAGE) / n) * 1000 * 0.5;
 }
 
 /**

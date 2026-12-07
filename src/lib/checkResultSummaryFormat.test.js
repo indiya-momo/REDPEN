@@ -6,6 +6,7 @@ import {
   formatConsistencyExcelSummaryLine,
   formatConsistencyResultsSummaryLine,
   formatResultsStatCount,
+  formatAllCheckSheetSummaryLine,
   formatSpellingExcelSummaryLine,
   formatSpellingResultsSummaryLine,
 } from './checkResultSummaryFormat.js';
@@ -19,6 +20,11 @@ describe('checkResultSummaryFormat', () => {
   it('formatResultsStatCount', () => {
     expect(formatResultsStatCount(2)).toBe('2기준');
     expect(formatResultsStatCount(0)).toBe('0기준');
+  });
+
+  it('formatAllCheckSheetSummaryLine은 N기준 N건이다', () => {
+    expect(formatAllCheckSheetSummaryLine(179, 704)).toBe('179기준 704건');
+    expect(formatAllCheckSheetSummaryLine(0, 0)).toBe('0기준 0건');
   });
 
   it('formatSpellingResultsSummaryLine', () => {

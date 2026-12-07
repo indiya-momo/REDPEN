@@ -3,9 +3,11 @@ import { getBuiltInTip } from './builtInRules.js';
 import { cautionResultChipLabel } from './cautionRules.js';
 import { AUXILIARY_VERB_BADGE_LABEL } from './bonBojoRules.js';
 import {
+  formatAllCheckSheetSummaryLine,
   formatConsistencyExcelSummaryLine,
   formatSpellingExcelSummaryLine,
 } from './checkResultSummaryFormat.js';
+import { ALL_CHECK_EXPORT_SHEET_NAMES } from './allCheckEstimate.js';
 import {
   LITERAL_FIND_FEATURE_LABEL,
   UNIFY_FEATURE_LABEL,
@@ -81,13 +83,13 @@ const CONSISTENCY_HUMAN_HEADERS = [
   '페이지',
 ];
 
-/** ①~⑤ 엑셀·PDF 시트 이름. 옛 이름(맞춤법 확인·표기 통일 추천·표기 통일 확인)은 스냅숏 읽기용. */
+/** ①~⑤ 엑셀 시트. 옛 이름(맞춤법 확인·표기 통일 추천·표기 통일 확인)은 스냅숏 읽기용. */
 export const ALL_CHECK_EXPORT_SHEET_DEFS = [
-  { id: 'spelling', name: '맞춤법 규칙', kind: 'spelling' },
-  { id: 'loanword', name: '외래어 표기', kind: 'spelling' },
-  { id: 'caution', name: '편집자 검토', kind: 'spelling' },
-  { id: 'auxiliary', name: '본용언·보조용언', kind: 'consistency' },
-  { id: 'unify', name: '표기 통일', kind: 'consistency' },
+  { id: 'spelling', name: ALL_CHECK_EXPORT_SHEET_NAMES.spelling, kind: 'spelling' },
+  { id: 'loanword', name: ALL_CHECK_EXPORT_SHEET_NAMES.loanword, kind: 'spelling' },
+  { id: 'caution', name: ALL_CHECK_EXPORT_SHEET_NAMES.caution, kind: 'spelling' },
+  { id: 'auxiliary', name: ALL_CHECK_EXPORT_SHEET_NAMES.auxiliary, kind: 'consistency' },
+  { id: 'unify', name: ALL_CHECK_EXPORT_SHEET_NAMES.unify, kind: 'consistency' },
 ];
 
 export const EMPTY_EXPORT_FINDING_LABEL = '발견 없음';
@@ -138,6 +140,19 @@ function partitionSpellingRowsForAllCheck(rows) {
     else spelling.push(row);
   }
   return { spelling, loanword, caution };
+}
+
+/**
+ * 시트 2행 N기준 — 기준 열(label) 고유 수.
+ * @param {Array<{ label?: string }> | null | undefined} rows
+ */
+function uniqueCriteriaCount(rows) {
+  const keys = new Set();
+  for (const row of rows ?? []) {
+    const key = String(row.label ?? '').trim();
+    if (key) keys.add(key);
+  }
+  return keys.size;
 }
 
 /**
@@ -1467,7 +1482,10 @@ export async function writeCombinedWorkbook({
     for (const def of ALL_CHECK_EXPORT_SHEET_DEFS) {
       if (ran[def.id] !== true) continue;
       const rows = byId[def.id] ?? [];
-      const summaryLine = `${def.name} ${rows.length}건`;
+      const summaryLine = formatAllCheckSheetSummaryLine(
+        uniqueCriteriaCount(rows),
+        rows.length,
+      );
       if (def.kind === 'spelling') {
         addSpellingWorksheet(wb, {
           sheetName: def.name,

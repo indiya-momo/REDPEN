@@ -212,6 +212,7 @@ describe('pdf 문자열·파일 쓰기', () => {
       pageTexts,
     });
     expect(findings.map((f) => f.style)).toEqual(['spacing-mark', 'spacing-mark']);
+    expect(findings[0].subject).toBe('① 맞춤법 규칙');
     const { bytes, counts } = await writeAnnotatedPdf({
       pdfBytes: await samplePdf(),
       findings,
@@ -327,8 +328,8 @@ describe('pdf 문자열·파일 쓰기', () => {
     });
     expect(findings).toHaveLength(1);
     expect(findings[0].style).toBe('spacing-mark');
-    expect(findings[0].subject).toBe('본용언·보조용언');
-    expect(findings[0].contents).toContain('본용언·보조용언');
+    expect(findings[0].subject).toBe('④ 본용언·보조용언');
+    expect(findings[0].contents).toContain('④ 본용언·보조용언');
   });
 
   it('주석 제한 PDF는 풀지 않고 멈춘다', async () => {

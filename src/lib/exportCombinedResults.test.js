@@ -93,21 +93,26 @@ describe('맞춤법·표기 통일 합본 xlsx', () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buffer);
     expect(wb.worksheets.map((ws) => ws.name)).toEqual([
-      '맞춤법 규칙',
-      '외래어 표기',
-      '편집자 검토',
-      '표기 통일',
+      '① 맞춤법 규칙',
+      '② 외래어 표기',
+      '③ 편집자 검토',
+      '⑤ 표기 통일',
     ]);
-    const loan = wb.getWorksheet('외래어 표기');
+    const loan = wb.getWorksheet('② 외래어 표기');
     expect(loan.getCell('A4').value).toBe('발견 없음');
+    expect(loan.getCell('A2').value).toBe('0기준 0건');
     expect(String(loan.autoFilter)).toMatch(/^A3:G/);
-    const spelling = wb.getWorksheet('맞춤법 규칙');
+    const spelling = wb.getWorksheet('① 맞춤법 규칙');
     expect(spelling.getCell('A4').value).not.toBe('발견 없음');
+    expect(spelling.getCell('A2').value).toBe('1기준 1건');
     expect(String(spelling.autoFilter)).toMatch(/^A3:G/);
-    const unify = wb.getWorksheet('표기 통일');
+    const caution = wb.getWorksheet('③ 편집자 검토');
+    expect(caution.getCell('A2').value).toBe('0기준 0건');
+    const unify = wb.getWorksheet('⑤ 표기 통일');
     expect(unify.getCell('A4').value).toBe('발견 없음');
+    expect(unify.getCell('A2').value).toBe('0기준 0건');
     expect(String(unify.autoFilter)).toMatch(/^A3:F/);
-    expect(wb.getWorksheet('본용언·보조용언')).toBeUndefined();
+    expect(wb.getWorksheet('④ 본용언·보조용언')).toBeUndefined();
   });
 
   it('합본 파일명 라벨은 검수결과다', () => {

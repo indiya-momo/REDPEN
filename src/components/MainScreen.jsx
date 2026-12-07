@@ -119,7 +119,7 @@ import {
 import { criteriaNameForInput } from '../lib/criteriaName.js';
 import { buildProjectContextWorkPatch } from '../lib/projectMeta.js';
 import { countUnifyClusterFindings } from '../lib/projectWorkHistory.js';
-import { omitUnlistedCautionGroupsOverlappingUnify } from '../lib/omitUnlistedCautionUnifyOverlap.js';
+import { omitCautionGroupsOverlappingUnify } from '../lib/omitUnlistedCautionUnifyOverlap.js';
 import { getLocalUserPlan, getUserProfile } from '../lib/userProfileStorage.js';
 import { useUserProfileSync } from '../hooks/useUserProfileSync.js';
 import { WORK_GUIDE_KEYS } from '../lib/workGuideKeys.js';
@@ -894,7 +894,7 @@ export default function MainScreen({
   );
   const spellingResultsForUi = useMemo(
     () => [
-      ...omitUnlistedCautionGroupsOverlappingUnify(
+      ...omitCautionGroupsOverlappingUnify(
         spellingResultsWithManual,
         unifyListClusters,
         { unifyRan: lastRunIncludesUnify },
