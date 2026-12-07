@@ -50,12 +50,10 @@ function ChipButton({ selected, label, count, onClick }) {
  * @param {{
  *   manualGroups?: import('../lib/ruleEngine.js').GroupedResult[],
  *   layoutMarks?: import('../lib/layoutMark/layoutMarkTypes.js').LayoutMark[],
- *   spellingGroups?: import('../lib/ruleEngine.js').GroupedResult[],
  *   tocGroups?: object[],
  *   formatPageLabel?: (pageNum: number) => string,
  *   reviewScope?: string,
  *   onSelectInstance?: (inst: object) => void,
- *   onSelectSpelling?: (inst: object) => void,
  *   onSelectToc?: (inst: object) => void,
  *   onGoToPage?: (pageNum: number) => void,
  *   onRemoveManualInstance?: (inst: object) => void,
@@ -65,12 +63,10 @@ function ChipButton({ selected, label, count, onClick }) {
 export default function ManualListCard({
   manualGroups = [],
   layoutMarks = [],
-  spellingGroups = [],
   tocGroups = [],
   formatPageLabel,
   reviewScope = '',
   onSelectInstance,
-  onSelectSpelling,
   onSelectToc,
   onGoToPage,
   onRemoveManualInstance,
@@ -91,11 +87,10 @@ export default function ManualListCard({
       buildManualListRows({
         manualGroups,
         layoutMarks,
-        spellingGroups,
         tocGroups,
         formatPageLabel,
       }),
-    [manualGroups, layoutMarks, spellingGroups, tocGroups, formatPageLabel],
+    [manualGroups, layoutMarks, tocGroups, formatPageLabel],
   );
   const titles = useMemo(() => chapterTitleByPage(tocGroups), [tocGroups]);
   const kindCounts = useMemo(
@@ -145,10 +140,6 @@ export default function ManualListCard({
   function goToRow(row) {
     if (row.source === 'manual') {
       onSelectInstance?.(row.payload);
-      return;
-    }
-    if (row.source === 'spelling') {
-      onSelectSpelling?.(row.payload);
       return;
     }
     if (row.source === 'toc' || row.source === 'body-match') {

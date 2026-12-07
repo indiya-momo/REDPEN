@@ -4,6 +4,7 @@
  * trackCheckRun/trackResultViewed로 PostHog에 검수·결과 열람 기록.
  */
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { enrichAuxiliaryDictSolid } from '../lib/auxiliaryDictSolid.js';
 import { enrichAuxiliaryGluedFromSpaced } from '../lib/auxiliaryGluedFromSpaced.js';
 import { enrichAuxiliaryNonAeoSpace } from '../lib/auxiliaryNonAeoSpace.js';
@@ -359,6 +360,7 @@ export function useRuleCheck({
       const skipAfterAlert = Boolean(options.skipAfterAlert);
       const manageProcessing = options.manageProcessing !== false;
       const skipPageJump = Boolean(options.skipPageJump);
+      const skipAfterCheck = Boolean(options.skipAfterCheck);
 
       const runSpelling = scope === 'spelling';
       const runConsistency = scope === 'consistency';
@@ -564,16 +566,18 @@ export function useRuleCheck({
           spellingActiveRules,
           { globalExcludePhrases },
         );
-        scopeResults = sortSpellingResultsForDisplay(merged, pageTexts);
-        setSpellingResults(scopeResults);
-        setSpellingCheckDone(true);
-        const inst = scopeResults[0]?.instances[0] ?? null;
-        if (inst) {
-          first = inst;
-          setSpellingSelected(inst);
-        } else {
-          setSpellingSelected(null);
-        }
+        scopeResults = sortSpellingResultsForDisplay(merged, pageTexts).slice();
+        flushSync(() => {
+          setSpellingResults(scopeResults);
+          setSpellingCheckDone(true);
+          const inst = scopeResults[0]?.instances[0] ?? null;
+          if (inst) {
+            first = inst;
+            setSpellingSelected(inst);
+          } else {
+            setSpellingSelected(null);
+          }
+        });
       }
 
       if (runConsistency) {
@@ -610,17 +614,20 @@ export function useRuleCheck({
           ),
           consistencyCriteriaActiveRules,
         );
-        setConsistencyResults(withZeroRows);
-        setConsistencyCheckDone(true);
-        scopeResults = withZeroRows;
-        const inst =
-          withZeroRows.find((g) => g.instances.length > 0)?.instances[0] ?? null;
-        if (inst) {
-          first = inst;
-          setConsistencySelected(inst);
-        } else {
-          setConsistencySelected(null);
-        }
+        scopeResults = withZeroRows.slice();
+        flushSync(() => {
+          setConsistencyResults(scopeResults);
+          setConsistencyCheckDone(true);
+          const inst =
+            withZeroRows.find((g) => g.instances.length > 0)?.instances[0] ??
+            null;
+          if (inst) {
+            first = inst;
+            setConsistencySelected(inst);
+          } else {
+            setConsistencySelected(null);
+          }
+        });
       }
 
       setResultVisibility((prev) => {
@@ -689,9 +696,11 @@ export function useRuleCheck({
           { uid: authUid, email: authEmail, tab: 'consistency' },
         );
       }
-      setLastCompletedCheckScope(scope);
-      setWorkHistoryCommitGen((n) => n + 1);
-      await afterCheckRef.current?.();
+      if (!skipAfterCheck) {
+        setLastCompletedCheckScope(scope);
+        setWorkHistoryCommitGen((n) => n + 1);
+        await afterCheckRef.current?.();
+      }
       return { ok: true, scopeResults, findingCount };
     },
     [
@@ -800,13 +809,14 @@ export function useRuleCheck({
       auxiliary: auxiliaryMayRun,
       unify: unifyMayRun,
     });
-    setLastAllCheckRan({
-      spelling: timelineSteps.some((s) => s.id === 'spelling'),
-      loanword: timelineSteps.some((s) => s.id === 'loanword'),
-      caution: timelineSteps.some((s) => s.id === 'caution'),
-      auxiliary: timelineSteps.some((s) => s.id === 'auxiliary'),
-      unify: timelineSteps.some((s) => s.id === 'unify'),
-    });
+    const ranThisCheck = {
+      spelling: spellingMayRun,
+      loanword: countLoanwordActiveRules({ builtInEnabled }) > 0,
+      caution: countSpacingReviewActiveRules({ cautionEnabled }) > 0,
+      auxiliary: auxiliaryMayRun,
+      unify: unifyMayRun,
+    };
+    setLastAllCheckRan(ranThisCheck);
     const estimatedMinutes = estimateAllCheckMinutes(pages, timelineSteps);
     const spellingDisplayCount = timelineSteps.filter((s) =>
       ALL_CHECK_SPELLING_DISPLAY_IDS.includes(s.id),
@@ -833,6 +843,10 @@ export function useRuleCheck({
     let consistencyOut;
     /** @type {{ ok?: boolean, findings?: number } | void} */
     let unifyOut;
+    /** @type {import('../lib/ruleEngine.js').RuleResultGroup[]} */
+    let spellingGroups = [];
+    /** @type {import('../lib/ruleEngine.js').RuleResultGroup[]} */
+    let consistencyGroups = [];
     try {
       const bumpDisplay = (index) => {
         if (!displayLive) return;
@@ -869,6 +883,7 @@ export function useRuleCheck({
         skipAfterAlert: true,
         manageProcessing: false,
         skipPageJump: true,
+        skipAfterCheck: true,
       };
 
       const goToStep = (index, statuses) => {
@@ -889,6 +904,7 @@ export function useRuleCheck({
       const spellingStarted = performance.now();
       if (spellingMayRun) {
         spellingOut = await runCheckScope('spelling', innerOptions);
+        spellingGroups = (spellingOut?.scopeResults ?? []).slice();
       }
       const spellingMs = performance.now() - spellingStarted;
       displayLive = false;
@@ -913,6 +929,7 @@ export function useRuleCheck({
       if (auxiliaryMayRun) {
         const consistencyStarted = performance.now();
         consistencyOut = await runCheckScope('consistency', innerOptions);
+        consistencyGroups = (consistencyOut?.scopeResults ?? []).slice();
         consistencyMs = performance.now() - consistencyStarted;
         const unifyIndex = indexOfIds('unify');
         if (unifyIndex >= 0) {
@@ -965,13 +982,29 @@ export function useRuleCheck({
       setProgress(null);
     }
 
-    if (spellingOut?.ok || consistencyOut?.ok || unifyOut?.ok) {
+    flushSync(() => {
+      setLastAllCheckRan(ranThisCheck);
+      if (spellingMayRun) {
+        setSpellingResults(spellingGroups);
+        setSpellingCheckDone(true);
+      }
+      if (auxiliaryMayRun) {
+        setConsistencyResults(consistencyGroups);
+        setConsistencyCheckDone(true);
+      }
+    });
+    setLastCompletedCheckScope(auxiliaryMayRun ? 'consistency' : 'spelling');
+    setWorkHistoryCommitGen((n) => n + 1);
+    await afterCheckRef.current?.();
+
+    if (spellingMayRun || auxiliaryMayRun || unifyOut?.ok) {
       const summary = buildAllCheckResultSummary({
-        spellingGroups: spellingOut?.scopeResults ?? [],
-        consistencyGroups: consistencyOut?.scopeResults ?? [],
+        spellingGroups,
+        consistencyGroups,
         customRules,
         unifyFindings: unifyOut?.ok ? (unifyOut.itemCount ?? 0) : 0,
-        includeUnifyChip: Boolean(spellingOut?.ok || unifyOut?.ok),
+        includeUnifyChip: Boolean(ranThisCheck.unify),
+        ran: ranThisCheck,
       });
       await alertAllCheckAfterRun(summary, {
         unlockExportGuide: Boolean(consistencyOut?.ok),

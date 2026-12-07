@@ -53,13 +53,11 @@ export function resultBadgeTone(source, group) {
 }
 
 /**
- * 맞춤법·통일형 원고 하이라이트에만 테두리
+ * 맞춤법 내장만 테두리 클래스(투명). 표기 통일은 빨간 네모를 쓰지 않음.
  * @param {ResultBadgeTone} badgeTone
  */
 export function pdfHighlightHasOutline(badgeTone) {
-  return (
-    badgeTone === 'spelling-builtin' || badgeTone === 'consistency-unify'
-  );
+  return badgeTone === 'spelling-builtin';
 }
 
 /**

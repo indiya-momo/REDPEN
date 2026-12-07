@@ -15,6 +15,7 @@ import {
   markUnifyComplete,
   selectedAllCheckSteps,
   spellingDisplaySliceMs,
+  SPELLING_DISPLAY_BAR_SPEED,
 } from '../lib/allCheckEstimate.js';
 import {
   rememberAllCheckPaidKey,
@@ -45,9 +46,15 @@ describe('estimateAllCheckMinutes', () => {
 });
 
 describe('spellingDisplaySliceMs', () => {
-  it('①~③ 보기용 칸은 쪽당 0.4초를 셋으로 나눈 뒤 2배로 움직인다', () => {
-    expect(spellingDisplaySliceMs(90)).toBe(6_000);
-    expect(allCheckBarSegmentMs(0, 90)).toBe(6_000);
+  it('①~③ 보기용 칸은 쪽당 0.4초를 셋으로 나눈 뒤 2배·1.3배로 움직인다', () => {
+    expect(spellingDisplaySliceMs(90)).toBeCloseTo(
+      6_000 / SPELLING_DISPLAY_BAR_SPEED,
+      5,
+    );
+    expect(allCheckBarSegmentMs(0, 90)).toBeCloseTo(
+      6_000 / SPELLING_DISPLAY_BAR_SPEED,
+      5,
+    );
     expect(allCheckBarSegmentMs(3, 90)).toBe(22_500);
     expect(allCheckBarSegmentMs(4, 90)).toBe(76_500);
   });

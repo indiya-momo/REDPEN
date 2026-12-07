@@ -159,34 +159,38 @@ body:has(.welcome-pc) {
   --editor-red: #b91c1c;
   --editor-red-ink: #c62828;
   --pdf-highlight-scale: 1;
-  --pdf-highlight-fill: color-mix(in srgb, var(--result-pill-marker) 38%, transparent);
-  --pdf-highlight-fill-hover: color-mix(in srgb, var(--result-pill-marker) 50%, transparent);
+  --pdf-highlight-fill: color-mix(in srgb, var(--result-pill-marker) 20%, transparent);
+  --pdf-highlight-fill-hover: color-mix(in srgb, var(--result-pill-marker) 30%, transparent);
   --pdf-highlight-border: color-mix(in srgb, var(--result-pill-marker) 82%, var(--accent-terracotta) 18%);
   --pdf-highlight-shadow:
     0 0 0 1px color-mix(in srgb, var(--result-pill-marker) 24%, transparent),
     0 1px 3px rgb(210 168 48 / 16%);
-  --pdf-highlight-primary-fill: color-mix(in srgb, var(--result-pill-marker) 46%, transparent);
+  --pdf-highlight-primary-fill: color-mix(in srgb, var(--result-pill-marker) 26%, transparent);
   --pdf-highlight-primary-shadow:
     0 0 0 1px color-mix(in srgb, var(--result-pill-marker) 28%, transparent),
     0 1px 4px rgb(198 40 40 / 20%);
   --pdf-highlight-red-underline: 2px;
   --pdf-highlight-red-underline-gap: clamp(2px, 11%, 4px);
+  /* 선택 1건 큰 바탕 — ①~⑤·빨간펜과 가장 먼 탁한 보라(≈270°) */
+  --pdf-highlight-selected-hue: #6b5b95;
+  --pdf-highlight-selected-wash: color-mix(in srgb, var(--pdf-highlight-selected-hue) 18%, transparent);
+  --pdf-highlight-selected-pad: 0.42em;
   /* 기둥별 PDF 틴트 (연한 칠) */
-  --pdf-highlight-fill-spelling: color-mix(in srgb, var(--pillar-spelling) 28%, transparent);
-  --pdf-highlight-fill-spelling-hover: color-mix(in srgb, var(--pillar-spelling) 40%, transparent);
-  --pdf-highlight-border-spelling: color-mix(in srgb, var(--pillar-spelling) 55%, transparent);
-  --pdf-highlight-fill-loanword: color-mix(in srgb, var(--pillar-loanword) 28%, transparent);
-  --pdf-highlight-fill-loanword-hover: color-mix(in srgb, var(--pillar-loanword) 40%, transparent);
-  --pdf-highlight-border-loanword: color-mix(in srgb, var(--pillar-loanword) 55%, transparent);
-  --pdf-highlight-fill-consistency: color-mix(in srgb, var(--pillar-consistency) 26%, transparent);
-  --pdf-highlight-fill-consistency-hover: color-mix(in srgb, var(--pillar-consistency) 38%, transparent);
-  --pdf-highlight-border-consistency: color-mix(in srgb, var(--pillar-consistency) 50%, transparent);
-  --pdf-highlight-fill-auxiliary: color-mix(in srgb, var(--pillar-auxiliary) 28%, transparent);
-  --pdf-highlight-fill-auxiliary-hover: color-mix(in srgb, var(--pillar-auxiliary) 40%, transparent);
-  --pdf-highlight-border-auxiliary: color-mix(in srgb, var(--pillar-auxiliary) 52%, transparent);
-  --pdf-highlight-fill-caution: color-mix(in srgb, var(--pillar-caution) 32%, transparent);
-  --pdf-highlight-fill-caution-hover: color-mix(in srgb, var(--pillar-caution) 44%, transparent);
-  --pdf-highlight-border-caution: color-mix(in srgb, var(--pillar-caution) 58%, transparent);
+  --pdf-highlight-fill-spelling: color-mix(in srgb, var(--pillar-spelling) 14%, transparent);
+  --pdf-highlight-fill-spelling-hover: color-mix(in srgb, var(--pillar-spelling) 22%, transparent);
+  --pdf-highlight-border-spelling: color-mix(in srgb, var(--pillar-spelling) 32%, transparent);
+  --pdf-highlight-fill-loanword: color-mix(in srgb, var(--pillar-loanword) 16%, transparent);
+  --pdf-highlight-fill-loanword-hover: color-mix(in srgb, var(--pillar-loanword) 24%, transparent);
+  --pdf-highlight-border-loanword: color-mix(in srgb, var(--pillar-loanword) 32%, transparent);
+  --pdf-highlight-fill-consistency: color-mix(in srgb, var(--pillar-consistency) 14%, transparent);
+  --pdf-highlight-fill-consistency-hover: color-mix(in srgb, var(--pillar-consistency) 22%, transparent);
+  --pdf-highlight-border-consistency: color-mix(in srgb, var(--pillar-consistency) 30%, transparent);
+  --pdf-highlight-fill-auxiliary: color-mix(in srgb, var(--pillar-auxiliary) 14%, transparent);
+  --pdf-highlight-fill-auxiliary-hover: color-mix(in srgb, var(--pillar-auxiliary) 22%, transparent);
+  --pdf-highlight-border-auxiliary: color-mix(in srgb, var(--pillar-auxiliary) 30%, transparent);
+  --pdf-highlight-fill-caution: color-mix(in srgb, var(--pillar-caution) 16%, transparent);
+  --pdf-highlight-fill-caution-hover: color-mix(in srgb, var(--pillar-caution) 24%, transparent);
+  --pdf-highlight-border-caution: color-mix(in srgb, var(--pillar-caution) 34%, transparent);
   /* 오버레이 교정문 ↔ 원문 세로 패딩 (기준 0.05 × 1.8) */
   --pdf-overlay-pad-y-ratio: 0.09;
 
@@ -1886,7 +1890,7 @@ details[open] > summary .details-chevron::before {
   flex: 0 0 auto;
   font-size: 1.15rem;
   font-weight: 800;
-  color: #2a1c15;
+  color: var(--color-text);
 }
 
 .check-all-timeline__privacy {
@@ -1896,7 +1900,7 @@ details[open] > summary .details-chevron::before {
   font-size: 0.82rem;
   font-weight: 600;
   line-height: 1.45;
-  color: var(--color-text-muted, #6b5a4a);
+  color: var(--editor-red-ink);
 }
 
 .check-all-timeline__eta,
@@ -4720,17 +4724,9 @@ html[data-build='prod'] .unify-candidate-find__list {
   border-bottom: 2px wavy var(--pillar-caution);
 }
 
-/* 맞춤법 — 칠만 두고 테두리는 투명. 표기 통일은 빨간 네모 */
+/* 맞춤법 — 칠만 두고 테두리는 투명. 표기 통일 빨간 네모는 쓰지 않음 */
 .pdf-highlight--outline {
   outline: 1.5px solid transparent;
-  outline-offset: -1px;
-}
-
-.pdf-highlight--pillar-consistency.pdf-highlight--outline,
-.pdf-highlight--pillar-consistency.pdf-highlight--outline.pdf-highlight--has-tip:hover,
-.pdf-highlight--pillar-consistency.pdf-highlight--outline.pdf-highlight--tip-open,
-.pdf-highlight--pillar-consistency.pdf-highlight--outline.pdf-highlight--primary {
-  outline: 1.5px solid var(--editor-red-ink);
   outline-offset: -1px;
 }
 
@@ -4779,11 +4775,11 @@ html[data-build='prod'] .unify-candidate-find__list {
   outline: none;
 }
 
-/* 편집자 빨간펜 — 선택 1건: 박스 밖 하단에 밑줄(글씨·받침 비침) */
+/* 편집자 빨간펜 — 선택 1건: 큰 라벤더 바탕 + 박스 밖 하단 밑줄 */
 .pdf-highlight--primary {
   background: var(--pdf-highlight-primary-fill);
   border-bottom: none;
-  box-shadow: none;
+  box-shadow: 0 0 0 var(--pdf-highlight-selected-pad) var(--pdf-highlight-selected-wash);
   outline: none;
   overflow: visible;
   z-index: 1;
@@ -4866,6 +4862,7 @@ html[data-build='prod'] .unify-candidate-find__list {
   background: var(--pdf-highlight-fill-hover);
   outline: none;
   border-bottom: none;
+  box-shadow: 0 0 0 var(--pdf-highlight-selected-pad) var(--pdf-highlight-selected-wash);
   z-index: 2;
 }
 
@@ -5127,8 +5124,6 @@ html[data-build='prod'] .unify-candidate-find__list {
 
 .pdf-highlight-legend__swatch--consistency {
   background: var(--pdf-highlight-fill-consistency);
-  outline: 1.5px solid var(--editor-red-ink);
-  outline-offset: -1px;
 }
 
 .pdf-preview-bar {

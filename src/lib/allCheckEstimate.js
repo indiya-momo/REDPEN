@@ -120,9 +120,12 @@ export function allCheckEtaCopy(estimatedMinutes) {
   return `예상 시간 : 약 [${half}~${max}]분`;
 }
 
+/** ①~③ 보기용 칸 속도. 2배에 더해 지금보다 1.3배. */
+export const SPELLING_DISPLAY_BAR_SPEED = 1.3;
+
 /**
  * ①~③ 보기용 칸을 채우는 간격(ms). 실제 맞춤법 구간이 먼저 끝나면 남은 칸은 바로 채운다.
- * 처음부터 2배로 움직인다.
+ * 처음부터 2배로 움직인 뒤, 그 속도를 다시 1.3배로 한다.
  * @param {number} pageCount
  * @param {number} [spellingStepCount]
  * @returns {number}
@@ -130,7 +133,12 @@ export function allCheckEtaCopy(estimatedMinutes) {
 export function spellingDisplaySliceMs(pageCount, spellingStepCount = 3) {
   const pages = Math.max(0, Number(pageCount) || 0);
   const n = Math.max(1, Number(spellingStepCount) || 3);
-  return ((pages * ALL_CHECK_SPELLING_SEC_PER_PAGE) / n) * 1000 * 0.5;
+  return (
+    ((pages * ALL_CHECK_SPELLING_SEC_PER_PAGE) / n) *
+    1000 *
+    0.5 /
+    SPELLING_DISPLAY_BAR_SPEED
+  );
 }
 
 /**

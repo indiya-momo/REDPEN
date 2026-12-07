@@ -76,7 +76,7 @@ describe('resultBadgeTone', () => {
 
   it('맞춤법·통일형만 원고 테두리', () => {
     expect(pdfHighlightHasOutline('spelling-builtin')).toBe(true);
-    expect(pdfHighlightHasOutline('consistency-unify')).toBe(true);
+    expect(pdfHighlightHasOutline('consistency-unify')).toBe(false);
     expect(pdfHighlightHasOutline('spelling-caution')).toBe(false);
     expect(pdfHighlightHasOutline('consistency-literal')).toBe(false);
     expect(pdfHighlightHasOutline('auxiliary')).toBe(false);

@@ -1,5 +1,7 @@
 /**
- * ③ 편집자 검토와 ⑤ 표기 통일 세트가 같은 말(한글만)이면 ③에서 뺀다.
+ * ③ 편집자 검토에서 빼는 말.
+ * - 미등재 복합명사 「띄움, 붙임」 이분 카드는 이형태라 ⑤를 돌렸으면 ③에서 빼고 ⑤에만 둔다.
+ * - 그 밖 편집자 검토는 ⑤ 세트와 한글만 같을 때만 뺀다.
  * ⑤를 이번 검수에 안 넣었으면 ③을 그대로 둔다.
  */
 
@@ -104,9 +106,10 @@ export function omitCautionGroupsOverlappingUnify(
   const list = Array.isArray(groups) ? groups : [];
   if (!opts.unifyRan) return list;
   const unifyKeys = unifyClusterHangulKeys(clusters);
-  if (unifyKeys.size === 0) return list;
   return list.filter((group) => {
     if (!isEditorReviewGroup(group)) return true;
+    if (isUnlistedCompoundCautionGroup(group)) return false;
+    if (unifyKeys.size === 0) return true;
     return !cautionGroupOverlapsUnify(group, unifyKeys);
   });
 }

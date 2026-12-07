@@ -65,7 +65,7 @@ describe('buildManualListRows', () => {
     expect(rows[1].content.includes('→')).toBe(false);
   });
 
-  it('맞춤법만 목록에 넣고 수동 추가는 건너뛴다', () => {
+  it('자동 검수 맞춤법은 수정 리스트에 넣지 않는다', () => {
     const rows = buildManualListRows({
       spellingGroups: [
         {
@@ -74,14 +74,9 @@ describe('buildManualListRows', () => {
           replace: '돼요',
           instances: [{ pageNum: 1, index: 0, matchedText: '되요' }],
         },
-        {
-          category: 'manual',
-          instances: [{ pageNum: 1, index: 1, matchedText: '건너뜀' }],
-        },
       ],
     });
-    expect(rows.map((row) => row.kindId)).toEqual(['spelling']);
-    expect(rows[0].kind).toBe('맞춤법');
+    expect(rows).toEqual([]);
   });
 });
 

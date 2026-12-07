@@ -888,6 +888,11 @@ export default function MainScreen({
   );
   /** 마지막 자동 검수에 ⑤를 넣었는지 — 빼고 돌렸으면 이전 ⑤ 결과를 칩·건수에 쓰지 않는다. */
   const [lastRunIncludesUnify, setLastRunIncludesUnify] = useState(true);
+  const [unifyFindStats, setUnifyFindStats] = useState({
+    searched: false,
+    itemCount: 0,
+    findings: 0,
+  });
   const spellingResultsWithManual = useMemo(
     () => [...(ruleCheck.spellingResults ?? []), ...manuscript.manualGroups],
     [ruleCheck.spellingResults, manuscript.manualGroups],
@@ -897,7 +902,11 @@ export default function MainScreen({
       ...omitCautionGroupsOverlappingUnify(
         spellingResultsWithManual,
         unifyListClusters,
-        { unifyRan: lastRunIncludesUnify },
+        {
+          unifyRan: Boolean(
+            lastRunIncludesUnify && unifyFindStats.searched,
+          ),
+        },
       ),
       ...manuscript.searchGroups,
     ],
@@ -906,6 +915,7 @@ export default function MainScreen({
       manuscript.searchGroups,
       unifyListClusters,
       lastRunIncludesUnify,
+      unifyFindStats.searched,
     ],
   );
   const confirmManualsLeave = useCallback(async () => true, []);
@@ -1580,11 +1590,6 @@ export default function MainScreen({
   });
 
   const showSpellingResultsSlot = tabCheckDone;
-  const [unifyFindStats, setUnifyFindStats] = useState({
-    searched: false,
-    itemCount: 0,
-    findings: 0,
-  });
   const unifyHeaderToggleRef = useRef(
     /** @type {((nextVisible: boolean) => void) | null} */ (null),
   );
@@ -2261,6 +2266,7 @@ export default function MainScreen({
         customRules={customRules}
         hasUnifyBundle={lastRunIncludesUnify && unifyFindStats.searched}
         unifyFindingCount={unifyFindStats.itemCount}
+        ran={ruleCheck.lastAllCheckRan}
       />
     ) : null;
 
@@ -3254,14 +3260,10 @@ export default function MainScreen({
                     <ManualListCard
                       manualGroups={manuscript.manualGroups}
                       layoutMarks={manuscript.layoutMarks}
-                      spellingGroups={ruleCheck.spellingResults}
                       tocGroups={tocCheck.results}
                       formatPageLabel={formatMatchLabel}
                       reviewScope={`${activeSetId ?? ''}:${pdf.pdfFileName ?? ''}`}
                       onSelectInstance={manuscript.beginEditManual}
-                      onSelectSpelling={(inst) =>
-                        ruleCheck.selectInstance(inst, 'spelling')
-                      }
                       onSelectToc={tocCheck.selectInstance}
                       onGoToPage={(pageNum) => {
                         // 수정 리스트 조판 줄은 쪽만 옮긴다. 자동 검수 선택(ruleCheck.goToPage)은 건드리지 않는다.

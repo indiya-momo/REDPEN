@@ -56,10 +56,10 @@ describe('omitCautionGroupsOverlappingUnify', () => {
     expect(out).toEqual([keptCaution, other]);
   });
 
-  it('⑤ 세트가 비면 ③을 그대로 둔다', () => {
+  it('⑤를 돌렸으면 미등재 복합명사 이분 카드는 세트가 비어도 ③에서 뺀다', () => {
     const groups = [UNLISTED, CAUTION];
     expect(
       omitCautionGroupsOverlappingUnify(groups, [], { unifyRan: true }),
-    ).toEqual(groups);
+    ).toEqual([CAUTION]);
   });
 });

@@ -54,6 +54,38 @@ export function builtinFolderEntries(parts) {
   return [...parts.builtin, ...(parts.spacing ?? [])];
 }
 
+/** 결과 칸 id → 이번 자동 검수에 넣었는지(`lastAllCheckRan`) */
+export const SPELLING_SECTION_RAN_KEY = {
+  builtin: 'spelling',
+  loanword: 'loanword',
+  caution: 'caution',
+  auxiliary: 'auxiliary',
+};
+
+/**
+ * 이번 검수에 넣은 ①~④는 발견 0이어도 칸을 둔다. ⑤와 같다.
+ * @param {{ id?: string, entries?: unknown[] }} section
+ * @param {Partial<Record<'spelling' | 'loanword' | 'caution' | 'auxiliary' | 'unify', boolean>> | null | undefined} ran
+ */
+export function keepSpellingResultSection(section, ran) {
+  if ((section?.entries?.length ?? 0) > 0) return true;
+  if (!ran || typeof ran !== 'object') return false;
+  const key = SPELLING_SECTION_RAN_KEY[section?.id];
+  return Boolean(key && ran[key] === true);
+}
+
+/**
+ * @template {{ id?: string, entries?: unknown[] }} T
+ * @param {T[] | null | undefined} sections
+ * @param {Partial<Record<'spelling' | 'loanword' | 'caution' | 'auxiliary' | 'unify', boolean>> | null | undefined} ran
+ * @returns {T[]}
+ */
+export function filterSpellingResultSections(sections, ran) {
+  return (sections ?? []).filter((section) =>
+    keepSpellingResultSection(section, ran),
+  );
+}
+
 /**
  * 결과 화면 맞춤법 칸과 같은 항목 순서.
  * 검색 → 수정 추가 → ① 맞춤법 규칙(일반 규칙 다음 띄어쓰기) → ② 외래어 → ③ 편집자 검토.

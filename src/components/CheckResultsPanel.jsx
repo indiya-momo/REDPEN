@@ -44,6 +44,7 @@ import StdictCorrectionLink from './StdictCorrectionLink.jsx';
 import { useStdictLinkIndex } from '../hooks/useStdictLinkIndex.js';
 import {
   builtinFolderEntries,
+  filterSpellingResultSections,
   partitionConsistencyResultEntries,
   partitionSpellingResultEntries,
   sumVisibleFindings,
@@ -353,6 +354,7 @@ function AuxiliarySpacingPageRows(props) {
  *   unifySlot?: import('react').ReactNode,
  *   unifyFindingCount?: number,
  *   hasUnifyBundle?: boolean,
+ *   ran?: Partial<Record<'spelling' | 'loanword' | 'caution' | 'auxiliary' | 'unify', boolean>> | null,
  *   embedded?: boolean,
  * }} props
  */
@@ -420,6 +422,7 @@ export default function CheckResultsPanel({
   unifySlot = null,
   unifyFindingCount = 0,
   hasUnifyBundle = false,
+  ran = null,
   embedded = false,
 }) {
   const showUnifyChip = Boolean(unifySlot) || hasUnifyBundle;
@@ -770,7 +773,7 @@ export default function CheckResultsPanel({
   const builtinFolderAll = builtinFolderEntries(spellingParts);
 
   /** @type {{ id: string, label: string, criteriaCount: number, findingsCount: number, findingsTotal: number, entries: ResultEntry[] }[]} */
-  const spellingSections = [
+  const spellingSections = filterSpellingResultSections([
     {
       id: 'search',
       label: SEARCH_BADGE_LABEL,
@@ -856,7 +859,7 @@ export default function CheckResultsPanel({
       findingsTotal: sumVisibleFindings(consistencyParts.auxiliary),
       entries: consistencyParts.auxiliary,
     },
-  ].filter((section) => section.entries.length > 0);
+  ], ran);
 
   /** @type {{ id: string, label: string, criteriaCount: number, findingsCount: number, findingsTotal: number, entries: ResultEntry[] }[]} */
   const consistencySections = [
@@ -948,7 +951,8 @@ export default function CheckResultsPanel({
     <section
       className={`results-panel results-panel--combined results-panel--${viewSource} results-panel--tone-${spellingTone}`}
     >
-      {displayEntries.length > 0 ? (
+      {displayEntries.length > 0 ||
+      (viewSource === 'spelling' && spellingSections.length > 0) ? (
         <>
           <ResultHeaderSummary
             viewSource={viewSource}

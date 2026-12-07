@@ -46,4 +46,29 @@ describe('buildAllCheckResultSummary', () => {
     });
     expect(summary.chips).toEqual([{ id: 'builtin', findingsCount: 1 }]);
   });
+
+  it('이번 검수에 넣은 칸은 발견 0이어도 칩을 둔다', () => {
+    const summary = buildAllCheckResultSummary({
+      spellingGroups: [],
+      consistencyGroups: [
+        { patternKind: 'auxiliary-verb', instances: [{}, {}] },
+      ],
+      unifyFindings: 3,
+      includeUnifyChip: true,
+      ran: {
+        spelling: true,
+        loanword: true,
+        caution: true,
+        auxiliary: true,
+        unify: true,
+      },
+    });
+    expect(summary.chips).toEqual([
+      { id: 'builtin', findingsCount: 0 },
+      { id: 'loanword', findingsCount: 0 },
+      { id: 'caution', findingsCount: 0 },
+      { id: 'auxiliary', findingsCount: 2 },
+      { id: 'unifyFind', findingsCount: 3 },
+    ]);
+  });
 });

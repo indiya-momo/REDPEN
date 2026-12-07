@@ -3,6 +3,7 @@
  */
 import {
   builtinFolderEntries,
+  keepSpellingResultSection,
   partitionConsistencyResultEntries,
   partitionSpellingResultEntries,
   sumVisibleFindings,
@@ -34,6 +35,7 @@ export function formatResultBundleChipText(id, findingsCount) {
  *   customRules?: import('./ruleTypes.js').Rule[],
  *   unifyFindings?: number,
  *   includeUnifyChip?: boolean,
+ *   ran?: Partial<Record<'spelling' | 'loanword' | 'caution' | 'auxiliary' | 'unify', boolean>> | null,
  * }} input
  * @returns {{
  *   totalFindings: number,
@@ -46,6 +48,7 @@ export function buildAllCheckResultSummary({
   customRules = [],
   unifyFindings = 0,
   includeUnifyChip = true,
+  ran = null,
 } = {}) {
   const spellingEntries = (spellingGroups ?? []).map((group) => ({
     group,
@@ -69,7 +72,7 @@ export function buildAllCheckResultSummary({
   ];
   /** @type {Array<{ id: string, findingsCount: number }>} */
   const chips = numbered
-    .filter((section) => section.entries.length > 0)
+    .filter((section) => keepSpellingResultSection(section, ran))
     .map((section) => ({
       id: section.id,
       findingsCount: sumVisibleFindings(section.entries),

@@ -15,7 +15,6 @@ export const MANUAL_LIST_KIND_CHIPS = Object.freeze([
   { id: 'paraSplit', label: '줄바꿈' },
   { id: 'paraGap', label: '행갈이' },
   { id: 'indent', label: '들여쓰기' },
-  { id: 'spelling', label: '맞춤법' },
 ]);
 
 const LAYOUT_KIND_IDS = new Set(['paraSplit', 'paraGap', 'indent']);
@@ -115,10 +114,10 @@ function pageLabelOf(pageNum, formatPageLabel) {
 }
 
 /**
+ * 사용자가 리스트에 넣은 줄·직접 찍은 조판만. 자동 검수 결과는 넣지 않는다.
  * @param {{
  *   manualGroups?: import('../ruleEngine.js').GroupedResult[],
  *   layoutMarks?: import('../layoutMark/layoutMarkTypes.js').LayoutMark[],
- *   spellingGroups?: import('../ruleEngine.js').GroupedResult[],
  *   tocGroups?: object[],
  *   formatPageLabel?: (pageNum: number) => string,
  * }} input
@@ -166,30 +165,6 @@ export function buildManualListRows(input) {
       source: 'layout',
       payload: mark,
     });
-  }
-
-  for (const group of input.spellingGroups ?? []) {
-    const category = String(group.category ?? '');
-    if (category === 'manual' || category === 'manuscript-search') continue;
-    for (const inst of group.instances ?? []) {
-      const pageNum = Number(inst.pageNum);
-      if (!Number.isFinite(pageNum)) continue;
-      const find = String(inst.matchedText ?? group.find ?? '');
-      const replace = String(
-        inst.suggestedText ?? inst.replace ?? group.replace ?? '',
-      );
-      rows.push({
-        key: `spelling:${pageNum}:${inst.index}:${find}`,
-        pageNum,
-        pageLabel: pageLabelOf(pageNum, formatPageLabel),
-        kindId: 'spelling',
-        kind: '맞춤법',
-        content: replace ? `${find} → ${replace}` : find,
-        source: 'spelling',
-        payload: inst,
-        group,
-      });
-    }
   }
 
   return rows;

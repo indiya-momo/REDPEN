@@ -4,6 +4,8 @@ import {
   countGroupsWithVisibleFindings,
   defaultOpenConsistencyCategory,
   defaultOpenSpellingCategory,
+  filterSpellingResultSections,
+  keepSpellingResultSection,
   orderSpellingEntriesLikeResultsPanel,
   partitionConsistencyResultEntries,
   partitionSpellingResultEntries,
@@ -309,5 +311,40 @@ describe('sumVisibleFindings / countGroupsWithVisibleFindings', () => {
     expect(
       countGroupsWithVisibleFindings(entries, visibleInstanceCount),
     ).toBe(1);
+  });
+});
+
+describe('filterSpellingResultSections', () => {
+  const emptyBuiltin = { id: 'builtin', entries: [] };
+  const filledLoanword = { id: 'loanword', entries: [{}] };
+  const emptyCaution = { id: 'caution', entries: [] };
+  const emptyAux = { id: 'auxiliary', entries: [] };
+
+  it('발견이 있으면 칸을 둔다', () => {
+    expect(keepSpellingResultSection(filledLoanword, null)).toBe(true);
+  });
+
+  it('이번 검수에 넣은 ①~④는 발견 0이어도 칸을 둔다', () => {
+    const ran = {
+      spelling: true,
+      loanword: true,
+      caution: true,
+      auxiliary: true,
+    };
+    expect(
+      filterSpellingResultSections(
+        [emptyBuiltin, filledLoanword, emptyCaution, emptyAux],
+        ran,
+      ),
+    ).toEqual([emptyBuiltin, filledLoanword, emptyCaution, emptyAux]);
+  });
+
+  it('ran이 없으면 빈 칸은 뺀다', () => {
+    expect(
+      filterSpellingResultSections(
+        [emptyBuiltin, filledLoanword, emptyCaution],
+        null,
+      ),
+    ).toEqual([filledLoanword]);
   });
 });
