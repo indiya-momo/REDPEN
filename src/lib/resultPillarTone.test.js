@@ -8,8 +8,11 @@ import {
 } from './resultPillarTone.js';
 
 describe('resultPillarTone', () => {
-  it('맞춤법은 spelling, 편집자 검토는 caution', () => {
+  it('맞춤법은 spelling, 외래어는 loanword, 편집자 검토는 caution', () => {
     expect(resultPillarTone('spelling', null)).toBe('spelling');
+    expect(resultPillarTone('spelling', { category: 'loanword' })).toBe(
+      'loanword',
+    );
     expect(resultPillarTone('spelling', { category: 'caution' })).toBe(
       'caution',
     );
@@ -32,6 +35,12 @@ describe('resultPillarTone', () => {
     expect(resultPillarToneClass('auxiliary')).toBe('result-pillar--auxiliary');
     expect(pdfHighlightPillarClass('spelling')).toBe(
       'pdf-highlight--pillar-spelling',
+    );
+    expect(pdfHighlightPillarClass('loanword')).toBe(
+      'pdf-highlight--pillar-loanword',
+    );
+    expect(pdfHighlightPillarClass('auxiliary')).toBe(
+      'pdf-highlight--pillar-auxiliary',
     );
     expect(pdfHighlightPillarClass('caution')).toBe(
       'pdf-highlight--pillar-caution',

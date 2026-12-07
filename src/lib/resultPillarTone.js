@@ -1,10 +1,10 @@
 /**
  * 프로젝트 카드 기둥 색 ↔ 결과 뱃지·PDF 하이라이트 톤
  *
- * PDF 하이라이트는 기둥 단위(spelling / caution / consistency / auxiliary).
+ * PDF 하이라이트는 기둥 단위(spelling / loanword / caution / consistency / auxiliary).
  * 맞춤법·통일형만 테두리(outline)로 한 단계 더 구분한다.
  *
- * @typedef {'spelling' | 'caution' | 'consistency' | 'auxiliary'} ResultPillarTone
+ * @typedef {'spelling' | 'loanword' | 'caution' | 'consistency' | 'auxiliary'} ResultPillarTone
  * @typedef {
  *   | 'spelling-builtin'
  *   | 'spelling-caution'
@@ -24,6 +24,7 @@
 export function resultPillarTone(source, group) {
   if (source === 'spelling') {
     if (group?.category === 'caution') return 'caution';
+    if (group?.category === 'loanword') return 'loanword';
     return 'spelling';
   }
   if (group?.patternKind === 'auxiliary-verb') return 'auxiliary';

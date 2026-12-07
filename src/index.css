@@ -175,6 +175,9 @@ body:has(.welcome-pc) {
   --pdf-highlight-fill-spelling: color-mix(in srgb, var(--pillar-spelling) 28%, transparent);
   --pdf-highlight-fill-spelling-hover: color-mix(in srgb, var(--pillar-spelling) 40%, transparent);
   --pdf-highlight-border-spelling: color-mix(in srgb, var(--pillar-spelling) 55%, transparent);
+  --pdf-highlight-fill-loanword: color-mix(in srgb, var(--pillar-loanword) 28%, transparent);
+  --pdf-highlight-fill-loanword-hover: color-mix(in srgb, var(--pillar-loanword) 40%, transparent);
+  --pdf-highlight-border-loanword: color-mix(in srgb, var(--pillar-loanword) 55%, transparent);
   --pdf-highlight-fill-consistency: color-mix(in srgb, var(--pillar-consistency) 26%, transparent);
   --pdf-highlight-fill-consistency-hover: color-mix(in srgb, var(--pillar-consistency) 38%, transparent);
   --pdf-highlight-border-consistency: color-mix(in srgb, var(--pillar-consistency) 50%, transparent);
@@ -4693,6 +4696,12 @@ html[data-build='prod'] .unify-candidate-find__list {
   box-shadow: none;
 }
 
+.pdf-highlight--pillar-loanword {
+  background: var(--pdf-highlight-fill-loanword);
+  box-shadow: none;
+  border-bottom: 2px dotted var(--pillar-loanword);
+}
+
 .pdf-highlight--pillar-consistency {
   background: var(--pdf-highlight-fill-consistency);
   box-shadow: none;
@@ -4701,6 +4710,7 @@ html[data-build='prod'] .unify-candidate-find__list {
 .pdf-highlight--pillar-auxiliary {
   background: var(--pdf-highlight-fill-auxiliary);
   box-shadow: none;
+  border-bottom: 3px double var(--pillar-auxiliary);
 }
 
 /* ③ 편집자 검토 — 면 색 + 물결 밑줄(①과 구분) */
@@ -4742,6 +4752,13 @@ html[data-build='prod'] .unify-candidate-find__list {
   outline: none;
 }
 
+.pdf-highlight--pillar-loanword.pdf-highlight--has-tip:hover,
+.pdf-highlight--pillar-loanword.pdf-highlight--tip-open {
+  background: var(--pdf-highlight-fill-loanword-hover);
+  border-bottom: 2px dotted var(--pillar-loanword);
+  outline: none;
+}
+
 .pdf-highlight--pillar-consistency.pdf-highlight--has-tip:hover,
 .pdf-highlight--pillar-consistency.pdf-highlight--tip-open {
   background: var(--pdf-highlight-fill-consistency-hover);
@@ -4751,6 +4768,7 @@ html[data-build='prod'] .unify-candidate-find__list {
 .pdf-highlight--pillar-auxiliary.pdf-highlight--has-tip:hover,
 .pdf-highlight--pillar-auxiliary.pdf-highlight--tip-open {
   background: var(--pdf-highlight-fill-auxiliary-hover);
+  border-bottom: 3px double var(--pillar-auxiliary);
   outline: none;
 }
 
@@ -4775,12 +4793,18 @@ html[data-build='prod'] .unify-candidate-find__list {
   background: var(--pdf-highlight-fill-spelling-hover);
 }
 
+.pdf-highlight--pillar-loanword.pdf-highlight--primary {
+  background: var(--pdf-highlight-fill-loanword-hover);
+  border-bottom: 2px dotted var(--pillar-loanword);
+}
+
 .pdf-highlight--pillar-consistency.pdf-highlight--primary {
   background: var(--pdf-highlight-fill-consistency-hover);
 }
 
 .pdf-highlight--pillar-auxiliary.pdf-highlight--primary {
   background: var(--pdf-highlight-fill-auxiliary-hover);
+  border-bottom: 3px double var(--pillar-auxiliary);
 }
 
 .pdf-highlight--pillar-caution.pdf-highlight--primary {
@@ -4850,6 +4874,12 @@ html[data-build='prod'] .unify-candidate-find__list {
   background: var(--pdf-highlight-fill-spelling-hover);
 }
 
+.pdf-highlight--pillar-loanword.pdf-highlight--primary.pdf-highlight--has-tip:hover,
+.pdf-highlight--pillar-loanword.pdf-highlight--primary.pdf-highlight--tip-open {
+  background: var(--pdf-highlight-fill-loanword-hover);
+  border-bottom: 2px dotted var(--pillar-loanword);
+}
+
 .pdf-highlight--pillar-consistency.pdf-highlight--primary.pdf-highlight--has-tip:hover,
 .pdf-highlight--pillar-consistency.pdf-highlight--primary.pdf-highlight--tip-open {
   background: var(--pdf-highlight-fill-consistency-hover);
@@ -4858,6 +4888,7 @@ html[data-build='prod'] .unify-candidate-find__list {
 .pdf-highlight--pillar-auxiliary.pdf-highlight--primary.pdf-highlight--has-tip:hover,
 .pdf-highlight--pillar-auxiliary.pdf-highlight--primary.pdf-highlight--tip-open {
   background: var(--pdf-highlight-fill-auxiliary-hover);
+  border-bottom: 3px double var(--pillar-auxiliary);
 }
 
 .pdf-highlight--pillar-caution.pdf-highlight--primary::after {
@@ -5069,29 +5100,35 @@ html[data-build='prod'] .unify-candidate-find__list {
 }
 
 .pdf-highlight-legend__swatch {
-  width: 0.7em;
-  height: 0.7em;
-  border-radius: 2px;
+  width: 1.35em;
+  height: 0.78em;
+  border-radius: 1px;
+  box-sizing: border-box;
 }
 
 .pdf-highlight-legend__swatch--spelling {
-  background: var(--pillar-spelling);
+  background: var(--pdf-highlight-fill-spelling);
 }
 
 .pdf-highlight-legend__swatch--loanword {
-  background: var(--pillar-loanword);
+  background: var(--pdf-highlight-fill-loanword);
+  border-bottom: 2px dotted var(--pillar-loanword);
 }
 
 .pdf-highlight-legend__swatch--caution {
-  background: var(--pillar-caution);
+  background: var(--pdf-highlight-fill-caution);
+  border-bottom: 2px wavy var(--pillar-caution);
 }
 
 .pdf-highlight-legend__swatch--auxiliary {
-  background: var(--pillar-auxiliary);
+  background: var(--pdf-highlight-fill-auxiliary);
+  border-bottom: 3px double var(--pillar-auxiliary);
 }
 
 .pdf-highlight-legend__swatch--consistency {
-  background: var(--pillar-consistency);
+  background: var(--pdf-highlight-fill-consistency);
+  outline: 1.5px solid var(--editor-red-ink);
+  outline-offset: -1px;
 }
 
 .pdf-preview-bar {
