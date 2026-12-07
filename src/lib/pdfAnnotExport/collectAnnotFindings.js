@@ -10,6 +10,7 @@ import { markCandidateSpacing, getHighlightOverlayReplace } from '../highlightOv
 import { classifyAnnotStyle } from './annotClassify.js';
 import { manualUserMemo } from '../manuscriptWorkbench/textPartDiff.js';
 import { ALL_CHECK_EXPORT_SHEET_NAMES } from '../allCheckEstimate.js';
+import { orderSpellingEntriesLikeResultsPanel } from '../checkResultsAccordion.js';
 
 /**
  * @typedef {Object} AnnotFinding
@@ -85,9 +86,9 @@ export function collectAnnotFindings({
     out.push(f);
   };
 
-  /** 맞춤법·검토 + 표기통일 기준 검수(본+보 등) — 화면과 같은 인스턴스 */
+  /** 맞춤법·검토 + 표기통일 기준 검수(본+보 등) — 화면과 같은 항목 순서 */
   const ruleEntries = [
-    ...spellingEntries,
+    ...orderSpellingEntriesLikeResultsPanel(spellingEntries),
     ...consistencyEntries,
   ];
   for (const { group, source } of ruleEntries) {

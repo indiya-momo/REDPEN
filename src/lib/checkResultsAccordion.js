@@ -55,6 +55,25 @@ export function builtinFolderEntries(parts) {
 }
 
 /**
+ * 결과 화면 맞춤법 칸과 같은 항목 순서.
+ * 검색 → 수정 추가 → ① 맞춤법 규칙(일반 규칙 다음 띄어쓰기) → ② 외래어 → ③ 편집자 검토.
+ * 엑셀·PDF는 이 함수만 쓴다(따로 정렬하지 않는다).
+ * @template {{ group?: { category?: string }, source?: string }} T
+ * @param {T[] | null | undefined} entries
+ * @returns {T[]}
+ */
+export function orderSpellingEntriesLikeResultsPanel(entries) {
+  const parts = partitionSpellingResultEntries(entries ?? []);
+  return [
+    ...parts.search,
+    ...parts.manual,
+    ...builtinFolderEntries(parts),
+    ...parts.loanword,
+    ...parts.caution,
+  ];
+}
+
+/**
  * 기본으로 펼칠 카테고리 — 검색·수정 추가 다음 ① 맞춤법 규칙 → ② 외래어 → ③ 편집자 검토.
  * 띄어쓰기만 있어도 「맞춤법 규칙」 칸을 연다(띄어쓰기는 그 안의 하위 폴더).
  * @param {{ caution: unknown[], builtin: unknown[], loanword: unknown[], spacing?: unknown[], manual?: unknown[], search?: unknown[] }} parts

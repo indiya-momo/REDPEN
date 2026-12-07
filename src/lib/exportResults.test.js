@@ -40,7 +40,7 @@ function makeSpellingGroup({
 }
 
 describe('exportResults compose', () => {
-  it('buildSpellingExportModel: caution 먼저, 건별 행·요약 조판', () => {
+  it('buildSpellingExportModel: 결과 화면 순(맞춤법 규칙 → 편집자 검토), 건별 행·요약 조판', () => {
     const caution = makeSpellingGroup({
       category: 'caution',
       find: '검토어',
@@ -71,16 +71,45 @@ describe('exportResults compose', () => {
     expect(model.kind).toBe('spelling');
     expect(model.filename).toBe('test.xlsx');
     expect(model.rows).toHaveLength(2);
-    expect(model.rows[0].category).toBe('편집자 검토 필요');
-    expect(model.rows[1].category).toBe('맞춤법 규칙');
-    expect(model.rows[1].label).toBe('되요 → 돼요');
-    expect(model.rows[1].groupLabel).toBe('묶음A');
-    expect(model.rows[1].dividerGroupKey).toBe('g1');
-    expect(model.rows[1].matchedText).toBe('되요');
-    expect(model.rows[1].suggestedText).toBe('돼요');
-    expect(model.rows[1].pageText).toBe('1P');
+    expect(model.rows[0].category).toBe('맞춤법 규칙');
+    expect(model.rows[1].category).toBe('편집자 검토 필요');
+    expect(model.rows[0].label).toBe('되요 → 돼요');
+    expect(model.rows[0].groupLabel).toBe('묶음A');
+    expect(model.rows[0].dividerGroupKey).toBe('g1');
+    expect(model.rows[0].matchedText).toBe('되요');
+    expect(model.rows[0].suggestedText).toBe('돼요');
+    expect(model.rows[0].pageText).toBe('1P');
     expect(model.summaryLine).toContain('2');
     expect(JSON.parse(JSON.stringify(model))).toEqual(model);
+  });
+
+  it('buildSpellingExportModel: 띄어쓰기가 앞에 있어도 맞춤법 규칙이 먼저', () => {
+    const spacing = makeSpellingGroup({
+      category: 'spacing:symbol',
+      find: '기호',
+      replace: '기호',
+      dividerGroup: 'spacing-symbol',
+      dividerLabel: '기호 모양',
+    });
+    const builtin = makeSpellingGroup({
+      find: '상수리 나무',
+      replace: '상수리나무',
+    });
+    const model = buildSpellingExportModel({
+      entries: [
+        { group: spacing, source: 'spelling' },
+        { group: builtin, source: 'spelling' },
+      ],
+      formatPageLabel,
+      isInstanceVisible: alwaysVisible,
+      groupVisibilityMode: allVisibleMode,
+      visibleInstanceCount: visibleCount,
+      builtinCriteriaCount: 2,
+      builtinFindingsCount: 2,
+      totalFindings: 2,
+    });
+    expect(model.rows.map((r) => r.category)).toEqual(['맞춤법 규칙', '띄어쓰기']);
+    expect(model.rows[0].matchedText).toBe('상수리 나무');
   });
 
   it('buildSpellingExportModel: 외래어는 구분 외래어 표기', () => {

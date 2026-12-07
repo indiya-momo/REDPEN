@@ -115,6 +115,91 @@ describe('맞춤법·표기 통일 합본 xlsx', () => {
     expect(wb.getWorksheet('④ 본용언·보조용언')).toBeUndefined();
   });
 
+  it('데이터·안내 행을 병합하지 않고 구분~설명만 윗행과 같으면 글자색=배경색', async () => {
+    const group = {
+      category: 'builtin',
+      find: '월 말',
+      replace: '월말',
+      label: '월 말 → 월말',
+      tip: '설명',
+      dividerGroup: 'g1',
+      dividerLabel: '묶음A',
+      instances: [
+        { pageNum: 51, matchedText: '월 말', suggestedText: '월말', start: 0, end: 3 },
+        { pageNum: 82, matchedText: '월 말', suggestedText: '월말', start: 10, end: 13 },
+        { pageNum: 87, matchedText: '월 말', suggestedText: '월말', start: 20, end: 23 },
+      ],
+    };
+    const spelling = buildSpellingExportModel({
+      entries: [{ group, source: 'spelling' }],
+      formatPageLabel,
+      isInstanceVisible: alwaysVisible,
+      groupVisibilityMode: allVisibleMode,
+      visibleInstanceCount: visibleCount,
+      builtinCriteriaCount: 1,
+      builtinFindingsCount: 3,
+      totalFindings: 3,
+    });
+    const buffer = await writeCombinedWorkbook({
+      spelling,
+      ran: {
+        spelling: true,
+        loanword: false,
+        caution: false,
+        auxiliary: false,
+        unify: false,
+      },
+    });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buffer);
+    const ws = wb.getWorksheet('① 맞춤법 규칙');
+    expect(ws.model.merges ?? []).toEqual([]);
+    expect([ws.getCell('C4').value, ws.getCell('C5').value, ws.getCell('C6').value]).toEqual([
+      '월 말 → 월말',
+      '월 말 → 월말',
+      '월 말 → 월말',
+    ]);
+    expect([ws.getCell('F4').value, ws.getCell('F5').value, ws.getCell('F6').value]).toEqual([
+      '월말',
+      '월말',
+      '월말',
+    ]);
+    expect([ws.getCell('G4').value, ws.getCell('G5').value, ws.getCell('G6').value]).toEqual([
+      '51P',
+      '82P',
+      '87P',
+    ]);
+    const cfRefs = (ws.conditionalFormattings ?? []).flatMap((cf) =>
+      String(cf.ref ?? '').split(/\s+/),
+    );
+    expect(cfRefs).toEqual(expect.arrayContaining(['A4:A6', 'B4:B6', 'C4:C6', 'D4:D6']));
+    expect(cfRefs.join(' ')).not.toMatch(/E4:E6|F4:F6|G4:G6/);
+    const hideRule = ws.conditionalFormattings[0].rules[0];
+    expect(hideRule.type).toBe('expression');
+    expect(hideRule.formulae[0]).toBe('A4=A3');
+    expect(hideRule.style.font.color.argb).toBe('FFEFEBE9');
+  });
+
+  it('ran.unify가 아니면 ⑤ 시트를 만들지 않는다', async () => {
+    const buffer = await writeCombinedWorkbook({
+      spelling: spellingModel(),
+      consistency: consistencyModel(),
+      ran: {
+        spelling: true,
+        loanword: true,
+        caution: true,
+        auxiliary: true,
+        unify: false,
+      },
+    });
+    expect(await sheetNamesOf(buffer)).toEqual([
+      '① 맞춤법 규칙',
+      '② 외래어 표기',
+      '③ 편집자 검토',
+      '④ 본용언·보조용언',
+    ]);
+  });
+
   it('합본 파일명 라벨은 검수결과다', () => {
     expect(proofreadExportLabelForKind('combined')).toBe('검수결과');
     expect(proofreadExportLabelForKind('spelling')).toBe('맞춤법검수');

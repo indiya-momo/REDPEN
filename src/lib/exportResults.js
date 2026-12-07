@@ -8,6 +8,7 @@ import {
   formatSpellingExcelSummaryLine,
 } from './checkResultSummaryFormat.js';
 import { ALL_CHECK_EXPORT_SHEET_NAMES } from './allCheckEstimate.js';
+import { orderSpellingEntriesLikeResultsPanel } from './checkResultsAccordion.js';
 import {
   LITERAL_FIND_FEATURE_LABEL,
   UNIFY_FEATURE_LABEL,
@@ -105,6 +106,39 @@ function applyHumanAutoFilter(ws, humanColCount, lastDataRow) {
     from: { row: 3, column: 1 },
     to: { row: endRow, column: humanColCount },
   };
+}
+
+/** 맞춤법 시트 — 구분·묶음·기준·설명 */
+const SPELLING_REPEAT_HIDE_COLS = ['A', 'B', 'C', 'D'];
+/** 표기 통일 시트 — 구분·기준·설명 */
+const CONSISTENCY_REPEAT_HIDE_COLS = ['A', 'B', 'C'];
+
+/**
+ * 바로 윗행과 값이 같으면 글자색을 배경색과 같게(값은 그대로, 병합 없음).
+ * 필터·정렬·행별 수정안·다시 올리기는 칸 값이 있어 그대로 동작한다.
+ * @param {import('exceljs').Worksheet} ws
+ * @param {string[]} cols
+ * @param {number} startRow
+ * @param {number} endRow
+ * @param {string} hideArgb
+ */
+function applySameAsAboveHideFont(ws, cols, startRow, endRow, hideArgb) {
+  if (endRow < startRow) return;
+  cols.forEach((col, i) => {
+    ws.addConditionalFormatting({
+      ref: `${col}${startRow}:${col}${endRow}`,
+      rules: [
+        {
+          type: 'expression',
+          priority: i + 1,
+          formulae: [`${col}${startRow}=${col}${startRow - 1}`],
+          style: {
+            font: { color: { argb: hideArgb } },
+          },
+        },
+      ],
+    });
+  });
 }
 
 /**
@@ -387,29 +421,6 @@ function buildPageRuns(
   return runs;
 }
 
-// ── 묶음(divider) 정렬 ────────────────────────────────────────────
-
-/**
- * 맞춤법 내보내기 전용 정렬(방식 1).
- * @param {{group: import('../lib/ruleEngine.js').GroupedResult, source: string}[]} entries
- */
-function orderEntriesByDividerGroup(entries) {
-  const caution = [];
-  const builtin = [];
-  for (const e of entries) {
-    if (e.group?.category === 'caution') caution.push(e);
-    else builtin.push(e);
-  }
-  const buckets = new Map();
-  for (const e of builtin) {
-    const key = e.group?.dividerGroup || '\0';
-    if (!buckets.has(key)) buckets.set(key, []);
-    buckets.get(key).push(e);
-  }
-  const groupedBuiltin = [];
-  for (const arr of buckets.values()) groupedBuiltin.push(...arr);
-  return [...caution, ...groupedBuiltin];
-}
 
 /**
  * @param {BlobPart} buffer
@@ -575,7 +586,7 @@ export function buildSpellingExportModel(options) {
     cautionSelected,
     builtinSelected,
   };
-  const orderedEntries = orderEntriesByDividerGroup(entries ?? []);
+  const orderedEntries = orderSpellingEntriesLikeResultsPanel(entries ?? []);
   /** @type {SpellingExportRow[]} */
   const rows = [];
   // visibleInstanceCount는 요약 줄용으로 호출부에서 이미 집계됨 — 건별 행에서는 pills만 씀
@@ -717,21 +728,35 @@ function normalizeSpellingExportRow(row) {
  */
 function writeExportGuideRows(ws, colCount, summaryLine) {
   const lastCol = colCount;
-  ws.mergeCells(1, 1, 1, lastCol);
+  const guideFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF9C4' } };
+  const summaryFill = {
+    type: 'pattern',
+    pattern: 'solid',
+    fgColor: { argb: 'FFFFFFFF' },
+  };
   const guideCell = ws.getCell('A1');
   guideCell.value = { richText: EXCEL_CLIP_GUIDE_RICHTEXT };
-  guideCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF9C4' } };
-  guideCell.alignment = { horizontal: 'center', vertical: 'center', wrapText: true };
+  guideCell.fill = guideFill;
+  guideCell.alignment = { horizontal: 'left', vertical: 'center', wrapText: true };
   guideCell.border = CELL_BORDER;
+  for (let c = 2; c <= lastCol; c++) {
+    const cell = ws.getCell(1, c);
+    cell.fill = guideFill;
+    cell.border = CELL_BORDER;
+  }
   ws.getRow(1).height = 36;
 
-  ws.mergeCells(2, 1, 2, lastCol);
   const summaryCell = ws.getCell('A2');
   summaryCell.value = summaryLine;
   summaryCell.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FF000000' } };
-  summaryCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
-  summaryCell.alignment = { horizontal: 'left', vertical: 'center', indent: 1, wrapText: false };
+  summaryCell.fill = summaryFill;
+  summaryCell.alignment = { horizontal: 'left', vertical: 'center', indent: 1, wrapText: true };
   summaryCell.border = CELL_BORDER;
+  for (let c = 2; c <= lastCol; c++) {
+    const cell = ws.getCell(2, c);
+    cell.fill = summaryFill;
+    cell.border = CELL_BORDER;
+  }
   ws.getRow(2).height = 30;
 }
 
@@ -911,6 +936,15 @@ function addSpellingWorksheet(wb, model) {
     lastDataRow = 4;
   }
   applyHumanAutoFilter(ws, SPELLING_HUMAN_HEADERS.length, lastDataRow);
+  const hideColor =
+    rows.length > 0 && rows.every((r) => r.isCaution) ? CAUTION_BG : BUILTIN_BG;
+  applySameAsAboveHideFont(
+    ws,
+    SPELLING_REPEAT_HIDE_COLS,
+    4,
+    lastDataRow,
+    hideColor,
+  );
 }
 
 /**
@@ -1404,6 +1438,15 @@ function addConsistencyWorksheet(wb, sheet) {
     lastDataRow = 4;
   }
   applyHumanAutoFilter(ws, CONSISTENCY_HUMAN_HEADERS.length, lastDataRow);
+  const hideColor =
+    rows.length > 0 && rows.every((r) => r.isAuxiliary) ? CAUTION_BG : BUILTIN_BG;
+  applySameAsAboveHideFont(
+    ws,
+    CONSISTENCY_REPEAT_HIDE_COLS,
+    4,
+    lastDataRow,
+    hideColor,
+  );
 }
 
 /**

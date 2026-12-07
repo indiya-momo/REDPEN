@@ -2091,7 +2091,14 @@ export default function MainScreen({
               pdf.pdfFileName,
               proofreadExportLabelForKind('combined'),
             ),
-            ran: ruleCheck.lastAllCheckRan ?? undefined,
+            ran: ruleCheck.lastAllCheckRan
+              ? {
+                  ...ruleCheck.lastAllCheckRan,
+                  unify: Boolean(
+                    lastRunIncludesUnify && ruleCheck.lastAllCheckRan.unify,
+                  ),
+                }
+              : undefined,
           });
           if (!downloaded) {
             await showAppAlert({
@@ -2200,6 +2207,8 @@ export default function MainScreen({
       consistencyCriteriaSelection.commonStringSelected,
       consistencyCriteriaSelection.auxiliarySelected,
       customRules,
+      lastRunIncludesUnify,
+      ruleCheck.lastAllCheckRan,
     ],
   );
 

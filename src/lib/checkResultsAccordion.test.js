@@ -4,6 +4,7 @@ import {
   countGroupsWithVisibleFindings,
   defaultOpenConsistencyCategory,
   defaultOpenSpellingCategory,
+  orderSpellingEntriesLikeResultsPanel,
   partitionConsistencyResultEntries,
   partitionSpellingResultEntries,
   sumVisibleFindings,
@@ -76,6 +77,25 @@ describe('defaultOpenSpellingCategory', () => {
   it('맞춤법 규칙 칸 목록은 일반 규칙 + 띄어쓰기 합계다', () => {
     expect(builtinFolderEntries({ builtin: [1, 2], spacing: [3] })).toEqual([1, 2, 3]);
     expect(builtinFolderEntries({ builtin: [1] })).toEqual([1]);
+  });
+
+  it('결과 화면 순: 검색·수정·맞춤법 규칙(일반 다음 띄어쓰기)·외래어·검토', () => {
+    const ordered = orderSpellingEntriesLikeResultsPanel([
+      { source: 'spelling', group: { category: 'spacing:symbol', label: '기호 모양' } },
+      { source: 'spelling', group: { category: 'caution', label: 'c' } },
+      { source: 'spelling', group: { category: 'loanword', label: 'l' } },
+      { source: 'spelling', group: { category: 'spelling', label: '상수리 나무' } },
+      { source: 'spelling', group: { category: 'manual', label: 'm' } },
+      { source: 'spelling', group: { category: 'manuscript-search', label: 's' } },
+    ]);
+    expect(ordered.map((e) => e.group.label)).toEqual([
+      's',
+      'm',
+      '상수리 나무',
+      '기호 모양',
+      'l',
+      'c',
+    ]);
   });
 
   it('검색이 있으면 그 칸을 우선 펼친다', () => {

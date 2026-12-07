@@ -1481,6 +1481,15 @@
   color: var(--c-ink, #2a2118);
 }
 
+.panel-left .results-category__summary .results-category__num {
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1;
+  overflow: visible;
+}
+
 .panel-left .results-category__summary::-webkit-details-marker {
   display: none;
 }
