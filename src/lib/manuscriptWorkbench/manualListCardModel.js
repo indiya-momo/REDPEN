@@ -1,5 +1,6 @@
 import { LAYOUT_MARK_LABELS } from '../layoutMark/layoutMarkTypes.js';
-import { MANUAL_BADGE_LABEL } from './types.js';
+import { MANUAL_BADGE_LABEL, unifyManualListKind } from './types.js';
+import { unifyManualListKey } from './findingsSink.js';
 import { formatSystemPageLabel } from '../printedPageDisplay.js';
 
 export const MANUAL_LIST_REVIEW_STORAGE_KEY = 'indiya.manualList.reviewed.v1';
@@ -113,6 +114,34 @@ function pageLabelOf(pageNum, formatPageLabel) {
   return format(pageNum);
 }
 
+function rowItemCount(count) {
+  const n = Number(count);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 1;
+}
+
+/**
+ * @param {{ pageNum: number, find: string, replace: string, inst: object, group: object }} item
+ * @param {(pageNum: number) => string} formatPageLabel
+ * @param {string} kind
+ * @param {boolean} unifyBundle
+ * @param {number} [count]
+ */
+function manualListRow(item, formatPageLabel, kind, unifyBundle, count = 1) {
+  const { pageNum, find, replace, inst, group } = item;
+  return {
+    key: `manual:${pageNum}:${inst.index}:${find}`,
+    pageNum,
+    pageLabel: pageLabelOf(pageNum, formatPageLabel),
+    kindId: 'manual-add',
+    kind,
+    count: rowItemCount(count),
+    content: `${find} → ${replace}`,
+    source: 'manual',
+    payload: unifyBundle ? { ...inst, unifyBundle: true } : inst,
+    group,
+  };
+}
+
 /**
  * 사용자가 리스트에 넣은 줄·직접 찍은 조판만. 자동 검수 결과는 넣지 않는다.
  * @param {{
@@ -126,6 +155,8 @@ export function buildManualListRows(input) {
   const formatPageLabel = input.formatPageLabel ?? formatSystemPageLabel;
   /** @type {object[]} */
   const rows = [];
+  /** @type {Map<string, object[]>} */
+  const buckets = new Map();
 
   for (const group of input.manualGroups ?? []) {
     for (const inst of group.instances ?? []) {
@@ -135,17 +166,37 @@ export function buildManualListRows(input) {
       const replace = String(
         inst.suggestedText ?? inst.replace ?? group.replace ?? '',
       );
-      rows.push({
-        key: `manual:${pageNum}:${inst.index}:${find}`,
-        pageNum,
-        pageLabel: pageLabelOf(pageNum, formatPageLabel),
-        kindId: 'manual-add',
-        kind: MANUAL_BADGE_LABEL,
-        content: `${find} → ${replace}`,
-        source: 'manual',
-        payload: inst,
-        group,
-      });
+      const item = { pageNum, find, replace, inst, group };
+      const key = unifyManualListKey(find, replace);
+      const bucket = buckets.get(key);
+      if (bucket) bucket.push(item);
+      else buckets.set(key, [item]);
+    }
+  }
+
+  for (const bucket of buckets.values()) {
+    const fromUnify = bucket.some(
+      (item) => item.inst.fromUnify === true || item.group.fromUnify === true,
+    );
+    const sorted = bucket.toSorted((a, b) => {
+      if (a.pageNum !== b.pageNum) return a.pageNum - b.pageNum;
+      return Number(a.inst.index) - Number(b.inst.index);
+    });
+    if (!fromUnify) {
+      for (const item of sorted) {
+        rows.push(
+          manualListRow(item, formatPageLabel, MANUAL_BADGE_LABEL, false, 1),
+        );
+      }
+      continue;
+    }
+    const counted = sorted.reduce((max, item) => {
+      const n = Number(item.inst.unifyGroupCount);
+      return Number.isFinite(n) && n > max ? n : max;
+    }, sorted.length);
+    const kind = unifyManualListKind(counted);
+    for (const item of sorted) {
+      rows.push(manualListRow(item, formatPageLabel, kind, false, 1));
     }
   }
 
@@ -161,6 +212,7 @@ export function buildManualListRows(input) {
       pageLabel: pageLabelOf(pageNum, formatPageLabel),
       kindId,
       kind: LAYOUT_MARK_LABELS[kindId] ?? kindId,
+      count: 1,
       content: original || '—',
       source: 'layout',
       payload: mark,
@@ -298,8 +350,15 @@ export function countManualListKinds(rows, query, tab, reviewedMap) {
 }
 
 /**
+ * @param {object} row
+ */
+export function manualListItemCount(row) {
+  return rowItemCount(row?.count);
+}
+
+/**
  * @param {object[]} rows
- * @returns {{ pageNum: number, pageLabel: string, rows: object[] }[]}
+ * @returns {{ pageNum: number, pageLabel: string, rows: object[], count: number }[]}
  */
 export function groupManualListRowsByPage(rows) {
   /** @type {Map<number, object[]>} */
@@ -311,11 +370,15 @@ export function groupManualListRowsByPage(rows) {
   }
   return [...byPage.entries()]
     .sort((a, b) => a[0] - b[0])
-    .map(([pageNum, pageRows]) => ({
-      pageNum,
-      pageLabel: pageRows[0]?.pageLabel ?? formatSystemPageLabel(pageNum),
-      rows: pageRows.toSorted(
+    .map(([pageNum, pageRows]) => {
+      const sorted = pageRows.toSorted(
         (a, b) => Number(a.payload?.index ?? 0) - Number(b.payload?.index ?? 0),
-      ),
-    }));
+      );
+      return {
+        pageNum,
+        pageLabel: pageRows[0]?.pageLabel ?? formatSystemPageLabel(pageNum),
+        rows: sorted,
+        count: sorted.reduce((sum, row) => sum + manualListItemCount(row), 0),
+      };
+    });
 }

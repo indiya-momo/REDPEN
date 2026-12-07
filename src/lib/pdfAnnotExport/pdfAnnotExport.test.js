@@ -514,6 +514,17 @@ describe('indesignReplace', () => {
     expect(restStrikeB.lookup(PDFName.of('Contents')).decodeText()).toBe('');
   });
 
+  it('이미 같은 표기는 표기만, 바꿀 첫 등장에 메모', () => {
+    const tagged = applyUnifyGroupAnnotPolicy([
+      { found: '조선시대', replacement: '조선시대', pageNum: 1, start: 0 },
+      { found: '조선 시대', replacement: '조선시대', pageNum: 2, start: 0 },
+    ]);
+    expect(tagged[0].markOnly).toBe(true);
+    expect(tagged[0].unifyGroupMemo).toBeUndefined();
+    expect(tagged[1].unifyGroupMemo).toBe('표기 통일 2개');
+    expect(tagged[1].markOnly).toBeUndefined();
+  });
+
   it('자체 점검·고침없음·검토만 제외', () => {
     const findings = [
       { pageNum: 1, start: 2, end: 4, found: '할때', replacement: '할 때', style: 'spacing-mark' },

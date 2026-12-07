@@ -28,6 +28,17 @@ export const MANUAL_BADGE_LABEL = '텍스트 수정';
 export const MANUAL_LIST_LABEL = '수정 리스트';
 
 /** @param {number} count */
+export function unifyManualListKind(count) {
+  return `${Number(count) || 0}건 표기 통일`;
+}
+
+/** @param {number} count */
+export function unifyManualMemo(count) {
+  const n = Math.floor(Number(count) || 0);
+  return n > 0 ? `표기 통일 ${n}건` : '';
+}
+
+/** @param {number} count */
 export function manualListButtonLabel(count) {
   const n = Number(count) || 0;
   return n > 0 ? `${MANUAL_LIST_LABEL} ${n}` : MANUAL_LIST_LABEL;

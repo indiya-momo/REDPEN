@@ -31,7 +31,7 @@ export function canAddManualFinding(manual, page) {
   if (!(end > start)) return false;
   if (isBlankReplace(replace)) return false;
   if (hasManualLineBreak(replace) || hasManualLineBreak(tip)) return false;
-  if (replace === matchedText) return false;
+  if (replace === matchedText && manual?.fromUnify !== true) return false;
   const text = String(page?.text ?? page?.visualText ?? '');
   if (matchedText !== text.slice(start, end)) return false;
   return true;

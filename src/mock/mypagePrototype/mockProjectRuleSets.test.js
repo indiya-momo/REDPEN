@@ -61,6 +61,6 @@ describe('MOCK_PROJECT_RULE_SETS', () => {
     const card = buildProjectCardViewModelFromRuleSet(
       next.find((set) => set.id === 'proj-3'),
     );
-    expect(card.counts.auxiliary).toBe(3);
+    expect(card.counts.auxiliary).toBe(0);
   });
 });

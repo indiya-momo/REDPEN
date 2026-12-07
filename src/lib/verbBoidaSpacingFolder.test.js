@@ -24,13 +24,13 @@ describe('verbBoidaSpacingFolder', () => {
     );
   });
 
-  it('제47항은 상시라 저장값이 꺼져 있어도 보이다 규칙을 넣는다', () => {
+  it('제47항이 꺼져 있으면 보이다 규칙을 넣지 않는다', () => {
     const rules = ensureDefaultAuxiliaryVerbs([]).map((r) =>
       isVerbBoidaItem(r) ? { ...r, enabled: true } : r,
     );
-    expect(
-      verbBoidaRulesForSpacingCheck(rules, { nonAeoAux: false }).length,
-    ).toBeGreaterThan(0);
+    expect(verbBoidaRulesForSpacingCheck(rules, { nonAeoAux: false })).toEqual(
+      [],
+    );
   });
 
   it('결과 그룹을 띄어쓰기 제47항 범주로 표시한다', () => {

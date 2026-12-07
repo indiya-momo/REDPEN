@@ -92,10 +92,15 @@ function rebuildAuxiliaryVerbRulesFromSheet(nonAux, enabledByItem) {
 
       const logicOnly = isBonBojoLogicOnlyItem(itemId);
       const gateOnly = isBonBojoGateOnlyItem(itemId);
-      // ④ 본조는 상시 켜짐. 비아/어 게이트·말다만 맞춤법 띄어쓰기 폴더가 대신하므로 끈다.
-      const enabled =
-        logicOnly ||
-        !(gateOnly || isBonBojoNonAeoAuxItem(itemId));
+      // 비아/어 게이트·말다: 맞춤법 띄어쓰기 폴더가 대신하므로 ④에서는 끈다.
+      // 나머지 본조는 키가 없으면 기본 켬, 사용자가 끈 값은 유지.
+      const enabled = logicOnly
+        ? true
+        : gateOnly || isBonBojoNonAeoAuxItem(itemId)
+          ? false
+          : enabledByItem.has(itemId)
+            ? enabledByItem.get(itemId) === true
+            : true;
 
       if (gateOnly) {
         aux.push({

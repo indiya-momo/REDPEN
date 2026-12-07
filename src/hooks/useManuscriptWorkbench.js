@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { searchManuscript } from '../lib/manuscriptWorkbench/searchManuscript.js';
+import {
+  formatSearchHitPosition,
+  nextSearchHitIndex,
+  searchManuscript,
+} from '../lib/manuscriptWorkbench/searchManuscript.js';
 import {
   addManualFinding,
   canAddManualFinding,
@@ -8,10 +12,12 @@ import {
 import {
   commitEditedManual,
   instanceToEditDraft,
+  unifyEditMemo,
 } from '../lib/manuscriptWorkbench/editManualFinding.js';
 import {
   countManualInstances,
   removeManualInstance,
+  removeManualUnifyBundle,
 } from '../lib/manuscriptWorkbench/findingsSink.js';
 import { searchHitsToGroups } from '../lib/manuscriptWorkbench/searchFindings.js';
 import {
@@ -28,7 +34,6 @@ import {
   serializeManualGroups,
 } from '../lib/manuscriptWorkbench/persistManualFindings.js';
 import { addUnifyChosenManualFindings } from '../lib/unifyChosenToManualFindings.js';
-import { manualUserMemo } from '../lib/manuscriptWorkbench/textPartDiff.js';
 import {
   appendLayoutMark,
   removeLayoutMarkById,
@@ -166,6 +171,18 @@ export function useManuscriptWorkbench({
 
   const runSearch = useCallback(() => {
     const q = String(query ?? '').trim();
+    if (
+      q &&
+      q === searchedQuery &&
+      searchAttempted &&
+      hits.length > 0
+    ) {
+      const nextAt = nextSearchHitIndex(hits, activeHit);
+      const nextHit = hits[nextAt] ?? hits[0] ?? null;
+      setActiveHit(nextHit);
+      if (nextHit) goToPdfPage(nextHit.pageNum);
+      return;
+    }
     const next = searchManuscript(pageTexts, q);
     setHits(next);
     setSearchedQuery(q);
@@ -173,7 +190,15 @@ export function useManuscriptWorkbench({
     const first = next[0] ?? null;
     setActiveHit(first);
     if (first) goToPdfPage(first.pageNum);
-  }, [pageTexts, query, goToPdfPage]);
+  }, [
+    pageTexts,
+    query,
+    searchedQuery,
+    searchAttempted,
+    hits,
+    activeHit,
+    goToPdfPage,
+  ]);
 
   const pickHit = useCallback(
     (hit) => {
@@ -248,7 +273,7 @@ export function useManuscriptWorkbench({
 
   const beginEditManual = useCallback(
     (inst) => {
-      const edit = instanceToEditDraft(inst);
+      const edit = instanceToEditDraft(inst, manualGroups);
       if (!edit) return;
       setDraft(edit.draft);
       setActiveHit(edit.draft);
@@ -258,12 +283,12 @@ export function useManuscriptWorkbench({
       setMode('manual-add');
       goToPdfPage(edit.draft.pageNum);
     },
-    [goToPdfPage],
+    [goToPdfPage, manualGroups],
   );
 
   const openManualFromOverlay = useCallback(
     (inst) => {
-      let edit = instanceToEditDraft(inst);
+      let edit = instanceToEditDraft(inst, manualGroups);
       if (!edit) {
         const matchedText = String(inst?.matchedText ?? inst?.find ?? '').trim();
         const pageNum = Number(inst?.pageNum);
@@ -284,7 +309,7 @@ export function useManuscriptWorkbench({
             fromHighlight: true,
           },
           replace: String(inst?.suggestedText ?? inst?.replace ?? ''),
-          tip: manualUserMemo(inst?.tip),
+          tip: unifyEditMemo(inst, manualGroups),
           editingTarget: {
             pageNum,
             index: Number.isFinite(Number(inst?.index))
@@ -347,13 +372,27 @@ export function useManuscriptWorkbench({
   }, [draft, replace, tip, pageTexts, editingTarget]);
 
   const removeManual = useCallback((inst) => {
-    setManualGroups((groups) => removeManualInstance(groups, inst));
+    setManualGroups((groups) =>
+      inst?.unifyBundle
+        ? removeManualUnifyBundle(groups, inst)
+        : removeManualInstance(groups, inst),
+    );
   }, []);
 
   const searchGroups = useMemo(
     () => searchHitsToGroups(hits, searchedQuery),
     [hits, searchedQuery],
   );
+
+  const hitPosition = useMemo(() => {
+    if (!searchAttempted || hits.length === 0) return '';
+    const i = hits.findIndex(
+      (hit) =>
+        Number(hit.pageNum) === Number(activeHit?.pageNum) &&
+        Number(hit.start) === Number(activeHit?.start),
+    );
+    return formatSearchHitPosition(i < 0 ? 0 : i, hits.length);
+  }, [searchAttempted, hits, activeHit]);
 
   const previewPageHighlights = useMemo(() => {
     /** @type {object[]} */
@@ -411,6 +450,7 @@ export function useManuscriptWorkbench({
     setQuery: updateQuery,
     searchAttempted,
     hits,
+    hitPosition,
     activeHit,
     runSearch,
     pickHit,

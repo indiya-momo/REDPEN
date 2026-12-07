@@ -154,7 +154,7 @@ describe('spacingFolderCheck', () => {
     expect(next.map((g) => g.label)).toEqual(['B']);
   });
 
-  it('띄어쓰기 폴더는 상시라 빈 맵도 모듈을 돌린다', () => {
+  it('띄어쓰기 폴더는 기본 켠 칸이 있으면 모듈을 돌린다', () => {
     const groups = mergeSpacingFolderIntoSpellingResults(
       [{ pageNum: 1, text: '할까보다' }],
       [],

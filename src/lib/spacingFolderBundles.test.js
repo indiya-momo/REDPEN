@@ -6,6 +6,7 @@ import {
 import { PUNCT_SPACING_LABEL } from './punctSpacing.js';
 import {
   SPACING_FOLDER_BUNDLES,
+  SPACING_FOLDER_BUNDLE_IDS,
   defaultSpacingFolderEnabled,
   getSpacingFolderBundle,
   isAnySpacingFolderEnabled,
@@ -72,7 +73,7 @@ describe('spacingFolderBundles', () => {
     });
   });
 
-  it('띄어쓰기 폴더는 상시 켜고 기호 모양·짝 맞춤만 기본 끔', () => {
+  it('띄어쓰기 폴더는 기본 켜고 기호 모양·짝 맞춤만 기본 끔', () => {
     expect(defaultSpacingFolderEnabled()).toEqual({
       numberUnit: true,
       dependentRieulKka: true,
@@ -87,7 +88,7 @@ describe('spacingFolderBundles', () => {
     expect(isSpacingFolderAlwaysOn('punctPair')).toBe(false);
   });
 
-  it('normalize는 상시 칸을 켜고 기호 모양·짝 맞춤은 켠 값만 유지한다', () => {
+  it('normalize는 저장값을 유지하고 없는 칸만 기본값을 채운다', () => {
     expect(
       normalizeSpacingFolderEnabled({
         numberUnit: false,
@@ -100,10 +101,19 @@ describe('spacingFolderBundles', () => {
         futureKey: true,
       }),
     ).toEqual({
-      numberUnit: true,
+      numberUnit: false,
+      dependentRieulKka: false,
+      punct: false,
+      punctShape: true,
+      punctPair: false,
+      nonAeoAux: false,
+      unlistedNounNoun: false,
+    });
+    expect(normalizeSpacingFolderEnabled({ numberUnit: false })).toEqual({
+      numberUnit: false,
       dependentRieulKka: true,
       punct: true,
-      punctShape: true,
+      punctShape: false,
       punctPair: false,
       nonAeoAux: true,
       unlistedNounNoun: true,
@@ -113,9 +123,13 @@ describe('spacingFolderBundles', () => {
     );
   });
 
-  it('isAnySpacingFolderEnabled is always true', () => {
+  it('isAnySpacingFolderEnabled는 기본 켠 칸이 있으면 참, 전부 끄면 거짓', () => {
     expect(isAnySpacingFolderEnabled({})).toBe(true);
     expect(isAnySpacingFolderEnabled({ nonAeoAux: false })).toBe(true);
+    const allOff = Object.fromEntries(
+      SPACING_FOLDER_BUNDLE_IDS.map((id) => [id, false]),
+    );
+    expect(isAnySpacingFolderEnabled(allOff)).toBe(false);
   });
 
   it('listEnabledSpacingModuleRefs expands in bundle then module order', () => {
@@ -124,18 +138,14 @@ describe('spacingFolderBundles', () => {
       numberUnit: false,
     });
     expect(refs.map((r) => r.moduleId)).toEqual([
-      'numeral',
-      'man-eok-jo',
-      'digit-unit',
       'adnominal-dep',
       'n-ji',
       'n-ba',
       'rieul-kka',
-      'punct',
       'non-aeo-aux',
       'unlisted-noun-noun',
     ]);
-    expect(refs[0].bundleId).toBe('numberUnit');
+    expect(refs[0].bundleId).toBe('dependentRieulKka');
     expect(
       listEnabledSpacingModuleRefs({ punctShape: true, punctPair: true }).map(
         (r) => r.moduleId,

@@ -65,6 +65,97 @@ describe('buildManualListRows', () => {
     expect(rows[1].content.includes('→')).toBe(false);
   });
 
+  it('표기 통일 묶음은 나온 쪽마다 줄을 둔다', () => {
+    const rows = buildManualListRows({
+      manualGroups: [
+        {
+          find: '조선 시대',
+          replace: '조선시대',
+          fromUnify: true,
+          instances: [
+            {
+              pageNum: 4,
+              index: 2,
+              matchedText: '조선 시대',
+              suggestedText: '조선시대',
+              fromUnify: true,
+            },
+            {
+              pageNum: 1,
+              index: 8,
+              matchedText: '조선 시대',
+              suggestedText: '조선시대',
+              fromUnify: true,
+            },
+            {
+              pageNum: 1,
+              index: 0,
+              matchedText: '조선 시대',
+              suggestedText: '조선시대',
+              fromUnify: true,
+            },
+          ],
+        },
+      ],
+      formatPageLabel: (n) => `${n}P`,
+    });
+    expect(rows).toHaveLength(3);
+    expect(rows.map((row) => row.pageNum)).toEqual([1, 1, 4]);
+    expect(rows.every((row) => row.kind === '3건 표기 통일')).toBe(true);
+    expect(rows.every((row) => row.count === 1)).toBe(true);
+    expect(rows[0]).toMatchObject({
+      content: '조선 시대 → 조선시대',
+      pageLabel: '1P',
+      payload: { index: 0, pageNum: 1 },
+    });
+  });
+
+  it('이미 붙은 출현을 포함한 묶음 건수를 쓴다', () => {
+    const rows = buildManualListRows({
+      manualGroups: [
+        {
+          find: '미국 경제',
+          replace: '미국경제',
+          fromUnify: true,
+          instances: [
+            {
+              pageNum: 41,
+              index: 0,
+              matchedText: '미국 경제',
+              suggestedText: '미국경제',
+              fromUnify: true,
+              unifyGroupCount: 8,
+            },
+          ],
+        },
+      ],
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].kind).toBe('8건 표기 통일');
+    expect(rows[0].count).toBe(1);
+  });
+
+  it('직접 넣은 한 줄은 텍스트 수정으로 둔다', () => {
+    const rows = buildManualListRows({
+      manualGroups: [
+        {
+          find: '그랫다',
+          replace: '그랬다',
+          instances: [
+            {
+              pageNum: 2,
+              index: 10,
+              matchedText: '그랫다',
+              suggestedText: '그랬다',
+            },
+          ],
+        },
+      ],
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].kind).toBe('텍스트 수정');
+  });
+
   it('자동 검수 맞춤법은 수정 리스트에 넣지 않는다', () => {
     const rows = buildManualListRows({
       spellingGroups: [
@@ -168,6 +259,21 @@ describe('groupManualListRowsByPage', () => {
     ]);
     expect(groups.map((g) => g.pageNum)).toEqual([2, 9]);
     expect(groups[1].rows.map((r) => r.key)).toEqual(['c', 'b']);
+    expect(groups[0].count).toBe(1);
+    expect(groups[1].count).toBe(2);
+  });
+
+  it('표기 통일 묶음은 쪽 머리에 N건을 쓴다', () => {
+    const groups = groupManualListRowsByPage([
+      {
+        key: 'u',
+        pageNum: 22,
+        pageLabel: '22P',
+        count: 10,
+        payload: { index: 0 },
+      },
+    ]);
+    expect(groups[0].count).toBe(10);
   });
 });
 

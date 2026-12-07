@@ -4,6 +4,7 @@ import {
   countManualInstances,
   coveredByManualFinding,
   removeManualInstance,
+  removeManualUnifyBundle,
 } from './findingsSink.js';
 import { manualListButtonLabel } from './types.js';
 import { isManuscriptToolboxMode } from './modes.js';
@@ -151,6 +152,35 @@ describe('addManualFinding', () => {
       pageTexts[0],
     );
     const next = removeManualInstance(groups, groups[0].instances[0]);
+    expect(next).toEqual([]);
+  });
+
+  it('표기 통일 묶음은 첫 줄 지우면 같은 말도 빠진다', () => {
+    const groups = [
+      {
+        category: 'manual',
+        find: '조선 시대',
+        replace: '조선시대',
+        fromUnify: true,
+        instances: [
+          {
+            pageNum: 1,
+            index: 0,
+            matchedText: '조선 시대',
+            suggestedText: '조선시대',
+            fromUnify: true,
+          },
+          {
+            pageNum: 2,
+            index: 4,
+            matchedText: '조선 시대',
+            suggestedText: '조선시대',
+            fromUnify: true,
+          },
+        ],
+      },
+    ];
+    const next = removeManualUnifyBundle(groups, groups[0].instances[0]);
     expect(next).toEqual([]);
   });
 

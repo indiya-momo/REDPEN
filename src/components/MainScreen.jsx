@@ -957,10 +957,26 @@ export default function MainScreen({
   confirmManualsLeaveRef.current = confirmManualsLeave;
 
   useEffect(() => {
+    if (manuscript.mode !== 'search') return;
     const group = manuscript.searchGroups[0];
+    const hit = manuscript.activeHit;
     if (!group?.instances?.length) return;
-    ruleCheck.selectGroup(group, 'spelling');
-  }, [manuscript.searchGroups, ruleCheck.selectGroup]);
+    const inst = hit
+      ? group.instances.find(
+          (row) =>
+            Number(row.pageNum) === Number(hit.pageNum) &&
+            Number(row.index) === Number(hit.start),
+        )
+      : null;
+    if (inst) ruleCheck.selectInstance(inst, 'spelling');
+    else ruleCheck.selectGroup(group, 'spelling');
+  }, [
+    manuscript.mode,
+    manuscript.searchGroups,
+    manuscript.activeHit,
+    ruleCheck.selectInstance,
+    ruleCheck.selectGroup,
+  ]);
 
   const ruleHighlights = useHighlights({
     currentPage: pdf.currentPage,
@@ -2346,6 +2362,7 @@ export default function MainScreen({
           manuscript.runSearch();
         }}
         hitCount={manuscript.hits.length}
+        hitPosition={manuscript.hitPosition}
         draft={manuscript.draft}
         replace={manuscript.replace}
         onReplaceChange={manuscript.setReplace}

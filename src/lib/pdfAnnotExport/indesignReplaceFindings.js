@@ -184,22 +184,28 @@ export function unifyGroupKey(f) {
 export function applyUnifyGroupAnnotPolicy(findings) {
   const list = findings ?? [];
   const counts = new Map();
-  const firstIndex = new Map();
+  const firstReplaceIndex = new Map();
   for (let i = 0; i < list.length; i += 1) {
     if (list[i].fromLayoutMark) continue;
     const k = unifyGroupKey(list[i]);
     counts.set(k, (counts.get(k) ?? 0) + 1);
-    if (!firstIndex.has(k)) firstIndex.set(k, i);
+    const found = String(list[i].found ?? '');
+    const replacement = String(list[i].replacement ?? '');
+    if (found !== replacement && !firstReplaceIndex.has(k)) {
+      firstReplaceIndex.set(k, i);
+    }
   }
   return list.map((f, i) => {
     if (f.fromLayoutMark) return f;
     const k = unifyGroupKey(f);
     const n = counts.get(k) ?? 1;
     const memo = `표기 통일 ${n}개`;
-    if (firstIndex.get(k) === i) {
-      return { ...f, unifyGroupMemo: memo, unifyGroupCount: n };
+    const found = String(f.found ?? '');
+    const replacement = String(f.replacement ?? '');
+    if (found === replacement || firstReplaceIndex.get(k) !== i) {
+      return { ...f, markOnly: true, unifyGroupCount: n };
     }
-    return { ...f, markOnly: true, unifyGroupCount: n };
+    return { ...f, unifyGroupMemo: memo, unifyGroupCount: n };
   });
 }
 

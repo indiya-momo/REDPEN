@@ -1,7 +1,60 @@
 import { addManualFinding, canAddManualFinding } from './addManualFinding.js';
-import { removeManualInstance } from './findingsSink.js';
-import { MANUAL_SOURCE } from './types.js';
+import { removeManualInstance, unifyManualListKey } from './findingsSink.js';
+import { MANUAL_SOURCE, unifyManualMemo } from './types.js';
 import { manualUserMemo } from './textPartDiff.js';
+
+/**
+ * 표기 통일 첫 등장(바꿀 곳) 메모. 이미 적은 사용자 메모가 있으면 그걸 쓴다.
+ * @param {object | null | undefined} inst
+ * @param {import('../ruleEngine.js').GroupedResult[] | null | undefined} groups
+ */
+export function unifyEditMemo(inst, groups) {
+  const user = manualUserMemo(inst?.tip);
+  if (user) return user;
+  const key = unifyManualListKey(
+    inst?.matchedText ?? inst?.find,
+    inst?.suggestedText ?? inst?.replace,
+  );
+  if (!key || key === '\0') return '';
+  /** @type {object[]} */
+  const siblings = [];
+  for (const group of groups ?? []) {
+    for (const row of group.instances ?? []) {
+      const rowKey = unifyManualListKey(
+        row.matchedText ?? row.find ?? group.find,
+        row.suggestedText ?? row.replace ?? group.replace,
+      );
+      if (rowKey !== key) continue;
+      siblings.push(row);
+    }
+  }
+  const fromUnify =
+    inst?.fromUnify === true || siblings.some((row) => row.fromUnify === true);
+  if (!fromUnify) return '';
+  const list = siblings.length ? siblings : [inst];
+  const counted = list.reduce((max, row) => {
+    const n = Number(row?.unifyGroupCount);
+    return Number.isFinite(n) && n > max ? n : max;
+  }, list.length);
+  const sorted = list.toSorted((a, b) => {
+    const page = Number(a.pageNum) - Number(b.pageNum);
+    if (page) return page;
+    return Number(a.index ?? a.start) - Number(b.index ?? b.start);
+  });
+  const firstChange =
+    sorted.find((row) => {
+      const find = String(row.matchedText ?? row.find ?? '');
+      const replace = String(row.suggestedText ?? row.replace ?? '');
+      return find !== replace;
+    }) ?? sorted[0];
+  if (!firstChange) return '';
+  const same =
+    Number(firstChange.pageNum) === Number(inst?.pageNum) &&
+    Number(firstChange.index ?? firstChange.start) ===
+      Number(inst?.index ?? inst?.start);
+  if (!same) return '';
+  return unifyManualMemo(counted);
+}
 
 /**
  * 리스트 카드 → 입력창에 채울 초안.
@@ -13,7 +66,7 @@ import { manualUserMemo } from './textPartDiff.js';
  *   editingTarget: { pageNum: number, index: number },
  * } | null}
  */
-export function instanceToEditDraft(inst) {
+export function instanceToEditDraft(inst, groups) {
   const matchedText = String(inst?.matchedText ?? inst?.find ?? '');
   const pageNum = Number(inst?.pageNum);
   const indexRaw = Number(inst?.index);
@@ -44,7 +97,7 @@ export function instanceToEditDraft(inst) {
       ...(inst?.fromHighlight ? { fromHighlight: true } : {}),
     },
     replace: String(inst?.suggestedText ?? inst?.replace ?? ''),
-    tip: manualUserMemo(inst?.tip),
+    tip: unifyEditMemo(inst, groups),
     editingTarget: { pageNum, index: findingIndex },
   };
 }

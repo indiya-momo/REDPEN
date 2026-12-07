@@ -217,7 +217,7 @@ export default function ManualListCard({
                     <span className="page-chip__page">{page.pageLabel}</span>
                   </span>
                   <span className="manual-list-card__page-count">
-                    {page.rows.length}건
+                    {page.count}건
                   </span>
                   {titles.get(page.pageNum) ? (
                     <span className="manual-list-card__chapter">

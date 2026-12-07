@@ -7,6 +7,28 @@ import {
   addManualFinding,
   canAddManualFinding,
 } from './manuscriptWorkbench/addManualFinding.js';
+import { unifyManualMemo } from './manuscriptWorkbench/types.js';
+
+/**
+ * 붙임·띄움 출현을 모두 센다. 고른 표기(이미 붙은 것)도 포함한다.
+ * @param {import('./unifyCandidateDiscover.js').UnifySpacingCluster | null | undefined} cluster
+ */
+export function countUnifyClusterOccurrences(cluster) {
+  const seen = new Set();
+  let n = 0;
+  for (const variant of cluster?.variants ?? []) {
+    for (const occ of cluster?.occurrencesByVariant?.[variant] ?? []) {
+      const pageNum = Number(occ?.pageNum);
+      const start = Number(occ?.index);
+      if (!Number.isFinite(pageNum) || !Number.isFinite(start)) continue;
+      const dup = `${pageNum}:${start}`;
+      if (seen.has(dup)) continue;
+      seen.add(dup);
+      n += 1;
+    }
+  }
+  return n;
+}
 
 /**
  * @param {import('./unifyCandidateDiscover.js').UnifySpacingCluster[]} clusters
@@ -30,9 +52,11 @@ export function collectUnifyChosenManualFindings(
     const key = String(cluster?.key ?? '');
     const chosen = String(chosenByKey?.get(key) ?? '').trim();
     if (!key || !chosen) continue;
+    const unifyGroupCount = countUnifyClusterOccurrences(cluster);
+    /** @type {import('./manuscriptWorkbench/types.js').ManualFinding[]} */
+    const clusterRows = [];
 
     for (const variant of cluster.variants ?? []) {
-      if (String(variant) === chosen) continue;
       const occs = cluster.occurrencesByVariant?.[variant] ?? [];
       for (const occ of occs) {
         const pageNum = Number(occ?.pageNum);
@@ -49,13 +73,24 @@ export function collectUnifyChosenManualFindings(
           end,
           matchedText,
           replace: chosen,
+          fromUnify: true,
+          unifyGroupCount,
         };
         const page = pageByNum.get(pageNum);
         if (!canAddManualFinding(manual, page)) continue;
         seen.add(dup);
-        out.push(manual);
+        clusterRows.push(manual);
       }
     }
+    clusterRows.sort((a, b) => {
+      if (a.pageNum !== b.pageNum) return a.pageNum - b.pageNum;
+      return a.start - b.start;
+    });
+    const firstChange = clusterRows.find((row) => row.matchedText !== row.replace);
+    if (firstChange) {
+      firstChange.tip = unifyManualMemo(unifyGroupCount);
+    }
+    out.push(...clusterRows);
   }
   return out;
 }

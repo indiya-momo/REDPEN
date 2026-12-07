@@ -44,7 +44,7 @@ describe('3음절 이상 복합어 띄어쓰기', () => {
     }
   });
 
-  it('체크는 본용언 목록 맨 뒤에 있고 상시 켜져 있다', () => {
+  it('체크는 본용언 목록 맨 뒤에 있고 기본 켜져 있다', () => {
     const rules = ensureDefaultAuxiliaryVerbs([]);
     const entries = listAuxiliaryVerbEntries(rules);
     expect(entries.at(-1)?.bonBojoItemId).toBe(BON_BOJO_LONG_COMPOUND_SPLIT_ID);

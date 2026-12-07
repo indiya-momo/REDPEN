@@ -176,6 +176,7 @@ function SearchForm({
   onSearch,
   searchAttempted,
   hitCount = 0,
+  hitPosition = '',
 }) {
   const searched = searchAttempted && query && query.trim();
   const hint = searched
@@ -185,21 +186,33 @@ function SearchForm({
     : '';
   return (
     <div>
-      <SearchFields query={query} onQueryChange={onQueryChange} onSearch={onSearch} />
+      <SearchFields
+        query={query}
+        onQueryChange={onQueryChange}
+        onSearch={onSearch}
+        hitPosition={hitPosition}
+      />
       {hint ? <p className="manuscript-toolbox__hint">{hint}</p> : null}
     </div>
   );
 }
 
-function SearchFields({ query, onQueryChange, onSearch }) {
+function SearchFields({ query, onQueryChange, onSearch, hitPosition = '' }) {
   return (
     <form className="manuscript-toolbox__search" onSubmit={(e) => submitSearch(e, onSearch)}>
-      <input
-        className="manuscript-toolbox__input"
-        value={query}
-        onChange={(e) => onQueryChange(e.target.value)}
-        aria-label="원고에서 찾기"
-      />
+      <span className="manuscript-toolbox__search-field">
+        <input
+          className="manuscript-toolbox__input"
+          value={query}
+          onChange={(e) => onQueryChange(e.target.value)}
+          aria-label="원고에서 찾기"
+        />
+        {hitPosition ? (
+          <span className="manuscript-toolbox__hit-pos" aria-live="polite">
+            {hitPosition}
+          </span>
+        ) : null}
+      </span>
       <button type="submit" className="pdf-work-pane__aux-btn manuscript-toolbox__commit">찾기</button>
     </form>
   );

@@ -111,7 +111,7 @@ describe('auxiliaryVerbBundles', () => {
     ).toBe(true);
   });
 
-  it('본조 상시라 보이다도 재시드에서 켜진다', () => {
+  it('빠진 보이다는 재시드에서 기본 켠다', () => {
     let rules = ensureDefaultAuxiliaryVerbs([])
       .filter((r) => r.bonBojoItemId !== 'verb-boida')
       .map((r) =>

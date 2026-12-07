@@ -13,6 +13,15 @@ export function manualGroupKey(find, replace) {
 }
 
 /**
+ * 같은 말 묶음(공백·줄바꿈만 다른 원문 포함).
+ * @param {string} find
+ * @param {string} replace
+ */
+export function unifyManualListKey(find, replace) {
+  return `${String(find ?? '').replace(/\s+/g, '')}\0${String(replace ?? '').trim()}`;
+}
+
+/**
  * 수정 리스트에 같은 자리(쪽·시작)가 있으면 원래 발견은 개수·레이어에서 뺀다.
  * @param {{ pageNum?: number, index?: number, manual?: boolean } | null | undefined} inst
  * @param {import('../ruleEngine.js').GroupedResult[] | null | undefined} manualGroups
@@ -82,6 +91,11 @@ export function manualFindingToInstance(manual) {
     index: manual.start,
     manual: true,
     tip: manual.tip,
+    ...(manual.fromUnify === true ? { fromUnify: true } : {}),
+    ...(Number.isFinite(Number(manual.unifyGroupCount)) &&
+    Number(manual.unifyGroupCount) > 0
+      ? { unifyGroupCount: Math.floor(Number(manual.unifyGroupCount)) }
+      : {}),
   };
 }
 
@@ -118,6 +132,13 @@ export function addManualFindingToGroups(groups, manual) {
     );
     if (already) return groups ?? [];
     next[at].instances.push(inst);
+    if (manual.fromUnify === true) next[at].fromUnify = true;
+    if (inst.unifyGroupCount) {
+      const prev = Number(next[at].unifyGroupCount) || 0;
+      if (inst.unifyGroupCount > prev) {
+        next[at].unifyGroupCount = inst.unifyGroupCount;
+      }
+    }
     return next;
   }
   next.push({
@@ -129,6 +150,10 @@ export function addManualFindingToGroups(groups, manual) {
     cautionId: key,
     tip: String(manual.tip ?? '').trim(),
     instances: [inst],
+    ...(manual.fromUnify === true ? { fromUnify: true } : {}),
+    ...(inst.unifyGroupCount
+      ? { unifyGroupCount: inst.unifyGroupCount }
+      : {}),
   });
   return next;
 }
@@ -155,6 +180,38 @@ export function removeManualInstance(groups, inst) {
     const instances = (group.instances ?? []).filter(
       (row) => !(row.pageNum === pageNum && row.index === index),
     );
+    if (instances.length === 0) continue;
+    next.push({ ...group, instances });
+  }
+  return next;
+}
+
+/**
+ * 같은 말 묶음(첫 등장 한 줄)을 통째로 뺀다.
+ * @param {import('../ruleEngine.js').GroupedResult[]} groups
+ * @param {{ matchedText?: string, find?: string, suggestedText?: string, replace?: string } | null | undefined} inst
+ * @returns {import('../ruleEngine.js').GroupedResult[]}
+ */
+export function removeManualUnifyBundle(groups, inst) {
+  const key = unifyManualListKey(
+    inst?.matchedText ?? inst?.find,
+    inst?.suggestedText ?? inst?.replace,
+  );
+  if (!key || key === '\0') return groups ?? [];
+  /** @type {import('../ruleEngine.js').GroupedResult[]} */
+  const next = [];
+  for (const group of groups ?? []) {
+    if (group.category !== MANUAL_CATEGORY) {
+      next.push(group);
+      continue;
+    }
+    const instances = (group.instances ?? []).filter((row) => {
+      const rowKey = unifyManualListKey(
+        row.matchedText ?? row.find ?? group.find,
+        row.suggestedText ?? row.replace ?? group.replace,
+      );
+      return rowKey !== key;
+    });
     if (instances.length === 0) continue;
     next.push({ ...group, instances });
   }

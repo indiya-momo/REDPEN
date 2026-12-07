@@ -9,8 +9,10 @@ import { ensureDefaultAuxiliaryVerbs } from './defaultAuxiliaryVerbs.js';
 import { enrichAuxiliaryGluedFromSpaced } from './auxiliaryGluedFromSpaced.js';
 
 import {
+  countAuxiliaryVerbBundlesActive,
   isAuxiliaryVerbEntryEnabled,
   listAuxiliaryVerbEntries,
+  setAllAuxiliaryVerbBundles,
   toggleAuxiliaryVerbEntry,
 } from './auxiliaryVerbRegister.js';
 
@@ -44,7 +46,7 @@ describe('bonBojoRules', () => {
 
 describe('ensureDefaultAuxiliaryVerbs', () => {
 
-  it('본조 상시 체크 — 말다·게이트 제외 전부 켠다', () => {
+  it('본조 기본 켜짐 — 말다·게이트 제외 전부 켠다', () => {
     const rules = ensureDefaultAuxiliaryVerbs([]);
     const list = listAuxiliaryVerbEntries(rules);
     for (const entry of list) {
@@ -81,7 +83,7 @@ describe('ensureDefaultAuxiliaryVerbs', () => {
     ).toBe(true);
   });
 
-  it('본조를 꺼도 상시라 다시 켠다', () => {
+  it('사용자가 끈 본조는 재시드 후에도 꺼진 채다', () => {
     let rules = ensureDefaultAuxiliaryVerbs([]);
     const hadaEntry = listAuxiliaryVerbEntries(rules).find(
       (e) => e.bonBojoItemId === 'verb-hada',
@@ -96,8 +98,17 @@ describe('ensureDefaultAuxiliaryVerbs', () => {
     rules = toggleAuxiliaryVerbEntry(rules, judaEntry, false);
     rules = ensureDefaultAuxiliaryVerbs(rules);
 
-    expect(isAuxiliaryVerbEntryEnabled(rules, hadaEntry)).toBe(true);
-    expect(isAuxiliaryVerbEntryEnabled(rules, judaEntry)).toBe(true);
+    expect(isAuxiliaryVerbEntryEnabled(rules, hadaEntry)).toBe(false);
+    expect(isAuxiliaryVerbEntryEnabled(rules, judaEntry)).toBe(false);
+  });
+
+  it('전체 취소 뒤 재시드해도 묶음은 꺼진 채다', () => {
+    let rules = setAllAuxiliaryVerbBundles(
+      ensureDefaultAuxiliaryVerbs([]),
+      false,
+    );
+    rules = ensureDefaultAuxiliaryVerbs(rules);
+    expect(countAuxiliaryVerbBundlesActive(rules)).toBe(0);
   });
 
   it('빈 규칙에 bon-bojo 시드 — 목록은 item당 1칸, stems는 검색용만', () => {

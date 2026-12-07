@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeRuleSet } from './ruleSetNormalize.js';
 
 describe('normalizeRuleSet project meta', () => {
-  it('spacingFolderEnabled는 상시 칸을 켜고 기호 모양·짝 맞춤은 끈다', () => {
+  it('spacingFolderEnabled는 저장값을 유지하고 없는 칸만 기본값을 채운다', () => {
     const normalized = normalizeRuleSet({
       id: 'set_1',
       name: '테스트',
@@ -12,7 +12,7 @@ describe('normalizeRuleSet project meta', () => {
       spacingFolderEnabled: { numberUnit: false, futureKey: true },
     });
     expect(normalized.spacingFolderEnabled).toEqual({
-      numberUnit: true,
+      numberUnit: false,
       dependentRieulKka: true,
       punct: true,
       punctShape: false,

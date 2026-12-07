@@ -11,6 +11,8 @@ import { MANUAL_SOURCE } from './types.js';
  *   tip?: string,
  *   source?: 'manual',
  *   manuscript?: string,
+ *   fromUnify?: true,
+ *   unifyGroupCount?: number,
  * }} StoredManualFinding
  * `manuscript`는 항목을 만든 원고(PDF 파일명). 없는 옛 항목은 어느 원고에도 불러오지 않는다.
  */
@@ -59,6 +61,15 @@ export function normalizeManualFindings(raw) {
     };
     if (tip) next.tip = tip;
     if (manuscript) next.manuscript = manuscript;
+    if (/** @type {{ fromUnify?: unknown }} */ (row).fromUnify === true) {
+      next.fromUnify = true;
+    }
+    const unifyGroupCount = Number(
+      /** @type {{ unifyGroupCount?: unknown }} */ (row).unifyGroupCount,
+    );
+    if (Number.isFinite(unifyGroupCount) && unifyGroupCount > 0) {
+      next.unifyGroupCount = Math.floor(unifyGroupCount);
+    }
     out.push(next);
   }
   return out;
@@ -95,6 +106,15 @@ export function serializeManualGroups(groups, manuscript = '') {
       };
       if (tip) row.tip = tip;
       if (owner) row.manuscript = owner;
+      if (inst.fromUnify === true || group.fromUnify === true) {
+        row.fromUnify = true;
+      }
+      const unifyGroupCount = Number(
+        inst.unifyGroupCount ?? group.unifyGroupCount,
+      );
+      if (Number.isFinite(unifyGroupCount) && unifyGroupCount > 0) {
+        row.unifyGroupCount = Math.floor(unifyGroupCount);
+      }
       rows.push(row);
     }
   }

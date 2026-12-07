@@ -903,6 +903,9 @@ export default function UnifyCandidateFindPanel({
 
   /** 검색·phase 전환 시 아코디언 remount (펼침/스크롤 초기화) */
   const [listEpoch, setListEpoch] = useState(0);
+  const appliedChosenToManualListRef = useRef(false);
+  const [appliedChosenToManualList, setAppliedChosenToManualList] =
+    useState(false);
 
   const [slmDroppedCount, setSlmDroppedCount] = useState(0);
   const [slmReviewedByKey, setSlmReviewedByKey] = useState(
@@ -1107,6 +1110,8 @@ export default function UnifyCandidateFindPanel({
       onPreviewClear?.();
       setOpenUnifySectionIds(new Set());
       setListEpoch((n) => n + 1);
+      appliedChosenToManualListRef.current = false;
+      setAppliedChosenToManualList(false);
       await new Promise((r) => setTimeout(r, 0));
       setMorphFilterInactive(false);
       setFindListGroups(null);
@@ -1649,6 +1654,8 @@ export default function UnifyCandidateFindPanel({
     setRegisteredVariants(new Map());
     setPreSelected(new Map());
     setListEpoch((n) => n + 1);
+    appliedChosenToManualListRef.current = false;
+    setAppliedChosenToManualList(false);
     setOpenUnifySectionIds(new Set());
     phase2PromptedRef.current = false;
     phase2EnteringRef.current = false;
@@ -1710,6 +1717,7 @@ export default function UnifyCandidateFindPanel({
 
   const handleApplyChosenToManualList = useCallback(() => {
     if (isGuestBrowseActive() && !guestBrowseAllowsUnifyPhase2Local()) return;
+    if (appliedChosenToManualListRef.current) return;
     const chosen = mergeUnifyChosenMaps(registeredVariants, preSelected);
     /** @type {Map<string, UnifySpacingCluster>} */
     const byKey = new Map();
@@ -1733,6 +1741,8 @@ export default function UnifyCandidateFindPanel({
       });
       return;
     }
+    appliedChosenToManualListRef.current = true;
+    setAppliedChosenToManualList(true);
     onApplyChosenToManualList?.(manuals);
   }, [
     registeredVariants,
@@ -2387,6 +2397,7 @@ export default function UnifyCandidateFindPanel({
                         <button
                           type="button"
                           className="consistency-register-add-btn consistency-register-add-btn--label unify-candidate-find__submit"
+                          disabled={appliedChosenToManualList}
                           onClick={handleApplyChosenToManualList}
                         >
                           수정 리스트에 모두 반영
@@ -2432,6 +2443,7 @@ export default function UnifyCandidateFindPanel({
                       <button
                         type="button"
                         className="consistency-register-add-btn consistency-register-add-btn--label unify-candidate-find__submit"
+                        disabled={appliedChosenToManualList}
                         onClick={handleApplyChosenToManualList}
                       >
                         수정 리스트에 모두 반영

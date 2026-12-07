@@ -4,6 +4,7 @@ import { countManualInstances } from './findingsSink.js';
 import {
   commitEditedManual,
   instanceToEditDraft,
+  unifyEditMemo,
 } from './editManualFinding.js';
 
 const page = {
@@ -85,6 +86,40 @@ describe('editManualFinding', () => {
         tip: '「18가구」으로 통일',
       })?.tip,
     ).toBe('');
+  });
+
+  it('표기 통일 첫 등장 메모는 건수를 넣는다', () => {
+    const groups = [
+      {
+        find: '경제 성장',
+        replace: '경제성장',
+        fromUnify: true,
+        instances: [
+          {
+            pageNum: 22,
+            index: 0,
+            matchedText: '경제 성장',
+            suggestedText: '경제성장',
+            fromUnify: true,
+            unifyGroupCount: 10,
+          },
+          {
+            pageNum: 93,
+            index: 4,
+            matchedText: '경제 성장',
+            suggestedText: '경제성장',
+            fromUnify: true,
+            unifyGroupCount: 10,
+          },
+        ],
+      },
+    ];
+    expect(unifyEditMemo(groups[0].instances[0], groups)).toBe('표기 통일 10건');
+    expect(unifyEditMemo(groups[0].instances[1], groups)).toBe('');
+    expect(instanceToEditDraft(groups[0].instances[0], groups)?.tip).toBe(
+      '표기 통일 10건',
+    );
+    expect(instanceToEditDraft(groups[0].instances[1], groups)?.tip).toBe('');
   });
 
   it('고친 내용으로 그 카드만 덮어쓴다', () => {

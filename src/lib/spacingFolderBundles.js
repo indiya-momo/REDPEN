@@ -14,7 +14,7 @@ import {
 
 /** @typedef {'numberUnit' | 'dependentRieulKka' | 'punct' | 'punctShape' | 'punctPair' | 'nonAeoAux' | 'unlistedNounNoun'} SpacingFolderBundleId */
 
-/** 저장값과 상관없이 켠다. 기호 모양·짝 맞춤만 기본 끔. */
+/** 기본 끔. 나머지는 기본 켬. 저장값이 있으면 그걸 따른다. */
 const SPACING_FOLDER_OPTIONAL_IDS = new Set(['punctShape', 'punctPair']);
 
 /**
@@ -104,6 +104,7 @@ export function listSpacingFolderBundles() {
 }
 
 /**
+ * 기본 켜짐 여부(기호 모양·짝 맞춤만 기본 끔). 저장 잠금이 아니다.
  * @param {string} bundleId
  */
 export function isSpacingFolderAlwaysOn(bundleId) {
@@ -118,17 +119,19 @@ export function defaultSpacingFolderEnabled() {
 }
 
 /**
- * 상시 칸은 저장값이 꺼져 있어도 켠다. 기호 모양·짝 맞춤은 켠 값만 유지한다.
+ * 키가 없으면 기본값. 저장된 false는 유지한다.
  * @param {unknown} [raw]
  * @returns {Record<SpacingFolderBundleId, boolean>}
  */
 export function normalizeSpacingFolderEnabled(raw) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   return Object.fromEntries(
-    SPACING_FOLDER_BUNDLE_IDS.map((id) => [
-      id,
-      isSpacingFolderAlwaysOn(id) ? true : src[id] === true,
-    ]),
+    SPACING_FOLDER_BUNDLE_IDS.map((id) => {
+      if (Object.prototype.hasOwnProperty.call(src, id)) {
+        return [id, src[id] === true];
+      }
+      return [id, isSpacingFolderAlwaysOn(id)];
+    }),
   );
 }
 

@@ -3525,6 +3525,28 @@ html[data-build='prod'] .unify-candidate-find__list {
   align-items: center;
 }
 
+.manuscript-toolbox__search-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.manuscript-toolbox__search-field .manuscript-toolbox__input {
+  padding-right: 3.4em;
+}
+
+.manuscript-toolbox__hit-pos {
+  position: absolute;
+  right: 8px;
+  pointer-events: none;
+  color: var(--color-text-muted, #7a746a);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .manuscript-toolbox__input {
   flex: 1;
   min-width: 0;

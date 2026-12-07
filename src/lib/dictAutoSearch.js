@@ -214,13 +214,21 @@ export function insertDictAutoSearchRules(rules) {
 }
 
 /**
+ * 명사·대명사 칸은 키가 없으면 기본 켬. 저장된 false는 유지한다.
  * @param {Record<string, boolean>} map
  * @param {Record<string, boolean> | null | undefined} saved
  */
-export function applyDictAutoSearchEnabled(map, _saved) {
+export function applyDictAutoSearchEnabled(map, saved) {
   const next = { ...map };
-  next[DICT_AUTO_SEARCH_NOUN_ID] = true;
-  next[DICT_AUTO_SEARCH_PRONOUN_ID] = true;
+  const src =
+    saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : next;
+  for (const id of [DICT_AUTO_SEARCH_NOUN_ID, DICT_AUTO_SEARCH_PRONOUN_ID]) {
+    if (Object.prototype.hasOwnProperty.call(src, id)) {
+      next[id] = src[id] === true;
+    } else {
+      next[id] = true;
+    }
+  }
   return next;
 }
 

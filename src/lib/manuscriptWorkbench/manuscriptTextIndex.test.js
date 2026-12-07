@@ -32,4 +32,18 @@ describe('searchManuscriptText', () => {
     expect(searchManuscriptText(pages, '')).toEqual([]);
     expect(searchManuscript(pages, '   ')).toEqual([]);
   });
+
+  it('띄움 질의로 이미 붙은 표기도 찾는다', () => {
+    const hits = searchManuscriptText(
+      [
+        {
+          pageNum: 1,
+          text: '미국 경제와 미국경제가 있다',
+          visualText: '미국 경제와 미국경제가 있다',
+        },
+      ],
+      '미국 경제',
+    );
+    expect(hits.map((h) => h.matchedText)).toEqual(['미국 경제', '미국경제']);
+  });
 });
