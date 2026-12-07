@@ -27,9 +27,12 @@ export const MANUAL_SOURCE = 'manual';
 export const MANUAL_BADGE_LABEL = '텍스트 수정';
 export const MANUAL_LIST_LABEL = '수정 리스트';
 
-/** @param {number} count */
-export function unifyManualListKind(count) {
-  return `${Number(count) || 0}건 표기 통일`;
+/** @param {number} count @param {number} [index0] */
+export function unifyManualListKind(count, index0 = 0) {
+  const n = Number(count) || 0;
+  const i = Number(index0);
+  const pos = Number.isFinite(i) && i >= 0 ? i + 1 : 1;
+  return `${pos}/${n}건 표기 통일`;
 }
 
 /** @param {number} count */

@@ -213,9 +213,18 @@ export default function ManualListCard({
               >
                 <summary className="manual-list-card__summary">
                   <DetailsChevron />
-                  <span className="page-chip">
+                  <button
+                    type="button"
+                    className="page-chip"
+                    aria-label={`${page.pageLabel}로 이동`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onGoToPage?.(page.pageNum);
+                    }}
+                  >
                     <span className="page-chip__page">{page.pageLabel}</span>
-                  </span>
+                  </button>
                   <span className="manual-list-card__page-count">
                     {page.count}건
                   </span>

@@ -194,10 +194,17 @@ export function buildManualListRows(input) {
       const n = Number(item.inst.unifyGroupCount);
       return Number.isFinite(n) && n > max ? n : max;
     }, sorted.length);
-    const kind = unifyManualListKind(counted);
-    for (const item of sorted) {
-      rows.push(manualListRow(item, formatPageLabel, kind, false, 1));
-    }
+    sorted.forEach((item, i) => {
+      rows.push(
+        manualListRow(
+          item,
+          formatPageLabel,
+          unifyManualListKind(counted, i),
+          false,
+          1,
+        ),
+      );
+    });
   }
 
   for (const mark of input.layoutMarks ?? []) {

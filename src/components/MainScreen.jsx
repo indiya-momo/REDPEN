@@ -994,7 +994,7 @@ export default function MainScreen({
     activeSource:
       workTab === 'spelling' ? ruleCheck.activeSource : 'consistency',
     selectedInstance:
-      workTab === 'spelling'
+      workTab === 'spelling' || manuscript.mode === 'search'
         ? ruleCheck.selectedInstance
         : ruleCheck.consistencySelected,
     customRules,

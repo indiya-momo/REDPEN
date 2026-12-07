@@ -21,6 +21,18 @@ describe('highlightResultSources', () => {
     ).toEqual([['consistency', consistency]]);
   });
 
+  it('일관성 탭에서도 수정 리스트·찾기는 그린다', () => {
+    const mixed = [
+      { category: 'spelling' },
+      { category: 'manual' },
+      { category: 'manuscript-search' },
+    ];
+    expect(highlightResultSources('consistency', mixed, consistency)).toEqual([
+      ['spelling', [{ category: 'manual' }, { category: 'manuscript-search' }]],
+      ['consistency', consistency],
+    ]);
+  });
+
   it('맞춤법만 돌려도 all 탭에 맞춤법 하이라이트가 남는다', () => {
     expect(highlightResultSources('all', spelling, [])).toEqual([
       ['spelling', spelling],

@@ -15,7 +15,10 @@ import {
   isDictLinkableHighlight,
 } from '../lib/highlightOverlayLayers.js';
 import { coveredByManualFinding } from '../lib/manuscriptWorkbench/findingsSink.js';
-import { MANUAL_CATEGORY } from '../lib/manuscriptWorkbench/types.js';
+import {
+  MANUAL_CATEGORY,
+  SEARCH_CATEGORY,
+} from '../lib/manuscriptWorkbench/types.js';
 import { manualUserMemo } from '../lib/manuscriptWorkbench/textPartDiff.js';
 import { isConsistencyUnifyTailWord } from '../lib/consistencyUnifyRegister.js';
 import {
@@ -56,6 +59,12 @@ import {
  * @param {import('../lib/ruleEngine.js').GroupedResult[]} consistencyResults
  * @returns {[import('../lib/checkResultUtils.js').ResultSource, import('../lib/ruleEngine.js').GroupedResult[]][]}
  */
+function isWorkbenchSpellingGroup(group) {
+  return (
+    group?.category === MANUAL_CATEGORY || group?.category === SEARCH_CATEGORY
+  );
+}
+
 export function highlightResultSources(
   highlightTab,
   spellingResults,
@@ -68,6 +77,13 @@ export function highlightResultSources(
     ];
   }
   if (highlightTab === 'spelling') return [['spelling', spellingResults]];
+  const workbench = (spellingResults ?? []).filter(isWorkbenchSpellingGroup);
+  if (workbench.length) {
+    return [
+      ['spelling', workbench],
+      ['consistency', consistencyResults],
+    ];
+  }
   return [['consistency', consistencyResults]];
 }
 

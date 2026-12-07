@@ -101,7 +101,11 @@ describe('buildManualListRows', () => {
     });
     expect(rows).toHaveLength(3);
     expect(rows.map((row) => row.pageNum)).toEqual([1, 1, 4]);
-    expect(rows.every((row) => row.kind === '3건 표기 통일')).toBe(true);
+    expect(rows.map((row) => row.kind)).toEqual([
+      '1/3건 표기 통일',
+      '2/3건 표기 통일',
+      '3/3건 표기 통일',
+    ]);
     expect(rows.every((row) => row.count === 1)).toBe(true);
     expect(rows[0]).toMatchObject({
       content: '조선 시대 → 조선시대',
@@ -131,7 +135,7 @@ describe('buildManualListRows', () => {
       ],
     });
     expect(rows).toHaveLength(1);
-    expect(rows[0].kind).toBe('8건 표기 통일');
+    expect(rows[0].kind).toBe('1/8건 표기 통일');
     expect(rows[0].count).toBe(1);
   });
 
