@@ -346,7 +346,7 @@ export default function LoanwordConverter({
         onClick={(e) => e.preventDefault()}
       >
         <span className="loanword-converter__summary-title">
-          외래어 표기
+          외래어 표기 변환
           <span className="panel-criteria-heading-meta">
             (영어 · 일본어 ↔ 한국어)
           </span>

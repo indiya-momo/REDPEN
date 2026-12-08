@@ -7,10 +7,10 @@
   ],
   "popular": [
     { "slug": "getting-started/about", "title": "인디야는 어떤 서비스인가요?", "description": "누가 쓰는지, 무엇을 하는지, 원고 안전과 비용" },
-    { "slug": "getting-started/first-check", "title": "검수는 어떻게 하나요?", "description": "PDF 업로드부터 결과 확인까지의 기본 흐름" },
+    { "slug": "spelling/overview", "title": "자동 검수는 무엇인가요?", "description": "PDF 업로드부터 결과 확인, 수정 리스트까지의 기본 흐름" },
     { "slug": "spelling/highlights", "title": "하이라이트는 무슨 뜻인가요?", "description": "확인해 볼 곳을 읽고 선택하는 방법" },
-    { "slug": "consistency/tabs", "title": "표기 통일은 무엇인가요?", "description": "규칙에 맞는가와 원고 안에서 같은가" },
-    { "slug": "account/quota", "title": "검수권은 하루에 몇 번 쓸 수 있나요?", "description": "24시간 무료권, 7일 무제한 사용권, 일일 검수권, 피드백 보너스" }
+    { "slug": "consistency/recommend", "title": "표기 통일은 무엇인가요?", "description": "규칙에 맞는가와 원고 안에서 같은가" },
+    { "slug": "account/quota", "title": "검수권은 하루에 몇 번 쓸 수 있나요?", "description": "7일 무제한 사용권, 일일 한정 검수권, 7일 무제한 쿠폰" }
   ],
   "groups": [
     {
@@ -19,7 +19,6 @@
       "items": [
         { "slug": "getting-started/about", "label": "인디야는 어떤 서비스인가요?" },
         { "slug": "getting-started/first-check", "label": "검수는 어떻게 하나요?" },
-        { "slug": "reference/stdict-license", "label": "편집 기준은 무엇인가요?" },
         { "slug": "spelling/highlights", "label": "하이라이트는 무슨 뜻인가요?" }
       ]
     },
@@ -27,21 +26,22 @@
       "id": "spelling",
       "label": "자동 검수",
       "items": [
-        { "slug": "spelling/overview", "label": "맞춤법 검수는 무엇인가요?" },
-        { "slug": "spelling/highlights/rules", "label": "맞춤법 규칙" },
-        { "slug": "spelling/highlights/spacing", "label": "띄어쓰기" },
+        { "slug": "spelling/overview", "label": "자동 검수는 무엇인가요?" },
+        { "slug": "spelling/highlights/rules", "label": "맞춤법 규칙·띄어쓰기" },
         { "slug": "spelling/highlights/loanword", "label": "외래어 표기" },
         { "slug": "spelling/highlights/editor", "label": "편집자 검토 필요" },
         { "slug": "consistency/bon-bojo", "label": "본용언_보조용언" },
-        { "slug": "consistency/tabs", "label": "표기 통일은 무엇인가요?" },
-        { "slug": "consistency/recommend", "label": "표기 통일 추천" }
+        { "slug": "consistency/recommend", "label": "표기 통일" }
       ]
     },
     {
       "id": "consistency",
-      "label": "직접 작업",
+      "label": "직접 편집",
       "items": [
-        { "slug": "consistency/unify", "label": "원고 전체를 표기 통일하려면 어떻게 하나요?" },
+        { "slug": "consistency/direct-edit", "label": "직접 편집은 무엇인가요?" },
+        { "slug": "consistency/loanword-converter", "label": "외래어 표기" },
+        { "slug": "consistency/unify", "label": "표기 통일" },
+        { "slug": "consistency/manual-list", "label": "수정 리스트" },
         { "slug": "consistency/common-items", "label": "여러/공통 항목 찾기" }
       ]
     },

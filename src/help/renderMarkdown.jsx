@@ -233,6 +233,24 @@ function renderInlineContent(text, onHelpLink, keyBase) {
   return out;
 }
 
+const CIRCLED_NUMS = '①②③④⑤';
+
+/**
+ * 「① 맞춤법」처럼 원문자로 시작하면 번호를 앱과 같은 원 모양으로 그린다.
+ * @param {string} value
+ */
+function renderLookValue(value) {
+  const n = CIRCLED_NUMS.indexOf(value[0]);
+  if (n < 0) return value;
+  return (
+    <>
+      <span className="help-look-num" aria-hidden="true">{n + 1}</span>
+      <span className="sr-only">{value[0]}</span>
+      {value.slice(1).trimStart()}
+    </>
+  );
+}
+
 /**
  * @param {string} text
  * @param {string} keyBase
@@ -247,7 +265,7 @@ function renderLookText(text, keyBase) {
     if (part.type === 'look' && part.className) {
       nodes.push(
         <span key={`${keyBase}-look-${partKey++}`} className={part.className}>
-          {part.value}
+          {renderLookValue(part.value)}
         </span>,
       );
       continue;
@@ -283,12 +301,14 @@ function renderMarkdownTokens(text, onHelpLink, keyBase) {
       if (lookClass) {
         parts.push(
           <span key={`${keyBase}-b-${partKey++}`} className={lookClass}>
-            {inner}
+            {renderLookValue(inner)}
           </span>,
         );
       } else {
         parts.push(
-          <strong key={`${keyBase}-b-${partKey++}`}>{inner}</strong>,
+          <strong key={`${keyBase}-b-${partKey}`}>
+            {renderLookText(inner, `${keyBase}-bl-${partKey++}`)}
+          </strong>,
         );
       }
     } else {

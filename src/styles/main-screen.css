@@ -4613,6 +4613,48 @@
   color: color-mix(in srgb, var(--pillar-consistency) 78%, #5c6b7a 22%);
 }
 
+.tooltip-guide__criteria-summary-label--auxiliary {
+  color: var(--pillar-auxiliary);
+}
+
+/* 외래어 표기 · 표기 통일하기 — 직접 편집 카드처럼 왼쪽 색 막대 */
+/* 기능별 왼쪽 색 막대 + ①~⑤ 번호 원 — 결과 묶음 머리줄과 같은 색 */
+.tooltip-guide__criteria-summary-label[class*='--bar-'] {
+  padding-left: 0.4em;
+  box-shadow: inset 3px 0 0 var(--look-pillar);
+}
+.tooltip-guide__criteria-summary-label--bar-spelling { --look-pillar: var(--pillar-spelling); }
+.tooltip-guide__criteria-summary-label--bar-loanword { --look-pillar: var(--pillar-loanword); }
+.tooltip-guide__criteria-summary-label--bar-caution { --look-pillar: var(--pillar-caution); }
+.tooltip-guide__criteria-summary-label--bar-auxiliary { --look-pillar: var(--pillar-auxiliary); }
+.tooltip-guide__criteria-summary-label--bar-consistency { --look-pillar: var(--pillar-consistency); }
+
+.help-look-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.3em;
+  height: 1.3em;
+  margin-right: 0.3em;
+  border-radius: 50%;
+  font-size: 0.8em;
+  font-weight: 800;
+  line-height: 1;
+  vertical-align: 0.08em;
+  color: #fff;
+  background: var(--look-pillar);
+}
+.tooltip-guide__criteria-summary-label--bar-loanword .help-look-num { color: var(--pillar-loanword-ink); }
+.tooltip-guide__criteria-summary-label--bar-caution .help-look-num {
+  box-shadow: 0 0 0 2px var(--pillar-caution-ring);
+}
+
+/* 수정 리스트 — 금색 왼쪽 막대 */
+.tooltip-guide__criteria-summary-label--manual {
+  padding-left: 0.4em;
+  box-shadow: inset 3px 0 0 var(--pillar-manual);
+}
+
 /* 표기 통일 — 「여러 항목 찾기」「표기 통일하기」섹션 제목 */
 .tooltip-guide__criteria-heading-look {
   display: inline;

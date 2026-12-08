@@ -424,14 +424,14 @@ export default function ConsistencyPanel({
       {hostFindPanel ? null : (
         <section
           className="consistency-unified-box consistency-unified-box--unify"
-          aria-label="표기 통일"
+          aria-label="표기 통일 찾기"
         >
           <div
             className="consistency-unify-block"
             data-work-guide="consistency-unify-hero"
           >
             <p className="printed-page-setup__title consistency-panel-section-title panel-criteria-heading">
-              표기 통일
+              표기 통일 찾기
             </p>
             {unifyBlockBody}
             {unifyResults}

@@ -4,6 +4,87 @@
  * @type {{ phrase: string, className: string }[]}
  */
 export const HELP_INLINE_LOOKS = [
+  /* 규정 이름 안의 말은 모양을 입히지 않는다 (className 없음 = 일반 글자) */
+  {
+    phrase: '외래어 표기법',
+    className: '',
+  },
+  {
+    phrase: '여러 항목 · 공통 항목 찾기',
+    className: 'tooltip-guide__criteria-heading-look',
+  },
+  {
+    phrase: '표기 통일하기',
+    className: 'tooltip-guide__criteria-summary-label tooltip-guide__criteria-summary-label--bar-consistency',
+  },
+  {
+    phrase: '① 맞춤법',
+    className: 'tooltip-guide__criteria-summary-label tooltip-guide__criteria-summary-label--bar-spelling',
+  },
+  {
+    phrase: '② 외래어 표기',
+    className: 'tooltip-guide__criteria-summary-label tooltip-guide__criteria-summary-label--bar-loanword',
+  },
+  {
+    phrase: '③ 편집자 검토 필요',
+    className: 'tooltip-guide__criteria-summary-label tooltip-guide__criteria-summary-label--bar-caution',
+  },
+  {
+    phrase: '④ 본용언·보조용언',
+    className: 'tooltip-guide__criteria-summary-label tooltip-guide__criteria-summary-label--bar-auxiliary',
+  },
+  {
+    phrase: '⑤ 표기 통일',
+    className: 'tooltip-guide__criteria-summary-label tooltip-guide__criteria-summary-label--bar-consistency',
+  },
+  {
+    phrase: '수정 리스트에 담기',
+    className: 'tooltip-guide__manual-list-add-btn-look',
+  },
+  {
+    phrase: '리스트에 추가',
+    className: 'tooltip-guide__run-btn-look',
+  },
+  {
+    phrase: '자동 검수 탭',
+    className: 'tooltip-guide__work-tab-chip tooltip-guide__work-tab-chip--spelling',
+  },
+  {
+    phrase: '직접 편집 탭',
+    className: 'tooltip-guide__work-tab-chip tooltip-guide__work-tab-chip--consistency',
+  },
+  {
+    phrase: '자동 검수',
+    className: 'tooltip-guide__work-tab-chip tooltip-guide__work-tab-chip--spelling',
+  },
+  {
+    phrase: '직접 편집',
+    className: 'tooltip-guide__work-tab-chip tooltip-guide__work-tab-chip--consistency',
+  },
+  {
+    phrase: '수정 리스트',
+    className: 'tooltip-guide__criteria-summary-label tooltip-guide__criteria-summary-label--manual',
+  },
+  {
+    phrase: '본용언·보조용언',
+    className: 'tooltip-guide__criteria-summary-label tooltip-guide__criteria-summary-label--bar-auxiliary',
+  },
+  {
+    phrase: '텍스트 수정',
+    className: 'tooltip-guide__toolbox-mode-look',
+  },
+  {
+    phrase: '줄바꿈',
+    className: 'tooltip-guide__toolbox-mode-look',
+  },
+  {
+    phrase: '행갈이',
+    className: 'tooltip-guide__toolbox-mode-look',
+  },
+  {
+    phrase: '들여쓰기',
+    className: 'tooltip-guide__toolbox-mode-look',
+  },
   {
     phrase: '검수 결과 다운로드',
     className: 'tooltip-guide__export-btn-look',
@@ -35,17 +116,15 @@ export const HELP_INLINE_LOOKS = [
   },
   {
     phrase: '편집자 검토',
-    className: 'tooltip-guide__gothic-label',
+    className: 'tooltip-guide__criteria-summary-label tooltip-guide__criteria-summary-label--bar-caution',
   },
   {
     phrase: '외래어 표기',
-    className:
-      'tooltip-guide__criteria-summary-label tooltip-guide__criteria-summary-label--loanword',
+    className: 'tooltip-guide__criteria-summary-label tooltip-guide__criteria-summary-label--bar-loanword',
   },
   {
     phrase: '맞춤법 규칙',
-    className:
-      'tooltip-guide__criteria-summary-label tooltip-guide__criteria-summary-label--spelling',
+    className: 'tooltip-guide__criteria-summary-label tooltip-guide__criteria-summary-label--bar-spelling',
   },
   {
     phrase: '정리된 목록',
@@ -65,8 +144,7 @@ export const HELP_INLINE_LOOKS = [
   },
   {
     phrase: '표기 통일',
-    className:
-      'tooltip-guide__criteria-summary-label tooltip-guide__criteria-summary-label--consistency',
+    className: 'tooltip-guide__criteria-summary-label tooltip-guide__criteria-summary-label--bar-consistency',
   },
   {
     phrase: '하이라이트',

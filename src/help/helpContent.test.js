@@ -58,23 +58,17 @@ describe('help content bundle', () => {
     expect(article?.body).toContain('기준 검수');
   });
 
-  it('loads stdict license article under getting-started', () => {
-    const nav = getHelpNav();
-    const ref = nav.groups.find((g) => g.id === 'getting-started');
-    expect(ref?.items.some((i) => i.slug === 'reference/stdict-license')).toBe(
-      true,
-    );
-    const article = getHelpArticle('reference/stdict-license');
-    expect(article?.meta.title).toBe('편집 기준은 무엇인가요?');
+  it('keeps stdict license notice in first-check article', () => {
+    const article = getHelpArticle('getting-started/first-check');
     expect(article?.body).toContain('CC BY-SA 2.0 KR');
   });
 
   it('resolves breadcrumb trail for nested highlight article', () => {
     const nav = getHelpNav();
-    const trail = findNavTrail(nav.groups, 'spelling/highlights/spacing');
+    const trail = findNavTrail(nav.groups, 'spelling/highlights/rules');
     expect(trail?.groupLabel).toBe('자동 검수');
     expect(trail?.crumbs.map((c) => c.slug)).toEqual([
-      'spelling/highlights/spacing',
+      'spelling/highlights/rules',
     ]);
   });
 });
