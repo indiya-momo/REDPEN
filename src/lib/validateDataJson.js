@@ -9,6 +9,12 @@ export const CAUTION_MATCH_MODES = new Set([
   'sentence-end',
   'numeral-det-before',
   'kiwi-doe-dwae',
+  'kiwi-bakke',
+  'kiwi-jungdo',
+  'kiwi-depend',
+  'kiwi-aniyo',
+  'kiwi-verb',
+  'kiwi-nnb',
 ]);
 
 /**

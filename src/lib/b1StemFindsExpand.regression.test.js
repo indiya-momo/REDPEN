@@ -91,8 +91,6 @@ describe('시트 회귀 — 담궈 finds·바램 끄기 (spelling-rules.json)', 
     expect(results).toHaveLength(1);
     expect(results[0].cautionId).toBe('verb-verb-bara');
     expect(results[0].label).toMatch(/바라/);
-    expect(results[0].instances.map((i) => i.matchedText)).toEqual([
-      '색이 바램',
-    ]);
+    expect(results[0].instances.map((i) => i.matchedText)).toEqual(['바램']);
   });
 });

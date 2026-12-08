@@ -13,6 +13,7 @@ import {
   isCautionToggleOn,
 } from '../lib/cautionRules.js';
 import { enrichCautionDoeDwaeMorph } from '../lib/cautionDoeDwaeMorphFilter.js';
+import { enrichCautionKiwiMorph } from '../lib/cautionKiwiMorphFilter.js';
 import { enrichCautionYaldaGaneMorph } from '../lib/cautionYaldaGaneMorphFilter.js';
 import { enrichSpellingDaboInsideCompoundKeep } from '../lib/daboInsideCompoundKeep.js';
 import { sortSpellingResultsForDisplay } from '../utils/main-screen-helpers.js';
@@ -559,6 +560,7 @@ export function useRuleCheck({
         }
         merged = await enrichCautionYaldaGaneMorph(merged, pageTexts);
         merged = await enrichCautionDoeDwaeMorph(merged, pageTexts);
+        merged = await enrichCautionKiwiMorph(merged, pageTexts);
         merged = await enrichSpellingDaboInsideCompoundKeep(merged, pageTexts);
         merged = pruneSpellingHitsOnNonBodyLines(merged, pageTexts);
         merged = pruneSpellingHitsCutMidEojeol(merged, pageTexts);

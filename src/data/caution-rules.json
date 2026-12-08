@@ -55,7 +55,7 @@
           "id": "josa-attach-bakke",
           "label": "밖에",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "kiwi-bakke",
           "inventoryOnly": false,
           "displayLabel": "밖에(조사)",
           "except": [
@@ -109,16 +109,9 @@
           "id": "uinoun-jungdo",
           "label": "정도",
           "enabled": true,
-          "matchMode": "attached-before",
+          "matchMode": "kiwi-jungdo",
           "inventoryOnly": false,
           "displayLabel": "정도(명사)",
-          "except": [
-            "결정도",
-            "감정도",
-            "공정도",
-            "사정도",
-            "온정도"
-          ],
           "tip": "'정도'는 '그만큼의 분량이나 수준'을 뜻하는 명사로 앞말과 띄어 쓴다",
           "groupLabel": "띄어 쓰는 경우"
         },
@@ -407,7 +400,7 @@
           "id": "josa-uinoun-mankum",
           "label": "만큼",
           "enabled": true,
-          "matchMode": "any-before",
+          "matchMode": "kiwi-depend",
           "inventoryOnly": false,
           "displayLabel": "만큼(조사 또는 의존명사)",
           "except": [
@@ -426,7 +419,7 @@
           "id": "josa-uinoun-ppun",
           "label": "뿐",
           "enabled": true,
-          "matchMode": "any-before",
+          "matchMode": "kiwi-depend",
           "inventoryOnly": false,
           "displayLabel": "뿐(조사 또는 의존명사)",
           "except": [
@@ -441,7 +434,7 @@
           "id": "josa-uinoun-daero",
           "label": "대로",
           "enabled": true,
-          "matchMode": "any-before",
+          "matchMode": "kiwi-depend",
           "inventoryOnly": false,
           "displayLabel": "대로(조사 또는 의존명사)",
           "except": [
@@ -764,7 +757,7 @@
           "id": "eogan-eomi-aniyo",
           "label": "아니오, 아니요",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "kiwi-aniyo",
           "inventoryOnly": false,
           "stems": [
             "아니오",
@@ -1194,7 +1187,7 @@
           "id": "noun-noun-gyuljae",
           "label": "결제, 결재",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "stem-list",
           "inventoryOnly": false,
           "stems": [
             "결제",
@@ -1208,7 +1201,7 @@
           "id": "noun-noun-gubun",
           "label": "구별, 구분",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "stem-list",
           "inventoryOnly": false,
           "stems": [
             "구별",
@@ -1222,7 +1215,7 @@
           "id": "noun-noun-gyuldan",
           "label": "결단, 결딴",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "stem-list",
           "inventoryOnly": false,
           "stems": [
             "결단",
@@ -1236,15 +1229,13 @@
           "id": "noun-noun-jugi",
           "label": "주기, 주년",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "kiwi-nnb",
           "inventoryOnly": false,
-          "displayLabel": "주기, 주년",
-          "except": [
-            "거름주기",
-            "고유주기",
-            "공전주기",
-            "관주기"
+          "stems": [
+            "주기",
+            "주년"
           ],
+          "displayLabel": "주기, 주년",
           "tip": "주기周忌:죽은 사람의 기일이 돌아온 횟수\n주년周年:매년 특정한 날이 돌아오는 횟수",
           "groupLabel": "헷갈리기 쉬운 경우"
         },
@@ -1252,7 +1243,7 @@
           "id": "noun-noun-gue",
           "label": "개발, 계발",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "stem-list",
           "inventoryOnly": false,
           "stems": [
             "개발",
@@ -1266,7 +1257,7 @@
           "id": "noun-noun-jihy",
           "label": "지향, 지양",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "stem-list",
           "inventoryOnly": false,
           "stems": [
             "지향",
@@ -1280,7 +1271,7 @@
           "id": "noun-noun-gae",
           "label": "개량, 계량",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "stem-list",
           "inventoryOnly": false,
           "stems": [
             "개량",
@@ -1294,7 +1285,7 @@
           "id": "noun-noun-sil",
           "label": "실재, 실제",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "stem-list",
           "inventoryOnly": false,
           "stems": [
             "실재",
@@ -1322,7 +1313,7 @@
           "id": "noun-noun-chul",
           "label": "출연, 출현",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "stem-list",
           "inventoryOnly": false,
           "stems": [
             "출연",
@@ -1336,7 +1327,7 @@
           "id": "noun-noun-jung",
           "label": "중개, 중계",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "stem-list",
           "inventoryOnly": false,
           "stems": [
             "중개",
@@ -1382,7 +1373,7 @@
           "id": "verb-verb-geureoda",
           "label": "그러다, 그렇다",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "kiwi-verb",
           "inventoryOnly": false,
           "stems": [
             "그러다",
@@ -1406,7 +1397,7 @@
           "id": "verb-verb-neal",
           "label": "늘이, 늘리",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "kiwi-verb",
           "inventoryOnly": false,
           "stems": [
             "늘이",
@@ -1429,13 +1420,14 @@
           "id": "verb-verbi-de",
           "label": "덥히, 데우",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "kiwi-verb",
           "inventoryOnly": false,
           "stems": [
             "덥히",
             "덥힌",
             "덥혔",
-            "데우 데운",
+            "데우",
+            "데운",
             "데웠"
           ],
           "displayLabel": "덥히다, 데우다",
@@ -1446,7 +1438,7 @@
           "id": "verb-verbi-mat",
           "label": "맞추, 맞히",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "kiwi-verb",
           "inventoryOnly": false,
           "stems": [
             "맞추",
@@ -1468,7 +1460,7 @@
           "id": "verb-verb-bara",
           "label": "바라, 바래",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "kiwi-verb",
           "inventoryOnly": false,
           "stems": [
             "바라",
@@ -1500,7 +1492,7 @@
           "id": "verb-verb-bbaetda",
           "label": "뺏다, 뺐다",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "stem-list",
           "inventoryOnly": false,
           "stems": [
             "뺏",
@@ -1514,7 +1506,7 @@
           "id": "verb-verbi-but",
           "label": "붙이,부치",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "kiwi-verb",
           "inventoryOnly": false,
           "stems": [
             "부치",
@@ -1536,7 +1528,7 @@
           "id": "verb-verb-yalda",
           "label": "얇다, 가늘다",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "kiwi-verb",
           "inventoryOnly": false,
           "stems": [
             "가느다란",

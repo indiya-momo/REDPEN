@@ -570,7 +570,7 @@ describe('josa-uinoun-daero except', () => {
 });
 
 describe('caution except → excludePhrases', () => {
-  it('바라보다: 매칭은 앞말+바라, except 바라보는 어간 뒤 이어짐으로 제외', () => {
+  it('바라보다: 매칭은 바라, except 바라보는 어간 뒤 이어짐으로 제외', () => {
     const rules = buildCautionCheckRules({ 'verb-verb-bara': true });
     const pages = [
       {
@@ -581,9 +581,7 @@ describe('caution except → excludePhrases', () => {
     const { results, errors } = runRuleCheck(pages, rules);
     expect(errors).toEqual([]);
     const texts = results.flatMap((g) => g.instances.map((i) => i.matchedText));
-    expect(texts).toContain('그가 바라');
-    expect(texts).not.toContain('하늘을 바라');
-    expect(texts).not.toContain('그를 바라');
+    expect(texts).toEqual(['바라']);
   });
 
   it('except 목록과 통째 같으면 하이라이트 제외', () => {

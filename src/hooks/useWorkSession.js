@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { SPELLING_RULES_FP } from '../lib/builtInRules.js';
 import { CAUTION_RULES_FP } from '../lib/cautionRules.js';
 import { enrichCautionDoeDwaeMorph } from '../lib/cautionDoeDwaeMorphFilter.js';
+import { enrichCautionKiwiMorph } from '../lib/cautionKiwiMorphFilter.js';
 import { enrichCautionYaldaGaneMorph } from '../lib/cautionYaldaGaneMorphFilter.js';
 import {
   restoreCheckResults,
@@ -282,9 +283,12 @@ export function useWorkSession(pdf, ruleCheck, tocCheck, options = {}) {
           // 저장본에 남은 가는(가다) 오탐을 복원 직후 다시 걷는다.
           const spellingResults =
             restoredChecks.spelling.length > 0
-              ? await enrichCautionDoeDwaeMorph(
-                  await enrichCautionYaldaGaneMorph(
-                    restoredChecks.spelling,
+              ? await enrichCautionKiwiMorph(
+                  await enrichCautionDoeDwaeMorph(
+                    await enrichCautionYaldaGaneMorph(
+                      restoredChecks.spelling,
+                      pages,
+                    ),
                     pages,
                   ),
                   pages,
