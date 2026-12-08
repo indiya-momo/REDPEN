@@ -131,6 +131,15 @@ export function isTabCheckDone(workTab, spellingCheckDone, consistencyWorkDone) 
 }
 
 /**
+ * 이번 자동 검수에서 ①~⑤ 중 하나라도 돌렸는지.
+ * @param {Partial<Record<string, boolean>> | null | undefined} ran
+ */
+export function lastAllCheckRanAny(ran) {
+  if (!ran || typeof ran !== 'object') return false;
+  return Object.values(ran).some(Boolean);
+}
+
+/**
  * PDF 중앙 스테이지 실행 버튼 라벨(검수 중 / 검수 실행).
  * @param {boolean} isProcessing
  * @param {{ phase?: string } | null | undefined} progress

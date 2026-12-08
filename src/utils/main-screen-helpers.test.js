@@ -6,6 +6,7 @@ import {
   getCenterRunLabel,
   getSpellingTabLayoutClassName,
   isTabCheckDone,
+  lastAllCheckRanAny,
   shouldShowPdfViewer,
   sortSpellingResultsForDisplay,
 } from './main-screen-helpers.js';
@@ -199,6 +200,24 @@ describe('isTabCheckDone', () => {
   it('탭에 따라 완료 플래그를 고른다', () => {
     expect(isTabCheckDone('spelling', true, false)).toBe(true);
     expect(isTabCheckDone('consistency', false, true)).toBe(true);
+  });
+});
+
+describe('lastAllCheckRanAny', () => {
+  it('④만·⑤만·④+⑤만 true, 안 돌리면 false', () => {
+    expect(lastAllCheckRanAny({ auxiliary: true })).toBe(true);
+    expect(lastAllCheckRanAny({ unify: true })).toBe(true);
+    expect(lastAllCheckRanAny({ auxiliary: true, unify: true })).toBe(true);
+    expect(
+      lastAllCheckRanAny({
+        spelling: false,
+        loanword: false,
+        caution: false,
+        auxiliary: false,
+        unify: false,
+      }),
+    ).toBe(false);
+    expect(lastAllCheckRanAny(null)).toBe(false);
   });
 });
 

@@ -136,6 +136,11 @@ import {
   buildUnlistedCompoundNounCautionGroups,
 } from '../lib/unlistedCompoundNounCaution.js';
 
+/** 본보조(④) 규칙·결과 묶음인지 — 자동 검수 ④는 이것만 돌리고 바꾼다. */
+function isAuxiliaryVerbGroup(item) {
+  return item?.patternKind === 'auxiliary-verb';
+}
+
 /** @param {{
  *   builtInEnabled: Record<string, boolean>,
  *   cautionEnabled: Record<string, boolean>,
@@ -187,7 +192,7 @@ export function useRuleCheck({
   const [workHistoryCommitGen, setWorkHistoryCommitGen] = useState(0);
   /** 직전에 완료된 검수 탭 — 유료 스냅숏 저장용 */
   const [lastCompletedCheckScope, setLastCompletedCheckScope] = useState(
-    /** @type {'spelling' | 'consistency' | null} */ (null),
+    /** @type {'spelling' | 'consistency' | 'all' | null} */ (null),
   );
   const [paidManuscriptKey, setPaidManuscriptKey] = useState('');
   const [allCheckTimeline, setAllCheckTimeline] = useState(
@@ -322,6 +327,8 @@ export function useRuleCheck({
     });
     setSpellingSelected(null);
     setSpellingCheckDone(false);
+    // 「다시 검수」— 지난 자동 검수 범위도 지워야 기준 화면으로 돌아간다(④·⑤만 돌린 뒤 포함).
+    setLastAllCheckRan(null);
     setActiveSource((src) => (src === 'spelling' ? 'consistency' : src));
   }, []);
 
@@ -558,10 +565,15 @@ export function useRuleCheck({
       }
 
       if (runConsistency) {
+        // 자동 검수 ④는 본보조 규칙만 돌리고, 직접 작업 결과는 그대로 둔다.
+        const auxiliaryOnly = Boolean(options.auxiliaryOnly);
+        const consistencyRules = auxiliaryOnly
+          ? consistencyCriteriaActiveRules.filter(isAuxiliaryVerbGroup)
+          : consistencyCriteriaActiveRules;
         await bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS });
         const { results: grouped, errors } = await runRuleCheckAsync(
           pageTexts,
-          consistencyCriteriaActiveRules,
+          consistencyRules,
           {
             globalExcludePhrases,
             onProgress: reportCheckProgress,
@@ -574,11 +586,11 @@ export function useRuleCheck({
               await enrichAuxiliaryGluedFromSpaced(
                 finalizeConsistencyCheckResults(
                   grouped,
-                  consistencyCriteriaActiveRules,
+                  consistencyRules,
                 ),
                 pageTexts,
                 {
-                  rules: consistencyCriteriaActiveRules,
+                  rules: consistencyRules,
                   globalExcludePhrases,
                 },
               ),
@@ -590,11 +602,15 @@ export function useRuleCheck({
             ),
             { pageTexts },
           ),
-          consistencyCriteriaActiveRules,
+          consistencyRules,
         );
         scopeResults = withZeroRows.slice();
         flushSync(() => {
-          setConsistencyResults(scopeResults);
+          setConsistencyResults((prev) =>
+            auxiliaryOnly
+              ? [...prev.filter((g) => !isAuxiliaryVerbGroup(g)), ...scopeResults]
+              : scopeResults,
+          );
           setConsistencyCheckDone(true);
           const inst =
             withZeroRows.find((g) => g.instances.length > 0)?.instances[0] ??
@@ -714,7 +730,7 @@ export function useRuleCheck({
     [runCheckScope],
   );
 
-  /** @param {{ includeUnify?: boolean }} [opts] includeUnify=false면 ⑤ 명사 표기 통일 찾기를 건너뛴다(⑤ 체크 해제). */
+  /** @param {{ includeUnify?: boolean, onCompleted?: () => void }} [opts] includeUnify=false면 ⑤ 명사 표기 통일 찾기를 건너뛴다(⑤ 체크 해제). onCompleted는 검수가 실제로 끝났을 때만 부른다. */
   const runAllCheck = useCallback(async (opts = {}) => {
     const unifyMayRun = isUnifyCandidateFindEnabled() && opts.includeUnify !== false;
     if (!pageTexts.length) {
@@ -906,7 +922,10 @@ export function useRuleCheck({
       let consistencyMs = 0;
       if (auxiliaryMayRun) {
         const consistencyStarted = performance.now();
-        consistencyOut = await runCheckScope('consistency', innerOptions);
+        consistencyOut = await runCheckScope('consistency', {
+          ...innerOptions,
+          auxiliaryOnly: true,
+        });
         consistencyGroups = (consistencyOut?.scopeResults ?? []).slice();
         consistencyMs = performance.now() - consistencyStarted;
         const unifyIndex = indexOfIds('unify');
@@ -965,13 +984,24 @@ export function useRuleCheck({
       if (spellingMayRun) {
         setSpellingResults(spellingGroups);
         setSpellingCheckDone(true);
+      } else {
+        // 이번에 뺀 ①~③의 지난 결과는 화면·PDF·엑셀 어디에도 남기지 않는다.
+        setSpellingResults([]);
+        setSpellingSelected(null);
+        setSpellingCheckDone(false);
       }
+      // ④는 본보조 묶음만 바꾸고 직접 작업 결과는 남긴다. 뺐으면 지난 본보조만 비운다.
+      setConsistencyResults((prev) => [
+        ...prev.filter((g) => !isAuxiliaryVerbGroup(g)),
+        ...(auxiliaryMayRun ? consistencyGroups : []),
+      ]);
       if (auxiliaryMayRun) {
-        setConsistencyResults(consistencyGroups);
         setConsistencyCheckDone(true);
       }
+      opts.onCompleted?.();
     });
-    setLastCompletedCheckScope(auxiliaryMayRun ? 'consistency' : 'spelling');
+    // 자동 검수는 돈 묶음을 lastAllCheckRan으로 기록한다(이력·스냅숏이 읽음).
+    setLastCompletedCheckScope('all');
     setWorkHistoryCommitGen((n) => n + 1);
     await afterCheckRef.current?.();
 

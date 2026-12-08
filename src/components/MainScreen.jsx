@@ -158,6 +158,7 @@ import {
   getCenterRunLabel,
   getSpellingTabLayoutClassName,
   isTabCheckDone,
+  lastAllCheckRanAny,
   persistThumbStripOpenPreference,
   readThumbStripOpenPreference,
   shouldShowPdfViewer,
@@ -1296,8 +1297,12 @@ export default function MainScreen({
     lastWorkHistoryCommitGenRef.current = gen;
 
     const scope = ruleCheck.lastCompletedCheckScope;
-    const spellingDone = scope === 'spelling';
-    const consistencyDone = scope === 'consistency';
+    // 자동 검수('all')는 이번에 돈 묶음(lastAllCheckRan)을 모두 기록한다. ⑤만 돌렸으면 기록하지 않는다.
+    const ran = ruleCheck.lastAllCheckRan;
+    const spellingDone =
+      scope === 'spelling' || (scope === 'all' && Boolean(ran?.spelling));
+    const consistencyDone =
+      scope === 'consistency' || (scope === 'all' && Boolean(ran?.auxiliary));
     if (!spellingDone && !consistencyDone) return;
 
     const patch = buildProjectContextWorkPatch({
@@ -1327,6 +1332,7 @@ export default function MainScreen({
     pdf.pdf,
     pdf.pdfByteLength,
     pdf.pdfFileName,
+    ruleCheck.lastAllCheckRan,
     ruleCheck.lastCompletedCheckScope,
     ruleCheck.workHistoryCommitGen,
     spellingFindingsByCategory.editorReview,
@@ -1348,62 +1354,75 @@ export default function MainScreen({
     lastPaidSnapshotGenRef.current = gen;
 
     const scope = ruleCheck.lastCompletedCheckScope;
-    if (scope !== 'spelling' && scope !== 'consistency') return;
+    // 자동 검수('all')는 ①~③·④ 중 돈 쪽을 모두 저장한다. ⑤만 돌렸으면 저장하지 않는다.
+    const ran = ruleCheck.lastAllCheckRan;
+    const kinds =
+      scope === 'all'
+        ? [
+            ran?.spelling ? 'spelling' : null,
+            ran?.auxiliary ? 'consistency' : null,
+          ].filter(Boolean)
+        : scope === 'spelling' || scope === 'consistency'
+          ? [scope]
+          : [];
+    if (!kinds.length) return;
     if (!authUid || !activeRuleSet?.savedAt || !activeSetId) return;
 
-    const exportOptions =
-      scope === 'spelling'
-        ? {
-            entries: spellingTabEntriesForExport,
-            formatPageLabel: pageDisplay.formatLabel,
-            isInstanceVisible: ruleCheck.isInstanceVisible,
-            groupVisibilityMode: ruleCheck.groupVisibilityMode,
-            visibleInstanceCount: ruleCheck.visibleInstanceCount,
-            cautionCriteriaCount: spellingGroupsWithFindings.cautionWithFindings,
-            cautionFindingsCount: spellingFindingsByCategory.editorReview,
-            builtinCriteriaCount: spellingGroupsWithFindings.builtinWithFindings,
-            builtinFindingsCount: spellingFindingsByCategory.spelling,
-            totalFindings: spellingTabTotalFindings,
-            cautionSelected: spellingCriteriaSelection.cautionSelected,
-            builtinSelected: spellingCriteriaSelection.builtinSelected,
-          }
-        : {
-            entries: consistencyTabEntries,
-            recommendEntries: unifyBuildSessionExportGroups().map((group) => ({
-              group,
-              source: 'consistency',
-            })),
-            formatPageLabel: pageDisplay.formatLabel,
-            isInstanceVisible: ruleCheck.isInstanceVisible,
-            groupVisibilityMode: ruleCheck.groupVisibilityMode,
-            visibleInstanceCount: ruleCheck.visibleInstanceCount,
-            literalCriteriaCount:
-              consistencyGroupsWithFindings.literalWithFindings,
-            literalFindingsCount: consistencyFindingsByType.find,
-            unifyCriteriaCount: consistencyGroupsWithFindings.unifyWithFindings,
-            unifyFindingsCount: consistencyFindingsByType.unify,
-            commonStringCriteriaCount:
-              consistencyGroupsWithFindings.commonStringWithFindings,
-            commonStringFindingsCount: consistencyFindingsByType.commonString,
-            auxiliaryCriteriaCount:
-              consistencyGroupsWithFindings.auxiliaryWithFindings,
-            auxiliaryFindingsCount: consistencyFindingsByType.bonBojo,
-            totalFindings: consistencyTabTotalFindings,
-            literalSelected: consistencyCriteriaSelection.literalSelected,
-            unifySelected: consistencyCriteriaSelection.unifySelected,
-            commonStringSelected:
-              consistencyCriteriaSelection.commonStringSelected,
-            auxiliarySelected: consistencyCriteriaSelection.auxiliarySelected,
-            customRules,
-          };
+    for (const kind of kinds) {
+      const exportOptions =
+        kind === 'spelling'
+          ? {
+              entries: spellingTabEntriesForExport,
+              formatPageLabel: pageDisplay.formatLabel,
+              isInstanceVisible: ruleCheck.isInstanceVisible,
+              groupVisibilityMode: ruleCheck.groupVisibilityMode,
+              visibleInstanceCount: ruleCheck.visibleInstanceCount,
+              cautionCriteriaCount: spellingGroupsWithFindings.cautionWithFindings,
+              cautionFindingsCount: spellingFindingsByCategory.editorReview,
+              builtinCriteriaCount: spellingGroupsWithFindings.builtinWithFindings,
+              builtinFindingsCount: spellingFindingsByCategory.spelling,
+              totalFindings: spellingTabTotalFindings,
+              cautionSelected: spellingCriteriaSelection.cautionSelected,
+              builtinSelected: spellingCriteriaSelection.builtinSelected,
+            }
+          : {
+              entries: consistencyTabEntries,
+              recommendEntries: unifyBuildSessionExportGroups().map((group) => ({
+                group,
+                source: 'consistency',
+              })),
+              formatPageLabel: pageDisplay.formatLabel,
+              isInstanceVisible: ruleCheck.isInstanceVisible,
+              groupVisibilityMode: ruleCheck.groupVisibilityMode,
+              visibleInstanceCount: ruleCheck.visibleInstanceCount,
+              literalCriteriaCount:
+                consistencyGroupsWithFindings.literalWithFindings,
+              literalFindingsCount: consistencyFindingsByType.find,
+              unifyCriteriaCount: consistencyGroupsWithFindings.unifyWithFindings,
+              unifyFindingsCount: consistencyFindingsByType.unify,
+              commonStringCriteriaCount:
+                consistencyGroupsWithFindings.commonStringWithFindings,
+              commonStringFindingsCount: consistencyFindingsByType.commonString,
+              auxiliaryCriteriaCount:
+                consistencyGroupsWithFindings.auxiliaryWithFindings,
+              auxiliaryFindingsCount: consistencyFindingsByType.bonBojo,
+              totalFindings: consistencyTabTotalFindings,
+              literalSelected: consistencyCriteriaSelection.literalSelected,
+              unifySelected: consistencyCriteriaSelection.unifySelected,
+              commonStringSelected:
+                consistencyCriteriaSelection.commonStringSelected,
+              auxiliarySelected: consistencyCriteriaSelection.auxiliarySelected,
+              customRules,
+            };
 
-    void maybeSavePaidCheckResult({
-      kind: scope,
-      uid: authUid,
-      projectId: activeSetId,
-      pdfFileName: pdf.pdfFileName,
-      exportOptions,
-    });
+      void maybeSavePaidCheckResult({
+        kind,
+        uid: authUid,
+        projectId: activeSetId,
+        pdfFileName: pdf.pdfFileName,
+        exportOptions,
+      });
+    }
   }, [
     activeRuleSet?.savedAt,
     activeSetId,
@@ -1427,6 +1446,7 @@ export default function MainScreen({
     pdf.pdfFileName,
     ruleCheck.groupVisibilityMode,
     ruleCheck.isInstanceVisible,
+    ruleCheck.lastAllCheckRan,
     ruleCheck.lastCompletedCheckScope,
     ruleCheck.visibleInstanceCount,
     ruleCheck.workHistoryCommitGen,
@@ -1464,14 +1484,20 @@ export default function MainScreen({
           return n;
         })();
 
+  const allCheckRanAny = lastAllCheckRanAny(ruleCheck.lastAllCheckRan);
   const tabCheckDone = useMemo(
     () =>
       isTabCheckDone(
         workTab,
-        ruleCheck.spellingCheckDone,
+        ruleCheck.spellingCheckDone || allCheckRanAny,
         consistencyWorkDone,
       ),
-    [workTab, ruleCheck.spellingCheckDone, consistencyWorkDone],
+    [
+      workTab,
+      ruleCheck.spellingCheckDone,
+      allCheckRanAny,
+      consistencyWorkDone,
+    ],
   );
 
   const unifyPreviewActive = unifyCandidatePreviewResults.length > 0;
@@ -1627,8 +1653,12 @@ export default function MainScreen({
   );
   const [unifyHeaderAllVisible, setUnifyHeaderAllVisible] = useState(true);
   const runAllCheckWithSelection = useCallback(() => {
-    setLastRunIncludesUnify(unifyHeaderAllVisible);
-    void ruleCheck.runAllCheck({ includeUnify: unifyHeaderAllVisible });
+    const includeUnify = unifyHeaderAllVisible;
+    // 취소·중단되면 바꾸지 않는다 — 검수가 실제로 끝났을 때만 ⑤ 포함 여부를 바꾼다.
+    void ruleCheck.runAllCheck({
+      includeUnify,
+      onCompleted: () => setLastRunIncludesUnify(includeUnify),
+    });
   }, [ruleCheck.runAllCheck, unifyHeaderAllVisible]);
 
   const handleCriteriaSpellingCheck = useCallback(() => {
@@ -2251,6 +2281,7 @@ export default function MainScreen({
 
   const spellingListOpen =
     ruleCheck.spellingCheckDone ||
+    allCheckRanAny ||
     manuscript.searchGroups.length > 0;
   const autoCheckEntries = useMemo(
     () => [
@@ -2486,7 +2517,7 @@ export default function MainScreen({
           onClick={handleSpellingRecheckFromScratch}
           disabled={
             pdf.pageTexts.length === 0 ||
-            !ruleCheck.spellingCheckDone ||
+            !(ruleCheck.spellingCheckDone || allCheckRanAny) ||
             pdf.isProcessing ||
             checkSessionBlocked
           }
@@ -2522,6 +2553,7 @@ export default function MainScreen({
                 disabled={
                   !(
                     ruleCheck.spellingCheckDone ||
+                    allCheckRanAny ||
                     manuscript.manualGroups.length > 0
                   ) || proofreadPdfBusy
                 }
@@ -2541,6 +2573,7 @@ export default function MainScreen({
               disabled={
                 !(
                   ruleCheck.spellingCheckDone ||
+                  allCheckRanAny ||
                   manuscript.manualGroups.length > 0
                 ) || proofreadPdfBusy
               }
@@ -3946,7 +3979,9 @@ export default function MainScreen({
                 toSystemPageFromInput={toJumpSystemPage}
                 pageStatus={pdfPageStatus}
                 showHighlightLegend={
-                  ruleCheck.spellingCheckDone || unifyPreviewActive
+                  ruleCheck.spellingCheckDone ||
+                  allCheckRanAny ||
+                  unifyPreviewActive
                 }
                 pageMatch={{
                   currentSystemPage: pdf.currentPage || 1,
