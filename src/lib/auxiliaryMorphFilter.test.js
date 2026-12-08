@@ -227,6 +227,56 @@ describe('pruneAuxiliaryFalseMorph', () => {
     expect(next[0].instances).toHaveLength(0);
   });
 
+  it('가+지가 같은 위치 EC로 쪼개지면 지다로 옮기지 않고 뺀다', () => {
+    const analyze = (text) => {
+      if (text === '나누어 가진') {
+        return {
+          surface1to1: false,
+          tokens: [
+            { str: '나누', tag: 'VV', position: 0, length: 2 },
+            { str: '어', tag: 'EC', position: 2, length: 1 },
+            { str: '가', tag: 'VX', position: 4, length: 1 },
+            { str: '어', tag: 'EC', position: 4, length: 1 },
+            { str: '지', tag: 'VX', position: 5, length: 1 },
+            { str: 'ᆫ', tag: 'ETM', position: 5, length: 1 },
+          ],
+        };
+      }
+      if (text === '만들어진') {
+        return {
+          tokens: [
+            { str: '만들', tag: 'VV', position: 0, length: 2 },
+            { str: '어', tag: 'EC', position: 2, length: 1 },
+            { str: '지', tag: 'VX', position: 3, length: 1 },
+            { str: 'ᆫ', tag: 'ETM', position: 3, length: 1 },
+          ],
+        };
+      }
+      return { tokens: [] };
+    };
+    const next = pruneAuxiliaryFalseMorph(
+      [
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-gada',
+          instances: [{ matchedText: '나누어 가진', pageNum: 1, index: 0 }],
+        },
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-jida',
+          instances: [{ matchedText: '만들어진', pageNum: 1, index: 20 }],
+        },
+      ],
+      { analyze },
+    );
+    const texts = (id) =>
+      (next.find((group) => group.bonBojoItemId === id)?.instances ?? [])
+        .map((inst) => inst.matchedText)
+        .sort();
+    expect(texts('verb-gada')).toEqual([]);
+    expect(texts('verb-jida')).toEqual(['만들어진']);
+  });
+
   it('줄바꿈으로 끊긴 어절은 앞 줄 조각까지 붙여 분석한다', () => {
     const seen = [];
     const analyze = (text) => {
@@ -408,5 +458,29 @@ describe.skipIf(!HAS_KIWI_MODEL)('보조 용언 확인 (Node Kiwi)', () => {
     expect(isConfirmedAuxiliaryMorph(analyzeLine('가 버렸다'), '버리')).toBe(true);
     expect(isConfirmedAuxiliaryMorph(analyzeLine('봐'), '보')).toBe(true);
     expect(isConfirmedAuxiliaryMorph(analyzeLine('해 봐'), '보')).toBe(true);
+  });
+
+  it('나누어 가진은 지다로 옮기지 않고 빼고, 만들어진은 지다에 남는다', () => {
+    const next = pruneAuxiliaryFalseMorph(
+      [
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-gada',
+          instances: [{ matchedText: '나누어 가진', pageNum: 1, index: 0 }],
+        },
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-jida',
+          instances: [{ matchedText: '만들어진', pageNum: 1, index: 20 }],
+        },
+      ],
+      { analyze: analyzeLine },
+    );
+    const texts = (id) =>
+      (next.find((group) => group.bonBojoItemId === id)?.instances ?? [])
+        .map((inst) => inst.matchedText)
+        .sort();
+    expect(texts('verb-gada')).toEqual([]);
+    expect(texts('verb-jida')).toEqual(['만들어진']);
   });
 });

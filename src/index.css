@@ -4737,7 +4737,7 @@ html[data-build='prod'] .unify-candidate-find__list {
 .pdf-highlight--pillar-auxiliary {
   background: var(--pdf-highlight-fill-auxiliary);
   box-shadow: none;
-  border-bottom: 3px double var(--pillar-auxiliary);
+  border-bottom: none;
 }
 
 /* ③ 편집자 검토 — 면 색 + 물결 밑줄(①과 구분) */
@@ -4787,7 +4787,7 @@ html[data-build='prod'] .unify-candidate-find__list {
 .pdf-highlight--pillar-auxiliary.pdf-highlight--has-tip:hover,
 .pdf-highlight--pillar-auxiliary.pdf-highlight--tip-open {
   background: var(--pdf-highlight-fill-auxiliary-hover);
-  border-bottom: 3px double var(--pillar-auxiliary);
+  border-bottom: none;
   outline: none;
 }
 
@@ -4823,7 +4823,7 @@ html[data-build='prod'] .unify-candidate-find__list {
 
 .pdf-highlight--pillar-auxiliary.pdf-highlight--primary {
   background: var(--pdf-highlight-fill-auxiliary-hover);
-  border-bottom: 3px double var(--pillar-auxiliary);
+  border-bottom: none;
 }
 
 .pdf-highlight--pillar-caution.pdf-highlight--primary {
@@ -4908,7 +4908,7 @@ html[data-build='prod'] .unify-candidate-find__list {
 .pdf-highlight--pillar-auxiliary.pdf-highlight--primary.pdf-highlight--has-tip:hover,
 .pdf-highlight--pillar-auxiliary.pdf-highlight--primary.pdf-highlight--tip-open {
   background: var(--pdf-highlight-fill-auxiliary-hover);
-  border-bottom: 3px double var(--pillar-auxiliary);
+  border-bottom: none;
 }
 
 .pdf-highlight--pillar-caution.pdf-highlight--primary::after {
@@ -5142,7 +5142,7 @@ html[data-build='prod'] .unify-candidate-find__list {
 
 .pdf-highlight-legend__swatch--auxiliary {
   background: var(--pdf-highlight-fill-auxiliary);
-  border-bottom: 3px double var(--pillar-auxiliary);
+  border-bottom: none;
 }
 
 .pdf-highlight-legend__swatch--consistency {

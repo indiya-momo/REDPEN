@@ -181,6 +181,49 @@ function laterAuxLemmaAfterGlued(tokens, lemma) {
 }
 
 /**
+ * 뒤쪽 행으로 옮길 때 맞출 형태소 VV·VX 기본형.
+ * 연결 EC가 앞 기본형과 글자 위치가 겹치면(가진→가+어+지) 앞·뒤를 이은 말(가지).
+ * @param {{ str?: string, tag?: string, position?: number, length?: number }[]} tokens
+ * @param {string} laterLemma
+ */
+function morphAuxiliaryLemmaForRemap(tokens, laterLemma) {
+  const stem = String(laterLemma ?? '').trim();
+  if (!stem) return '';
+  for (let h = 0; h < tokens.length; h += 1) {
+    const laterIdx = linkedAuxIndexAfter(tokens, h);
+    if (laterIdx < 0) continue;
+    if (String(tokens[laterIdx]?.str ?? '') !== stem) continue;
+    const head = tokens[h];
+    const ec = tokens[h + 1];
+    // EC가 앞 기본형과 같은 글자 위치에서 시작하면(가진→가+어+지) 이어 붙인다.
+    // 돌아가보자처럼 EC가 앞 말 안쪽에만 겹치는 경우는 뒤 기본형 그대로.
+    if (
+      hasCharPos(head) &&
+      hasCharPos(ec) &&
+      Number(ec.position) <= Number(head.position)
+    ) {
+      return `${String(head.str ?? '')}${stem}`;
+    }
+    return stem;
+  }
+  return stem;
+}
+
+/**
+ * 다시 정한 본조 항목 기본형이 형태소 VV·VX 기본형과 같은지.
+ * @param {string | undefined} itemId
+ * @param {string} morphLemma
+ */
+function remappedItemMatchesMorphLemma(itemId, morphLemma) {
+  const stem = String(morphLemma ?? '').trim();
+  if (!stem || !itemId) return false;
+  const item = bonBojoListItem(itemId);
+  if (!item) return false;
+  if (String(item.primaryTail ?? '').trim() === stem) return true;
+  return (item.variantTails ?? []).some((t) => String(t ?? '').trim() === stem);
+}
+
+/**
  * 위치 없는 대역 분석. 실 Kiwi(위치 있음)에는 쓰지 않는다.
  * @param {{ str?: string, tag?: string, position?: number, length?: number }[]} tokens
  * @param {string} lemma
@@ -326,7 +369,7 @@ export function pruneAuxiliaryFalseMorph(groups, opts = {}) {
   const pageByNum = new Map(
     (opts.pageTexts ?? []).map((page) => [page?.pageNum, String(page?.text ?? '')]),
   );
-  /** @type {{ laterLemma: string, inst: object }[]} */
+  /** @type {{ laterLemma: string, inst: object, tokens: { str?: string, tag?: string, position?: number, length?: number }[] }[]} */
   const pending = [];
   const next = (groups ?? []).map((group) => {
     if (group?.patternKind !== 'auxiliary-verb') return group;
@@ -339,12 +382,13 @@ export function pruneAuxiliaryFalseMorph(groups, opts = {}) {
       if (isConfirmedAuxiliaryMorph(analyzed, lemma, surface || matched) === true) {
         return true;
       }
-      const laterLemma = laterAuxLemmaAfterGlued(analyzed?.tokens ?? [], lemma);
+      const tokens = analyzed?.tokens ?? [];
+      const laterLemma = laterAuxLemmaAfterGlued(tokens, lemma);
       if (
         laterLemma &&
         isConfirmedAuxiliaryMorph(analyzed, laterLemma, surface || matched) === true
       ) {
-        pending.push({ laterLemma, inst });
+        pending.push({ laterLemma, inst, tokens });
       }
       return false;
     });
@@ -353,15 +397,18 @@ export function pruneAuxiliaryFalseMorph(groups, opts = {}) {
 
   /** @type {typeof next} */
   const out = [...next];
-  for (const { laterLemma, inst } of pending) {
+  for (const { laterLemma, inst, tokens } of pending) {
+    const itemId = bonBojoItemIdForTail(laterLemma);
+    if (!itemId) continue;
+    const morphLemma = morphAuxiliaryLemmaForRemap(tokens, laterLemma);
+    // 다시 정한 항목 기본형 ≠ 형태소 VV·VX 기본형이면 옮기지 않고 뺀다(나누어 가진→지다).
+    if (!remappedItemMatchesMorphLemma(itemId, morphLemma)) continue;
     let group = out.find(
       (row) =>
         row?.patternKind === 'auxiliary-verb' &&
         auxiliaryLemmaFromGroup(row) === laterLemma,
     );
     if (!group) {
-      const itemId = bonBojoItemIdForTail(laterLemma);
-      if (!itemId) continue;
       const label = bonBojoDisplayLabelForItem(itemId) || laterLemma;
       group = {
         find: inst.find,
