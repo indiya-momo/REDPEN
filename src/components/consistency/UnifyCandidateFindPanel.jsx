@@ -2400,7 +2400,7 @@ export default function UnifyCandidateFindPanel({
                           disabled={appliedChosenToManualList}
                           onClick={handleApplyChosenToManualList}
                         >
-                          수정 리스트에 모두 반영
+                          수정 리스트에 담기
                         </button>
                       </CriteriaHoverTip>
                     )}
@@ -2446,7 +2446,7 @@ export default function UnifyCandidateFindPanel({
                         disabled={appliedChosenToManualList}
                         onClick={handleApplyChosenToManualList}
                       >
-                        수정 리스트에 모두 반영
+                        수정 리스트에 담기
                       </button>
                     </CriteriaHoverTip>
                     <CriteriaHoverTip tip="2차 선택을 반영하고 표기 통일을 마칩니다">

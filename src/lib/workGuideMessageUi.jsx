@@ -1,11 +1,13 @@
 /**
  * 작업 가이드 말풍선 공통 UI — 둘러보기·로그인 문구에서 같이 쓴다.
+ * 버튼·탭·기능 이름은 실제 UI와 같은 칩/버튼 크롬을 쓴다.
  */
 import { LogOut } from 'lucide-react';
 import { publicAssetUrl } from './publicAssetUrl.js';
 
 const FAQ_PAW_ICON = publicAssetUrl('momo/faq-paw.png', { cacheBust: true });
 
+/** @deprecated 회원 온보딩 — 옛 「맞춤법」탭 칩 */
 export function SpellingTabChip() {
   return (
     <span className="tooltip-guide__work-tab-chip tooltip-guide__work-tab-chip--spelling">
@@ -14,10 +16,29 @@ export function SpellingTabChip() {
   );
 }
 
+/** 자동 검수 탭 칩 */
+export function AutoCheckTabChip() {
+  return (
+    <span className="tooltip-guide__work-tab-chip tooltip-guide__work-tab-chip--spelling">
+      자동 검수
+    </span>
+  );
+}
+
+/** @deprecated 회원 — 옛 「표기 통일」탭 칩 */
 export function ConsistencyTabChip() {
   return (
     <span className="tooltip-guide__work-tab-chip tooltip-guide__work-tab-chip--consistency">
       표기 통일
+    </span>
+  );
+}
+
+/** 직접 편집 탭 칩 */
+export function DirectEditTabChip() {
+  return (
+    <span className="tooltip-guide__work-tab-chip tooltip-guide__work-tab-chip--consistency">
+      직접 편집
     </span>
   );
 }
@@ -36,6 +57,15 @@ export function RegisterBtnLook() {
   return (
     <span className="tooltip-guide__register-btn-look" aria-hidden>
       등록
+    </span>
+  );
+}
+
+/** 말풍선 안 — 「수정 리스트에 담기」액션 버튼 */
+export function ManualListAddBtnLook() {
+  return (
+    <span className="tooltip-guide__manual-list-add-btn-look" aria-hidden>
+      수정 리스트에 담기
     </span>
   );
 }
@@ -88,5 +118,39 @@ export function IndiyaBrandLook() {
     <span className="tooltip-guide__indiya-brand-look" aria-hidden>
       인디야
     </span>
+  );
+}
+
+/** 말풍선 안 — 「기준 검수」primary 버튼 */
+export function CriteriaRunBtnLook() {
+  return (
+    <span className="tooltip-guide__run-btn-look" aria-hidden>
+      기준 검수
+    </span>
+  );
+}
+
+/** 말풍선 안 — 「검수 결과 다운로드」secondary 버튼 */
+export function ExportResultsBtnLook() {
+  return (
+    <span className="tooltip-guide__export-btn-look" aria-hidden>
+      검수 결과 다운로드
+    </span>
+  );
+}
+
+/** 말풍선 안 — 툴바 「텍스트 수정」모드 */
+export function TextEditModeLook() {
+  return (
+    <span className="tooltip-guide__toolbox-mode-look" aria-hidden>
+      텍스트 수정
+    </span>
+  );
+}
+
+/** 말풍선 안 — 결과 칸 고딕 라벨 */
+export function CriteriaSummaryLabel({ children }) {
+  return (
+    <span className="tooltip-guide__criteria-summary-label">{children}</span>
   );
 }

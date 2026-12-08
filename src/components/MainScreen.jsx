@@ -167,49 +167,73 @@ import {
 } from '../lib/proofreadExportFilename.js';
 
 /** 1번 — 기준 검수 버튼 바로 아래 (좌측 패널 안에 보이도록) */
+/** 1 — 원고 툴바(직접 편집 관련) 아래 · 탭을 덮지 않음 */
 const WORK_GUIDE_1_ALIGN = {
+  selector: '[data-work-guide="manuscript-toolbox"]',
+  leftFromTargetLeft: 0,
+  topFromTargetBottom: 12,
+};
+
+/** 2 — 사이드·원고 사이(원고창 왼쪽) · 손은 기준 검수 */
+const WORK_GUIDE_2_ALIGN = {
+  selector: '.panel-right',
+  leftFromTargetLeft: 20,
+  topFromTargetTop: 200,
+};
+
+/** 회원 1 — 기준 검수 버튼 근처 */
+const WORK_GUIDE_MEMBER_1_ALIGN = {
   selector: '[data-work-guide-criteria-run]',
   leftFromTargetLeft: 0,
   topFromTargetBottom: 10,
 };
 
-/** 1b — 기준 검수 안내 (원고 하단·책장 아래쪽) */
-const WORK_GUIDE_1B_ALIGN = {
-  selector: '[data-work-guide-criteria-run]',
-  leftFromTargetLeft: 0,
-  topFromTargetBottom: 450,
+/** 4 — 결과 목록 ⑤ 표기 통일 칸 오른쪽 */
+const WORK_GUIDE_4_ALIGN = {
+  selector: '#all-check-unify-find',
+  leftFromTargetLeft: 12,
+  topFromTargetTop: 0,
+  fixedTransform: 'translate(100%, 0)',
 };
 
-/** 4번 — 우측 상단 인사말(○○님 안녕하세요) 아래 120px */
-const WORK_GUIDE_GREETING_ALIGN = {
-  selector: '.work-guide-anchor--greeting',
+/** 5 — 직접 편집 탭·원고 툴바 근처(탭을 덮·밀지 않음) */
+const WORK_GUIDE_5_ALIGN = {
+  selector: '[data-work-guide="direct-edit-tab"]',
   leftFromTargetLeft: 0,
-  topFromTargetTop: 120,
+  topFromTargetBottom: 14,
 };
 
-/** 여러 항목 찾기 — 인사말 아래 책장 하단 쪽 */
-const WORK_GUIDE_LITERAL_FIND_ALIGN = {
-  selector: '.work-guide-anchor--greeting',
+/** 6 — 검수 결과 다운로드 버튼 아래 */
+const WORK_GUIDE_6_ALIGN = {
+  selector: '[data-work-guide="spelling-export"]',
   leftFromTargetLeft: 0,
-  topFromTargetTop: 450,
+  topFromTargetBottom: 10,
 };
 
-/** 다운로드 가이드 — 검수 결과 다운로드 버튼 아래 */
+/** 회원 다운로드 — 검수 결과 다운로드(표기 통일 탭) */
 const WORK_GUIDE_EXPORT_ALIGN = {
   selector: '[data-work-guide="consistency-export"]',
   leftFromTargetLeft: 0,
   topFromTargetBottom: 10,
 };
 
-/** 7번 — 로그아웃 버튼 아래, 버튼 오른쪽 끝 기준으로 말풍선을 왼쪽으로 펼침 */
+/** 7 — 원고창 우상단(뷰포트 쪽, 잘림 방지) */
 const WORK_GUIDE_7_ALIGN = {
+  selector: '.panel-right',
+  leftFromTargetRight: -16,
+  topFromTargetTop: 52,
+  fixedTransform: 'translate(-100%, 0)',
+};
+
+/** 회원 종료 — 로그아웃 버튼 아래 */
+const WORK_GUIDE_MEMBER_EXIT_ALIGN = {
   selector: '.work-guide-anchor--logout',
   leftFromTargetLeft: 100,
   topFromTargetBottom: 8,
   fixedTransform: 'translate(-100%, 0)',
 };
 
-/** 5번 — 가로 4번, 세로 본용언+보조용언 박스 상단 */
+/** 회원 5 — 가로 4번, 세로 본용언+보조용언 박스 상단 */
 const WORK_GUIDE_5_ALIGN_CHAIN = [
   {
     alignSplit: {
@@ -237,25 +261,18 @@ const WORK_GUIDE_5_ALIGN_CHAIN = [
   },
 ];
 
-/** 통일형 📌 — 오른쪽 원고(인사말 앵커) 아래 · 책장 중단 */
-const WORK_GUIDE_UNIFY_PIN_ALIGN = {
-  selector: '.work-guide-anchor--greeting',
-  leftFromTargetLeft: 0,
-  topFromTargetTop: 220,
-};
-
-/** 회원 통일형 📌 — 둘러보기와 동일 위치 */
+/** 회원 통일형 📌 */
 const WORK_GUIDE_UNIFY_PIN_MEMBER_ALIGN = {
   selector: '.work-guide-anchor--greeting',
   leftFromTargetLeft: 0,
   topFromTargetTop: 220,
 };
 
-/** 둘러보기 핀 가이드 대상 — 통일형 */
+/** 회원 핀 가이드 대상 — 통일형 */
 const GUEST_BROWSE_UNIFY_PIN_TAIL = '붉은 잉크';
 
-/** 2번 — 가로: 인사말 왼쪽, 세로: 3번(보정) 아래 또는 실행 행 */
-const WORK_GUIDE_2_ALIGN_CHAIN = [
+/** 3 — 결과창·원고창 사이(하이라이트·목록을 덮지 않게) */
+const WORK_GUIDE_3_ALIGN_CHAIN = [
   {
     alignSplit: {
       horizontal: {
@@ -263,8 +280,8 @@ const WORK_GUIDE_2_ALIGN_CHAIN = [
         leftFromTargetLeft: 0,
       },
       vertical: {
-        selector: '[data-work-guide-step="3"]',
-        topFromTargetBottom: 10,
+        selector: '.work-guide-anchor--greeting',
+        topFromTargetTop: 160,
       },
     },
   },
@@ -275,8 +292,8 @@ const WORK_GUIDE_2_ALIGN_CHAIN = [
         leftFromTargetLeft: 0,
       },
       vertical: {
-        selector: '.spelling-tab-layout__run-row',
-        topFromTargetBottom: 10,
+        selector: '[data-work-guide="manuscript-toolbox"]',
+        topFromTargetBottom: 24,
       },
     },
   },
@@ -1617,27 +1634,20 @@ export default function MainScreen({
 
   const handleCriteriaSpellingCheck = useCallback(() => {
     markGuestBrowseCriteriaClick();
-    if (
-      guestWorkGuide.showLeftCriteriaGuide ||
-      guestWorkGuide.showSpellingStartCheckGuide
-    ) {
-      guestWorkGuide.dismiss(WORK_GUIDE_KEYS.LEFT_CRITERIA);
+    // 2번만 기준 검수 클릭으로 다음. 1번은 확인 버튼.
+    if (guestWorkGuide.showSpellingStartCheckGuide) {
       guestWorkGuide.dismiss(WORK_GUIDE_KEYS.SPELLING_START_CHECK);
     }
     runAllCheckWithSelection();
   }, [
     guestWorkGuide.dismiss,
-    guestWorkGuide.showLeftCriteriaGuide,
     guestWorkGuide.showSpellingStartCheckGuide,
     runAllCheckWithSelection,
   ]);
 
-  /** 둘러보기 1번·1b — 말풍선 후 「변환」또는 「기준 검수」에 손 표시 */
+  /** 둘러보기 2번 — 말풍선 후 「기준 검수」에 손 표시 */
   useEffect(() => {
-    if (
-      !guestWorkGuide.showLeftCriteriaGuide &&
-      !guestWorkGuide.showSpellingStartCheckGuide
-    ) {
+    if (!guestWorkGuide.showSpellingStartCheckGuide) {
       setGuestGuideHandActive(false);
       return undefined;
     }
@@ -1650,10 +1660,15 @@ export default function MainScreen({
       window.clearTimeout(handTimer);
       setGuestGuideHandActive(false);
     };
-  }, [
-    guestWorkGuide.showLeftCriteriaGuide,
-    guestWorkGuide.showSpellingStartCheckGuide,
-  ]);
+  }, [guestWorkGuide.showSpellingStartCheckGuide]);
+
+  /** 4번 — ⑤ 표기 통일 칸 펼침 */
+  useEffect(() => {
+    if (!isGuestBrowseActive()) return;
+    if (!guestWorkGuide.showConsistencyGuide) return;
+    const el = document.getElementById('all-check-unify-find');
+    if (el instanceof HTMLDetailsElement) el.open = true;
+  }, [guestWorkGuide.showConsistencyGuide]);
 
   const applyUnifyFindRules = useCallback(
     (nextRules, extra) => {
@@ -1708,7 +1723,7 @@ export default function MainScreen({
     ruleCheck.syncSelectionForTab(tab);
   }
 
-  /** 4번 말풍선 전에 표기 통일 탭으로 전환 (+둘러보기면 칩 초기화·본·보 전체 선택) */
+  /** 5번 말풍선 전에 직접 편집 탭으로 전환 */
   useEffect(() => {
     if (!guestWorkGuide.requestConsistencyTab) return;
     if (guestBrowseAutoRunsCriteriaCheck() && !guestConsistencyPreparedRef.current) {
@@ -1726,6 +1741,18 @@ export default function MainScreen({
     customRules,
     onCustomRulesChange,
     onGlobalExcludePhrasesChange,
+  ]);
+
+  /** 6번 말풍선 전에 자동 검수 탭으로 복귀 */
+  useEffect(() => {
+    if (!guestWorkGuide.requestSpellingTab) return;
+    if (workTab === 'spelling') return;
+    setWorkTab('spelling');
+    ruleCheck.syncSelectionForTab('spelling');
+  }, [
+    guestWorkGuide.requestSpellingTab,
+    workTab,
+    ruleCheck.syncSelectionForTab,
   ]);
 
   useEffect(() => {
@@ -1750,32 +1777,10 @@ export default function MainScreen({
     setConsistencyGuideUnifyAddClicked(true);
   }, [guestWorkGuide.showConsistencyGuide]);
 
-  useEffect(() => {
-    if (!isGuestBrowseActive()) return;
-    if (!guestWorkGuide.showConsistencyGuide) return;
-    if (!consistencyGuideUnifyAddClicked) return;
-    guestWorkGuide.dismiss(WORK_GUIDE_KEYS.CONSISTENCY_INTRO);
-  }, [
-    guestWorkGuide.showConsistencyGuide,
-    consistencyGuideUnifyAddClicked,
-    guestWorkGuide.dismiss,
-  ]);
-
-  useEffect(() => {
-    if (!isGuestBrowseActive()) return;
-    if (!guestWorkGuide.showConsistencyLiteralGuide) return;
-    if (!consistencyGuideLiteralAddClicked) return;
-    guestWorkGuide.dismiss(WORK_GUIDE_KEYS.CONSISTENCY_LITERAL_FIND);
-  }, [
-    guestWorkGuide.showConsistencyLiteralGuide,
-    consistencyGuideLiteralAddClicked,
-    guestWorkGuide.dismiss,
-  ]);
-
   const handleConsistencyUnifyPinGuideClick = useCallback(
     (tailWord) => {
-      // 회원은 말풍선「확인」으로만 본보조로 진행. 둘러보기만 데모 핀으로 진행.
-      if (!isGuestBrowseActive()) return;
+      // 회원은 말풍선「확인」으로만 본보조로 진행.
+      if (isGuestBrowseActive()) return;
       if (!guestWorkGuide.showConsistencyUnifyPinGuide) return;
       if (tailWord !== GUEST_BROWSE_UNIFY_PIN_TAIL) return;
       guestWorkGuide.dismiss(WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN);
@@ -1784,6 +1789,7 @@ export default function MainScreen({
   );
 
   const handleConsistencyUnifySeriesSpacingGuide = useCallback(() => {
+    if (isGuestBrowseActive()) return;
     if (!guestWorkGuide.showConsistencyUnifyPinGuide) return;
     guestWorkGuide.dismiss(WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN);
   }, [guestWorkGuide.showConsistencyUnifyPinGuide, guestWorkGuide.dismiss]);
@@ -2341,18 +2347,16 @@ export default function MainScreen({
         <LoanwordConverter
           authUid={authUid}
           authEmail={authEmail}
-          onConvertClick={() => {
-            if (guestWorkGuide.showLeftCriteriaGuide) {
-              guestWorkGuide.dismiss(WORK_GUIDE_KEYS.LEFT_CRITERIA);
-            }
-          }}
         />
       )}
     </div>
   ) : null;
 
-  const manuscriptToolboxEl = (
-    <div className="pdf-work-pane__toolbox">
+  const manuscriptToolboxInner = (
+    <div
+      className="pdf-work-pane__toolbox"
+      data-work-guide="manuscript-toolbox"
+    >
       <ManuscriptToolbox
         mode={manuscript.mode}
         onModeChange={manuscript.setMode}
@@ -2394,6 +2398,52 @@ export default function MainScreen({
       />
     </div>
   );
+
+  const manuscriptToolboxEl =
+    isGuestBrowseActive() && guestWorkGuide.showLeftCriteriaGuide ? (
+      <TooltipGuide
+        storageKey={guestWorkGuide.storageKey(WORK_GUIDE_KEYS.LEFT_CRITERIA)}
+        placement="bottom"
+        bubbleType="left"
+        useFixedLayer
+        alignToBubble={WORK_GUIDE_1_ALIGN}
+        bubbleGuideStep="1"
+        offsetX={0}
+        offsetY={0}
+        pinned={guestWorkGuide.pinAll}
+        showConfirm
+        message={<guideMessages.LeftCriteriaMessage />}
+        onDismiss={() =>
+          guestWorkGuide.dismiss(WORK_GUIDE_KEYS.LEFT_CRITERIA)
+        }
+      >
+        {manuscriptToolboxInner}
+      </TooltipGuide>
+    ) : isGuestBrowseActive() && guestWorkGuide.showDirectWorkToolboxGuide ? (
+      <TooltipGuide
+        storageKey={guestWorkGuide.storageKey(
+          WORK_GUIDE_KEYS.DIRECT_WORK_TOOLBOX,
+        )}
+        placement="bottom"
+        bubbleType="left"
+        useFixedLayer
+        alignToBubble={WORK_GUIDE_5_ALIGN}
+        bubbleGuideStep="5"
+        offsetX={0}
+        offsetY={0}
+        pinned={guestWorkGuide.pinAll}
+        showConfirm
+        message={<guideMessages.DirectWorkToolboxMessage />}
+        onDismiss={() => {
+          guestWorkGuide.dismiss(WORK_GUIDE_KEYS.DIRECT_WORK_TOOLBOX);
+          switchTab('consistency');
+        }}
+      >
+        {manuscriptToolboxInner}
+      </TooltipGuide>
+    ) : (
+      manuscriptToolboxInner
+    );
 
   const auxiliaryCriteriaEl = (
     <AuxiliaryVerbCriteriaSection
@@ -2438,22 +2488,62 @@ export default function MainScreen({
       </div>
       {spellingExportEnabled ? (
         <div className="spelling-tab-layout__run-row-actions--export">
-          <button
-            type="button"
-            className="btn-add panel-section-run-btn btn-export-results"
-            onClick={() => void handleResultsDownload('spelling')}
-            disabled={
-              !(
-                ruleCheck.spellingCheckDone ||
-                manuscript.manualGroups.length > 0
-              ) || proofreadPdfBusy
-            }
-            title="엑셀·디자인용 PDF 중 형식을 골라 받습니다"
-          >
-            {proofreadPdfBusy
-              ? 'PDF 만드는 중…'
-              : '검수 결과 다운로드(EXCEL, PDF)'}
-          </button>
+          {isGuestBrowseActive() && guestWorkGuide.showRuleSetSaveGuide ? (
+            <TooltipGuide
+              storageKey={guestWorkGuide.storageKey(
+                WORK_GUIDE_KEYS.RULE_SET_SAVE,
+              )}
+              placement="bottom"
+              bubbleType="left"
+              useFixedLayer
+              alignToBubble={WORK_GUIDE_6_ALIGN}
+              bubbleGuideStep="6"
+              offsetX={0}
+              offsetY={0}
+              pinned={guestWorkGuide.pinAll}
+              showConfirm
+              message={<guideMessages.RuleSetSaveMessage />}
+              onDismiss={() =>
+                guestWorkGuide.dismiss(WORK_GUIDE_KEYS.RULE_SET_SAVE)
+              }
+            >
+              <button
+                type="button"
+                className="btn-add panel-section-run-btn btn-export-results"
+                data-work-guide="spelling-export"
+                onClick={() => void handleResultsDownload('spelling')}
+                disabled={
+                  !(
+                    ruleCheck.spellingCheckDone ||
+                    manuscript.manualGroups.length > 0
+                  ) || proofreadPdfBusy
+                }
+                title="엑셀·디자인용 PDF 중 형식을 골라 받습니다"
+              >
+                {proofreadPdfBusy
+                  ? 'PDF 만드는 중…'
+                  : '검수 결과 다운로드(EXCEL, PDF)'}
+              </button>
+            </TooltipGuide>
+          ) : (
+            <button
+              type="button"
+              className="btn-add panel-section-run-btn btn-export-results"
+              data-work-guide="spelling-export"
+              onClick={() => void handleResultsDownload('spelling')}
+              disabled={
+                !(
+                  ruleCheck.spellingCheckDone ||
+                  manuscript.manualGroups.length > 0
+                ) || proofreadPdfBusy
+              }
+              title="엑셀·디자인용 PDF 중 형식을 골라 받습니다"
+            >
+              {proofreadPdfBusy
+                ? 'PDF 만드는 중…'
+                : '검수 결과 다운로드(EXCEL, PDF)'}
+            </button>
+          )}
         </div>
       ) : null}
       <div className="spelling-tab-layout__run-row-actions spelling-tab-layout__run-row-actions--end">
@@ -2461,34 +2551,7 @@ export default function MainScreen({
           className="spelling-tab-layout__criteria-run-wrap"
           data-work-guide-criteria-run
         >
-          {guestWorkGuide.showLeftCriteriaGuide && isGuestBrowseActive() ? (
-            <TooltipGuide
-              storageKey={guestWorkGuide.storageKey(WORK_GUIDE_KEYS.LEFT_CRITERIA)}
-              placement="bottom"
-              bubbleType="left"
-              useFixedLayer
-              offsetX={0}
-              offsetY={0}
-              alignToBubble={WORK_GUIDE_1_ALIGN}
-              bubbleGuideStep="1"
-              pinned={guestWorkGuide.pinAll}
-              message={<guideMessages.LeftCriteriaMessage />}
-              onDismiss={() =>
-                guestWorkGuide.dismiss(WORK_GUIDE_KEYS.LEFT_CRITERIA)
-              }
-            >
-              <span className="guide-auto-click-wrap">
-                <PanelSectionRunButton
-                  label="기준 검수"
-                  className="panel-section-run-btn--primary"
-                  onClick={handleCriteriaSpellingCheck}
-                  disabled={criteriaRunBlocked}
-                  isProcessing={criteriaRunChecking}
-                  title={criteriaRunDisabledReason || undefined}
-                />
-              </span>
-            </TooltipGuide>
-          ) : guestWorkGuide.showSpellingStartCheckGuide ? (
+          {guestWorkGuide.showSpellingStartCheckGuide ? (
             <TooltipGuide
               storageKey={guestWorkGuide.storageKey(
                 WORK_GUIDE_KEYS.SPELLING_START_CHECK,
@@ -2499,9 +2562,11 @@ export default function MainScreen({
               offsetX={0}
               offsetY={0}
               alignToBubble={
-                isGuestBrowseActive() ? WORK_GUIDE_1B_ALIGN : WORK_GUIDE_1_ALIGN
+                isGuestBrowseActive()
+                  ? WORK_GUIDE_2_ALIGN
+                  : WORK_GUIDE_MEMBER_1_ALIGN
               }
-              bubbleGuideStep={isGuestBrowseActive() ? '1b' : '1c'}
+              bubbleGuideStep={isGuestBrowseActive() ? '2' : '1c'}
               pinned={guestWorkGuide.pinAll}
               showConfirm={!isGuestBrowseActive()}
               message={<guideMessages.SpellingStartCheckMessage />}
@@ -2531,13 +2596,6 @@ export default function MainScreen({
             />
           )}
         </span>
-        {guestWorkGuide.showLeftCriteriaGuide && isGuestBrowseActive() ? (
-          <GuideClickHand
-            active={guestGuideHandActive}
-            anchorSelector='[data-work-guide="loanword-convert"]'
-            align="center"
-          />
-        ) : null}
         {guestWorkGuide.showSpellingStartCheckGuide ? (
           <GuideClickHand active={guestGuideHandActive} align="label-gap" />
         ) : null}
@@ -2557,12 +2615,12 @@ export default function MainScreen({
               placement="left"
               bubbleType="left"
               useFixedLayer
-              alignToBubbleChain={WORK_GUIDE_2_ALIGN_CHAIN}
-              bubbleGuideStep="2"
+              alignToBubbleChain={WORK_GUIDE_3_ALIGN_CHAIN}
+              bubbleGuideStep="3"
               offsetX={0}
               offsetY={0}
               pinned={guestWorkGuide.pinAll}
-              showConfirm={!isGuestBrowseActive()}
+              showConfirm
               message={<guideMessages.FirstResultMessage />}
               onDismiss={() =>
                 guestWorkGuide.dismiss(WORK_GUIDE_KEYS.FIRST_RESULT)
@@ -2580,6 +2638,33 @@ export default function MainScreen({
                 align="center"
               />
             ) : null}
+          </div>
+        ) : null}
+        {isGuestBrowseActive() && guestWorkGuide.showConsistencyGuide ? (
+          <div className="work-guide-step-4">
+            <TooltipGuide
+              storageKey={guestWorkGuide.storageKey(
+                WORK_GUIDE_KEYS.CONSISTENCY_INTRO,
+              )}
+              placement="right"
+              bubbleType="left"
+              useFixedLayer
+              alignToBubble={WORK_GUIDE_4_ALIGN}
+              bubbleGuideStep="4"
+              offsetX={0}
+              offsetY={0}
+              pinned={guestWorkGuide.pinAll}
+              showConfirm
+              message={<guideMessages.ConsistencyIntroMessage />}
+              onDismiss={() =>
+                guestWorkGuide.dismiss(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)
+              }
+            >
+              <span
+                className="work-guide-anchor work-guide-anchor--unify-folder"
+                aria-hidden
+              />
+            </TooltipGuide>
           </div>
         ) : null}
         <GuideClickHand
@@ -2628,91 +2713,72 @@ export default function MainScreen({
     </span>
   );
 
-  const greetingParagraph = guestWorkGuide.showRuleSetSaveGuide ? (
-    <TooltipGuide
-      storageKey={guestWorkGuide.storageKey(WORK_GUIDE_KEYS.RULE_SET_SAVE)}
-      placement="bottom"
-      bubbleType="left"
-      useFixedLayer
-      alignToBubble={WORK_GUIDE_EXPORT_ALIGN}
-      bubbleGuideStep="6"
-      offsetX={0}
-      offsetY={0}
-      pinned={guestWorkGuide.pinAll}
-      showConfirm={!isGuestBrowseActive()}
-      message={<guideMessages.RuleSetSaveMessage />}
-      onDismiss={() => guestWorkGuide.dismiss(WORK_GUIDE_KEYS.RULE_SET_SAVE)}
-    >
-      {greetingAnchor}
-    </TooltipGuide>
-  ) : guestWorkGuide.showConsistencyGuide ? (
-    <TooltipGuide
-      storageKey={guestWorkGuide.storageKey(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)}
-      placement="bottom"
-      bubbleType="left"
-      useFixedLayer
-      alignToBubble={WORK_GUIDE_GREETING_ALIGN}
-      bubbleGuideStep="4"
-      offsetX={0}
-      offsetY={8}
-      pinned={guestWorkGuide.pinAll}
-      showConfirm={!isGuestBrowseActive()}
-      message={<guideMessages.ConsistencyIntroMessage />}
-      onDismiss={() =>
-        guestWorkGuide.dismiss(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)
-      }
-    >
-      {greetingAnchor}
-    </TooltipGuide>
-  ) : guestWorkGuide.showConsistencyUnifyPinGuide ? (
-    <TooltipGuide
-      storageKey={guestWorkGuide.storageKey(
-        WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN,
-      )}
-      placement="bottom"
-      bubbleType="left"
-      useFixedLayer
-      alignToBubble={
-        isGuestBrowseActive()
-          ? WORK_GUIDE_UNIFY_PIN_ALIGN
-          : WORK_GUIDE_UNIFY_PIN_MEMBER_ALIGN
-      }
-      bubbleGuideStep="4b"
-      offsetX={0}
-      offsetY={8}
-      pinned={guestWorkGuide.pinAll}
-      showConfirm={!isGuestBrowseActive()}
-      message={<guideMessages.ConsistencyUnifyPinMessage />}
-      onDismiss={() =>
-        guestWorkGuide.dismiss(WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN)
-      }
-    >
-      {greetingAnchor}
-    </TooltipGuide>
-  ) : guestWorkGuide.showConsistencyLiteralGuide ? (
-    <TooltipGuide
-      storageKey={guestWorkGuide.storageKey(
-        WORK_GUIDE_KEYS.CONSISTENCY_LITERAL_FIND,
-      )}
-      placement="bottom"
-      bubbleType="left"
-      useFixedLayer
-      alignToBubble={WORK_GUIDE_LITERAL_FIND_ALIGN}
-      bubbleGuideStep="4"
-      offsetX={0}
-      offsetY={0}
-      pinned={guestWorkGuide.pinAll}
-      showConfirm={!isGuestBrowseActive()}
-      message={<guideMessages.ConsistencyLiteralFindMessage />}
-      onDismiss={() =>
-        guestWorkGuide.dismiss(WORK_GUIDE_KEYS.CONSISTENCY_LITERAL_FIND)
-      }
-    >
-      {greetingAnchor}
-    </TooltipGuide>
-  ) : (
-    greetingAnchor
-  );
+  const greetingParagraph =
+    !isGuestBrowseActive() && guestWorkGuide.showRuleSetSaveGuide ? (
+      <TooltipGuide
+        storageKey={guestWorkGuide.storageKey(WORK_GUIDE_KEYS.RULE_SET_SAVE)}
+        placement="bottom"
+        bubbleType="left"
+        useFixedLayer
+        alignToBubble={WORK_GUIDE_EXPORT_ALIGN}
+        bubbleGuideStep="6"
+        offsetX={0}
+        offsetY={0}
+        pinned={guestWorkGuide.pinAll}
+        showConfirm
+        message={<guideMessages.RuleSetSaveMessage />}
+        onDismiss={() => guestWorkGuide.dismiss(WORK_GUIDE_KEYS.RULE_SET_SAVE)}
+      >
+        {greetingAnchor}
+      </TooltipGuide>
+    ) : !isGuestBrowseActive() && guestWorkGuide.showConsistencyGuide ? (
+      <TooltipGuide
+        storageKey={guestWorkGuide.storageKey(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)}
+        placement="bottom"
+        bubbleType="left"
+        useFixedLayer
+        alignToBubble={{
+          selector: '.work-guide-anchor--greeting',
+          leftFromTargetLeft: 0,
+          topFromTargetTop: 120,
+        }}
+        bubbleGuideStep="4"
+        offsetX={0}
+        offsetY={8}
+        pinned={guestWorkGuide.pinAll}
+        showConfirm
+        message={<guideMessages.ConsistencyIntroMessage />}
+        onDismiss={() =>
+          guestWorkGuide.dismiss(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)
+        }
+      >
+        {greetingAnchor}
+      </TooltipGuide>
+    ) : !isGuestBrowseActive() &&
+      guestWorkGuide.showConsistencyUnifyPinGuide ? (
+      <TooltipGuide
+        storageKey={guestWorkGuide.storageKey(
+          WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN,
+        )}
+        placement="bottom"
+        bubbleType="left"
+        useFixedLayer
+        alignToBubble={WORK_GUIDE_UNIFY_PIN_MEMBER_ALIGN}
+        bubbleGuideStep="4b"
+        offsetX={0}
+        offsetY={8}
+        pinned={guestWorkGuide.pinAll}
+        showConfirm
+        message={<guideMessages.ConsistencyUnifyPinMessage />}
+        onDismiss={() =>
+          guestWorkGuide.dismiss(WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN)
+        }
+      >
+        {greetingAnchor}
+      </TooltipGuide>
+    ) : (
+      greetingAnchor
+    );
 
   return (
     <div className="layout-main">
@@ -2826,32 +2892,84 @@ export default function MainScreen({
                 <CriteriaHoverTip
                   tip={criteriaSavePending ? '저장 중…' : '프로젝트 저장'}
                 >
-                  <button
-                    type="button"
-                    className="panel-left__save-rules"
-                    data-work-guide="save-rules"
-                    onClick={() => {
-                      if (guestWorkGuide.showRuleSetSaveGuide) {
-                        guestWorkGuide.dismiss(WORK_GUIDE_KEYS.RULE_SET_SAVE);
+                  {isGuestBrowseActive() &&
+                  guestWorkGuide.showProjectSaveGuide ? (
+                    <TooltipGuide
+                      storageKey={guestWorkGuide.storageKey(
+                        WORK_GUIDE_KEYS.PROJECT_SAVE,
+                      )}
+                      placement="bottom"
+                      bubbleType="left"
+                      useFixedLayer
+                      alignToBubble={WORK_GUIDE_7_ALIGN}
+                      bubbleGuideStep="7"
+                      offsetX={0}
+                      offsetY={8}
+                      pinned={guestWorkGuide.pinAll}
+                      showConfirm
+                      confirmLabel="끝내기"
+                      message={<guideMessages.ProjectSaveMessage />}
+                      onDismiss={() => {
+                        guestWorkGuide.dismiss(WORK_GUIDE_KEYS.PROJECT_SAVE);
+                        trackGuestBrowseCompleted();
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="panel-left__save-rules"
+                        data-work-guide="save-rules"
+                        onClick={() => {
+                          void handleSaveCriteria();
+                        }}
+                        disabled={criteriaSavePending}
+                        aria-busy={criteriaSavePending}
+                        aria-label={
+                          criteriaSavePending
+                            ? '프로젝트 저장 중'
+                            : '프로젝트 저장'
+                        }
+                      >
+                        {criteriaSavePending ? (
+                          <Loader2
+                            size={16}
+                            aria-hidden
+                            className="panel-left__save-rules-spinner"
+                          />
+                        ) : (
+                          <Save size={16} aria-hidden />
+                        )}
+                      </button>
+                    </TooltipGuide>
+                  ) : (
+                    <button
+                      type="button"
+                      className="panel-left__save-rules"
+                      data-work-guide="save-rules"
+                      onClick={() => {
+                        if (guestWorkGuide.showRuleSetSaveGuide) {
+                          guestWorkGuide.dismiss(WORK_GUIDE_KEYS.RULE_SET_SAVE);
+                        }
+                        void handleSaveCriteria();
+                      }}
+                      disabled={criteriaSavePending}
+                      aria-busy={criteriaSavePending}
+                      aria-label={
+                        criteriaSavePending
+                          ? '프로젝트 저장 중'
+                          : '프로젝트 저장'
                       }
-                      void handleSaveCriteria();
-                    }}
-                    disabled={criteriaSavePending}
-                    aria-busy={criteriaSavePending}
-                    aria-label={
-                      criteriaSavePending ? '프로젝트 저장 중' : '프로젝트 저장'
-                    }
-                  >
-                    {criteriaSavePending ? (
-                      <Loader2
-                        size={16}
-                        aria-hidden
-                        className="panel-left__save-rules-spinner"
-                      />
-                    ) : (
-                      <Save size={16} aria-hidden />
-                    )}
-                  </button>
+                    >
+                      {criteriaSavePending ? (
+                        <Loader2
+                          size={16}
+                          aria-hidden
+                          className="panel-left__save-rules-spinner"
+                        />
+                      ) : (
+                        <Save size={16} aria-hidden />
+                      )}
+                    </button>
+                  )}
                 </CriteriaHoverTip>
                 <CriteriaHoverTip tip="프로젝트 삭제">
                   <button
@@ -2882,6 +3000,7 @@ export default function MainScreen({
             <button
               type="button"
               className={`work-tab work-tab--spelling ${workTab === 'spelling' ? 'active' : ''}`}
+              data-work-guide="auto-check-tab"
               onClick={() => switchTab('spelling')}
             >
               자동 검수
@@ -2889,9 +3008,10 @@ export default function MainScreen({
             <button
               type="button"
               className={`work-tab work-tab--consistency ${workTab === 'consistency' ? 'active' : ''}`}
+              data-work-guide="direct-edit-tab"
               onClick={() => switchTab('consistency')}
             >
-              직접 작업
+              직접 편집
             </button>
           </nav>
         </header>
@@ -3255,7 +3375,9 @@ export default function MainScreen({
                     pdf.isProcessing ||
                     checkSessionBlocked
                   }
-                  guideSpotlight={guestWorkGuide.showConsistencyGuide}
+                  guideSpotlight={
+                    !isGuestBrowseActive() && guestWorkGuide.showConsistencyGuide
+                  }
                   auxiliaryVerbGuide={null}
                   consistencyUnifyPinGuide={null}
                   seriesSpacingGuideActive={
@@ -3535,36 +3657,29 @@ export default function MainScreen({
                     <FilePlus size={16} aria-hidden />
                   </button>
                 </CriteriaHoverTip>
-                {guestWorkGuide.showWorkExitGuide ? (
+                {!isGuestBrowseActive() && guestWorkGuide.showWorkExitGuide ? (
                   <TooltipGuide
                     storageKey={guestWorkGuide.storageKey(WORK_GUIDE_KEYS.WORK_EXIT)}
                     placement="bottom"
                     bubbleType="left"
                     useFixedLayer
-                    alignToBubble={WORK_GUIDE_7_ALIGN}
+                    alignToBubble={WORK_GUIDE_MEMBER_EXIT_ALIGN}
                     bubbleGuideStep="7"
                     offsetX={0}
                     offsetY={8}
                     pinned={guestWorkGuide.pinAll}
-                    showConfirm={!isGuestBrowseActive()}
+                    showConfirm
                     message={<guideMessages.WorkExitMessage />}
                     onDismiss={() => {
                       guestWorkGuide.dismiss(WORK_GUIDE_KEYS.WORK_EXIT);
-                      trackGuestBrowseCompleted();
                     }}
                   >
                     <span className="work-guide-anchor work-guide-anchor--logout">
-                      <CriteriaHoverTip
-                        tip={
-                          isGuestBrowseActive() ? '로그아웃' : '메인 화면으로'
-                        }
-                      >
+                      <CriteriaHoverTip tip="메인 화면으로">
                         <button
                           type="button"
                           className="pdf-work-pane__aux-btn pdf-work-pane__aux-btn--icon"
-                          aria-label={
-                            isGuestBrowseActive() ? '로그아웃' : '메인 화면으로'
-                          }
+                          aria-label="메인 화면으로"
                           onClick={() => {
                             void logoutGuarded();
                           }}

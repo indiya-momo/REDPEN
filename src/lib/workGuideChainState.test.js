@@ -43,14 +43,19 @@ const baseCtx = {
 
 const keyFor = (key) => workGuideStorageKey('u1', key);
 
+const guestDoneThrough3 = {
+  [keyFor(WORK_GUIDE_KEYS.LEFT_CRITERIA)]: true,
+  [keyFor(WORK_GUIDE_KEYS.SPELLING_START_CHECK)]: true,
+  [keyFor(WORK_GUIDE_KEYS.FIRST_RESULT)]: true,
+};
+
 describe('getWorkGuideChainState', () => {
-  it('PDF 열림 후 1단(기준 선택)만 보인다', () => {
+  it('PDF 열림 후 1단(자동 검수 탭)만 보인다', () => {
     const chain = getWorkGuideChainState('u1', baseCtx, keyFor, null, {
       pinAll: false,
     });
     expect(chain.showLeftCriteriaGuide).toBe(true);
     expect(chain.showSpellingStartCheckGuide).toBe(false);
-    expect(chain.showPdfOpenedGuide).toBe(false);
     expect(chain.showFirstResultGuide).toBe(false);
   });
 
@@ -65,10 +70,9 @@ describe('getWorkGuideChainState', () => {
     expect(chain.showLeftCriteriaGuide).toBe(true);
     expect(chain.showSpellingStartCheckGuide).toBe(false);
     expect(chain.showFirstResultGuide).toBe(false);
-    expect(chain.showPdfOpenedGuide).toBe(false);
   });
 
-  it('1단 확인 후 검수 전에는 1b(검수 시작)만 보인다', () => {
+  it('1단 확인 후 검수 전에는 2단(기준 검수)만 보인다', () => {
     const dismissedMap = {
       [keyFor(WORK_GUIDE_KEYS.LEFT_CRITERIA)]: true,
     };
@@ -78,11 +82,10 @@ describe('getWorkGuideChainState', () => {
     expect(chain.showLeftCriteriaGuide).toBe(false);
     expect(chain.showSpellingStartCheckGuide).toBe(true);
     expect(chain.showFirstResultGuide).toBe(false);
-    expect(chain.showPdfOpenedGuide).toBe(false);
     expect(chain.workGuideOpen).toBe(true);
   });
 
-  it('1단·1b 확인·검수 완료 후 2단(결과)이 보인다', () => {
+  it('1·2단 확인·검수 완료 후 3단(결과)이 보인다', () => {
     const dismissedMap = {
       [keyFor(WORK_GUIDE_KEYS.LEFT_CRITERIA)]: true,
       [keyFor(WORK_GUIDE_KEYS.SPELLING_START_CHECK)]: true,
@@ -96,10 +99,9 @@ describe('getWorkGuideChainState', () => {
     );
     expect(chain.showFirstResultGuide).toBe(true);
     expect(chain.showSpellingStartCheckGuide).toBe(false);
-    expect(chain.showPdfOpenedGuide).toBe(false);
   });
 
-  it('dev force 1이어도 1단 dismiss면 1단은 안 보이고 1b로 넘어간다', () => {
+  it('dev force 1이어도 1단 dismiss면 2단으로 넘어간다', () => {
     vi.stubGlobal('sessionStorage', {
       getItem: () => '1',
       setItem: () => {},
@@ -117,113 +119,42 @@ describe('getWorkGuideChainState', () => {
     expect(chain.showLeftCriteriaGuide).toBe(false);
     expect(chain.showSpellingStartCheckGuide).toBe(true);
     expect(chain.showFirstResultGuide).toBe(false);
-    expect(chain.showPdfOpenedGuide).toBe(false);
   });
 
-  it('4단 확인·일관성 탭에서 핀 가이드가 보인다', () => {
-    const dismissedMap = {
-      [keyFor(WORK_GUIDE_KEYS.PDF_OPENED)]: true,
-      [keyFor(WORK_GUIDE_KEYS.LEFT_CRITERIA)]: true,
-      [keyFor(WORK_GUIDE_KEYS.SPELLING_START_CHECK)]: true,
-      [keyFor(WORK_GUIDE_KEYS.FIRST_RESULT)]: true,
-      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)]: true,
-    };
-    const chain = getWorkGuideChainState(
-      'u1',
-      { ...baseCtx, spellingCheckDone: true, workTab: 'consistency' },
-      keyFor,
-      dismissedMap,
-      { pinAll: false },
-    );
-    expect(chain.showConsistencyUnifyPinGuide).toBe(true);
-    expect(chain.showAuxiliaryVerbGuide).toBe(false);
-    expect(chain.showConsistencyGuide).toBe(false);
-  });
-
-  it('핀 가이드 확인 후 여러 항목 찾기 가이드가 보인다', () => {
-    const dismissedMap = {
-      [keyFor(WORK_GUIDE_KEYS.PDF_OPENED)]: true,
-      [keyFor(WORK_GUIDE_KEYS.LEFT_CRITERIA)]: true,
-      [keyFor(WORK_GUIDE_KEYS.SPELLING_START_CHECK)]: true,
-      [keyFor(WORK_GUIDE_KEYS.FIRST_RESULT)]: true,
-      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)]: true,
-      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN)]: true,
-    };
-    const chain = getWorkGuideChainState(
-      'u1',
-      { ...baseCtx, spellingCheckDone: true, workTab: 'consistency' },
-      keyFor,
-      dismissedMap,
-      { pinAll: false },
-    );
-    expect(chain.showConsistencyLiteralGuide).toBe(true);
-    expect(chain.showAuxiliaryVerbGuide).toBe(false);
-    expect(chain.showConsistencyUnifyPinGuide).toBe(false);
-  });
-
-  it('여러 항목 찾기 확인 후 본·보 가이드가 보인다', () => {
-    const dismissedMap = {
-      [keyFor(WORK_GUIDE_KEYS.PDF_OPENED)]: true,
-      [keyFor(WORK_GUIDE_KEYS.LEFT_CRITERIA)]: true,
-      [keyFor(WORK_GUIDE_KEYS.SPELLING_START_CHECK)]: true,
-      [keyFor(WORK_GUIDE_KEYS.FIRST_RESULT)]: true,
-      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)]: true,
-      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN)]: true,
-      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_LITERAL_FIND)]: true,
-    };
-    const chain = getWorkGuideChainState(
-      'u1',
-      { ...baseCtx, spellingCheckDone: true, workTab: 'consistency' },
-      keyFor,
-      dismissedMap,
-      { pinAll: false },
-    );
-    expect(chain.showAuxiliaryVerbGuide).toBe(true);
-    expect(chain.showConsistencyLiteralGuide).toBe(false);
-  });
-
-  it('3단 확인·검수 완료 후 맞춤법 탭이면 표기 통일 탭 전환을 요청한다', () => {
-    const dismissedMap = {
-      [keyFor(WORK_GUIDE_KEYS.PDF_OPENED)]: true,
-      [keyFor(WORK_GUIDE_KEYS.LEFT_CRITERIA)]: true,
-      [keyFor(WORK_GUIDE_KEYS.SPELLING_START_CHECK)]: true,
-      [keyFor(WORK_GUIDE_KEYS.FIRST_RESULT)]: true,
-    };
+  it('3단 확인·검수 완료 후 자동 검수 탭에서 4단(⑤ 표기 통일)이 보인다', () => {
     const chain = getWorkGuideChainState(
       'u1',
       { ...baseCtx, spellingCheckDone: true },
       keyFor,
-      dismissedMap,
-      { pinAll: false },
-    );
-    expect(chain.requestConsistencyTab).toBe(true);
-    expect(chain.showConsistencyGuide).toBe(false);
-  });
-
-  it('3단 확인·검수 완료 후 표기 통일 탭에서 4단이 보인다', () => {
-    const dismissedMap = {
-      [keyFor(WORK_GUIDE_KEYS.PDF_OPENED)]: true,
-      [keyFor(WORK_GUIDE_KEYS.LEFT_CRITERIA)]: true,
-      [keyFor(WORK_GUIDE_KEYS.SPELLING_START_CHECK)]: true,
-      [keyFor(WORK_GUIDE_KEYS.FIRST_RESULT)]: true,
-    };
-    const chain = getWorkGuideChainState(
-      'u1',
-      { ...baseCtx, spellingCheckDone: true, workTab: 'consistency' },
-      keyFor,
-      dismissedMap,
+      guestDoneThrough3,
       { pinAll: false },
     );
     expect(chain.showConsistencyGuide).toBe(true);
     expect(chain.requestConsistencyTab).toBe(false);
-    expect(chain.showFirstResultGuide).toBe(false);
+    expect(chain.showDirectWorkToolboxGuide).toBe(false);
   });
 
-  it('2단 확인 후 보정 가이드 없이 표기 통일 탭 전환을 요청한다', () => {
+  it('4단 확인 후 자동 검수 탭이 아니면 복귀를 요청한다(5단·결과 유지)', () => {
     const dismissedMap = {
-      [keyFor(WORK_GUIDE_KEYS.FIRST_RESULT)]: true,
-      [keyFor(WORK_GUIDE_KEYS.LEFT_CRITERIA)]: true,
-      [keyFor(WORK_GUIDE_KEYS.SPELLING_START_CHECK)]: true,
+      ...guestDoneThrough3,
+      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)]: true,
+    };
+    const chain = getWorkGuideChainState(
+      'u1',
+      { ...baseCtx, spellingCheckDone: true, workTab: 'consistency' },
+      keyFor,
+      dismissedMap,
+      { pinAll: false },
+    );
+    expect(chain.requestSpellingTab).toBe(true);
+    expect(chain.requestConsistencyTab).toBe(false);
+    expect(chain.showDirectWorkToolboxGuide).toBe(false);
+  });
+
+  it('4단 확인·자동 검수 탭에서 5단(직접 편집 안내)이 보인다', () => {
+    const dismissedMap = {
+      ...guestDoneThrough3,
+      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)]: true,
     };
     const chain = getWorkGuideChainState(
       'u1',
@@ -232,156 +163,114 @@ describe('getWorkGuideChainState', () => {
       dismissedMap,
       { pinAll: false },
     );
-    expect(chain.showPdfOpenedGuide).toBe(false);
-    expect(chain.requestConsistencyTab).toBe(true);
-    expect(chain.showConsistencyGuide).toBe(false);
-    expect(chain.showFirstResultGuide).toBe(false);
-    expect(chain.showLeftCriteriaGuide).toBe(false);
+    expect(chain.showDirectWorkToolboxGuide).toBe(true);
+    expect(chain.requestConsistencyTab).toBe(false);
+    expect(chain.showConsistencyUnifyPinGuide).toBe(false);
+    expect(chain.showConsistencyLiteralGuide).toBe(false);
+    expect(chain.showAuxiliaryVerbGuide).toBe(false);
   });
 
-  it('모든 단계 확인 후 체인이 끝난다', () => {
+  it('5단 확인 후 자동 검수 탭이 아니면 복귀를 요청한다', () => {
     const dismissedMap = {
-      [keyFor(WORK_GUIDE_KEYS.PRE_UPLOAD)]: true,
-      [keyFor(WORK_GUIDE_KEYS.PDF_OPENED)]: true,
-      [keyFor(WORK_GUIDE_KEYS.LEFT_CRITERIA)]: true,
-      [keyFor(WORK_GUIDE_KEYS.SPELLING_START_CHECK)]: true,
-      [keyFor(WORK_GUIDE_KEYS.FIRST_RESULT)]: true,
+      ...guestDoneThrough3,
       [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)]: true,
-      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN)]: true,
-      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_LITERAL_FIND)]: true,
-      [keyFor(WORK_GUIDE_KEYS.AUXILIARY_VERB_INTRO)]: true,
-      [keyFor(WORK_GUIDE_KEYS.RULE_SET_SAVE)]: true,
-      [keyFor(WORK_GUIDE_KEYS.WORK_EXIT)]: true,
+      [keyFor(WORK_GUIDE_KEYS.DIRECT_WORK_TOOLBOX)]: true,
     };
     const chain = getWorkGuideChainState(
       'u1',
-      { ...baseCtx, spellingCheckDone: true },
+      { ...baseCtx, spellingCheckDone: true, workTab: 'consistency' },
       keyFor,
       dismissedMap,
       { pinAll: false },
     );
-    expect(chain.workGuideOpen).toBe(false);
-  });
-
-  it('본·보 안내 후 표기 통일 기준 검수 말풍선은 없다', () => {
-    endGuestBrowse();
-    const dismissedMap = {
-      [keyFor(WORK_GUIDE_KEYS.LOANWORD_INTRO)]: true,
-      [keyFor(WORK_GUIDE_KEYS.LEFT_CRITERIA)]: true,
-      [keyFor(WORK_GUIDE_KEYS.SPELLING_START_CHECK)]: true,
-      [keyFor(WORK_GUIDE_KEYS.FIRST_RESULT)]: true,
-      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)]: true,
-      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN)]: true,
-      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_LITERAL_FIND)]: true,
-      [keyFor(WORK_GUIDE_KEYS.AUXILIARY_VERB_INTRO)]: true,
-    };
-    const chain = getWorkGuideChainState(
-      'u1',
-      {
-        ...baseCtx,
-        spellingCheckDone: true,
-        consistencyCheckDone: false,
-        workTab: 'consistency',
-      },
-      keyFor,
-      dismissedMap,
-      { pinAll: false, guestBrowseActive: false },
-    );
-    expect(chain.showConsistencyStartCheckGuide).toBe(false);
+    expect(chain.requestSpellingTab).toBe(true);
     expect(chain.showRuleSetSaveGuide).toBe(false);
-    expect(chain.workGuideOpen).toBe(false);
   });
 
-  it('본·보·표기 통일 검수 완료 후 다운로드 가이드가 보인다', () => {
+  it('5단 확인·자동 검수 탭에서 6단(다운로드)이 보인다', () => {
     const dismissedMap = {
-      [keyFor(WORK_GUIDE_KEYS.PDF_OPENED)]: true,
-      [keyFor(WORK_GUIDE_KEYS.LEFT_CRITERIA)]: true,
-      [keyFor(WORK_GUIDE_KEYS.SPELLING_START_CHECK)]: true,
-      [keyFor(WORK_GUIDE_KEYS.FIRST_RESULT)]: true,
+      ...guestDoneThrough3,
       [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)]: true,
-      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN)]: true,
-      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_LITERAL_FIND)]: true,
-      [keyFor(WORK_GUIDE_KEYS.AUXILIARY_VERB_INTRO)]: true,
+      [keyFor(WORK_GUIDE_KEYS.DIRECT_WORK_TOOLBOX)]: true,
     };
     const chain = getWorkGuideChainState(
       'u1',
-      {
-        ...baseCtx,
-        spellingCheckDone: true,
-        consistencyCheckDone: true,
-        consistencyExportGuideReady: true,
-        workTab: 'consistency',
-      },
+      { ...baseCtx, spellingCheckDone: true },
       keyFor,
       dismissedMap,
       { pinAll: false },
     );
     expect(chain.showRuleSetSaveGuide).toBe(true);
-    expect(chain.showWorkExitGuide).toBe(false);
-    expect(chain.showAuxiliaryVerbGuide).toBe(false);
+    expect(chain.showProjectSaveGuide).toBe(false);
   });
 
-  it('검수 완료여도 다운로드 가이드 준비가 안 되면 숨긴다', () => {
+  it('6단 확인 후 7단(프로젝트 저장)이 보인다', () => {
     const dismissedMap = {
-      [keyFor(WORK_GUIDE_KEYS.PDF_OPENED)]: true,
-      [keyFor(WORK_GUIDE_KEYS.LEFT_CRITERIA)]: true,
-      [keyFor(WORK_GUIDE_KEYS.SPELLING_START_CHECK)]: true,
-      [keyFor(WORK_GUIDE_KEYS.FIRST_RESULT)]: true,
+      ...guestDoneThrough3,
       [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)]: true,
-      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN)]: true,
-      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_LITERAL_FIND)]: true,
-      [keyFor(WORK_GUIDE_KEYS.AUXILIARY_VERB_INTRO)]: true,
-    };
-    const chain = getWorkGuideChainState(
-      'u1',
-      {
-        ...baseCtx,
-        spellingCheckDone: true,
-        consistencyCheckDone: true,
-        consistencyExportGuideReady: false,
-        workTab: 'consistency',
-      },
-      keyFor,
-      dismissedMap,
-      { pinAll: false },
-    );
-    expect(chain.showRuleSetSaveGuide).toBe(false);
-    expect(chain.workGuideOpen).toBe(false);
-  });
-
-  it('다운로드 가이드 확인 후 종료 가이드가 보인다', () => {
-    const dismissedMap = {
-      [keyFor(WORK_GUIDE_KEYS.PDF_OPENED)]: true,
-      [keyFor(WORK_GUIDE_KEYS.LEFT_CRITERIA)]: true,
-      [keyFor(WORK_GUIDE_KEYS.SPELLING_START_CHECK)]: true,
-      [keyFor(WORK_GUIDE_KEYS.FIRST_RESULT)]: true,
-      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)]: true,
-      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN)]: true,
-      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_LITERAL_FIND)]: true,
-      [keyFor(WORK_GUIDE_KEYS.AUXILIARY_VERB_INTRO)]: true,
+      [keyFor(WORK_GUIDE_KEYS.DIRECT_WORK_TOOLBOX)]: true,
       [keyFor(WORK_GUIDE_KEYS.RULE_SET_SAVE)]: true,
     };
     const chain = getWorkGuideChainState(
       'u1',
-      { ...baseCtx, spellingCheckDone: true, consistencyCheckDone: true },
+      { ...baseCtx, spellingCheckDone: true },
       keyFor,
       dismissedMap,
       { pinAll: false },
     );
-    expect(chain.showWorkExitGuide).toBe(true);
+    expect(chain.showProjectSaveGuide).toBe(true);
+    expect(chain.showWorkExitGuide).toBe(false);
     expect(chain.showRuleSetSaveGuide).toBe(false);
   });
 
-  it('pin 모드여도 1단(기준)만 보인다', () => {
+  it('모든 단계 확인 후 체인이 끝난다', () => {
+    const dismissedMap = {
+      [keyFor(WORK_GUIDE_KEYS.PRE_UPLOAD)]: true,
+      ...guestDoneThrough3,
+      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)]: true,
+      [keyFor(WORK_GUIDE_KEYS.DIRECT_WORK_TOOLBOX)]: true,
+      [keyFor(WORK_GUIDE_KEYS.RULE_SET_SAVE)]: true,
+      [keyFor(WORK_GUIDE_KEYS.PROJECT_SAVE)]: true,
+    };
+    const chain = getWorkGuideChainState(
+      'u1',
+      { ...baseCtx, spellingCheckDone: true },
+      keyFor,
+      dismissedMap,
+      { pinAll: false },
+    );
+    expect(chain.workGuideOpen).toBe(false);
+  });
+
+  it('둘러보기는 통일형·여러항목·본보조·로그아웃 단계를 쓰지 않는다', () => {
+    const dismissedMap = {
+      ...guestDoneThrough3,
+      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)]: true,
+    };
+    const chain = getWorkGuideChainState(
+      'u1',
+      { ...baseCtx, spellingCheckDone: true },
+      keyFor,
+      dismissedMap,
+      { pinAll: false },
+    );
+    expect(chain.showConsistencyUnifyPinGuide).toBe(false);
+    expect(chain.showConsistencyLiteralGuide).toBe(false);
+    expect(chain.showAuxiliaryVerbGuide).toBe(false);
+    expect(chain.showConsistencyStartCheckGuide).toBe(false);
+    expect(chain.showWorkExitGuide).toBe(false);
+    expect(chain.showDirectWorkToolboxGuide).toBe(true);
+  });
+
+  it('pin 모드여도 1단만 보인다', () => {
     const chain = getWorkGuideChainState('u1', baseCtx, keyFor, null, {
       pinAll: true,
     });
     expect(chain.showLeftCriteriaGuide).toBe(true);
-    expect(chain.showPdfOpenedGuide).toBe(false);
     expect(chain.pinAll).toBe(true);
   });
 
-  it('검수 완료여도 2단(결과) 미확인이면 3단 대신 2단', () => {
+  it('검수 완료여도 3단 미확인이면 4단 대신 3단', () => {
     const dismissedMap = {
       [keyFor(WORK_GUIDE_KEYS.LEFT_CRITERIA)]: true,
       [keyFor(WORK_GUIDE_KEYS.SPELLING_START_CHECK)]: true,
@@ -394,7 +283,7 @@ describe('getWorkGuideChainState', () => {
       { pinAll: false },
     );
     expect(chain.showFirstResultGuide).toBe(true);
-    expect(chain.showPdfOpenedGuide).toBe(false);
+    expect(chain.showConsistencyGuide).toBe(false);
   });
 
   it('비로그인·비둘러보기에서는 체인이 꺼진다', () => {
@@ -491,7 +380,6 @@ describe('getWorkGuideChainState', () => {
       { pinAll: false },
     );
     expect(chain.showPreUploadGuide).toBe(true);
-    expect(chain.showPdfOpenedGuide).toBe(false);
   });
 
   it('회원은 결과 팝업 확인 전에 저장 안내를 숨긴다', () => {
@@ -537,5 +425,34 @@ describe('getWorkGuideChainState', () => {
     );
     expect(unlocked.showRuleSetSaveGuide).toBe(true);
     expect(unlocked.workGuideOpen).toBe(true);
+  });
+
+  it('본·보 안내 후 표기 통일 기준 검수 말풍선은 없다', () => {
+    endGuestBrowse();
+    const dismissedMap = {
+      [keyFor(WORK_GUIDE_KEYS.LOANWORD_INTRO)]: true,
+      [keyFor(WORK_GUIDE_KEYS.LEFT_CRITERIA)]: true,
+      [keyFor(WORK_GUIDE_KEYS.SPELLING_START_CHECK)]: true,
+      [keyFor(WORK_GUIDE_KEYS.FIRST_RESULT)]: true,
+      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)]: true,
+      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN)]: true,
+      [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_LITERAL_FIND)]: true,
+      [keyFor(WORK_GUIDE_KEYS.AUXILIARY_VERB_INTRO)]: true,
+    };
+    const chain = getWorkGuideChainState(
+      'u1',
+      {
+        ...baseCtx,
+        spellingCheckDone: true,
+        consistencyCheckDone: false,
+        workTab: 'consistency',
+      },
+      keyFor,
+      dismissedMap,
+      { pinAll: false, guestBrowseActive: false },
+    );
+    expect(chain.showConsistencyStartCheckGuide).toBe(false);
+    expect(chain.showRuleSetSaveGuide).toBe(false);
+    expect(chain.workGuideOpen).toBe(false);
   });
 });

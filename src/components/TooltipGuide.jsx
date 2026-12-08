@@ -14,6 +14,7 @@ const TOOLTIP_GAP = 16;
  * @param {{
  *   selector: string,
  *   leftFromTargetLeft?: number,
+ *   leftFromTargetRight?: number,
  *   topFromTargetBottom?: number,
  *   topFromTargetTop?: number,
  *   fixedTransform?: string,
@@ -26,8 +27,12 @@ function fixedStyleFromAlignSpec(spec) {
   const rect = target.getBoundingClientRect();
   const useTop =
     spec.topFromTargetTop != null && Number.isFinite(spec.topFromTargetTop);
+  const left =
+    spec.leftFromTargetRight != null && Number.isFinite(spec.leftFromTargetRight)
+      ? rect.right + spec.leftFromTargetRight
+      : rect.left + (spec.leftFromTargetLeft ?? 0);
   return {
-    left: rect.left + (spec.leftFromTargetLeft ?? 0),
+    left,
     top: useTop
       ? rect.top + spec.topFromTargetTop
       : rect.bottom + (spec.topFromTargetBottom ?? 0),
@@ -199,8 +204,10 @@ function clampFixedBubbleToViewport(style, bubbleEl) {
  *   alignToBubble?: {
  *     selector: string,
  *     leftFromTargetLeft?: number,
+ *     leftFromTargetRight?: number,
  *     topFromTargetBottom?: number,
  *     topFromTargetTop?: number,
+ *     fixedTransform?: string,
  *   } | null,
  *   alignToBubbleChain?: readonly ({
  *     selector: string,
@@ -220,6 +227,7 @@ function clampFixedBubbleToViewport(style, bubbleEl) {
  *   bubbleGuideStep?: string | number | null,
  *   pinned?: boolean,
  *   showConfirm?: boolean, // 기본 false — 로그인 온보딩만 true
+ *   confirmLabel?: string, // 기본 「확인」 — 7번은 「끝내기」
  *   confirmGuideAttr?: string,
  *   children: import('react').ReactElement,
  * }} props
@@ -241,6 +249,7 @@ export default function TooltipGuide({
   bubbleGuideStep = null,
   pinned = false,
   showConfirm = false,
+  confirmLabel = '확인',
   confirmGuideAttr,
   children,
 }) {
@@ -418,7 +427,7 @@ export default function TooltipGuide({
             data-work-guide={confirmGuideAttr || undefined}
             onClick={handleConfirm}
           >
-            확인
+            {confirmLabel}
           </button>
         ) : null}
       </div>

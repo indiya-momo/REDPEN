@@ -17,14 +17,17 @@ function emptyWorkGuideChainState(pinAll) {
     showSpellingStartCheckGuide: false,
     showFirstResultGuide: false,
     showConsistencyGuide: false,
+    showDirectWorkToolboxGuide: false,
     showConsistencyUnifyPinGuide: false,
     showConsistencyLiteralGuide: false,
     showAuxiliaryVerbGuide: false,
     showConsistencyStartCheckGuide: false,
     showRuleSetSaveGuide: false,
+    showProjectSaveGuide: false,
     showWorkExitGuide: false,
     workGuideOpen: false,
     requestConsistencyTab: false,
+    requestSpellingTab: false,
   };
 }
 /**
@@ -41,6 +44,9 @@ export function activeWorkGuideKeyFromChain(chain) {
   if (chain.showFirstResultGuide) return WORK_GUIDE_KEYS.FIRST_RESULT;
   if (chain.showPdfOpenedGuide) return WORK_GUIDE_KEYS.PDF_OPENED;
   if (chain.showConsistencyGuide) return WORK_GUIDE_KEYS.CONSISTENCY_INTRO;
+  if (chain.showDirectWorkToolboxGuide) {
+    return WORK_GUIDE_KEYS.DIRECT_WORK_TOOLBOX;
+  }
   if (chain.showConsistencyUnifyPinGuide) {
     return WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN;
   }
@@ -49,6 +55,7 @@ export function activeWorkGuideKeyFromChain(chain) {
   }
   if (chain.showAuxiliaryVerbGuide) return WORK_GUIDE_KEYS.AUXILIARY_VERB_INTRO;
   if (chain.showRuleSetSaveGuide) return WORK_GUIDE_KEYS.RULE_SET_SAVE;
+  if (chain.showProjectSaveGuide) return WORK_GUIDE_KEYS.PROJECT_SAVE;
   if (chain.showWorkExitGuide) return WORK_GUIDE_KEYS.WORK_EXIT;
   return null;
 }
@@ -64,13 +71,15 @@ export function devWorkGuideStepFromChain(chain) {
   /** 회원 1b·둘러보기 업로드 — LOANWORD(0)과 겹치지 않게 10 */
   if (chain.showPreUploadGuide) return 10;
   if (chain.showFirstResultGuide) return 3;
+  if (chain.showConsistencyGuide) return 4;
+  if (chain.showDirectWorkToolboxGuide) return 5;
   if (chain.showPdfOpenedGuide) return 4;
-  if (chain.showConsistencyGuide) return 5;
   if (chain.showConsistencyUnifyPinGuide) return 6;
   if (chain.showConsistencyLiteralGuide) return 7;
   if (chain.showAuxiliaryVerbGuide) return 8;
-  if (chain.showRuleSetSaveGuide) return 9;
-  /** PRE_UPLOAD 가 10 — 종료는 11 */
+  if (chain.showRuleSetSaveGuide) return 6;
+  if (chain.showProjectSaveGuide) return 7;
+  /** PRE_UPLOAD 가 10 — 회원 종료는 11 */
   if (chain.showWorkExitGuide) return 11;
   return null;
 }
@@ -98,7 +107,7 @@ function getDevForcedWorkGuideChain(
   dismissedMap,
   forceOptions = {},
 ) {
-  const { hasPdf, pageTextsReady } = ctx;
+  const { hasPdf, pageTextsReady, workTab } = ctx;
   const d = (key) => dismissed(keyFor(key), dismissedMap);
   const base = { ...empty, pinAll, workGuideOpen: true };
   const guestBrowse = Boolean(forceOptions.guestBrowseActive);
@@ -120,18 +129,57 @@ function getDevForcedWorkGuideChain(
   }
 
   if (!hasPdf) return null;
+
+  if (guestBrowse) {
+    switch (step) {
+      case 1:
+        if (d(WORK_GUIDE_KEYS.LEFT_CRITERIA)) return null;
+        return { ...base, showLeftCriteriaGuide: true };
+      case 2:
+        if (!d(WORK_GUIDE_KEYS.LEFT_CRITERIA)) return null;
+        if (d(WORK_GUIDE_KEYS.SPELLING_START_CHECK)) return null;
+        return { ...base, showSpellingStartCheckGuide: true };
+      case 3:
+        if (!d(WORK_GUIDE_KEYS.LEFT_CRITERIA)) return null;
+        if (!d(WORK_GUIDE_KEYS.SPELLING_START_CHECK)) return null;
+        if (d(WORK_GUIDE_KEYS.FIRST_RESULT)) return null;
+        return pageTextsReady ? { ...base, showFirstResultGuide: true } : null;
+      case 4:
+        if (d(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)) return null;
+        return { ...base, showConsistencyGuide: true };
+      case 5:
+        if (d(WORK_GUIDE_KEYS.DIRECT_WORK_TOOLBOX)) return null;
+        // 자동 검수 탭에 머물러 건수·펼침을 유지한 채 직접 편집 탭을 가리킨다.
+        if (workTab !== 'spelling') {
+          return { ...empty, pinAll, requestSpellingTab: true };
+        }
+        return { ...base, showDirectWorkToolboxGuide: true };
+      case 6:
+        if (d(WORK_GUIDE_KEYS.RULE_SET_SAVE)) return null;
+        if (workTab !== 'spelling') {
+          return { ...empty, pinAll, requestSpellingTab: true };
+        }
+        return { ...base, showRuleSetSaveGuide: true };
+      case 7:
+        if (d(WORK_GUIDE_KEYS.PROJECT_SAVE)) return null;
+        return { ...base, showProjectSaveGuide: true };
+      default:
+        return null;
+    }
+  }
+
   switch (step) {
     case 1:
       if (d(WORK_GUIDE_KEYS.LEFT_CRITERIA)) return null;
       return { ...base, showLeftCriteriaGuide: true };
     case 2:
       if (!d(WORK_GUIDE_KEYS.LEFT_CRITERIA)) return null;
-      if (!guestBrowse && !d(WORK_GUIDE_KEYS.LOANWORD_INTRO)) return null;
+      if (!d(WORK_GUIDE_KEYS.LOANWORD_INTRO)) return null;
       if (d(WORK_GUIDE_KEYS.SPELLING_START_CHECK)) return null;
       return { ...base, showSpellingStartCheckGuide: true };
     case 3:
       if (!d(WORK_GUIDE_KEYS.LEFT_CRITERIA)) return null;
-      if (!guestBrowse && !d(WORK_GUIDE_KEYS.LOANWORD_INTRO)) return null;
+      if (!d(WORK_GUIDE_KEYS.LOANWORD_INTRO)) return null;
       if (!d(WORK_GUIDE_KEYS.SPELLING_START_CHECK)) return null;
       if (d(WORK_GUIDE_KEYS.FIRST_RESULT)) return null;
       return pageTextsReady ? { ...base, showFirstResultGuide: true } : null;
@@ -173,6 +221,7 @@ function dismissed(storageKey, dismissedMap) {
 }
 
 /**
+ * 둘러보기 1~7.
  * @param {{
  *   hasPdf: boolean,
  *   pageTextsReady: boolean,
@@ -191,14 +240,15 @@ function computeGuestBrowseWorkGuideChain(ctx, keyFor, dismissedMap, options) {
     pageTextsReady,
     workTab,
     spellingCheckDone,
-    consistencyCheckDone = false,
-    consistencyExportGuideReady = true,
   } = ctx;
   const spellingActive = workTab === 'spelling';
-  const consistencyActive = workTab === 'consistency';
   const pinAll = options.pinAll ?? isWorkGuidePinned();
   const d = (key) => {
     if (key === WORK_GUIDE_KEYS.CONSISTENCY_START_CHECK) return true;
+    if (key === WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN) return true;
+    if (key === WORK_GUIDE_KEYS.CONSISTENCY_LITERAL_FIND) return true;
+    if (key === WORK_GUIDE_KEYS.AUXILIARY_VERB_INTRO) return true;
+    if (key === WORK_GUIDE_KEYS.WORK_EXIT) return true;
     return dismissed(keyFor(key), dismissedMap);
   };
   const empty = emptyWorkGuideChainState(pinAll);
@@ -254,11 +304,12 @@ function computeGuestBrowseWorkGuideChain(ctx, keyFor, dismissedMap, options) {
     d(WORK_GUIDE_KEYS.SPELLING_START_CHECK) &&
     d(WORK_GUIDE_KEYS.FIRST_RESULT);
 
+  // 4 — 자동 검수 탭에 머무르며 ⑤ 표기 통일
   if (spellingCheckDone && spellingStepsDone && !d(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)) {
-    if (!consistencyActive) {
+    if (!spellingActive) {
       return {
         ...empty,
-        requestConsistencyTab: true,
+        requestSpellingTab: true,
       };
     }
     return {
@@ -268,62 +319,40 @@ function computeGuestBrowseWorkGuideChain(ctx, keyFor, dismissedMap, options) {
     };
   }
 
+  // 5 — 자동 검수 탭에 머무르며 직접 편집 탭·툴바 안내 (결과 건수·펼침 유지)
   if (
-    consistencyActive &&
     spellingCheckDone &&
     spellingStepsDone &&
     d(WORK_GUIDE_KEYS.CONSISTENCY_INTRO) &&
-    !d(WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN)
+    !d(WORK_GUIDE_KEYS.DIRECT_WORK_TOOLBOX)
   ) {
+    if (!spellingActive) {
+      return {
+        ...empty,
+        requestSpellingTab: true,
+      };
+    }
     return {
       ...empty,
-      showConsistencyUnifyPinGuide: true,
+      showDirectWorkToolboxGuide: true,
       workGuideOpen: true,
     };
   }
 
+  // 6 — 확인 후 자동 검수 탭 · 다운로드
   if (
-    consistencyActive &&
     spellingCheckDone &&
     spellingStepsDone &&
     d(WORK_GUIDE_KEYS.CONSISTENCY_INTRO) &&
-    d(WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN) &&
-    !d(WORK_GUIDE_KEYS.CONSISTENCY_LITERAL_FIND)
-  ) {
-    return {
-      ...empty,
-      showConsistencyLiteralGuide: true,
-      workGuideOpen: true,
-    };
-  }
-
-  if (
-    consistencyActive &&
-    spellingCheckDone &&
-    spellingStepsDone &&
-    d(WORK_GUIDE_KEYS.CONSISTENCY_INTRO) &&
-    d(WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN) &&
-    d(WORK_GUIDE_KEYS.CONSISTENCY_LITERAL_FIND) &&
-    !d(WORK_GUIDE_KEYS.AUXILIARY_VERB_INTRO)
-  ) {
-    return {
-      ...empty,
-      showAuxiliaryVerbGuide: true,
-      workGuideOpen: true,
-    };
-  }
-
-  if (
-    consistencyActive &&
-    spellingCheckDone &&
-    spellingStepsDone &&
-    d(WORK_GUIDE_KEYS.CONSISTENCY_INTRO) &&
-    d(WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN) &&
-    d(WORK_GUIDE_KEYS.CONSISTENCY_LITERAL_FIND) &&
-    d(WORK_GUIDE_KEYS.AUXILIARY_VERB_INTRO) &&
+    d(WORK_GUIDE_KEYS.DIRECT_WORK_TOOLBOX) &&
     !d(WORK_GUIDE_KEYS.RULE_SET_SAVE)
   ) {
-    if (!consistencyCheckDone || !consistencyExportGuideReady) return empty;
+    if (!spellingActive) {
+      return {
+        ...empty,
+        requestSpellingTab: true,
+      };
+    }
     return {
       ...empty,
       showRuleSetSaveGuide: true,
@@ -331,20 +360,19 @@ function computeGuestBrowseWorkGuideChain(ctx, keyFor, dismissedMap, options) {
     };
   }
 
+  // 7 — 프로젝트 저장
   if (
     hasPdf &&
     spellingCheckDone &&
     spellingStepsDone &&
     d(WORK_GUIDE_KEYS.CONSISTENCY_INTRO) &&
-    d(WORK_GUIDE_KEYS.CONSISTENCY_UNIFY_PIN) &&
-    d(WORK_GUIDE_KEYS.CONSISTENCY_LITERAL_FIND) &&
-    d(WORK_GUIDE_KEYS.AUXILIARY_VERB_INTRO) &&
+    d(WORK_GUIDE_KEYS.DIRECT_WORK_TOOLBOX) &&
     d(WORK_GUIDE_KEYS.RULE_SET_SAVE) &&
-    !d(WORK_GUIDE_KEYS.WORK_EXIT)
+    !d(WORK_GUIDE_KEYS.PROJECT_SAVE)
   ) {
     return {
       ...empty,
-      showWorkExitGuide: true,
+      showProjectSaveGuide: true,
       workGuideOpen: true,
     };
   }
@@ -372,8 +400,10 @@ function computeMemberWorkGuideChain(ctx, keyFor, dismissedMap, options) {
     if (key === WORK_GUIDE_KEYS.PRE_UPLOAD && hasPdf) return true;
     // 표기 통일 「기준 검수」말풍선은 쓰지 않음
     if (key === WORK_GUIDE_KEYS.CONSISTENCY_START_CHECK) return true;
-    // 여러 항목 찾기 안내는 둘러보기 전용
+    // 여러 항목 찾기 안내는 둘러보기 전용(제거됨)
     if (key === WORK_GUIDE_KEYS.CONSISTENCY_LITERAL_FIND) return true;
+    if (key === WORK_GUIDE_KEYS.DIRECT_WORK_TOOLBOX) return true;
+    if (key === WORK_GUIDE_KEYS.PROJECT_SAVE) return true;
     return dismissed(keyFor(key), dismissedMap);
   };
   const empty = emptyWorkGuideChainState(pinAll);
