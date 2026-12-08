@@ -54,9 +54,14 @@ const PENDING_SOLID = {
   'jida-aeo-keo-gl': '세 글자 사전 단어(커-지다) solid 표시 누락 — 별건',
 };
 
+/** 축약 음절을 Kiwi가 되돌리는 기본형으로. 대역 분석이 위치 없이 표면만 줄 때. */
+function restoreAuxSurface(text) {
+  return String(text ?? '').replace(/봤|봐/g, '보').replace(/줬|줘/g, '주');
+}
+
 /** 형태소 분석 대역: 첫 어절은 VV, 나머지는 VX. 형태소 필터를 통과시키기 위함. */
 function analyze(text) {
-  const parts = String(text ?? '').trim().split(/\s+/).filter(Boolean);
+  const parts = restoreAuxSurface(text).trim().split(/\s+/).filter(Boolean);
   const hangul = (s) => s.replace(/[^\uAC00-\uD7A3]/g, '');
   const first = hangul(parts[0] ?? '');
   if (!first) return null;

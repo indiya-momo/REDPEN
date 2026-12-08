@@ -510,6 +510,21 @@ export function cautionFindPattern(label, matchMode) {
   return String.raw`(?<![^\s])([^\s]*)\s*${esc}`;
 }
 
+/**
+ * 뜻 갈림 카드 「그 다음, 그다음」에서 붙여 쓴 표제어.
+ * 띄어 쓴 앞말은 그대로 두고, 뒤의 붙여 쓴 말에만 사전 링크를 단다.
+ * @param {string} label
+ * @returns {{ head: string, joined: string } | null}
+ */
+export function meaningSplitChipParts(label) {
+  const text = String(label ?? '');
+  const comma = text.lastIndexOf(', ');
+  if (comma < 0) return null;
+  const joined = text.slice(comma + 2).trim();
+  if (!joined || /\s/u.test(joined)) return null;
+  return { head: text.slice(0, comma), joined };
+}
+
 /** 검사 결과 카드에 쓸 체크 항목 이름 (^주다, 만 …) */
 export function cautionResultChipLabel(groupOrLabel) {
   const raw =

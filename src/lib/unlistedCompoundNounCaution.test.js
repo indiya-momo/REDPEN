@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { clearKiwiInstance } from './kiwiMorph/runtime.js'
+import { loadKiwiNode, resolveKiwiNodePaths } from './kiwiMorph/loadNode.js'
 import {
   clearStdictPosIndexCache,
   setStdictPosIndexForTests,
@@ -12,8 +14,10 @@ import {
   suggestUnlistedCompoundSplit,
 } from './unlistedCompoundNounCaution.js'
 
+const kiwiReady = Boolean(resolveKiwiNodePaths()?.ready)
+
 describe('unlistedCompoundNounCaution', () => {
-  beforeAll(() => {
+  beforeAll(async () => {
     const posIndexData = JSON.parse(
       readFileSync(
         new URL('../../public/data/stdict-pos-index.json', import.meta.url),
@@ -22,13 +26,15 @@ describe('unlistedCompoundNounCaution', () => {
     )
     setStdictPosIndexForTests(posIndexData)
     expect(stdictPosIndexBareKeyCount()).toBeGreaterThan(1000)
+    if (kiwiReady) await loadKiwiNode()
   }, 30_000)
 
   afterAll(() => {
     clearStdictPosIndexCache()
+    if (kiwiReady) clearKiwiInstance()
   })
 
-  it('취침의식·노리개젖꼭지 → 띄움 검토', () => {
+  it.skipIf(!kiwiReady)('취침의식·노리개젖꼭지 → 띄움 검토', () => {
     expect(pickUnlistedCompoundSplit('취침의식')).toEqual({
       left: '취침',
       right: '의식',
@@ -47,7 +53,7 @@ describe('unlistedCompoundNounCaution', () => {
     ])
   })
 
-  it('등재 합성어·짧은 조각·조사 붙은 등재어는 안 건다', () => {
+  it.skipIf(!kiwiReady)('등재 합성어·짧은 조각·조사 붙은 등재어는 안 건다', () => {
     expect(pickUnlistedCompoundSplit('놀이기구')).toBeNull()
     expect(pickUnlistedCompoundSplit('아기방')).toBeNull()
     expect(suggestUnlistedCompoundSplit('의식')).toBeNull()
@@ -55,7 +61,14 @@ describe('unlistedCompoundNounCaution', () => {
     expect(suggestUnlistedCompoundSplit('부모들이')).toBeNull()
   })
 
-  it('카드 라벨은 띄움·붙임 두 후보(전문용어 붙임 유지 포함)', () => {
+  it.skipIf(!kiwiReady)('이루어진은 동사·어미라 가르지 않는다', () => {
+    expect(suggestUnlistedCompoundSplit('이루어진')).toBeNull()
+    expect(
+      findUnlistedCompoundNounCautionHits('주로 법률가들로 이루어진 위원회'),
+    ).toEqual([])
+  })
+
+  it.skipIf(!kiwiReady)('카드 라벨은 띄움·붙임 두 후보(전문용어 붙임 유지 포함)', () => {
     const pages = [
       { pageNum: 1, text: '취침의식 취침의식 취침의식 취침의식' },
     ]

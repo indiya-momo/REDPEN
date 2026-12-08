@@ -531,6 +531,7 @@ export function useRuleCheck({
         );
         if (unlistedCompoundOn) {
           await ensureStdictPosIndexLoaded();
+          await bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS });
           const compoundGroups = buildUnlistedCompoundNounCautionGroups(pageTexts);
           if (compoundGroups.length) {
             merged = [...merged, ...compoundGroups];

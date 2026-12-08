@@ -7,8 +7,8 @@
  * 후보가 된다. 후보는 앞 조각을 Kiwi로 보고, MM·NR이거나 용언+ETM이면 카드로 남긴다.
  * 이 항목은 기본 켜짐. 폴더는 「띄어쓰기로 뜻이 달라지는 경우(명사)」 하나다.
  * 수 관형사·수사 앞 조각과, 관형형 뒤 의존 명사·때 명사(후·때·전·뒤·동안·다음)는 내지 않는다.
- * 이·그·저·첫은 그대로 둔다.
- * 그다음·그동안·저번·요번은 띄어 써도 뜻이 갈리지 않아 뜻 갈림이 아니라 명사 붙여 쓰기로 보낸다.
+ * 붙임이든 가르기(뜻 갈림)든, 문장 전체 분석에서 해당 구간이 명사(NNG·NNP)+명사일 때만 카드를 낸다.
+ * 그다음·그동안·저번·요번은 뜻 갈림이 아니라 명사 붙여 쓰기 후보로만 보낸다. 구간이 명사+명사가 아니면 내지 않는다.
  * 앞 조각이 색인에 없고 뜻 갈림에도 안 맞으면 건너뛴다. 바로 앞이 숫자여도 건너뛴다.
  * 바로 앞이 공백·줄 시작·여는 괄호·여는 따옴표가 아니면 건너뛴다(하면 안 → 면 안, 다.전통 문화).
  * 여는 괄호·따옴표 뒤((전통 문화))는 어절 시작으로 본다.
@@ -33,11 +33,13 @@ import { LISTED_NOUN_JOIN_EXCEPT } from './listedNounJoinExcept.js';
 import { formatVariantPairsLabel } from './spellingFindReplaces.js';
 import { collectSheetLoanwordRanges, charRangesOverlap } from './spacingFolderCheck.js';
 import { isStdictArrowRedirectKey } from './stdictArrowKeys.js';
+import { sentenceBounds } from './nounNounSpan.js';
 import {
   dictAutoSearchMorphWindow,
   isMeaningSplitNoise,
   judgeFrontPieceMeaningSplit,
   judgeNounJoinByMorph,
+  spanIsNounNounReading,
   lastPieceBlockedByNonHangulNextLine,
   lastPieceIsJaSleepVerb,
 } from './dictAutoSearchMorph.js';
@@ -515,6 +517,24 @@ export function buildDictAutoSearchGroups(pages, sheetGroups, enabled, opts = {}
             judgeFrontPieceMeaningSplit(ctx.window, frontStart, frontEnd, analyzed) !== 'join' ||
             judgeNounJoinByMorph(ctx.window, lastStart, lastEnd, analyzed) !== 'join' ||
             isMeaningSplitNoise(ctx.window, frontStart, frontEnd, lastStart, lastEnd, analyzed)
+          ) {
+            continue;
+          }
+        }
+        if (
+          (spec.kind === 'noun' && hit.dest === 'spelling') ||
+          spec.kind === 'split'
+        ) {
+          const bounds = sentenceBounds(text, start, end);
+          const sentence = text.slice(bounds.from, bounds.to);
+          const analyzed = opts.analyze ? opts.analyze(sentence) : null;
+          if (
+            !spanIsNounNounReading(
+              sentence,
+              start - bounds.from,
+              end - bounds.from,
+              analyzed,
+            )
           ) {
             continue;
           }

@@ -275,8 +275,8 @@ export function pruneDoeDwaeFalseMorph(groups, pages, opts = {}) {
     byPage.set(n, String(page.text ?? page.visualText ?? ''));
   }
 
-  return (groups ?? []).map((group) => {
-    if (!isDoeDwaeCautionGroup(group)) return group;
+  return (groups ?? []).flatMap((group) => {
+    if (!isDoeDwaeCautionGroup(group)) return [group];
     const stems = group.cautionStems ?? [...KIWI_JUDGE_STEMS];
     const instances = (group.instances ?? []).filter((inst) => {
       const stem = doeDwaeHighlightStem(inst, stems);
@@ -288,7 +288,8 @@ export function pruneDoeDwaeFalseMorph(groups, pages, opts = {}) {
       const analyzed = analyze(surface, opts);
       return isKiwiDoeDwaeError(analyzed, surface, stemPos, stem) === true;
     });
-    return { ...group, instances };
+    if (instances.length === 0) return [];
+    return [{ ...group, instances }];
   });
 }
 

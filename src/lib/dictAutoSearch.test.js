@@ -19,7 +19,12 @@ import {
   countBuiltInActiveRules,
   countSpellingRuleActiveRules,
 } from './activeRuleCount.js';
+import { analyzeLine } from './kiwiMorph/analyze.js';
+import { clearKiwiInstance } from './kiwiMorph/runtime.js';
+import { loadKiwiNode, resolveKiwiNodePaths } from './kiwiMorph/loadNode.js';
 import { clearStdictPosIndexCache, setStdictPosIndexForTests } from './stdictPosIndex.js';
+
+const kiwiReady = Boolean(resolveKiwiNodePaths()?.ready);
 
 function nngRuns(window) {
   const runs = window.match(/[\uAC00-\uD7A3]+/g) ?? [];
@@ -41,14 +46,6 @@ function analyzeByNeedle(table) {
 const posIndexData = JSON.parse(
   readFileSync(new URL('../../public/data/stdict-pos-index.json', import.meta.url), 'utf8'),
 );
-
-function cautionSuggested(groups) {
-  return groups.flatMap((group) =>
-    (group.instances ?? [])
-      .filter((inst) => inst.dest === 'caution')
-      .map((inst) => inst.pairReplace ?? inst.suggestedText),
-  );
-}
 
 describe('dictAutoSearch', () => {
   beforeAll(() => {
@@ -168,7 +165,7 @@ describe('dictAutoSearch', () => {
     ).toEqual([]);
   });
 
-  it('1·2번에 걸린 앞 조각이 MM이면 뜻 갈림 검토로 보낸다', () => {
+  it('1·2번에 걸린 앞 조각이 MM이면 명사+명사가 아니라 내지 않는다', () => {
     const analyze = (window) => {
       const i = window.indexOf('각');
       return {
@@ -184,18 +181,10 @@ describe('dictAutoSearch', () => {
       { meaningSplit: true },
       { analyze },
     );
-    expect(groups).toEqual([
-      expect.objectContaining({
-        label: '각 국, 각국',
-        category: 'caution',
-        dividerLabel: '띄어쓰기로 뜻이 달라지는 경우(명사)',
-        tip: '뜻에 따라 붙이거나 띄우세요',
-      }),
-    ]);
-    expect(groups[0].instances.map((inst) => inst.pageNum)).toEqual([62]);
+    expect(groups).toEqual([]);
   });
 
-  it('용언 관형형 앞 조각은 뜻 갈림 검토로 보낸다', () => {
+  it('용언 관형형은 명사+명사가 아니라 내지 않는다', () => {
     const analyze = (window) => {
       const i = window.indexOf('된');
       return {
@@ -212,8 +201,7 @@ describe('dictAutoSearch', () => {
       { meaningSplit: true },
       { analyze },
     );
-    expect(groups.map((group) => group.label)).toEqual(['된 서리, 된서리']);
-    expect(groups[0].category).toBe('caution');
+    expect(groups).toEqual([]);
   });
 
   it('앞 조각이 명사면 뜻 갈림으로 보내지 않는다', () => {
@@ -270,7 +258,7 @@ describe('dictAutoSearch', () => {
     ).toEqual([]);
   });
 
-  it('이·그·첫 관형사는 뜻 갈림으로 남긴다', () => {
+  it('이·그·첫 관형사는 명사+명사가 아니라 내지 않는다', () => {
     const analyze = (window) => {
       if (window.includes('이 집')) {
         const i = window.indexOf('이');
@@ -311,14 +299,10 @@ describe('dictAutoSearch', () => {
       { meaningSplit: true },
       { analyze },
     );
-    expect(groups.map((group) => group.label).sort()).toEqual([
-      '그 중, 그중',
-      '이 집, 이집',
-      '첫 돌, 첫돌',
-    ]);
+    expect(groups).toEqual([]);
   });
 
-  it('그다음·그동안·저번·요번은 붙여 쓰기이고, 그날·그중·첫돌·그사이·그전·이다음은 뜻 갈림이다', () => {
+  it('관형사로 읽히면 붙여 쓰기와 뜻 갈림 모두 내지 않는다', () => {
     const analyze = (window) => {
       const pair = window.match(/([\uAC00-\uD7A3]+) ([\uAC00-\uD7A3]+)/);
       if (!pair) return nngRuns(window);
@@ -350,24 +334,7 @@ describe('dictAutoSearch', () => {
       { noun: true, meaningSplit: true },
       { analyze },
     );
-    const spelling = groups
-      .filter((group) => group.category === 'spelling')
-      .map((group) => group.label)
-      .sort();
-    const split = groups
-      .filter((group) => group.category === 'caution')
-      .map((group) => group.label)
-      .sort();
-    expect(spelling).toEqual(
-      ['그 다음 → 그다음', '그 동안 → 그동안', '저 번 → 저번', '요 번 → 요번'].sort(),
-    );
-    expect(split).toEqual(
-      ['그 날, 그날', '그 중, 그중', '첫 돌, 첫돌', '그 사이, 그사이', '그 전, 그전', '이 다음, 이다음'].sort(),
-    );
-    const nounCards = groups.filter((group) => group.category === 'spelling');
-    expect(nounCards.every((group) => String(group.tip).includes('제2항'))).toBe(true);
-    expect(nounCards.every((group) => group.dividerLabel === '표준국어대사전 등재(명사)')).toBe(true);
-    expect(nounCards.every((group) => group.spellingRuleId === DICT_AUTO_SEARCH_NOUN_ID)).toBe(true);
+    expect(groups).toEqual([]);
   });
 
   it('뜻 갈림을 켜도 기존 맞춤법 지적은 그대로다', () => {
@@ -446,7 +413,7 @@ describe('dictAutoSearch', () => {
     expect(calls).toEqual([]);
   });
 
-  it('관형사·수사 후보도 뜻 갈림 한 문으로 판정해, 수량은 빼고 이·그·저·첫은 남긴다', () => {
+  it('관형사·수사로 읽히면 뜻 갈림 카드를 내지 않는다', () => {
     const analyze = (window) => {
       const front = (str) => {
         const i = window.indexOf(str);
@@ -467,10 +434,7 @@ describe('dictAutoSearch', () => {
       { pageNum: 68, text: '이 불감 벽면에' },
     ];
     const groups = buildDictAutoSearchGroups(pages, [], { meaningSplit: true }, { analyze });
-    expect(groups.map((group) => group.label)).toEqual(['이 불감, 이불감']);
-    expect(groups[0].category).toBe('caution');
-    expect(groups[0].dividerLabel).toBe('띄어쓰기로 뜻이 달라지는 경우(명사)');
-    expect(cautionSuggested(groups)).toEqual(['이불감']);
+    expect(groups).toEqual([]);
   });
 
   it('조사가 붙은 잘린 꼴과 수사 앞 조각은 관형사·수사 후보에서도 뺀다', () => {
@@ -728,6 +692,28 @@ describe('dictAutoSearch', () => {
     clearStdictPosIndexCache();
     expect(findDictAutoSearchHits('마음 속', 'noun')).toEqual([]);
     setStdictPosIndexForTests(posIndexData);
+  }, 30_000);
+
+  it.skipIf(!kiwiReady)('문장에서 이 뿌리·이 자산은 빠지고 전통 문화는 남는다', async () => {
+    await loadKiwiNode();
+    try {
+      const dropped = buildDictAutoSearchGroups(
+        [{ pageNum: 1, text: '이것은 이 뿌리와 이 자산의 문제다.' }],
+        [],
+        { noun: true, meaningSplit: true },
+        { analyze: (sentence) => analyzeLine(sentence) },
+      );
+      expect(dropped).toEqual([]);
+      const kept = buildDictAutoSearchGroups(
+        [{ pageNum: 2, text: '전통 문화.' }],
+        [],
+        { noun: true },
+        { analyze: (sentence) => analyzeLine(sentence) },
+      );
+      expect(kept.map((group) => group.label)).toEqual(['전통 문화 → 전통문화']);
+    } finally {
+      clearKiwiInstance();
+    }
   }, 30_000);
 
   it('시트 행 살아 생전은 남고, 긴 긴 밤·무염 식사·생 과일은 빠진다', () => {

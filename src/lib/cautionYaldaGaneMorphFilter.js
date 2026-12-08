@@ -161,8 +161,8 @@ export function pruneYaldaGaneFalseMorph(groups, pages, opts = {}) {
     byPage.set(n, String(page.text ?? page.visualText ?? ''));
   }
 
-  return (groups ?? []).map((group) => {
-    if (!isYaldaCautionGroup(group)) return group;
+  return (groups ?? []).flatMap((group) => {
+    if (!isYaldaCautionGroup(group)) return [group];
     const instances = (group.instances ?? []).filter((inst) => {
       if (!isYaldaGaneInstance(inst)) return true;
       const pageText = byPage.get(Number(inst.pageNum)) ?? '';
@@ -171,7 +171,8 @@ export function pruneYaldaGaneFalseMorph(groups, pages, opts = {}) {
       const analyzed = analyze(surface, opts);
       return isGanuldaGaneMorph(analyzed) === true;
     });
-    return { ...group, instances };
+    if (instances.length === 0) return [];
+    return [{ ...group, instances }];
   });
 }
 

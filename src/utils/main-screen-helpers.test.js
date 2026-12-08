@@ -97,6 +97,30 @@ describe('buildTabEntries', () => {
     expect(entries[2].group.label).toBe('a');
   });
 
+  it('맞춤법 탭에서 발견 0건인 편집자 검토 카드는 빼 둔다', () => {
+    const entries = buildTabEntries(
+      'spelling',
+      [
+        {
+          find: '밖에',
+          replace: '(검토)',
+          category: 'caution',
+          label: '밖에(조사)',
+          instances: [],
+        },
+        {
+          find: '결재',
+          replace: '(검토)',
+          category: 'caution',
+          label: '결제, 결재',
+          instances: [{ pageNum: 1 }],
+        },
+      ],
+      [],
+    );
+    expect(entries.map((entry) => entry.group.label)).toEqual(['결제, 결재']);
+  });
+
   it('맞춤법 탭이면 spelling 결과만 묶는다', () => {
     const entries = buildTabEntries(
       'spelling',

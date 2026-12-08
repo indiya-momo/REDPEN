@@ -4,6 +4,12 @@
  * 앞·뒤가 각각 명사 등재이고 전체가 미등재인 한 갈래 이분만. 색인 없으면 fail-closed.
  */
 
+import { analyzeLine } from './kiwiMorph/analyze.js';
+import {
+  isNounsJoinedReading,
+  sentenceBounds,
+  tokensOverlappingSpan,
+} from './nounNounSpan.js';
 import {
   isStdictCommonNoun,
   lookupStdictPosHits,
@@ -15,7 +21,7 @@ export const UNLISTED_COMPOUND_NOUN_CAUTION_LABEL =
   '사전에 없는 복합명사 붙임(검토)';
 export const UNLISTED_COMPOUND_NOUN_CAUTION_FOLDER = '띄어 쓰는 경우';
 export const UNLISTED_COMPOUND_NOUN_CAUTION_TIP =
-  '「한글 맞춤법」 제2항: 사전에 없는 명사+명사는 띄어 씀을 원칙으로 검토. 제50항으로 붙여 써도 됨(전문용어). 카드에 「띄움, 붙임」 두 후보. 같은 원고에서 줄기가 4회 미만이면 내지 않음(드문 말은 설계상 범위 밖)';
+  '「한글 맞춤법」 제2항: 사전에 없는 명사+명사는 띄어 씀을 원칙으로 검토. 제50항으로 붙여 써도 됨(전문용어).';
 
 /** 앞·뒤 최소 음절(가드). */
 export const UNLISTED_COMPOUND_MIN_PART = 2;
@@ -203,12 +209,27 @@ export function pickUnlistedCompoundSplit(stem) {
 }
 
 /**
+ * 문장 전체를 분석한 뒤, 이 어절 구간이 명사(NNG·NNP)+명사일 때만 가르기 후보.
+ * 어절만 떼어 분석하지 않는다. 위치 정보가 없으면 어절 자체가 문장인 경우만 통과.
  * @param {string} eojeol
+ * @param {{ text?: string, index?: number }} [loc]
  * @returns {{ matchedText: string, suggestedText: string, stem: string, particle: string, left: string, right: string } | null}
  */
-export function suggestUnlistedCompoundSplit(eojeol) {
+export function suggestUnlistedCompoundSplit(eojeol, loc) {
   const word = String(eojeol ?? '').normalize('NFC');
   if (word.length < UNLISTED_COMPOUND_MIN_PART * 2) return null;
+
+  const source = loc?.text != null ? String(loc.text) : word;
+  const start = loc?.text != null && Number.isFinite(loc.index) ? loc.index : 0;
+  const end = start + word.length;
+  const bounds = sentenceBounds(source, start, end);
+  const sentence = source.slice(bounds.from, bounds.to);
+  const morph = analyzeLine(sentence);
+  const covered =
+    loc?.text != null
+      ? tokensOverlappingSpan(morph?.tokens, start - bounds.from, end - bounds.from)
+      : morph?.tokens;
+  if (!isNounsJoinedReading(covered)) return null;
 
   /** 조사가 붙으면 벗긴 줄기만 본다(조사를 오른쪽 명사로 쓰지 않음). */
   let particle = '';
@@ -252,7 +273,7 @@ export function findUnlistedCompoundNounCautionHits(text) {
   const re = /[\uAC00-\uD7A3]+/g;
   let m;
   while ((m = re.exec(text)) !== null) {
-    const suggestion = suggestUnlistedCompoundSplit(m[0]);
+    const suggestion = suggestUnlistedCompoundSplit(m[0], { text, index: m.index });
     if (!suggestion) continue;
     hits.push({
       index: m.index,

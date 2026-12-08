@@ -8,6 +8,7 @@ import {
   cautionGroupDisplayLabel,
   cautionHighlightSpan,
   cautionItemTip,
+  meaningSplitChipParts,
   MEANING_SPLIT_TOGGLE_ID,
   UNLISTED_COMPOUND_NOUN_CAUTION_ID,
   defaultCautionEnabled,
@@ -734,5 +735,19 @@ describe('뜻 갈림 체크박스(cautionEnabled)', () => {
     expect(
       rules.some((r) => String(r.ruleId ?? r.find).includes(UNLISTED_COMPOUND_NOUN_CAUTION_ID)),
     ).toBe(false);
+  });
+});
+
+describe('뜻 갈림 카드 제목의 붙여 쓴 말', () => {
+  it('그 다음, 그다음은 뒤의 그다음만 표제어로 나눈다', () => {
+    expect(meaningSplitChipParts('그 다음, 그다음')).toEqual({
+      head: '그 다음',
+      joined: '그다음',
+    });
+  });
+
+  it('붙여 쓴 말이 없으면 링크 자리를 만들지 않는다', () => {
+    expect(meaningSplitChipParts('그 다음, 그 다음')).toBeNull();
+    expect(meaningSplitChipParts('그다음')).toBeNull();
   });
 });

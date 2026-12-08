@@ -973,6 +973,10 @@ export default function MainScreen({
     await session.handleEndWork();
   }, [session.handleEndWork]);
   confirmManualsLeaveRef.current = confirmManualsLeave;
+  const selectSearchInstanceRef = useRef(ruleCheck.selectInstance);
+  const selectSearchGroupRef = useRef(ruleCheck.selectGroup);
+  selectSearchInstanceRef.current = ruleCheck.selectInstance;
+  selectSearchGroupRef.current = ruleCheck.selectGroup;
 
   useEffect(() => {
     if (manuscript.mode !== 'search') return;
@@ -986,15 +990,9 @@ export default function MainScreen({
             Number(row.index) === Number(hit.start),
         )
       : null;
-    if (inst) ruleCheck.selectInstance(inst, 'spelling');
-    else ruleCheck.selectGroup(group, 'spelling');
-  }, [
-    manuscript.mode,
-    manuscript.searchGroups,
-    manuscript.activeHit,
-    ruleCheck.selectInstance,
-    ruleCheck.selectGroup,
-  ]);
+    if (inst) selectSearchInstanceRef.current(inst, 'spelling');
+    else selectSearchGroupRef.current(group, 'spelling');
+  }, [manuscript.mode, manuscript.searchGroups, manuscript.activeHit]);
 
   const ruleHighlights = useHighlights({
     currentPage: pdf.currentPage,

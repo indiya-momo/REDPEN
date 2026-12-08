@@ -1,3 +1,5 @@
+import { isNounsJoinedReading } from './nounNounSpan.js';
+
 /**
  * 사전 자동 검색(명사) — 마지막 조각 형태소 판정.
  * 싼 3조건으로 나온 붙여 쓰기 후보만 본다. 마지막 조각이 명사이고
@@ -282,6 +284,20 @@ function coveringForRange(window, relStart, relEnd, analyzed) {
   const found = tokensCoveringRange(window, tokens, relStart, relEnd);
   if (!found) return null;
   return found;
+}
+
+/**
+ * 문장 분석에서 지적 구간 전체가 명사(NNG·NNP)+명사인지.
+ * 분석이 없거나 관형사·용언이 섞이면 아니다.
+ * @param {string} window
+ * @param {number} relStart
+ * @param {number} relEnd
+ * @param {{ tokens?: { str?: string, tag?: string, position?: number, length?: number }[] } | null | undefined} analyzed
+ */
+export function spanIsNounNounReading(window, relStart, relEnd, analyzed) {
+  const found = coveringForRange(window, relStart, relEnd, analyzed);
+  if (!found) return false;
+  return isNounsJoinedReading(found.covered.map((row) => ({ tag: row.tag })));
 }
 
 /**

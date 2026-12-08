@@ -19,7 +19,7 @@ import OrthographyRefText from './OrthographyRefText.jsx';
 import { Fragment, useEffect, useMemo, useRef } from 'react';
 import { getBuiltInTip } from '../lib/builtInRules.js';
 import { formatSystemPageLabel } from '../lib/printedPageDisplay.js';
-import { cautionResultChipLabel } from '../lib/cautionRules.js';
+import { cautionResultChipLabel, meaningSplitChipParts } from '../lib/cautionRules.js';
 import { getConsistencyResultCardParts } from '../lib/consistencyHighlightTip.js';
 import {
   AUXILIARY_VERB_BADGE_LABEL,
@@ -363,6 +363,26 @@ function AuxiliarySpacingPageRows(props) {
  * 동사·형용사 카드는 색인(사전형 표제어)에 없으면 검색 링크로 대신하지 않고 링크를 달지 않는다.
  * @param {{ label?: string, index?: Record<string, number[]> | null, predicate?: boolean }} props
  */
+/**
+ * 뜻 갈림 카드 제목. 붙여 쓴 표제어만 사전으로 연다.
+ * @param {{ group: import('../lib/ruleEngine.js').GroupedResult, index?: Record<string, number[]> | null }} props
+ */
+function CautionMeaningSplitChip({ group, index }) {
+  const label = cautionResultChipLabel(group);
+  const split = String(group?.cautionId ?? '').startsWith('dict-auto-split:');
+  const parts = split ? meaningSplitChipParts(label) : null;
+  if (!parts) return label;
+  return (
+    <>
+      {parts.head}
+      {', '}
+      <StdictCorrectionLink word={parts.joined} index={index} fallback="search">
+        {parts.joined}
+      </StdictCorrectionLink>
+    </>
+  );
+}
+
 function SpellingCorrectionChipLabel({ label, index, predicate = false }) {
   const parts = String(label ?? '').split(', ');
   if (!parts.length || (parts.length === 1 && !parts[0])) return null;
@@ -593,7 +613,10 @@ export default function CheckResultsPanel({
                   </>
                 ) : isCaution ? (
                   <span className="caution-result-chip">
-                    {cautionResultChipLabel(group)}
+                    <CautionMeaningSplitChip
+                      group={group}
+                      index={stdictLinkIndex}
+                    />
                   </span>
                 ) : isLoanword ? (
                   <span className="spelling-result-chip">

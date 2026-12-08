@@ -204,6 +204,6 @@ describe('enrichCautionKiwiMorph', () => {
       [{ pageNum: 1, text: '집 밖에 나갔다' }],
       { analyze: () => null },
     );
-    expect(pruned[0].instances).toEqual([]);
+    expect(pruned).toEqual([]);
   });
 });

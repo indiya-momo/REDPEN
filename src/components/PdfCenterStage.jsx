@@ -313,9 +313,6 @@ export default function PdfCenterStage({
                     <p className="pdf-dropzone__limit">
                       100MB 이하 권장 · 신국판 300페이지 내외
                     </p>
-                    <p className="pdf-dropzone__txt-note">
-                      문단 줄바꿈을 정리한 뒤 최종 TXT를 받습니다. 검수전 추출본도 받을 수 있습니다
-                    </p>
                     <p className="pdf-dropzone__scan-note">
                       <span className="pdf-support-msg__scan">
                         스캔 PDF는 읽을 수 없어요ㅠ
@@ -360,9 +357,6 @@ export default function PdfCenterStage({
             <footer className="pdf-dropzone__footer">
               <p className="pdf-dropzone__limit">
                 100MB 이하 권장 · 신국판 300페이지 내외
-              </p>
-              <p className="pdf-dropzone__txt-note">
-                문단 줄바꿈을 정리한 뒤 최종 TXT를 받습니다. 검수전 추출본도 받을 수 있습니다
               </p>
               <p className="pdf-dropzone__scan-note">
                 <span className="pdf-support-msg__scan">스캔 PDF는 읽을 수 없어요ㅠ</span>

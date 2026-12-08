@@ -201,8 +201,8 @@ describe('pruneAuxiliaryFalseMorph', () => {
         },
         {
           patternKind: 'auxiliary-verb',
-          bonBojoItemId: 'verb-boda1',
-          label: '(아/어) + 보다',
+          bonBojoItemId: 'verb-boida',
+          label: '(아/어) + 보이다',
           instances: [{ matchedText: '해보이는', pageNum: 1, index: 0 }],
         },
       ],
@@ -285,12 +285,21 @@ describe.skipIf(!HAS_KIWI_MODEL)('보조 용언 확인 (Node Kiwi)', () => {
   });
 
   it('신라가·아들아·나라들과는 버리고 살아가는·녹아들어·쉬어가라고는 남긴다', () => {
-    expect(isConfirmedAuxiliaryMorph(analyzeLine('신라가'))).toBe(false);
-    expect(isConfirmedAuxiliaryMorph(analyzeLine('아들아'))).toBe(false);
-    expect(isConfirmedAuxiliaryMorph(analyzeLine('나라들과'))).toBe(false);
-    expect(isConfirmedAuxiliaryMorph(analyzeLine('살아가는'))).toBe(true);
-    expect(isConfirmedAuxiliaryMorph(analyzeLine('녹아들어'))).toBe(true);
-    expect(isConfirmedAuxiliaryMorph(analyzeLine('쉬어가라고'))).toBe(true);
-    expect(isConfirmedAuxiliaryMorph(analyzeLine('해보이는'))).toBe(true);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('신라가'), '가')).toBe(false);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('아들아'), '들')).toBe(false);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('나라들과'), '들')).toBe(false);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('살아가는'), '가')).toBe(true);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('녹아들어'), '들')).toBe(true);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('쉬어가라고'), '가')).toBe(true);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('해보이는'), '보이')).toBe(true);
+  });
+
+  it('나누어 가진은 빠지고, 살아 가지 않는다·가 버렸다·봐는 남는다', () => {
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('나누어 가진'), '가')).toBe(false);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('돈을 나누어 가진 사람들'), '가')).toBe(false);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('살아 가지 않는다'), '가')).toBe(true);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('가 버렸다'), '버리')).toBe(true);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('봐'), '보')).toBe(true);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('해 봐'), '보')).toBe(true);
   });
 });

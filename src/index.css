@@ -4213,14 +4213,6 @@ html[data-build='prod'] .unify-candidate-find__list {
   color: var(--color-text-secondary);
 }
 
-.pdf-dropzone__txt-note {
-  margin-bottom: 8px;
-  line-height: 1.45;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--color-text-subtle);
-}
-
 .pdf-txt-linebreak-review__lead {
   margin: 0 0 12px;
   line-height: 1.45;

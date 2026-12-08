@@ -212,8 +212,8 @@ export function pruneKiwiCautionMorph(groups, pages, opts = {}) {
     if (!Number.isFinite(n)) continue;
     byPage.set(n, String(page.text ?? page.visualText ?? ''));
   }
-  return (groups ?? []).map((group) => {
-    if (!isKiwiCautionGroup(group)) return group;
+  return (groups ?? []).flatMap((group) => {
+    if (!isKiwiCautionGroup(group)) return [group];
     const mode = String(group.matchMode);
     const instances = (group.instances ?? []).filter((inst) => {
       const stem = highlightStem(inst, group.cautionStems);
@@ -224,7 +224,8 @@ export function pruneKiwiCautionMorph(groups, pages, opts = {}) {
       const analyzed = analyze(surface, opts);
       return isKiwiCautionHit(mode, analyzed, surface, stemPos, stem);
     });
-    return { ...group, instances };
+    if (instances.length === 0) return [];
+    return [{ ...group, instances }];
   });
 }
 

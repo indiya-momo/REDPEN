@@ -97,6 +97,14 @@ export function buildTabEntries(
     ) {
       continue;
     }
+    // 편집자 검토는 발견이 있을 때만. 형태소로 다 걸러지면 0건 카드를 두지 않는다.
+    if (
+      source === 'spelling' &&
+      group.category === 'caution' &&
+      (group.instances?.length ?? 0) === 0
+    ) {
+      continue;
+    }
     entries.push({ group, source });
   }
   return entries;
