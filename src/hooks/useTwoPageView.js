@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { isGuestBrowseActive } from '../lib/guestBrowseSession.js';
 import { pdfPageDisplayKey } from '../lib/printedPageDisplay.js';
 import {
   TWO_PAGE_LAYOUT_AUTO,
@@ -29,7 +30,10 @@ export function useTwoPageView({
   anchorPage = 1,
   firstPageSingle = true,
 }) {
-  const [enabled, setEnabledState] = useState(() => loadTwoPageEnabled());
+  // 둘러보기: 양면 보기 기본 끔 (회원 localStorage '1'을 물려받지 않음)
+  const [enabled, setEnabledState] = useState(() =>
+    isGuestBrowseActive() ? false : loadTwoPageEnabled(),
+  );
   const [layoutOverride, setLayoutOverrideState] = useState(
     TWO_PAGE_LAYOUT_AUTO,
   );
@@ -45,7 +49,8 @@ export function useTwoPageView({
 
   const setEnabled = useCallback((next) => {
     setEnabledState(next);
-    saveTwoPageEnabled(next);
+    // 둘러보기 토글은 세션만 — 회원 기본값(localStorage)을 덮지 않음
+    if (!isGuestBrowseActive()) saveTwoPageEnabled(next);
   }, []);
 
   const setLayoutOverride = useCallback(
