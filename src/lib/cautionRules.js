@@ -13,7 +13,7 @@ export {
 };
 
 /**
- * @typedef {'any-before' | 'spaced-before' | 'attached-before' | 'stem-list' | 'fixed-phrase' | 'sentence-end' | 'numeral-det-before'} CautionMatchMode
+ * @typedef {'any-before' | 'spaced-before' | 'attached-before' | 'stem-list' | 'fixed-phrase' | 'sentence-end' | 'numeral-det-before' | 'kiwi-doe-dwae'} CautionMatchMode
  * @typedef {{ id: string, label: string, stems?: string[], tip?: string, enabled?: boolean, matchMode?: CautionMatchMode, displayLabel?: string, groupLabel?: string, inventoryOnly?: boolean, except?: string[] }} CautionItem
  * @typedef {{ id: string, title?: string, tip?: string, hideGroupTitle?: boolean, tipInline?: boolean, items: CautionItem[] }} CautionGroup
  * @typedef {{ id: string, label: string, stems: string[], tip: string, groupId: string, enabled: boolean, matchMode: CautionMatchMode, displayLabel: string, inventoryOnly: boolean, except?: string[] }} CautionRule
@@ -155,6 +155,14 @@ export function normalizeMatchMode(mode) {
   ) {
     return 'numeral-det-before';
   }
+  if (
+    v === 'kiwi-doe-dwae' ||
+    v === 'kiwi-doei' ||
+    v === 'doe-dwae' ||
+    v === '되돼'
+  ) {
+    return 'kiwi-doe-dwae';
+  }
   // 레거시: space 단독 = ap-space 와 동일
   if (v === 'space') {
     return 'spaced-before';
@@ -206,7 +214,11 @@ export function cautionItemTip(item, group) {
 /** @param {{ label: string, matchMode?: CautionMatchMode, displayLabel?: string }} item */
 export function cautionDisplayLabel(item) {
   if (item.displayLabel?.trim()) return item.displayLabel.trim();
-  if (item.matchMode === 'fixed-phrase' || item.matchMode === 'stem-list') {
+  if (
+    item.matchMode === 'fixed-phrase' ||
+    item.matchMode === 'stem-list' ||
+    item.matchMode === 'kiwi-doe-dwae'
+  ) {
     return item.label;
   }
   if (item.matchMode === 'spaced-before') {
@@ -446,7 +458,8 @@ export function cautionStemListPattern(stem) {
 
 /** @internal 테스트·문서용 */
 export function cautionFindPattern(label, matchMode) {
-  if (matchMode === 'stem-list') {
+  if (matchMode === 'stem-list' || matchMode === 'kiwi-doe-dwae') {
+    // kiwi-doe-dwae: stems(됬·돼니 등)는 글자 그대로. 되·돼는 1차 후보 후 morph로 가린다.
     return cautionStemListPattern(label);
   }
   const esc = escapeRegex(label);
@@ -517,7 +530,8 @@ export function buildCautionCheckRules(cautionEnabled) {
     if (cautionEnabled[item.id] !== true) continue;
     const stems = item.stems.filter(Boolean);
     if (!stems.length) continue;
-    const findPattern = stems
+    const findPattern = [...stems]
+      .sort((a, b) => b.length - a.length)
       .map((stem) => `(?:${cautionFindPattern(stem, item.matchMode)})`)
       .join('|');
     const group = CAUTION_GROUP_BY_ID.get(item.groupId);
@@ -531,6 +545,7 @@ export function buildCautionCheckRules(cautionEnabled) {
       pattern: 'regex',
       category: 'caution',
       cautionId: item.id,
+      matchMode: item.matchMode,
       label: item.displayLabel,
       tip: item.tip,
       cautionStems: stems,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   CAUTION_RULES,
   CAUTION_SEARCH_RULES,
@@ -19,6 +19,13 @@ import {
   CAUTION_RULES_FP,
   normalizeMatchMode,
 } from './cautionRules.js';
+import {
+  DOE_DWAE_MATCH_MODE,
+  enrichCautionDoeDwaeMorph,
+  isKiwiDoeDwaeError,
+} from './cautionDoeDwaeMorphFilter.js';
+import { analyzeLine } from './kiwiMorph/analyze.js';
+import { loadKiwiNode, resolveKiwiNodePaths } from './kiwiMorph/loadNode.js';
 import { runRuleCheck } from './ruleEngine.js';
 import { buildPageText } from './pdfService.js';
 
@@ -209,6 +216,231 @@ describe('normalizeMatchMode (시트 별칭)', () => {
   it('space-stem은 stem-list, space 단독은 ap-space', () => {
     expect(normalizeMatchMode('space-stem')).toBe('stem-list');
     expect(normalizeMatchMode('space')).toBe('spaced-before');
+  });
+
+  it('kiwi-doe-dwae 별칭', () => {
+    expect(normalizeMatchMode('kiwi-doe-dwae')).toBe('kiwi-doe-dwae');
+    expect(normalizeMatchMode('kiwi-doei')).toBe('kiwi-doe-dwae');
+    expect(normalizeMatchMode('doe-dwae')).toBe('kiwi-doe-dwae');
+    expect(normalizeMatchMode('되돼')).toBe('kiwi-doe-dwae');
+  });
+});
+
+describe('kiwi-doe-dwae matchMode', () => {
+  it('stems는 글자(stem-list)로 찾는다', () => {
+    const findDoe = cautionFindPattern('되', 'kiwi-doe-dwae');
+    const findTypo = cautionFindPattern('됬', 'kiwi-doe-dwae');
+    expect(matches(findDoe, '안되.')).toBe(true);
+    expect(matches(findDoe, '되요')).toBe(true);
+    expect(matches(findDoe, '되고')).toBe(true);
+    expect(matches(findTypo, '됬다')).toBe(true);
+    expect(matches(findTypo, '됐다')).toBe(false);
+  });
+
+  it('isKiwiDoeDwaeError: ① 돼/VV → 지적, 돼+어요 축약은 통과', () => {
+    expect(
+      isKiwiDoeDwaeError(
+        {
+          tokens: [
+            { str: '돼', tag: 'VV', position: 0, length: 1 },
+            { str: '면', tag: 'EC', position: 1, length: 1 },
+          ],
+        },
+        '돼면',
+        0,
+        '돼',
+      ),
+    ).toBe(true);
+    expect(
+      isKiwiDoeDwaeError(
+        {
+          tokens: [
+            { str: '되', tag: 'VV', position: 0, length: 1 },
+            { str: '어요', tag: 'EF', position: 0, length: 2 },
+          ],
+        },
+        '돼요',
+        0,
+        '돼',
+      ),
+    ).toBe(false);
+  });
+
+  it('isKiwiDoeDwaeError: ②③ 되/VV + SF·요 → 지적, 고는 통과', () => {
+    expect(
+      isKiwiDoeDwaeError(
+        {
+          tokens: [
+            { str: '안', tag: 'MAG', position: 0, length: 1 },
+            { str: '되', tag: 'VV', position: 1, length: 1 },
+            { str: '.', tag: 'SF', position: 2, length: 1 },
+          ],
+        },
+        '안되.',
+        1,
+        '되',
+      ),
+    ).toBe(true);
+    expect(
+      isKiwiDoeDwaeError(
+        {
+          tokens: [
+            { str: '되', tag: 'VV', position: 0, length: 1 },
+            { str: '요', tag: 'EF', position: 1, length: 1 },
+          ],
+        },
+        '되요',
+        0,
+        '되',
+      ),
+    ).toBe(true);
+    expect(
+      isKiwiDoeDwaeError(
+        {
+          tokens: [
+            { str: '되', tag: 'VV', position: 0, length: 1 },
+            { str: '고', tag: 'EC', position: 1, length: 1 },
+          ],
+        },
+        '되고',
+        0,
+        '되',
+      ),
+    ).toBe(false);
+  });
+
+  it('isKiwiDoeDwaeError: 되/NNB·돼지/NNG·되도록/MAG·됬 stem', () => {
+    expect(
+      isKiwiDoeDwaeError(
+        {
+          tokens: [
+            { str: '되', tag: 'NNB', position: 0, length: 1 },
+            { str: '.', tag: 'SF', position: 1, length: 1 },
+          ],
+        },
+        '되.',
+        0,
+        '되',
+      ),
+    ).toBe(false);
+    expect(
+      isKiwiDoeDwaeError(
+        {
+          tokens: [
+            { str: '돼지', tag: 'NNG', position: 0, length: 2 },
+            { str: '가', tag: 'JKS', position: 2, length: 1 },
+          ],
+        },
+        '돼지가',
+        0,
+        '돼',
+      ),
+    ).toBe(false);
+    expect(
+      isKiwiDoeDwaeError(
+        { tokens: [{ str: '되도록', tag: 'MAG', position: 0, length: 3 }] },
+        '되도록',
+        0,
+        '되',
+      ),
+    ).toBe(false);
+    expect(isKiwiDoeDwaeError(null, '됬다', 0, '됬')).toBe(true);
+  });
+});
+
+const kiwiDoeDwaeReady = resolveKiwiNodePaths().ready;
+
+describe.skipIf(!kiwiDoeDwaeReady)('kiwi-doe-dwae + Kiwi 통합', () => {
+  beforeAll(async () => {
+    await loadKiwiNode({ register: true });
+  }, 60_000);
+
+  const typoStems = ['됬', '돼니', '됄', '됀'];
+  const stems = ['되', '돼', ...typoStems];
+
+  function buildDoeDwaeRules() {
+    const find = [...stems]
+      .sort((a, b) => b.length - a.length)
+      .map((stem) => `(?:${cautionFindPattern(stem, DOE_DWAE_MATCH_MODE)})`)
+      .join('|');
+    return [
+      {
+        find,
+        replace: '(검토)',
+        enabled: true,
+        pattern: 'regex',
+        category: 'caution',
+        cautionId: 'eogan-eomi-doei',
+        matchMode: DOE_DWAE_MATCH_MODE,
+        label: '되, 돼',
+        cautionStems: stems,
+        excludePhrases: [
+          '돼지',
+          '개돼지',
+          '돼지가',
+          '돼지고기',
+        ],
+      },
+    ];
+  }
+
+  async function hitsFor(text) {
+    const pages = [{ pageNum: 1, text }];
+    const { results, errors } = runRuleCheck(pages, buildDoeDwaeRules());
+    expect(errors).toEqual([]);
+    const pruned = await enrichCautionDoeDwaeMorph(results, pages, {
+      analyze: analyzeLine,
+    });
+    return pruned.flatMap((g) =>
+      (g.instances ?? []).map((i) => i.highlightText || i.matchedText),
+    );
+  }
+
+  it('틀림만 지적한다', async () => {
+    const wrong = [
+      '안되.',
+      '“안되”',
+      '되 버렸다',
+      '되요',
+      '되서',
+      '되도',
+      '되야',
+      '돼면',
+      '돼는',
+      '됄까',
+      '됀다',
+      '됬다',
+      '돼니',
+      '되 안되',
+    ];
+    for (const text of wrong) {
+      const hits = await hitsFor(text);
+      expect(hits.length, text).toBeGreaterThan(0);
+    }
+  });
+
+  it('맞음은 지적하지 않는다', async () => {
+    const ok = [
+      '돼요',
+      '돼서',
+      '돼 안돼',
+      '안 돼.',
+      '돼 버렸다',
+      '되고',
+      '되면',
+      '됩니다',
+      '되니',
+      '될까',
+      '되라고',
+      '쌀 한 되.',
+      '말하되',
+      '돼지가',
+      '되도록',
+    ];
+    for (const text of ok) {
+      const hits = await hitsFor(text);
+      expect(hits, text).toEqual([]);
+    }
   });
 });
 

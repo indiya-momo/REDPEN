@@ -426,6 +426,7 @@ function applyRuleToPages(rule, pages, byKey, globalExcludePhrases, errors) {
           label: ruleDisplayLabel(rule),
           category: rule.category ?? (rule.builtIn ? 'spelling' : 'custom'),
           ...(rule.cautionId ? { cautionId: rule.cautionId } : {}),
+          ...(rule.matchMode ? { matchMode: rule.matchMode } : {}),
           ...(rule.spellingRuleId ? { spellingRuleId: rule.spellingRuleId } : {}),
           ...(tip ? { tip } : {}),
           ...(rule.patternKind ? { patternKind: rule.patternKind } : {}),

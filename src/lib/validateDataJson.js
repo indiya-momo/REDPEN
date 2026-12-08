@@ -8,6 +8,7 @@ export const CAUTION_MATCH_MODES = new Set([
   'fixed-phrase',
   'sentence-end',
   'numeral-det-before',
+  'kiwi-doe-dwae',
 ]);
 
 /**

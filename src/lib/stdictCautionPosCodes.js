@@ -72,7 +72,8 @@ export const CAUTION_MANUAL_WORD_NO = {
   'eogan-eomi-motd': { 못되다: 423052 },
   'eogan-eomi-mot': { 못하다: 423255 },
   'eogan-eomi-aniyo': { 아니요: 450458, 아니다: 453924, '-오': 241321 },
-  'eogan-eomi-doei': { '되-': 90723, '-어': 460564 },
+  // tip 「되어」「되」자리에 단다 (시트 tip 2026-03-08 갱신)
+  'eogan-eomi-doei': { 되어: 90723, 되: 90723 },
   'noun-noun-angae': { 안갯속: 516469 },
   'noun-noun-gaseum': { 가슴속: 393166 },
   'noun-noun-han': { 한번: 508814 },
