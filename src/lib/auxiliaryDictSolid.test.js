@@ -40,6 +40,7 @@ const FIXTURE_VERB_FORMS = {
     쉬어가다: ['쉬어가'],
     날아오르다: ['날아올라'],
     굽어보이다: ['굽어보이'],
+    끓어오르다: ['끓어오르', '끓어올라', '끓어오르는'],
     정리해주다: ['정리해줘'],
   },
   hyphenLemmasOutsideK: ['어루만지다', '생각하다', '제출하다'],
@@ -207,6 +208,35 @@ describe('auxiliaryDictSolid', () => {
     const next = await enrichAuxiliaryDictSolid(groups, {
       analyze: () => null,
       verbForms: FIXTURE_VERB_FORMS,
+    });
+    const texts = next.flatMap((g) =>
+      (g.instances ?? []).map((i) => i.matchedText),
+    );
+    expect(texts).toEqual(['해보이는']);
+  });
+
+  it('줄바꿈으로 잘린 끓어오르는 붙임은 빼고 해보이는는 남긴다', async () => {
+    const groups = [
+      {
+        patternKind: 'auxiliary-verb',
+        bonBojoItemId: 'verb-oreuda',
+        groupDisplayLabel: '(아/어) + 오르다',
+        label: '(아/어) + 오르다',
+        instances: [
+          {
+            pageNum: 1,
+            matchedText: '어오르는',
+            suggestedText: '어 오르는',
+            index: 2,
+          },
+        ],
+      },
+      auxGroup('verb-boida', '(아/어) + 보이다', '해보이는'),
+    ];
+    const next = await enrichAuxiliaryDictSolid(groups, {
+      analyze: () => null,
+      verbForms: FIXTURE_VERB_FORMS,
+      pageTexts: [{ pageNum: 1, text: '끓\n어오르는' }],
     });
     const texts = next.flatMap((g) =>
       (g.instances ?? []).map((i) => i.matchedText),

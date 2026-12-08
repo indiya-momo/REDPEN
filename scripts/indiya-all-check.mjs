@@ -389,6 +389,7 @@ async function runBonBojo4(pages, outPath) {
         pages,
         { rules: resolvedCustomRules, globalExcludePhrases },
       ),
+      { pageTexts: pages },
     ),
     auxiliaryRules,
   )

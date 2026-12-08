@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  BON_BOJO_DIRECTION_TIP,
+  BON_BOJO_LONG_COMPOUND_SPLIT_ID,
   isBonBojoGateOnlyItem,
   isBonBojoNonAeoAuxItem,
   isBonBojoRequiredItem,
@@ -45,6 +47,20 @@ describe('bonBojoRules', () => {
 });
 
 describe('ensureDefaultAuxiliaryVerbs', () => {
+
+  it('방향 tip을 규칙에 붙인다', () => {
+    const rules = ensureDefaultAuxiliaryVerbs([]);
+    const tipOf = (itemId) =>
+      rules.find(
+        (r) => r.patternKind === 'auxiliary-verb' && r.bonBojoItemId === itemId,
+      )?.tip;
+    expect(tipOf('verb-gada')).toBe(BON_BOJO_DIRECTION_TIP.allow);
+    expect(tipOf('verb-jida')).toBe(BON_BOJO_DIRECTION_TIP.glue);
+    expect(tipOf('verb-boida')).toBe(BON_BOJO_DIRECTION_TIP.space);
+    expect(tipOf(BON_BOJO_LONG_COMPOUND_SPLIT_ID)).toBe(
+      '본용언 활용형이 3음절 이상인 복합어·파생어는 보조용언을 띄어 씁니다.',
+    );
+  });
 
   it('본조 기본 켜짐 — 말다·게이트 제외 전부 켠다', () => {
     const rules = ensureDefaultAuxiliaryVerbs([]);

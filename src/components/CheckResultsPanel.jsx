@@ -23,7 +23,7 @@ import { cautionResultChipLabel, meaningSplitChipParts } from '../lib/cautionRul
 import { getConsistencyResultCardParts } from '../lib/consistencyHighlightTip.js';
 import {
   AUXILIARY_VERB_BADGE_LABEL,
-  isBonBojoRequiredItem,
+  bonBojoRequiredBadgeLabel,
 } from '../lib/bonBojoRules.js';
 import {
   LITERAL_FIND_FEATURE_LABEL,
@@ -528,6 +528,11 @@ export default function CheckResultsPanel({
           (source === 'spelling' && !isCaution && !isSearch
             ? getBuiltInTip(group.find, group.replace, group.spellingRuleId)
             : '');
+    const showCardTip =
+      Boolean(tipText) &&
+      (!isConsistency ||
+        count === 0 ||
+        group.patternKind === 'auxiliary-verb');
     const selected = isSameGroupAsSelected(group, source);
     const auxiliarySpacing =
       group.patternKind === 'auxiliary-verb'
@@ -545,6 +550,10 @@ export default function CheckResultsPanel({
               : null,
           )
         : [];
+    const requiredBadge =
+      group.patternKind === 'auxiliary-verb'
+        ? bonBojoRequiredBadgeLabel(group.bonBojoItemId)
+        : '';
 
     return (
       <li key={`${source}-${group.label}-${group.find}`}>
@@ -597,9 +606,10 @@ export default function CheckResultsPanel({
                           '',
                       )}
                     </span>
-                    {group.patternKind === 'auxiliary-verb' &&
-                    isBonBojoRequiredItem(group.bonBojoItemId) ? (
-                      <span className="bon-bojo-required-badge">필수</span>
+                    {requiredBadge ? (
+                      <span className="bon-bojo-required-badge">
+                        {requiredBadge}
+                      </span>
                     ) : null}
                     {auxiliarySpacingParts.length > 0 ? (
                       <CriteriaHoverTip tip={AUXILIARY_SPACING_BREAKDOWN_TIP}>
@@ -677,10 +687,9 @@ export default function CheckResultsPanel({
               </button>
             ) : null}
           </div>
-          {(tipText && (!isConsistency || count === 0)) ||
-          group.instances.length > 0 ? (
+          {showCardTip || group.instances.length > 0 ? (
             <div className="result-card-detail">
-              {tipText && (!isConsistency || count === 0) ? (
+              {showCardTip ? (
                 <span className="result-card-tip-inline">
                   {isCaution ? (
                     <CautionDictTip

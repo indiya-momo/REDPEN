@@ -317,6 +317,35 @@ describe('exportResults compose', () => {
     expect(model.rows.every((r) => r.tip === '')).toBe(true);
   });
 
+  it('본용언+보조용언 행에 방향 tip을 넣는다', () => {
+    const group = {
+      patternKind: 'auxiliary-verb',
+      bonBojoItemId: 'verb-gada',
+      groupDisplayLabel: '(아/어) + 가다',
+      label: '(아/어) + 가다',
+      tip: '붙임 허용(제47항)',
+      instances: [
+        { pageNum: 1, matchedText: '쉬어 가라고', start: 0, end: 6 },
+      ],
+    };
+    const model = buildConsistencyExportModel({
+      entries: [{ group, source: 'consistency' }],
+      formatPageLabel,
+      isInstanceVisible: alwaysVisible,
+      groupVisibilityMode: allVisibleMode,
+      visibleInstanceCount: visibleCount,
+      literalCriteriaCount: 0,
+      literalFindingsCount: 0,
+      commonStringCriteriaCount: 0,
+      commonStringFindingsCount: 0,
+      auxiliaryCriteriaCount: 1,
+      auxiliaryFindingsCount: 1,
+      totalFindings: 1,
+    });
+    expect(model.rows).toHaveLength(1);
+    expect(model.rows[0].tip).toBe('붙임 허용(제47항)');
+  });
+
   it('buildConsistencyExportModel: 통일형 구분·설명을 채운다', () => {
     const pinned = {
       patternKind: 'compound-find',

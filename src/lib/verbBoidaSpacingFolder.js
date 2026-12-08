@@ -67,7 +67,7 @@ export async function finalizeVerbBoidaSpacingGroups(
       pageTexts,
       shared,
     ),
-    shared,
+    { ...shared, pageTexts },
   );
   return finalizeConsistencyCheckResults(enriched, boidaRules);
 }

@@ -6,6 +6,7 @@ import {
   pruneAuxiliarySpaceRequiredCorrectInstances,
 } from './checkResultUtils.js';
 import { ruleDisplayLabel } from './regexFromFind.js';
+import { BON_BOJO_DIRECTION_TIP } from './bonBojoRules.js';
 
 describe('mergeConsistencyZeroFindGroups', () => {
   it('adds empty groups for enabled compound-find and phrase-slot rules', () => {
@@ -155,6 +156,30 @@ describe('mergeConsistencyZeroFindGroups', () => {
     expect(merged[0].groupDisplayLabel).toBe('본(-아/어) + 있다');
     expect(merged[0].instances).toHaveLength(2);
     expect(merged[0].tailWord).toBeUndefined();
+  });
+
+  it('mergeAuxiliaryResultsByBonBojoItem — 방향 tip을 채운다', () => {
+    const merged = mergeAuxiliaryResultsByBonBojoItem([
+      {
+        find: '되어 지다',
+        replace: '$0',
+        label: '(아/어) + 지다',
+        patternKind: 'auxiliary-verb',
+        bonBojoItemId: 'verb-jida',
+        groupDisplayLabel: '(아/어) + 지다',
+        instances: [
+          {
+            pageNum: 1,
+            index: 1,
+            matchedText: '되어 지다',
+            suggestedText: '되어지다',
+            find: '되어 지다',
+            replace: '$0',
+          },
+        ],
+      },
+    ]);
+    expect(merged[0].tip).toBe(BON_BOJO_DIRECTION_TIP.glue);
   });
 
   it('pruneAuxiliarySpaceRequiredCorrectInstances — 이미 띄운 말다 건은 제거', () => {

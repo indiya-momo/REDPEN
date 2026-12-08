@@ -2,6 +2,7 @@ import { buildAuxiliaryVerbFindRules, buildLongCompoundSplitRules } from './auxi
 import {
   getBonBojoGroups,
   bonBojoDisplayLabelForItem,
+  bonBojoListItem,
   auxiliarySearchTailsFromBonBojoItem,
   isBonBojoLogicOnlyItem,
   isBonBojoGateOnlyItem,
@@ -89,6 +90,7 @@ function rebuildAuxiliaryVerbRulesFromSheet(nonAux, enabledByItem) {
         item.displayLabel?.trim() ||
         bonBojoDisplayLabelForItem(itemId) ||
         encodeSpacesVisible(item.label);
+      const listTip = String(bonBojoListItem(itemId)?.tip ?? '').trim();
 
       const logicOnly = isBonBojoLogicOnlyItem(itemId);
       const gateOnly = isBonBojoGateOnlyItem(itemId);
@@ -126,6 +128,7 @@ function rebuildAuxiliaryVerbRulesFromSheet(nonAux, enabledByItem) {
             enabled: Boolean(enabled),
             label: listLabel || BON_BOJO_LONG_COMPOUND_SPLIT_LABEL,
             bonBojoItemId: itemId,
+            ...(listTip ? { tip: listTip } : {}),
           });
         }
         continue;
@@ -138,6 +141,7 @@ function rebuildAuxiliaryVerbRulesFromSheet(nonAux, enabledByItem) {
             enabled: Boolean(enabled),
             label: listLabel,
             bonBojoItemId: itemId,
+            ...(listTip ? { tip: listTip } : {}),
           });
         }
       }

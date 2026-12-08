@@ -19,6 +19,20 @@ describe('getConsistencyHighlightTip', () => {
     ).toBe('시트 안내');
   });
 
+  it('본용언+보조용언 방향 tip을 PDF 안내에 쓴다', () => {
+    expect(
+      getConsistencyHighlightTip({
+        find: 'F',
+        replace: '$0',
+        label: '(아/어) + 가다',
+        patternKind: 'auxiliary-verb',
+        groupDisplayLabel: '(아/어) + 가다',
+        tip: '붙임 허용(제47항)',
+        instances: [],
+      }),
+    ).toBe('붙임 허용(제47항)');
+  });
+
   it('formats auxiliary-verb as 본용언+보조용언 : (tag)', () => {
     expect(
       getConsistencyHighlightTip({

@@ -30,6 +30,13 @@ export const BON_BOJO_DIRECTION = {
   SPACE: 'space',
 };
 
+/** 방향별 카드·엑셀·PDF 안내. 사용자 문장 그대로. */
+export const BON_BOJO_DIRECTION_TIP = {
+  [BON_BOJO_DIRECTION.ALLOW]: '붙임 허용(제47항)',
+  [BON_BOJO_DIRECTION.GLUE]: '붙임 필수(-지다 -하다)',
+  [BON_BOJO_DIRECTION.SPACE]: '띄움 필수(-보이다 -오르다:본용언 쓰임)',
+};
+
 /** 시트에 없음 — 아는체하다 등, UI 없이 검사만 */
 const BON_BOJO_LOGIC_ONLY_GROUP = {
   id: 'adj-bon',
@@ -237,7 +244,12 @@ function buildRuntimeFromSource(sheet, config) {
         enabled: item.enabled === true,
         ...(item.bonBojoDirection ? { direction: item.bonBojoDirection } : {}),
         ...(item.bonBojoDictCompoundExcept ? { dictCompoundExcept: true } : {}),
-        ...(tip ? { tip } : {}),
+        ...(item.bonBojoDirection &&
+        BON_BOJO_DIRECTION_TIP[item.bonBojoDirection]
+          ? { tip: BON_BOJO_DIRECTION_TIP[item.bonBojoDirection] }
+          : tip
+            ? { tip }
+            : {}),
       };
     });
   });
@@ -483,6 +495,30 @@ export function bonBojoUiGroupForItemId(itemId) {
     return BON_BOJO_UI_GROUP.GLUE_REQUIRED;
   }
   return BON_BOJO_UI_GROUP.GLUE_OPTIONAL;
+}
+
+export const BON_BOJO_GLUE_REQUIRED_BADGE = '붙임 필수';
+export const BON_BOJO_SPACE_REQUIRED_BADGE = '띄움 필수';
+
+/** @param {string | undefined} uiGroup */
+export function bonBojoRequiredBadgeLabelForUiGroup(uiGroup) {
+  if (uiGroup === BON_BOJO_UI_GROUP.GLUE_REQUIRED) {
+    return BON_BOJO_GLUE_REQUIRED_BADGE;
+  }
+  if (uiGroup === BON_BOJO_UI_GROUP.SPACE_REQUIRED) {
+    return BON_BOJO_SPACE_REQUIRED_BADGE;
+  }
+  return '';
+}
+
+/** @param {string | undefined} itemId */
+export function bonBojoRequiredBadgeLabel(itemId) {
+  return bonBojoRequiredBadgeLabelForUiGroup(bonBojoUiGroupForItemId(itemId));
+}
+
+/** 결과 카드 필수 배지 — 붙임·띄움 필수 칸. 3음절 복합어도 띄움 칸. */
+export function showsBonBojoRequiredBadge(itemId) {
+  return Boolean(bonBojoRequiredBadgeLabel(itemId));
 }
 
 /**

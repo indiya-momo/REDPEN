@@ -5,6 +5,7 @@ import {
   BON_BOJO_UI_GROUP,
   bonBojoDictCompoundExceptForItemId,
   bonBojoDirectionForItemId,
+  bonBojoListItem,
   bonBojoUiGroupForItemId,
 } from './bonBojoRules.js';
 import { ruleDisplayLabel } from './regexFromFind.js';
@@ -593,12 +594,15 @@ export function mergeAuxiliaryResultsByBonBojoItem(results) {
         (g.instances ?? []).map((inst) => auxiliaryInstanceDedupeKey(inst)),
       );
       seenByTag.set(tag, seen);
+      const listTip = String(bonBojoListItem(itemId)?.tip ?? '').trim();
+      const tip = String(g.tip ?? '').trim() || listTip;
       merged.set(tag, {
         ...base,
         find: `auxiliary-item:${display || tag}`,
         label: display || tag,
         groupDisplayLabel: display || tag,
         ...(itemId ? { bonBojoItemId: itemId } : {}),
+        ...(tip ? { tip } : {}),
         instances: [...(g.instances ?? [])],
       });
       continue;
@@ -613,6 +617,11 @@ export function mergeAuxiliaryResultsByBonBojoItem(results) {
     seenByTag.set(tag, seen);
     if (!existing.bonBojoItemId && itemId) {
       existing.bonBojoItemId = itemId;
+    }
+    if (!String(existing.tip ?? '').trim()) {
+      const listTip = String(bonBojoListItem(itemId)?.tip ?? '').trim();
+      const tip = String(g.tip ?? '').trim() || listTip;
+      if (tip) existing.tip = tip;
     }
   }
 

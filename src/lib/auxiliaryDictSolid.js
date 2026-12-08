@@ -201,6 +201,41 @@ export function gluedCompoundLemma(matchedText, itemId, displayLabel) {
   return '';
 }
 
+/** 연결어미 아·어로 시작하는 붙임 표면. */
+function startsWithAeoConnective(matchedText) {
+  const ch = String(matchedText ?? '').match(/[\uAC00-\uD7A3]/u)?.[0];
+  return ch === '아' || ch === '어';
+}
+
+/**
+ * 줄바꿈으로 잘린 앞 음절. `끓\n어오르는` + index=2 → `끓`.
+ * @param {string} pageText
+ * @param {number} [index]
+ */
+function prevHangulSyllable(pageText, index) {
+  if (!Number.isFinite(index) || index <= 0) return '';
+  const m = String(pageText ?? '')
+    .slice(0, index)
+    .match(/([\uAC00-\uD7A3])\s*$/u);
+  return m ? m[1] : '';
+}
+
+/**
+ * 띄움 필수 붙임이 아·어로 시작하면, 줄을 붙인 본문에서 앞 음절을 이어 붙인다.
+ * @param {string} matchedText
+ * @param {import('./ruleEngine.js').MatchInstance | null | undefined} inst
+ * @param {readonly { pageNum?: number, text?: string }[] | undefined} pageTexts
+ */
+function linebreakJoinedGluedSurface(matchedText, inst, pageTexts) {
+  if (!startsWithAeoConnective(matchedText)) return matchedText;
+  const pageNum = inst?.pageNum;
+  const at = Number.isFinite(inst?.index) ? inst.index : inst?.start;
+  const page = (pageTexts ?? []).find((p) => p?.pageNum === pageNum);
+  const prev = prevHangulSyllable(page?.text ?? '', at);
+  if (!prev) return matchedText;
+  return `${prev}${String(matchedText ?? '').replace(/[^\uAC00-\uD7A3]/g, '')}`;
+}
+
 /** @type {[string, string][] | null} */
 let auxOnsetBases = null;
 
@@ -378,7 +413,7 @@ export function pruneCompoundHeadsFromGlueOptional(groups) {
 
 /**
  * @param {import('./ruleEngine.js').GroupedResult[]} groups
- * @param {{ fetchImpl?: typeof fetch, timeoutMs?: number, analyze?: typeof analyzeLine, verbForms?: object, dataUrl?: string }} [opts]
+ * @param {{ fetchImpl?: typeof fetch, timeoutMs?: number, analyze?: typeof analyzeLine, verbForms?: object, dataUrl?: string, pageTexts?: readonly { pageNum?: number, text?: string }[] }} [opts]
  */
 /**
  * 합성어 등재로 칠하기 전에, 글자열이 그 보조용언인지 본다.
@@ -454,8 +489,12 @@ export async function enrichAuxiliaryDictSolid(groups, opts = {}) {
         });
         return;
       }
-      const surface = matched.replace(/[^\uAC00-\uD7A3]/g, '');
-      const lemma = gluedCompoundLemma(matched, itemId, displayLabel);
+      const gluedSurface =
+        bonBojoDictCompoundExceptForItemId(itemId)
+          ? linebreakJoinedGluedSurface(matched, inst, opts.pageTexts)
+          : matched;
+      const surface = gluedSurface.replace(/[^\uAC00-\uD7A3]/g, '');
+      const lemma = gluedCompoundLemma(gluedSurface, itemId, displayLabel);
       if (!lemma && !surface) return;
       jobs.push({
         groupIndex,

@@ -588,6 +588,7 @@ export function useRuleCheck({
                 globalExcludePhrases,
               },
             ),
+            { pageTexts },
           ),
           consistencyCriteriaActiveRules,
         );
@@ -1125,6 +1126,7 @@ export function useRuleCheck({
               globalExcludePhrases,
             },
           ),
+          { pageTexts },
         ),
         rules,
       );

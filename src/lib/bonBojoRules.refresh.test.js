@@ -4,6 +4,7 @@ import {
   bonVerbAllowForItemId,
   bonBojoDictCompoundExceptForItemId,
   bonBojoDirectionForItemId,
+  bonBojoListItem,
   bonBojoRulesFingerprint,
   getBonBojoGroups,
   listBonBojoUnifyReviewStems,
@@ -12,6 +13,12 @@ import {
   BON_BOJO_LONG_COMPOUND_SPLIT_ID,
   BON_BOJO_UI_GROUP,
   bonBojoUiGroupForItemId,
+  BON_BOJO_GLUE_REQUIRED_BADGE,
+  BON_BOJO_SPACE_REQUIRED_BADGE,
+  BON_BOJO_DIRECTION_TIP,
+  bonBojoRequiredBadgeLabel,
+  bonBojoRequiredBadgeLabelForUiGroup,
+  showsBonBojoRequiredBadge,
 } from './bonBojoRules.js';
 import bonBojoJson from '../data/bon-bojo-rules.json';
 import bonBojoConfigJson from '../data/bon-bojo-config.json';
@@ -46,6 +53,36 @@ describe('bonBojoUiGroupForItemId', () => {
     expect(bonBojoUiGroupForItemId('verb-oreuda')).toBe(
       BON_BOJO_UI_GROUP.SPACE_REQUIRED,
     );
+  });
+
+  it('붙임·띄움 필수 카드에 필수 배지', () => {
+    expect(bonBojoRequiredBadgeLabel('verb-jida')).toBe(
+      BON_BOJO_GLUE_REQUIRED_BADGE,
+    );
+    expect(bonBojoRequiredBadgeLabel('verb-hada')).toBe(
+      BON_BOJO_GLUE_REQUIRED_BADGE,
+    );
+    expect(bonBojoRequiredBadgeLabel('verb-boida')).toBe(
+      BON_BOJO_SPACE_REQUIRED_BADGE,
+    );
+    expect(bonBojoRequiredBadgeLabel('verb-oreuda')).toBe(
+      BON_BOJO_SPACE_REQUIRED_BADGE,
+    );
+    expect(bonBojoRequiredBadgeLabel(BON_BOJO_LONG_COMPOUND_SPLIT_ID)).toBe(
+      BON_BOJO_SPACE_REQUIRED_BADGE,
+    );
+    expect(bonBojoRequiredBadgeLabel('verb-gada')).toBe('');
+    expect(
+      bonBojoRequiredBadgeLabelForUiGroup(BON_BOJO_UI_GROUP.GLUE_REQUIRED),
+    ).toBe(BON_BOJO_GLUE_REQUIRED_BADGE);
+    expect(
+      bonBojoRequiredBadgeLabelForUiGroup(BON_BOJO_UI_GROUP.SPACE_REQUIRED),
+    ).toBe(BON_BOJO_SPACE_REQUIRED_BADGE);
+    expect(
+      bonBojoRequiredBadgeLabelForUiGroup(BON_BOJO_UI_GROUP.GLUE_OPTIONAL),
+    ).toBe('');
+    expect(showsBonBojoRequiredBadge('verb-jida')).toBe(true);
+    expect(showsBonBojoRequiredBadge('verb-gada')).toBe(false);
   });
 });
 
@@ -101,6 +138,27 @@ describe('구성표 입구', () => {
     expect(gada?.stems).toEqual(sheetGada?.stems);
     const deurida = verbBon?.items.find((it) => it.id === 'verb-deurida');
     expect(auxiliarySearchTailsFromBonBojoItem(deurida)).toEqual([]);
+  });
+
+  it('방향별 카드·엑셀·PDF tip, 3음절은 기존 tip', () => {
+    expect(bonBojoListItem('verb-gada')?.tip).toBe(
+      BON_BOJO_DIRECTION_TIP.allow,
+    );
+    expect(bonBojoListItem('verb-jida')?.tip).toBe(
+      BON_BOJO_DIRECTION_TIP.glue,
+    );
+    expect(bonBojoListItem('verb-hada')?.tip).toBe(
+      BON_BOJO_DIRECTION_TIP.glue,
+    );
+    expect(bonBojoListItem('verb-boida')?.tip).toBe(
+      BON_BOJO_DIRECTION_TIP.space,
+    );
+    expect(bonBojoListItem('verb-oreuda')?.tip).toBe(
+      BON_BOJO_DIRECTION_TIP.space,
+    );
+    expect(bonBojoListItem(BON_BOJO_LONG_COMPOUND_SPLIT_ID)?.tip).toBe(
+      '본용언 활용형이 3음절 이상인 복합어·파생어는 보조용언을 띄어 씁니다.',
+    );
   });
 
   it('지문은 구성표를 포함한다', () => {

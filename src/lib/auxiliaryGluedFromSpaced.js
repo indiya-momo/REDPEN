@@ -154,6 +154,7 @@ export async function enrichAuxiliaryGluedFromSpaced(
     if (!added.length) continue;
     if (!group) {
       const label = String(rule.label ?? rule.tailWord ?? '').trim();
+      const ruleTip = String(rule.tip ?? '').trim();
       group = {
         find: rule.find,
         replace: rule.replace ?? '',
@@ -162,6 +163,7 @@ export async function enrichAuxiliaryGluedFromSpaced(
         category: 'consistency',
         patternKind: 'auxiliary-verb',
         ...(itemId ? { bonBojoItemId: itemId } : {}),
+        ...(ruleTip ? { tip: ruleTip } : {}),
         instances: [...added],
       };
       list.push(group);
