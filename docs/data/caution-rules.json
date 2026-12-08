@@ -58,6 +58,9 @@
           "matchMode": "spaced-before",
           "inventoryOnly": false,
           "displayLabel": "밖에(조사)",
+          "except": [
+            "밖에서"
+          ],
           "tip": "보조사 '밖에'는 붙여 쓴다. 뒤에는 부정 표현이 온다",
           "groupLabel": "붙여 쓰는 경우"
         }
@@ -835,36 +838,15 @@
         {
           "id": "eogan-eomi-doei",
           "label": "되, 돼",
-          "enabled": false,
-          "matchMode": "spaced-before",
+          "enabled": true,
+          "matchMode": "kiwi-doe-dwae",
           "inventoryOnly": false,
           "stems": [
-            "되",
-            "돼"
+            "됬",
+            "돼니"
           ],
           "displayLabel": "되, 돼",
-          "except": [
-            "돼지",
-            "개돼지",
-            "꿀돼지",
-            "멧돼지",
-            "돼지갈비",
-            "돼지감자",
-            "돼지고기",
-            "돼지국밥",
-            "돼지기름",
-            "돼지꿈",
-            "돼지족발",
-            "돼지띠",
-            "돼지머리",
-            "돼지우리",
-            "돼지털",
-            "멧돼지",
-            "씨돼지",
-            "통돼지",
-            "애돼지"
-          ],
-          "tip": "한국어 어간(되-)은 홀로 문장 끝에 올 수 없으며, 어미(-어)와 결합해야 하므로 문장의 끝은 '돼'로 끝난다",
+          "tip": "돼'는 '되어'의 준말이다. '되어'로 바꿔 말이 되면 '돼', 안 되면 '되'",
           "groupLabel": "헷갈리기 쉬운 경우"
         }
       ]
