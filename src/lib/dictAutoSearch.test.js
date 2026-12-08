@@ -318,6 +318,58 @@ describe('dictAutoSearch', () => {
     ]);
   });
 
+  it('그다음·그동안·저번·요번은 붙여 쓰기이고, 그날·그중·첫돌·그사이·그전·이다음은 뜻 갈림이다', () => {
+    const analyze = (window) => {
+      const pair = window.match(/([\uAC00-\uD7A3]+) ([\uAC00-\uD7A3]+)/);
+      if (!pair) return nngRuns(window);
+      const front = pair[1];
+      const last = pair[2];
+      const i = window.indexOf(front);
+      const j = window.indexOf(last, i + front.length);
+      return {
+        tokens: [
+          { str: front, tag: 'MM', position: i, length: front.length },
+          { str: last, tag: 'NNG', position: j, length: last.length },
+        ],
+      };
+    };
+    const groups = buildDictAutoSearchGroups(
+      [
+        { pageNum: 1, text: '그 다음' },
+        { pageNum: 2, text: '그 동안' },
+        { pageNum: 3, text: '저 번' },
+        { pageNum: 4, text: '요 번' },
+        { pageNum: 5, text: '그 날' },
+        { pageNum: 6, text: '그 중' },
+        { pageNum: 7, text: '첫 돌' },
+        { pageNum: 8, text: '그 사이' },
+        { pageNum: 9, text: '그 전' },
+        { pageNum: 10, text: '이 다음' },
+      ],
+      [],
+      { noun: true, meaningSplit: true },
+      { analyze },
+    );
+    const spelling = groups
+      .filter((group) => group.category === 'spelling')
+      .map((group) => group.label)
+      .sort();
+    const split = groups
+      .filter((group) => group.category === 'caution')
+      .map((group) => group.label)
+      .sort();
+    expect(spelling).toEqual(
+      ['그 다음 → 그다음', '그 동안 → 그동안', '저 번 → 저번', '요 번 → 요번'].sort(),
+    );
+    expect(split).toEqual(
+      ['그 날, 그날', '그 중, 그중', '첫 돌, 첫돌', '그 사이, 그사이', '그 전, 그전', '이 다음, 이다음'].sort(),
+    );
+    const nounCards = groups.filter((group) => group.category === 'spelling');
+    expect(nounCards.every((group) => String(group.tip).includes('제2항'))).toBe(true);
+    expect(nounCards.every((group) => group.dividerLabel === '표준국어대사전 등재(명사)')).toBe(true);
+    expect(nounCards.every((group) => group.spellingRuleId === DICT_AUTO_SEARCH_NOUN_ID)).toBe(true);
+  });
+
   it('뜻 갈림을 켜도 기존 맞춤법 지적은 그대로다', () => {
     const pages = [{ pageNum: 1, text: '전통 문화' }];
     const spellingOnly = buildDictAutoSearchGroups(pages, [], { noun: true }, { analyze: nngRuns });

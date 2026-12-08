@@ -8,6 +8,7 @@
  * 이 항목은 기본 켜짐. 폴더는 「띄어쓰기로 뜻이 달라지는 경우(명사)」 하나다.
  * 수 관형사·수사 앞 조각과, 관형형 뒤 의존 명사·때 명사(후·때·전·뒤·동안·다음)는 내지 않는다.
  * 이·그·저·첫은 그대로 둔다.
+ * 그다음·그동안·저번·요번은 띄어 써도 뜻이 갈리지 않아 뜻 갈림이 아니라 명사 붙여 쓰기로 보낸다.
  * 앞 조각이 색인에 없고 뜻 갈림에도 안 맞으면 건너뛴다. 바로 앞이 숫자여도 건너뛴다.
  * 바로 앞이 공백·줄 시작·여는 괄호·여는 따옴표가 아니면 건너뛴다(하면 안 → 면 안, 다.전통 문화).
  * 여는 괄호·따옴표 뒤((전통 문화))는 어절 시작으로 본다.
@@ -309,6 +310,13 @@ function makeHit(text, slice, dest) {
 }
 
 /**
+ * 띄어 써도 다른 뜻이 없는 명사. 뜻 갈림으로 보내지 않고 명사 붙여 쓰기 카드로 보낸다.
+ * 이·그·저·첫 판정은 그대로 두고, 이 붙인 말만 뺀다.
+ * 요는 조사 동음이라, 이 목록에 있으면 조사·수사 동음 거르기도 건너뛴다.
+ */
+const NOT_MEANING_SPLIT_JOINED = new Set(['그다음', '그동안', '저번', '요번']);
+
+/**
  * 1·2번에 걸려 맞춤법으로는 버리는 후보. 붙인 꼴이 명사 등재일 때만 뜻 갈림 후보로 남긴다.
  * 맞춤법 탐지 칸을 소비하지 않는다.
  * @param {ReturnType<typeof makeHit>[]} hits
@@ -345,13 +353,14 @@ export function findDictAutoSearchHits(text, kind) {
         if (numberJoinBlocked(tokenTexts)) continue;
         if (digitImmediatelyBefore(text, slice[0].index)) continue;
         if (notAtEojeolStart(text, slice[0].index)) continue;
-        if (kind === 'noun' && isTwoSingleHangulTokens(tokenTexts)) {
+        const forceNounJoin = kind === 'noun' && NOT_MEANING_SPLIT_JOINED.has(tokenTexts.join(''));
+        if (kind === 'noun' && isTwoSingleHangulTokens(tokenTexts) && !forceNounJoin) {
           tryPushMeaningSplit(hits, text, slice, tokenTexts);
           continue;
         }
         /** @type {'spelling' | 'split'} */
         let dest = 'spelling';
-        if (kind === 'noun') {
+        if (kind === 'noun' && !forceNounJoin) {
           const piece = nonLastNounPieceKind(tokenTexts);
           if (piece === 'missing') {
             tryPushMeaningSplit(hits, text, slice, tokenTexts);
@@ -359,7 +368,7 @@ export function findDictAutoSearchHits(text, kind) {
           }
           if (piece === 'det-num') dest = 'split';
         }
-        if (dest === 'spelling' && hasJosaOrNumeralHomonym(tokenTexts)) continue;
+        if (dest === 'spelling' && !forceNounJoin && hasJosaOrNumeralHomonym(tokenTexts)) continue;
         const joined = tokenTexts.join('');
         if (isStdictArrowRedirectKey(joined)) continue;
         if (!posMatches(kind, joined)) continue;
