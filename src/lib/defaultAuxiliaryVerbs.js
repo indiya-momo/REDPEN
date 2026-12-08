@@ -149,12 +149,15 @@ function rebuildAuxiliaryVerbRulesFromSheet(nonAux, enabledByItem) {
 
 /**
  * @param {import('./ruleTypes.js').Rule[]} customRules
+ * @param {{ resetEnabledToDefault?: boolean }} [options]
  * @returns {import('./ruleTypes.js').Rule[]}
  */
-export function ensureDefaultAuxiliaryVerbs(customRules) {
+export function ensureDefaultAuxiliaryVerbs(customRules, options = {}) {
   const rules = [...(customRules ?? [])];
   const nonAux = rules.filter((r) => r.patternKind !== 'auxiliary-verb');
-  const enabledByItem = enabledByItemIdFromRules(rules);
+  const enabledByItem = options.resetEnabledToDefault
+    ? new Map()
+    : enabledByItemIdFromRules(rules);
   inheritEnabledForNewBundleItems(enabledByItem);
   let next = rebuildAuxiliaryVerbRulesFromSheet(nonAux, enabledByItem);
 

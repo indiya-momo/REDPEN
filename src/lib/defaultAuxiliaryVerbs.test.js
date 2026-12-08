@@ -111,6 +111,21 @@ describe('ensureDefaultAuxiliaryVerbs', () => {
     expect(countAuxiliaryVerbBundlesActive(rules)).toBe(0);
   });
 
+  it('정책 리셋은 말다·게이트 빼고 본조를 다시 켠다', () => {
+    let rules = setAllAuxiliaryVerbBundles(
+      ensureDefaultAuxiliaryVerbs([]),
+      false,
+    );
+    rules = ensureDefaultAuxiliaryVerbs(rules, { resetEnabledToDefault: true });
+    const list = listAuxiliaryVerbEntries(rules);
+    for (const entry of list) {
+      expect(isAuxiliaryVerbEntryEnabled(rules, entry)).toBe(
+        isAlwaysOnBonBojoItem(entry.bonBojoItemId),
+      );
+    }
+    expect(countAuxiliaryVerbBundlesActive(rules)).toBeGreaterThan(0);
+  });
+
   it('빈 규칙에 bon-bojo 시드 — 목록은 item당 1칸, stems는 검색용만', () => {
 
     const rules = ensureDefaultAuxiliaryVerbs([]);

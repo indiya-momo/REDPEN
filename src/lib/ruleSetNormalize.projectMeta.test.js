@@ -1,7 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeRuleSet } from './ruleSetNormalize.js';
+import { BON_BOJO_ENABLED_POLICY_VERSION } from './bonBojoRules.js';
+import { ensureDefaultAuxiliaryVerbs } from './defaultAuxiliaryVerbs.js';
+import {
+  countAuxiliaryVerbBundlesActive,
+  setAllAuxiliaryVerbBundles,
+} from './auxiliaryVerbRegister.js';
 
 describe('normalizeRuleSet project meta', () => {
+  it('본조 정책 버전이 없으면 꺼진 ④를 기본 켜짐으로 맞춘다', () => {
+    const allOff = setAllAuxiliaryVerbBundles(
+      ensureDefaultAuxiliaryVerbs([]),
+      false,
+    );
+    const normalized = normalizeRuleSet({
+      id: 'set_1',
+      name: '테스트',
+      builtInEnabled: {},
+      cautionEnabled: {},
+      customRules: allOff,
+    });
+    expect(normalized.bonBojoEnabledPolicyVersion).toBe(
+      BON_BOJO_ENABLED_POLICY_VERSION,
+    );
+    expect(countAuxiliaryVerbBundlesActive(normalized.customRules)).toBeGreaterThan(
+      0,
+    );
+  });
+
   it('spacingFolderEnabled는 저장값을 유지하고 없는 칸만 기본값을 채운다', () => {
     const normalized = normalizeRuleSet({
       id: 'set_1',

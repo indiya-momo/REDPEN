@@ -159,6 +159,9 @@ let runtime = buildRuntimeFromSource(bonBojoSource);
 
 export const BON_BOJO_RULES_FP = bonBojoRulesFingerprint(bonBojoSource);
 
+/** 시트 enabled:false·옛 상시켜짐 저장을 기본 켬(말다·게이트 제외)으로 한 번 맞춘다. */
+export const BON_BOJO_ENABLED_POLICY_VERSION = 1;
+
 /** @returns {BonBojoGroup[]} */
 export function getBonBojoGroups() {
   return runtime.groups;

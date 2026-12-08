@@ -271,8 +271,15 @@ export function formatIndesignReplaceNotice({
   listCount = 0,
   reviewExcluded = 0,
 } = {}) {
+  const countsLine = `리스트 ${listCount}건 · 제외(검토) ${reviewExcluded}건`;
+  if (listCount === 0) {
+    return (
+      `${countsLine}\n\n` +
+      '수정 리스트에 담은 항목이 없어 PDF를 만들지 않았습니다. 결과 카드에서 \'수정 리스트에 담기\'를 누른 뒤 다시 받아 주세요.'
+    );
+  }
   return (
-    `리스트 ${listCount}건 · 제외(검토) ${reviewExcluded}건\n\n` +
+    `${countsLine}\n\n` +
     'PDF를 다운로드한 뒤에는 가급적 주석을 수정하지 마세요.\n' +
     '위치가 변경되어 인디자인 적용 시 어긋날 수 있습니다.\n' +
     'PDF 주석 가져오기를 통한 자동 반영은 인디자인·원본 PDF에 따라 정확도가 달라질 수 있습니다.'

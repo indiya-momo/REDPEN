@@ -435,6 +435,19 @@ describe('뜻이 달라지는 폴더 접두', () => {
     expect(skip.has('큰 소리')).toBe(true);
   });
 
+  it('옛 정책 버전의 저장은 되·돼만 끈 기본으로 되돌린다', () => {
+    const allOff = Object.fromEntries(
+      CAUTION_SEARCH_RULES.map((r) => [r.id, false]),
+    );
+    const migrated = migrateCautionEnabled(allOff, CAUTION_RULES_FP, 5);
+    expect(migrated['eogan-eomi-doei']).toBe(false);
+    expect(
+      CAUTION_SEARCH_RULES.every(
+        (r) => r.id === 'eogan-eomi-doei' || migrated[r.id] === true,
+      ),
+    ).toBe(true);
+  });
+
   it('되, 돼만 꺼지고 나머지 편집자 검토는 기본 켜짐이다', () => {
     const enabled = defaultCautionEnabled();
     expect(enabled['eogan-eomi-doei']).toBe(false);

@@ -9,7 +9,10 @@ import {
 } from './builtInRules.js';
 import { applyCompoundRuleMigrations } from './migrateCompoundRules.js';
 import { ensureDefaultAuxiliaryVerbs } from './defaultAuxiliaryVerbs.js';
-import { BON_BOJO_RULES_FP } from './bonBojoRules.js';
+import {
+  BON_BOJO_RULES_FP,
+  BON_BOJO_ENABLED_POLICY_VERSION,
+} from './bonBojoRules.js';
 import {
   normalizeProjectContext,
   normalizeProjectMemo,
@@ -43,7 +46,10 @@ export function normalizeRuleSet(set) {
   const spacingFolderEnabled = normalizeSpacingFolderEnabled(
     set.spacingFolderEnabled,
   );
-  const normalizedCustomRules = ensureDefaultAuxiliaryVerbs(customRules);
+  const normalizedCustomRules = ensureDefaultAuxiliaryVerbs(customRules, {
+    resetEnabledToDefault:
+      set.bonBojoEnabledPolicyVersion !== BON_BOJO_ENABLED_POLICY_VERSION,
+  });
   const globalExcludePhrases = set.globalExcludePhrases ?? [];
   const projectContext = normalizeProjectContext(set.projectContext);
   const savedAt =
@@ -80,6 +86,7 @@ export function normalizeRuleSet(set) {
       typeof set.bonBojoRulesFingerprint === 'string'
         ? set.bonBojoRulesFingerprint
         : BON_BOJO_RULES_FP,
+    bonBojoEnabledPolicyVersion: BON_BOJO_ENABLED_POLICY_VERSION,
     tocBodyText: typeof set.tocBodyText === 'string' ? set.tocBodyText : '',
     tocBodyStartPage:
       typeof set.tocBodyStartPage === 'number' &&

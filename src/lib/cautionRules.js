@@ -248,7 +248,7 @@ export function cautionRulesFingerprint(raw = cautionRulesJson) {
 }
 
 export const CAUTION_RULES_FP = cautionRulesFingerprint();
-export const CAUTION_ENABLED_POLICY_VERSION = 5;
+export const CAUTION_ENABLED_POLICY_VERSION = 6;
 
 /** 배포본과 같음. 「되, 돼」만 기본 끔. */
 export const CAUTION_DEFAULT_OFF_IDS = new Set(['eogan-eomi-doei']);
