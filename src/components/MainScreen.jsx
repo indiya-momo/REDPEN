@@ -907,6 +907,10 @@ export default function MainScreen({
   );
   /** 마지막 자동 검수에 ⑤를 넣었는지 — 빼고 돌렸으면 이전 ⑤ 결과를 칩·건수에 쓰지 않는다. */
   const [lastRunIncludesUnify, setLastRunIncludesUnify] = useState(true);
+  /** 자동 검수가 도는 중인지 — ⑤가 자동 검수 안에서 돌면 이력을 따로 남기지 않고 자동 검수 한 줄에 합친다. */
+  const allCheckRunningRef = useRef(false);
+  /** 이번 자동 검수에서 ⑤가 찾은 건수(이력 한 줄에 넣음) */
+  const allCheckUnifyFindingsRef = useRef(0);
   const [unifyFindStats, setUnifyFindStats] = useState({
     searched: false,
     itemCount: 0,
@@ -1301,8 +1305,11 @@ export default function MainScreen({
     const ran = ruleCheck.lastAllCheckRan;
     const spellingDone =
       scope === 'spelling' || (scope === 'all' && Boolean(ran?.spelling));
+    const unifyRan = scope === 'all' && Boolean(ran?.unify);
     const consistencyDone =
-      scope === 'consistency' || (scope === 'all' && Boolean(ran?.auxiliary));
+      scope === 'consistency' ||
+      (scope === 'all' && Boolean(ran?.auxiliary)) ||
+      unifyRan;
     if (!spellingDone && !consistencyDone) return;
 
     const patch = buildProjectContextWorkPatch({
@@ -1317,7 +1324,9 @@ export default function MainScreen({
       loanwordFindingCount: spellingFindingsByCategory.loanword,
       consistencyFindingCount: consistencyTabFindingsTotal,
       consistencyFindCount: consistencyFindingsByType.find,
-      consistencyUnifyCount: consistencyFindingsByType.unify,
+      consistencyUnifyCount: unifyRan
+        ? allCheckUnifyFindingsRef.current
+        : consistencyFindingsByType.unify,
       consistencyCommonStringCount: consistencyFindingsByType.commonString,
       bonBojoFindingCount: consistencyFindingsByType.bonBojo,
     });
@@ -1654,11 +1663,17 @@ export default function MainScreen({
   const [unifyHeaderAllVisible, setUnifyHeaderAllVisible] = useState(true);
   const runAllCheckWithSelection = useCallback(() => {
     const includeUnify = unifyHeaderAllVisible;
+    allCheckRunningRef.current = true;
+    allCheckUnifyFindingsRef.current = 0;
     // 취소·중단되면 바꾸지 않는다 — 검수가 실제로 끝났을 때만 ⑤ 포함 여부를 바꾼다.
-    void ruleCheck.runAllCheck({
-      includeUnify,
-      onCompleted: () => setLastRunIncludesUnify(includeUnify),
-    });
+    void ruleCheck
+      .runAllCheck({
+        includeUnify,
+        onCompleted: () => setLastRunIncludesUnify(includeUnify),
+      })
+      .finally(() => {
+        allCheckRunningRef.current = false;
+      });
   }, [ruleCheck.runAllCheck, unifyHeaderAllVisible]);
 
   const handleCriteriaSpellingCheck = useCallback(() => {
@@ -3237,6 +3252,11 @@ export default function MainScreen({
                           clusters,
                           hiddenKeys,
                         );
+                        // 자동 검수 안에서 돈 ⑤는 자동 검수 한 줄에 합친다(이력 두 줄 방지).
+                        if (allCheckRunningRef.current) {
+                          allCheckUnifyFindingsRef.current = unifyFindings;
+                          return;
+                        }
                         const patch = buildProjectContextWorkPatch({
                           pdfFileName: pdf.pdfFileName,
                           pdfPageCount: pdf.pdf?.numPages,
