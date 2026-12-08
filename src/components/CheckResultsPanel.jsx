@@ -92,7 +92,7 @@ function ResultFindingsCountCircle({
   );
 }
 
-/** 라벨 속 '필수'를 기존 뱃지로 보여 준다. @param {string} text */
+/** 라벨 속 '필수'를 뱃지로 보여 준다. 본조 칸 배지가 있으면 쓰지 않는다. @param {string} text */
 function renderLabelWithRequiredBadge(text) {
   const parts = String(text ?? '').split('필수');
   return parts.map((part, i) => (
@@ -554,6 +554,8 @@ export default function CheckResultsPanel({
       group.patternKind === 'auxiliary-verb'
         ? bonBojoRequiredBadgeLabel(group.bonBojoItemId)
         : '';
+    const cardLabel =
+      consistencyPartsForCard?.label || group.label || '';
 
     return (
       <li key={`${source}-${group.label}-${group.find}`}>
@@ -600,11 +602,9 @@ export default function CheckResultsPanel({
                 {isConsistency ? (
                   <>
                     <span className="consistency-result-chip">
-                      {renderLabelWithRequiredBadge(
-                        consistencyPartsForCard?.label ||
-                          group.label ||
-                          '',
-                      )}
+                      {requiredBadge
+                        ? cardLabel
+                        : renderLabelWithRequiredBadge(cardLabel)}
                     </span>
                     {requiredBadge ? (
                       <span className="bon-bojo-required-badge">

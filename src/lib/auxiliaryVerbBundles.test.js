@@ -18,6 +18,9 @@ describe('auxiliaryVerbBundles', () => {
     const bundles = listAuxiliaryVerbBundles();
     expect(bundles).toHaveLength(3);
     expect(bundles[0].bundleId).toBe(BON_BOJO_UI_GROUP.GLUE_OPTIONAL);
+    expect(bundles[0].label).toBe(
+      '본용언(-아/-어) + 보조용언 : 붙여쓰기 가능, 합성어는 붙임 필수',
+    );
     expect(bundles[0].itemIds.length).toBeGreaterThan(10);
 
     let rules = ensureDefaultAuxiliaryVerbs([]);
