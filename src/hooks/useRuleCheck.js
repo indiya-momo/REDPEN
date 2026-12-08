@@ -1075,15 +1075,17 @@ export function useRuleCheck({
         return;
       }
 
-      if (
-        !(await assertBetaDailyCheckOrAlert(authUid, {
-          authEmail,
-          checkTab: subset === 'unify' ? 'unify' : 'consistency',
-          onConsumed: onBetaQuotaConsumed,
-          skipConsumedAlert: true,
-        }))
-      ) {
-        return;
+      if (subset !== 'literal-slot') {
+        if (
+          !(await assertBetaDailyCheckOrAlert(authUid, {
+            authEmail,
+            checkTab: subset === 'unify' ? 'unify' : 'consistency',
+            onConsumed: onBetaQuotaConsumed,
+            skipConsumedAlert: true,
+          }))
+        ) {
+          return;
+        }
       }
 
       setIsProcessing(true);

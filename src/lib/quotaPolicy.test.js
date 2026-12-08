@@ -15,6 +15,7 @@ import {
   getQuotaPolicy,
   isDecemberCampaignOpen,
   isDecemberPromoCode,
+  isEventListCouponCode,
   isFeedbackUsageRegisterPeriod,
   isPromoUnlimitedPeriod,
   isTrialGrantOpen,
@@ -198,6 +199,9 @@ describe('12월 캠페인 코드', () => {
     expect(isDecemberPromoCode('수고했어2026')).toBe(true);
     expect(isDecemberPromoCode('DEC2026')).toBe(false);
     expect(DECEMBER_PROMO_CODE).toBe('2026수고했어');
+    expect(isEventListCouponCode(DECEMBER_PROMO_CODE)).toBe(false);
+    expect(isEventListCouponCode('A1B2C3D4')).toBe(true);
+    expect(isEventListCouponCode('')).toBe(false);
   });
 
   it('클라·서버 상수가 같다', () => {

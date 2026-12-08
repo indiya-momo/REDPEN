@@ -1,22 +1,25 @@
 /**
- * 24시간 무료권 · 7일 무제한 쿠폰 — 날짜·시각 계산만 하는 순수 함수.
- * 무료권은 「시각」 기준(시작 시각 + N시간), 쿠폰은 「한국 날짜」 기준(실행한 날 포함 N일). 섞지 않는다.
- * 저장·Firestore는 trialCouponStore.js.
+ * 가입 7일 무제한 · 7일 무제한 쿠폰 — 날짜 계산만 하는 순수 함수.
+ * 가입 무제한·쿠폰은 모두 「한국 날짜」 기준(당일 포함 N일). 저장·Firestore는 trialCouponStore.js.
  */
 import {
   QUOTA_PROMO_END_DAY_ID,
   QUOTA_PROMO_START_UTC_MS,
   isDecemberCampaignOpen,
+  isDecemberPromoCode,
+  normalizeDecemberPromoCode,
 } from './quotaPolicy.js';
 
 /** 기한 숫자는 여기 한 곳에서만 바꾼다. */
 export const TRIAL_POLICY = Object.freeze({
-  /** 배포 후 처음 로그인하는 순간부터 무제한인 시간(시각 기준) */
-  freePassHours: 24,
+  /** 가입일 포함 무제한인 일수(한국 날짜 기준) */
+  joinUnlimitedDays: 7,
   /** 쿠폰 실행일 포함 무제한인 일수(한국 날짜 기준) */
   couponUnlimitedDays: 7,
   /** 쿠폰 받은 날로부터 실행할 수 있는 일수(한국 날짜 기준) */
   couponClaimWindowDays: 30,
+  /** 한 계정이 가질 수 있는 쿠폰 장수 상한 */
+  maxCoupons: 50,
 });
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -26,7 +29,15 @@ const DAY_ID_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * @typedef {{
+ *   id: string,
+ *   grantedDayId: string,
+ *   activatedDayId: string | null,
+ *   eventCode?: string,
+ * }} TrialCouponItem
+ *
+ * @typedef {{
  *   freePassStartedAtMs: number | null,
+ *   coupons: TrialCouponItem[],
  *   couponGrantedDayId: string | null,
  *   couponActivatedDayId: string | null,
  *   codeCouponEligibleAtMs: number | null,
@@ -41,6 +52,7 @@ const DAY_ID_RE = /^\d{4}-\d{2}-\d{2}$/;
 export function emptyTrialState() {
   return {
     freePassStartedAtMs: null,
+    coupons: [],
     couponGrantedDayId: null,
     couponActivatedDayId: null,
     codeCouponEligibleAtMs: null,
@@ -58,22 +70,19 @@ export function emptyTrialState() {
  */
 export function normalizeTrialState(raw) {
   const started = Number(raw?.freePassStartedAtMs);
-  const granted = raw?.couponGrantedDayId;
-  const activated = raw?.couponActivatedDayId;
   const eligible = Number(raw?.codeCouponEligibleAtMs);
   const registered = Number(raw?.codeCouponRegisteredAtMs);
   const usageEnd = raw?.codeCouponEndDayId;
   const decPromo = Number(raw?.decPromoRegisteredAtMs);
   const decPromoEnd = raw?.decPromoEndDayId;
+  const coupons = listTrialCoupons({ coupons: raw?.coupons });
+  const first = coupons[0] ?? null;
   return {
     freePassStartedAtMs:
       Number.isFinite(started) && started > 0 ? Math.floor(started) : null,
-    couponGrantedDayId:
-      typeof granted === 'string' && DAY_ID_RE.test(granted) ? granted : null,
-    couponActivatedDayId:
-      typeof activated === 'string' && DAY_ID_RE.test(activated)
-        ? activated
-        : null,
+    coupons,
+    couponGrantedDayId: first?.grantedDayId ?? null,
+    couponActivatedDayId: first?.activatedDayId ?? null,
     codeCouponEligibleAtMs:
       Number.isFinite(eligible) && eligible > 0 ? Math.floor(eligible) : null,
     codeCouponRegisteredAtMs:
@@ -147,22 +156,66 @@ export function decemberPromoRegisteredStatus(state) {
 }
 
 /**
- * 무료권 종료 시각(ms).
- * @param {number} startedAtMs
+ * 쿠폰 한 장 정규화.
+ * @param {unknown} raw
+ * @returns {TrialCouponItem | null}
  */
-export function freePassEndsAtMs(startedAtMs) {
-  return startedAtMs + TRIAL_POLICY.freePassHours * HOUR_MS;
+export function normalizeCouponItem(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const granted = raw.grantedDayId;
+  if (typeof granted !== 'string' || !DAY_ID_RE.test(granted)) return null;
+  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : '';
+  if (!id) return null;
+  const activated = raw.activatedDayId;
+  const eventCode = normalizeDecemberPromoCode(raw.eventCode);
+  return {
+    id,
+    grantedDayId: granted,
+    activatedDayId:
+      typeof activated === 'string' && DAY_ID_RE.test(activated)
+        ? activated
+        : null,
+    ...(eventCode ? { eventCode } : {}),
+  };
 }
 
 /**
- * 무료권 진행 중인가 — 시각 기준.
+ * 쿠폰 목록. 예전 trialCouponGrantedDayId 칸은 읽지 않는다.
+ * @param {Partial<TrialState> | null | undefined} state
+ * @returns {TrialCouponItem[]}
+ */
+export function listTrialCoupons(state) {
+  const raw = state?.coupons;
+  if (!Array.isArray(raw) || raw.length === 0) return [];
+  return raw
+    .map((item) => normalizeCouponItem(item))
+    .filter(Boolean)
+    .slice(0, TRIAL_POLICY.maxCoupons);
+}
+
+/**
+ * 가입 무제한 마지막 날 — 가입일 포함 N일.
+ * @param {number} startedAtMs
+ */
+export function joinUnlimitedEndDayId(startedAtMs) {
+  return addDaysToDayId(
+    kstDayIdFromMs(startedAtMs),
+    TRIAL_POLICY.joinUnlimitedDays - 1,
+  );
+}
+
+/**
+ * 가입 7일 무제한 진행 중인가 — 한국 날짜 기준(가입일 포함).
  * @param {TrialState} state
  * @param {number} [nowMs]
  */
 export function isFreePassActive(state, nowMs = Date.now()) {
   const started = state?.freePassStartedAtMs;
   if (started == null) return false;
-  return nowMs >= started && nowMs < freePassEndsAtMs(started);
+  const today = kstDayIdFromMs(nowMs);
+  const startDay = kstDayIdFromMs(started);
+  if (today < startDay) return false;
+  return today <= joinUnlimitedEndDayId(started);
 }
 
 /**
@@ -195,10 +248,20 @@ export function couponActiveEndDayId(activatedDayId) {
  *   activeEndDayId: string | null,
  * }}
  */
-export function getCouponStatus(state, nowMs = Date.now()) {
+/**
+ * 쿠폰 한 장의 상태 — 한국 날짜 기준.
+ * @param {TrialCouponItem | null | undefined} item
+ * @param {number} [nowMs]
+ * @returns {{
+ *   phase: CouponPhase,
+ *   claimDeadlineDayId: string | null,
+ *   activeEndDayId: string | null,
+ * }}
+ */
+export function getCouponItemStatus(item, nowMs = Date.now()) {
   const today = kstDayIdFromMs(nowMs);
-  const granted = state?.couponGrantedDayId ?? null;
-  const activated = state?.couponActivatedDayId ?? null;
+  const granted = item?.grantedDayId ?? null;
+  const activated = item?.activatedDayId ?? null;
 
   if (activated) {
     const activeEndDayId = couponActiveEndDayId(activated);
@@ -217,6 +280,42 @@ export function getCouponStatus(state, nowMs = Date.now()) {
     claimDeadlineDayId,
     activeEndDayId: null,
   };
+}
+
+/**
+ * 쿠폰 상태 — 사용 중이면 그 장, 아니면 실행 가능한 장, 없으면 첫 장.
+ * @param {TrialState} state
+ * @param {number} [nowMs]
+ * @returns {{
+ *   phase: CouponPhase,
+ *   claimDeadlineDayId: string | null,
+ *   activeEndDayId: string | null,
+ * }}
+ */
+export function getCouponStatus(state, nowMs = Date.now()) {
+  const coupons = listTrialCoupons(state);
+  if (!coupons.length) {
+    return { phase: 'none', claimDeadlineDayId: null, activeEndDayId: null };
+  }
+  const active = coupons.find(
+    (item) => getCouponItemStatus(item, nowMs).phase === 'active',
+  );
+  if (active) return getCouponItemStatus(active, nowMs);
+  const unclaimed = coupons.find(
+    (item) => getCouponItemStatus(item, nowMs).phase === 'unclaimed',
+  );
+  if (unclaimed) return getCouponItemStatus(unclaimed, nowMs);
+  return getCouponItemStatus(coupons[0], nowMs);
+}
+
+/**
+ * @param {TrialState} state
+ * @param {number} [nowMs]
+ */
+export function isAnyCouponActive(state, nowMs = Date.now()) {
+  return listTrialCoupons(state).some(
+    (item) => getCouponItemStatus(item, nowMs).phase === 'active',
+  );
 }
 
 /**
@@ -281,21 +380,137 @@ export function shouldHideQuotaLines(state, nowMs = Date.now()) {
 export function isTrialUnlimitedNow(state, nowMs = Date.now()) {
   if (isDecemberPromoActive(state, nowMs)) return true;
   if (isFreePassActive(state, nowMs)) return true;
-  if (getCouponStatus(state, nowMs).phase === 'active') return true;
+  if (isAnyCouponActive(state, nowMs)) return true;
   return isFeedbackUsageActive(state, nowMs);
 }
 
 /**
- * 쿠폰을 지금 실행할 수 있는가.
+ * 이 장을 지금 실행할 수 있는가. 다른 장이 사용 중이면 막는다.
+ * @param {TrialState} state
+ * @param {string} couponId
+ * @param {number} [nowMs]
+ */
+export function canActivateCouponItem(state, couponId, nowMs = Date.now()) {
+  const id = String(couponId ?? '').trim();
+  if (!id) return false;
+  if (isAnyCouponActive(state, nowMs)) return false;
+  const item = listTrialCoupons(state).find((row) => row.id === id);
+  return getCouponItemStatus(item, nowMs).phase === 'unclaimed';
+}
+
+/**
+ * 실행 가능한 쿠폰이 있고, 사용 중인 쿠폰이 없을 때.
  * @param {TrialState} state
  * @param {number} [nowMs]
  */
 export function canActivateCoupon(state, nowMs = Date.now()) {
-  return getCouponStatus(state, nowMs).phase === 'unclaimed';
+  if (isAnyCouponActive(state, nowMs)) return false;
+  return listTrialCoupons(state).some(
+    (item) => getCouponItemStatus(item, nowMs).phase === 'unclaimed',
+  );
 }
 
 /**
- * 비어 있는 칸만 채울 값. 이미 있는 칸은 건드리지 않는다(로그인마다 재시작 금지).
+ * 실행할 첫 번째 쿠폰 id.
+ * @param {TrialState} state
+ * @param {number} [nowMs]
+ */
+export function firstActivatableCouponId(state, nowMs = Date.now()) {
+  if (isAnyCouponActive(state, nowMs)) return '';
+  const item = listTrialCoupons(state).find(
+    (row) => getCouponItemStatus(row, nowMs).phase === 'unclaimed',
+  );
+  return item?.id ?? '';
+}
+
+/**
+ * 쿠폰 1매를 목록 끝에 붙인다.
+ * @param {TrialState} state
+ * @param {number} [nowMs]
+ * @param {string} [couponId]
+ * @returns {Partial<TrialState>}
+ */
+export function appendTrialCoupon(
+  state,
+  nowMs = Date.now(),
+  couponId = '',
+  extra = {},
+) {
+  const coupons = listTrialCoupons(state);
+  if (coupons.length >= TRIAL_POLICY.maxCoupons) return {};
+  const id =
+    String(couponId ?? '').trim() ||
+    `c-${kstDayIdFromMs(nowMs)}-${nowMs.toString(36)}-${coupons.length}`;
+  const eventCode = normalizeDecemberPromoCode(extra?.eventCode);
+  return {
+    coupons: [
+      ...coupons,
+      {
+        id,
+        grantedDayId: kstDayIdFromMs(nowMs),
+        activatedDayId: null,
+        ...(eventCode ? { eventCode } : {}),
+      },
+    ],
+  };
+}
+
+/**
+ * @param {TrialState} state
+ * @param {unknown} code
+ */
+export function alreadyHasEventListCode(state, code) {
+  const n = normalizeDecemberPromoCode(code);
+  if (!n) return false;
+  return listTrialCoupons(state).some((item) => item.eventCode === n);
+}
+
+/**
+ * 이벤트 코드 → 쿠폰 목록 1장. 12월 코드는 받지 않는다.
+ * @param {TrialState} state
+ * @param {unknown} code
+ * @param {number} [nowMs]
+ * @returns {{ ok: true, already: boolean, state: TrialState } | { ok: false, reason: 'invalid_code' | 'full', state: TrialState }}
+ */
+export function registerEventListCouponInState(state, code, nowMs = Date.now()) {
+  if (isDecemberPromoCode(code) || !normalizeDecemberPromoCode(code)) {
+    return { ok: false, reason: 'invalid_code', state };
+  }
+  if (alreadyHasEventListCode(state, code)) {
+    return { ok: true, already: true, state };
+  }
+  const patch = appendTrialCoupon(state, nowMs, '', {
+    eventCode: normalizeDecemberPromoCode(code),
+  });
+  if (!patch.coupons) {
+    return { ok: false, reason: 'full', state };
+  }
+  return {
+    ok: true,
+    already: false,
+    state: normalizeTrialState({ ...state, ...patch }),
+  };
+}
+
+/**
+ * 지정한 쿠폰을 오늘 실행한다.
+ * @param {TrialState} state
+ * @param {string} couponId
+ * @param {number} [nowMs]
+ * @returns {Partial<TrialState> | null}
+ */
+export function activateTrialCouponInState(state, couponId, nowMs = Date.now()) {
+  if (!canActivateCouponItem(state, couponId, nowMs)) return null;
+  const dayId = kstDayIdFromMs(nowMs);
+  return {
+    coupons: listTrialCoupons(state).map((item) =>
+      item.id === couponId ? { ...item, activatedDayId: dayId } : item,
+    ),
+  };
+}
+
+/**
+ * 비어 있는 가입 시작 시각만 채운다. 이미 있는 칸은 건드리지 않는다.
  * @param {TrialState} state
  * @param {number} [nowMs]
  * @returns {Partial<TrialState>}
@@ -304,7 +519,6 @@ export function planTrialGrant(state, nowMs = Date.now()) {
   /** @type {Partial<TrialState>} */
   const patch = {};
   if (state?.freePassStartedAtMs == null) patch.freePassStartedAtMs = nowMs;
-  if (!state?.couponGrantedDayId) patch.couponGrantedDayId = kstDayIdFromMs(nowMs);
   return patch;
 }
 
@@ -331,54 +545,49 @@ export function formatKstDateTime(ms) {
  */
 export function describeTrialCoupon(state, nowMs = Date.now()) {
   const days = TRIAL_POLICY.couponUnlimitedDays;
-  const title = `${days}일 무제한 사용권`;
-  const coupon = getCouponStatus(state, nowMs);
-  const freePassLine = isFreePassActive(state, nowMs)
-    ? `${TRIAL_POLICY.freePassHours}시간 무료권 사용 중 · ${formatKstDateTime(freePassEndsAtMs(state.freePassStartedAtMs))}까지`
-    : null;
+  const title = `${days}일 무제한 쿠폰`;
+  const anyActive = isAnyCouponActive(state, nowMs);
+  const items = listTrialCoupons(state).map((item) => {
+    const coupon = getCouponItemStatus(item, nowMs);
+    const canActivate =
+      coupon.phase === 'unclaimed' && !anyActive;
+    let status = '';
+    if (coupon.phase === 'unclaimed' && coupon.claimDeadlineDayId) {
+      status = `${title} · ${formatDayIdMonthDay(coupon.claimDeadlineDayId)}까지 실행 가능`;
+    } else if (coupon.phase === 'active' && coupon.activeEndDayId) {
+      status = `사용 중 · ${formatDayIdMonthDay(coupon.activeEndDayId)}까지`;
+    } else if (coupon.phase === 'used') {
+      status = '사용 완료';
+    } else if (coupon.phase === 'expired') {
+      status = '기한 만료';
+    }
+    return {
+      id: item.id,
+      phase: coupon.phase,
+      status,
+      canActivate,
+      claimDeadlineDayId: coupon.claimDeadlineDayId,
+      activeEndDayId: coupon.activeEndDayId,
+    };
+  });
+  const summary = items.find((item) => item.phase === 'active')
+    ?? items.find((item) => item.phase === 'unclaimed')
+    ?? items[0]
+    ?? null;
+  const started = state?.freePassStartedAtMs;
+  const freePassLine =
+    isFreePassActive(state, nowMs) && started != null
+      ? `${TRIAL_POLICY.joinUnlimitedDays}일 무제한 사용권 · ${formatDayIdMonthDay(joinUnlimitedEndDayId(started))}까지`
+      : null;
 
-  switch (coupon.phase) {
-    case 'unclaimed':
-      return {
-        phase: coupon.phase,
-        title,
-        status: `${title} · ${formatDayIdMonthDay(coupon.claimDeadlineDayId)}까지 실행 가능`,
-        canActivate: true,
-        freePassLine,
-      };
-    case 'active':
-      return {
-        phase: coupon.phase,
-        title,
-        status: `사용 중 · ${formatDayIdMonthDay(coupon.activeEndDayId)}까지`,
-        canActivate: false,
-        freePassLine,
-      };
-    case 'used':
-      return {
-        phase: coupon.phase,
-        title,
-        status: '사용 완료',
-        canActivate: false,
-        freePassLine,
-      };
-    case 'expired':
-      return {
-        phase: coupon.phase,
-        title,
-        status: '기한 만료',
-        canActivate: false,
-        freePassLine,
-      };
-    default:
-      return {
-        phase: 'none',
-        title,
-        status: '',
-        canActivate: false,
-        freePassLine,
-      };
-  }
+  return {
+    phase: summary?.phase ?? 'none',
+    title,
+    status: summary?.status ?? '',
+    canActivate: summary?.canActivate ?? false,
+    freePassLine,
+    items,
+  };
 }
 
 /**

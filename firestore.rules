@@ -37,7 +37,7 @@ service cloud.firestore {
         && after.get('paidEmail', '') == before.get('paidEmail', '');
     }
 
-    /** 24시간 무료권·7일 쿠폰 — 날짜 문자열 */
+    /** 가입 7일 무제한·7일 쿠폰 — 날짜 문자열 */
     function isTrialDayId(v) {
       return v is string && v.matches('^\\d{4}-\\d{2}-\\d{2}$');
     }
@@ -52,19 +52,34 @@ service cloud.firestore {
         && request.time < timestamp.date(2026, 12, 31) + duration.value(15, 'h');
     }
 
-    function trialGrantFieldsInCreate() {
-      return 'trialFreePassStartedAtMs' in request.resource.data
-        || 'trialCouponGrantedDayId' in request.resource.data
-        || 'trialCouponActivatedDayId' in request.resource.data;
+    function trialJoinGrantInCreate() {
+      return 'trialFreePassStartedAtMs' in request.resource.data;
     }
 
-    function trialGrantFieldsChanged() {
+    function trialJoinGrantChanged() {
       return request.resource.data.diff(resource.data).affectedKeys()
-        .hasAny([
-          'trialFreePassStartedAtMs',
-          'trialCouponGrantedDayId',
-          'trialCouponActivatedDayId'
-        ]);
+        .hasAny(['trialFreePassStartedAtMs']);
+    }
+
+    function trialCouponsValid() {
+      return request.resource.data.trialCoupons is list
+        && request.resource.data.trialCoupons.size() <= 50;
+    }
+
+    function trialCouponsUpdateOk() {
+      return !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['trialCoupons'])
+        || (
+          trialCouponsValid()
+          && (
+            !('trialCoupons' in resource.data)
+            || (
+              request.resource.data.trialCoupons.size() >= resource.data.trialCoupons.size()
+              && request.resource.data.trialCoupons.size()
+                <= resource.data.trialCoupons.size() + 1
+            )
+          )
+        );
     }
 
     /** 무료권 시작 시각(ms) — 한 번 찍으면 바꾸지 못한다 */
@@ -124,12 +139,17 @@ service cloud.firestore {
           'signupBonusConsistencyRemaining',
           'signupBonusPolicyVersion',
           'trialFreePassStartedAtMs',
+          'trialCoupons',
           'trialCouponGrantedDayId',
           'trialCouponActivatedDayId'
         ])
         && (
           !('trialFreePassStartedAtMs' in request.resource.data)
           || trialFreePassStartValid()
+        )
+        && (
+          !('trialCoupons' in request.resource.data)
+          || trialCouponsValid()
         )
         && (
           !('trialCouponGrantedDayId' in request.resource.data)
@@ -163,7 +183,7 @@ service cloud.firestore {
             && request.resource.data.signupBonusPolicyVersion >= 1
             && request.resource.data.signupBonusPolicyVersion <= 3)
         )
-        && (!isPromoUnlimitedPeriod() || !trialGrantFieldsInCreate())
+        && (!isPromoUnlimitedPeriod() || !trialJoinGrantInCreate())
         )
       );
       allow update: if isOwner(userId) && (
@@ -177,9 +197,11 @@ service cloud.firestore {
               'signupBonusConsistencyRemaining',
               'signupBonusPolicyVersion',
               'trialFreePassStartedAtMs',
+              'trialCoupons',
               'trialCouponGrantedDayId',
               'trialCouponActivatedDayId'
             ])
+        && trialCouponsUpdateOk()
         && (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['trialFreePassStartedAtMs'])
           || (!('trialFreePassStartedAtMs' in resource.data)
@@ -222,7 +244,7 @@ service cloud.firestore {
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['signupBonusConsistencyRemaining'])
           || request.resource.data.signupBonusConsistencyRemaining == 0
         )
-        && (!isPromoUnlimitedPeriod() || !trialGrantFieldsChanged())
+        && (!isPromoUnlimitedPeriod() || !trialJoinGrantChanged())
         )
       );
       allow delete: if false;
@@ -350,6 +372,21 @@ service cloud.firestore {
     match /noticeAdmins/{adminId} {
       allow get: if isSignedIn() && request.auth.uid == adminId;
       allow list, create, update, delete: if false;
+    }
+
+    /**
+     * 난수 쿠폰. 문서 id = 정규화한 코드(대문자, 공백·하이픈 없음).
+     * 발급은 콘솔·Admin. 로그인 사용자는 미사용 문서만 usedBy·usedAt 한 번.
+     */
+    match /eventListCodes/{codeId} {
+      allow get: if isSignedIn();
+      allow list, create, delete: if false;
+      allow update: if isSignedIn()
+        && (!('usedBy' in resource.data) || resource.data.usedBy == '')
+        && request.resource.data.usedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['usedBy', 'usedAt'])
+        && request.resource.data.usedAt == request.time;
     }
 
     /** 위에 명시되지 않은 경로 — 전부 거부 */

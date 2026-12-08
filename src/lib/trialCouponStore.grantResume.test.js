@@ -45,7 +45,7 @@ describe('Q4 재개일이 열린 뒤 지급', () => {
   it('limited이면 빈 칸을 채운다', async () => {
     const state = await ensureTrialGranted('uid-resume-grant', JUNE_MS);
     expect(state.freePassStartedAtMs).toBe(JUNE_MS);
-    expect(state.couponGrantedDayId).toBe('2026-06-15');
+    expect(state.couponGrantedDayId).toBeNull();
   });
 
   it('프로모션이면 재개일이 있어도 채우지 않는다', async () => {

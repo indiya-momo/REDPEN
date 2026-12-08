@@ -136,6 +136,7 @@ import { isCheckAuthBlocked } from '../lib/checkAuthGate.js';
 import {
   resolveQuotaAuthEmail,
   assertBetaDailyExportOrAlert,
+  assertReplaceListAllowedOrAlert,
   chooseProofreadExportFormat,
 } from '../lib/betaDailyQuota.js';
 import {
@@ -2372,7 +2373,14 @@ export default function MainScreen({
         onReplaceChange={manuscript.setReplace}
         tip={manuscript.tip}
         onTipChange={manuscript.setTip}
-        onCommit={manuscript.commitManual}
+        onCommit={async () => {
+          if (!manuscript.editing) {
+            if (!(await assertReplaceListAllowedOrAlert(authUid, authEmail))) {
+              return;
+            }
+          }
+          manuscript.commitManual();
+        }}
         canCommit={manuscript.canCommit}
         commitBlockedReason={manuscript.commitBlockedReason}
         longRangeHint={manuscript.longRangeHint}

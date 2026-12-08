@@ -49,7 +49,10 @@ import {
   variantForSpacing,
 } from '../../lib/unifySeriesSpacingUi.js';
 import { formatSystemPageLabel } from '../../lib/printedPageDisplay.js';
-import { assertBetaDailyCheckOrAlert } from '../../lib/betaDailyQuota.js';
+import {
+  assertBetaDailyCheckOrAlert,
+  assertReplaceListAllowedOrAlert,
+} from '../../lib/betaDailyQuota.js';
 import { confirmUnifyCandidateFindBeforeRun, alertUnifyCandidateFindAfterRun, alertUnifyCandidatePhase2AfterComplete } from '../../lib/consistencyCheckConfirm.js';
 import { filterGroupsByDocSuffixOrphan } from '../../lib/unifyNoiseDocSuffixOrphan.js';
 import { collectUnifyChosenManualFindings } from '../../lib/unifyChosenToManualFindings.js';
@@ -1715,9 +1718,10 @@ export default function UnifyCandidateFindPanel({
     void endUnifyToInitialUi();
   }, [endUnifyToInitialUi]);
 
-  const handleApplyChosenToManualList = useCallback(() => {
+  const handleApplyChosenToManualList = useCallback(async () => {
     if (isGuestBrowseActive() && !guestBrowseAllowsUnifyPhase2Local()) return;
     if (appliedChosenToManualListRef.current) return;
+    if (!(await assertReplaceListAllowedOrAlert(authUid, authEmail))) return;
     const chosen = mergeUnifyChosenMaps(registeredVariants, preSelected);
     /** @type {Map<string, UnifySpacingCluster>} */
     const byKey = new Map();
@@ -1745,6 +1749,8 @@ export default function UnifyCandidateFindPanel({
     setAppliedChosenToManualList(true);
     onApplyChosenToManualList?.(manuals);
   }, [
+    authUid,
+    authEmail,
     registeredVariants,
     preSelected,
     listClusters,

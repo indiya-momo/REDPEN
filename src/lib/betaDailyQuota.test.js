@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BETA_TAB_LIMIT_DEFAULT,
-  BETA_TAB_LIMIT_FEEDBACK,
   SIGNUP_BONUS_POLICY_VERSION,
   SIGNUP_BONUS_TAB_CHECKS,
   buildProofreadExportConfirmMessage,
@@ -67,19 +66,19 @@ describe('getTabCheckLimit', () => {
     );
   });
 
-  it('맞춤법 피드백 보너스 당일이면 2회', () => {
+  it('피드백 당일도 하루 1회', () => {
     expect(getTabCheckLimit('2026-06-05', null, '2026-06-05', 'spelling')).toBe(
-      BETA_TAB_LIMIT_FEEDBACK,
+      BETA_TAB_LIMIT_DEFAULT,
     );
   });
 
-  it('우수 티어(boost)는 무시하고 피드백만 본다', () => {
+  it('우수 티어(boost)는 무시하고 하루 1회다', () => {
     expect(getTabCheckLimit(null, '2026-06-05', '2026-06-05', 'spelling')).toBe(
       BETA_TAB_LIMIT_DEFAULT,
     );
     expect(
       getTabCheckLimit('2026-06-05', '2026-06-05', '2026-06-05', 'spelling'),
-    ).toBe(BETA_TAB_LIMIT_FEEDBACK);
+    ).toBe(BETA_TAB_LIMIT_DEFAULT);
   });
 
   it('맞춤법 보너스가 다른 날이면 1회', () => {
@@ -97,7 +96,7 @@ describe('getTabCheckLimit', () => {
     );
     expect(
       getTabCheckLimit('2026-06-05', null, '2026-06-05', 'consistency'),
-    ).toBe(BETA_TAB_LIMIT_FEEDBACK);
+    ).toBe(BETA_TAB_LIMIT_DEFAULT);
   });
 });
 

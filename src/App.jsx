@@ -252,7 +252,7 @@ export default function App() {
     syncPostHogIdentity(authSession);
   }, [authReady, auxWindow, authSession, syncPostHogIdentity]);
 
-  // 24시간 무료권·7일 쿠폰 — 로그인 세션이 확인되면 비어 있는 칸만 채움(재시작 없음)
+  // 가입 7일 무제한 — 로그인 세션이 확인되면 비어 있는 칸만 채움(재시작 없음)
   useEffect(() => {
     if (!authReady || auxWindow) return;
     const uid = authSession?.uid?.trim();

@@ -32,7 +32,7 @@ import { isTrialUnlimitedNowLocal, readLocalTrialState } from './trialCouponLoca
 import { shouldHideQuotaLines } from './trialCoupon.js';
 import { getQuotaPolicy } from './quotaPolicy.js';
 import { fetchQuotaPolicy } from './quotaPolicyCloud.js';
-import { ensureTrialGrantedIfMissing } from './trialCouponStore.js';
+import { ensureTrialGrantedIfMissing, grantTrialCoupon } from './trialCouponStore.js';
 import { getLocalUserPlan } from './userProfileStorage.js';
 
 const LOCAL_QUOTA_PREFIX = 'indiya-beta-quota-v4--';
@@ -197,10 +197,15 @@ async function readProofreadExportRemaining(uid, nowMs = Date.now()) {
  */
 export async function chooseProofreadExportFormat() {
   const nowMs = Date.now();
-  const uid = getCurrentUserSession()?.uid ?? '';
+  const session = getCurrentUserSession();
+  const uid = session?.uid ?? '';
+  const email = resolveSessionEmail(session) ?? '';
   const hideQuota =
     Boolean(uid) &&
     shouldHideQuotaLines(readLocalTrialState(uid), nowMs);
+  const limitedFree =
+    Boolean(uid) &&
+    isBetaDailyQuotaEnforcedForUser(uid, email, getLocalUserPlan(uid), nowMs);
   const { title, message } = parseBracketTitleMessage(
     buildProofreadExportConfirmMessage(nowMs, {
       hideQuota,
@@ -208,10 +213,13 @@ export async function chooseProofreadExportFormat() {
       remaining: 1,
     }),
   );
+  const options = limitedFree
+    ? PROOFREAD_EXPORT_FORMAT_OPTIONS.filter((opt) => opt.id === 'xlsx')
+    : PROOFREAD_EXPORT_FORMAT_OPTIONS;
   const picked = await showAppChoice({
     title,
     message,
-    options: PROOFREAD_EXPORT_FORMAT_OPTIONS,
+    options,
   });
   if (picked === 'xlsx' || picked === 'proof' || picked === 'indesignReplace') {
     return picked;
@@ -320,7 +328,7 @@ export function isBetaQuotaBaseEnforcedForUser(
 }
 
 /**
- * 검수·내보내기 일일 한도를 적용하는가. 12월 쿠폰·24시간 무료권·7일 쿠폰 사용 중이면 적용하지 않는다.
+ * 검수·내보내기 일일 한도를 적용하는가. 12월 쿠폰·가입 7일 무제한·7일 쿠폰 사용 중이면 적용하지 않는다.
  * 피드백 보너스는 무료권과 무관하므로 isBetaQuotaBaseEnforcedForUser 를 쓴다.
  * @param {string} uid
  * @param {string} [email]
@@ -360,9 +368,11 @@ export function getTabCheckLimit(
   dayId,
   tab = 'spelling',
 ) {
+  void feedbackBonusDayId;
+  void _boostApprovedDayId;
+  void dayId;
   void tab;
-  const hasFeedback = feedbackBonusDayId === dayId;
-  return hasFeedback ? BETA_TAB_LIMIT_FEEDBACK : BETA_TAB_LIMIT_DEFAULT;
+  return BETA_TAB_LIMIT_DEFAULT;
 }
 
 /**
@@ -1218,7 +1228,7 @@ function statusFromFlags(flags, enforced) {
 }
 
 /**
- * Google Form 피드백 — 당일 일일 지급 2회
+ * Google Form 피드백 — 7일 무제한 쿠폰 1매.
  * @param {string} uid
  * @param {string} [email]
  */
@@ -1227,61 +1237,58 @@ export async function grantFeedbackDailyQuotaBonus(uid, email = '') {
   if (!uid.trim()) {
     return { ok: false, dayId, granted: false, alreadyHadBonus: false };
   }
-  if (!isBetaQuotaBaseEnforcedForUser(uid, email)) {
-    if (!isLocalDevQuotaRelaxed()) {
-      return { ok: true, dayId, granted: false, alreadyHadBonus: false };
-    }
-    const local = readLocalQuota(uid, dayId);
-    const alreadyHadBonus = local.feedbackBonusDayId === dayId;
-    if (alreadyHadBonus) {
-      return { ok: true, dayId, granted: true, alreadyHadBonus: true };
-    }
-    writeLocalQuota(uid, {
-      dayId,
-      spellingCount: local.spellingCount,
-      consistencyCount: local.consistencyCount,
-      feedbackBonusDayId: dayId,
-      signupBonusGranted: local.signupBonusGranted,
-      signupBonusSpellingRemaining: local.signupBonusSpellingRemaining,
-      signupBonusConsistencyRemaining: local.signupBonusConsistencyRemaining,
-    });
-    return { ok: true, dayId, granted: true, alreadyHadBonus: false };
-  }
-
-  const flags = await readQuotaFlags(uid, dayId);
+  void email;
+  const coupon = await grantTrialCoupon(uid);
+  const granted = Boolean(coupon?.ok);
+  const flags = uid.trim()
+    ? await readQuotaFlags(uid, dayId).catch(() => readLocalQuota(uid, dayId))
+    : readLocalQuota(uid, dayId);
   const alreadyHadBonus = flags.feedbackBonusDayId === dayId;
-  if (alreadyHadBonus) {
-    return { ok: true, dayId, granted: true, alreadyHadBonus: true };
+  if (!alreadyHadBonus) {
+    try {
+      if (isBetaQuotaBaseEnforcedForUser(uid, email) || isLocalDevQuotaRelaxed()) {
+        await setDoc(
+          userDocRef(uid),
+          { feedbackBonusDayId: dayId },
+          { merge: true },
+        );
+      }
+    } catch {
+      /* 쿠폰은 이미 지급됨 */
+    }
+    writeLocalQuota(uid, {
+      dayId,
+      spellingCount: flags.spellingCount,
+      consistencyCount: flags.consistencyCount,
+      feedbackBonusDayId: dayId,
+      signupBonusGranted: flags.signupBonusGranted,
+      signupBonusSpellingRemaining: flags.signupBonusSpellingRemaining,
+      signupBonusConsistencyRemaining: flags.signupBonusConsistencyRemaining,
+    });
   }
+  return { ok: granted, dayId, granted, alreadyHadBonus };
+}
 
-  try {
-    await setDoc(
-      userDocRef(uid),
-      { feedbackBonusDayId: dayId },
-      { merge: true },
-    );
-    writeLocalQuota(uid, {
-      dayId,
-      spellingCount: flags.spellingCount,
-      consistencyCount: flags.consistencyCount,
-      feedbackBonusDayId: dayId,
-      signupBonusGranted: flags.signupBonusGranted,
-      signupBonusSpellingRemaining: flags.signupBonusSpellingRemaining,
-      signupBonusConsistencyRemaining: flags.signupBonusConsistencyRemaining,
-    });
-    return { ok: true, dayId, granted: true, alreadyHadBonus: false };
-  } catch {
-    writeLocalQuota(uid, {
-      dayId,
-      spellingCount: flags.spellingCount,
-      consistencyCount: flags.consistencyCount,
-      feedbackBonusDayId: dayId,
-      signupBonusGranted: flags.signupBonusGranted,
-      signupBonusSpellingRemaining: flags.signupBonusSpellingRemaining,
-      signupBonusConsistencyRemaining: flags.signupBonusConsistencyRemaining,
-    });
-    return { ok: true, dayId, granted: true, alreadyHadBonus: false };
-  }
+/** 일일 한정 검수권 때 수정 리스트·디자인용 PDF 제한 안내 */
+const REPLACE_LIST_LIMITED_MESSAGE =
+  '이 경우 수정 리스트 추가 기능, 디자인용 PDF 다운받기 등 일부 기능의 사용이 제한됩니다.';
+
+/**
+ * 무료 일일 한정 회원의 수정 리스트 추가를 막는다.
+ * @param {string} uid
+ * @param {string} [email]
+ * @returns {Promise<boolean>}
+ */
+export async function assertReplaceListAllowedOrAlert(uid, email = '') {
+  const id = String(uid ?? '').trim();
+  if (!id) return true;
+  const userPlan = await ensureLocalPlanFromCloud(id);
+  if (!isBetaDailyQuotaEnforcedForUser(id, email, userPlan)) return true;
+  await showAppAlert({
+    title: '안내',
+    message: REPLACE_LIST_LIMITED_MESSAGE,
+  });
+  return false;
 }
 
 /**
@@ -1562,7 +1569,7 @@ export async function assertBetaDailyCheckOrAlert(uid, options = {}) {
     remotePolicy.serverNowMs,
   );
   if (!result.ok) {
-    alert(betaQuotaAlertForTab(tab));
+    alert('검수권이 없습니다');
     return false;
   }
   if (

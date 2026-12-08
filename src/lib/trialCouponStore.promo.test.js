@@ -3,6 +3,7 @@ import { getQuotaPolicy } from './quotaPolicy.js';
 import {
   activateTrialCoupon,
   ensureTrialGranted,
+  registerEventListCoupon,
 } from './trialCouponStore.js';
 import { writeLocalTrialState } from './trialCouponLocal.js';
 
@@ -62,5 +63,16 @@ describe('12월 프로모션 — 지급 중단·쿠폰 차감 없음', () => {
     expect(result.ok).toBe(false);
     expect(result.reason).toBe('promo_unlimited');
     expect(result.state.couponActivatedDayId).toBeNull();
+  });
+
+  it('Firebase가 없으면 난수 쿠폰을 이 기기에만 넣지 않는다', async () => {
+    const result = await registerEventListCoupon(
+      'uid-rand-code',
+      'A1B2C3D4',
+      JUNE_MS,
+    );
+    expect(result.ok).toBe(false);
+    expect(result.reason).toBe('invalid_code');
+    expect(result.state.coupons ?? []).toEqual([]);
   });
 });

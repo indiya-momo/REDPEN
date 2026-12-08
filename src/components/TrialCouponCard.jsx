@@ -9,7 +9,10 @@ import {
   registerFeedbackUsage,
 } from '../lib/feedbackUsageCloud.js';
 import { couponInputFromDecemberPromoLink } from '../lib/openMyPageWindow.js';
-import { isDecemberCampaignOpen } from '../lib/quotaPolicy.js';
+import {
+  isDecemberCampaignOpen,
+  isDecemberPromoCode,
+} from '../lib/quotaPolicy.js';
 import {
   TRIAL_POLICY,
   couponActiveEndDayId,
@@ -27,6 +30,7 @@ import {
 import {
   activateTrialCoupon,
   refreshTrialState,
+  registerEventListCoupon,
 } from '../lib/trialCouponStore.js';
 import { fetchQuotaPolicy } from '../lib/quotaPolicyCloud.js';
 import { trackCouponRegistered } from '../lib/analytics.js';
@@ -133,7 +137,7 @@ export default function TrialCouponCard({ uid }) {
   const december = describeDecemberPromo(state, Date.now());
   const usage = describeFeedbackUsage(state, Date.now());
 
-  const handleActivate = useCallback(async () => {
+  const handleActivate = useCallback(async (couponId) => {
     if (busy || !id) return;
     const policy = await fetchQuotaPolicy();
     if (isDecemberCampaignOpen(policy.serverNowMs || Date.now())) {
@@ -154,7 +158,7 @@ export default function TrialCouponCard({ uid }) {
     if (!ok) return;
     setBusy(true);
     try {
-      const result = await activateTrialCoupon(id);
+      const result = await activateTrialCoupon(id, Date.now(), couponId);
       setState(result.state);
       if (!result.ok) {
         await showAppAlert({
@@ -180,6 +184,25 @@ export default function TrialCouponCard({ uid }) {
         title: '쿠폰 등록',
         message: '코드를 입력해 주세요.',
       });
+      return;
+    }
+    if (!isDecemberPromoCode(code)) {
+      setBusy(true);
+      try {
+        const result = await registerEventListCoupon(id, code);
+        if (!result.ok) {
+          await showAppAlert({
+            title: '쿠폰 등록',
+            message: decemberRegisterFailMessage(
+              result.reason === 'invalid_code' ? 'invalid_code' : 'error',
+            ),
+          });
+          return;
+        }
+        setState(result.state);
+      } finally {
+        setBusy(false);
+      }
       return;
     }
     const ok = await showAppConfirm({
@@ -323,21 +346,24 @@ export default function TrialCouponCard({ uid }) {
       {card.freePassLine ? (
         <p className="trial-coupon__free-pass">{card.freePassLine}</p>
       ) : null}
-      {card.phase !== 'none' ? (
-        <div className={`trial-coupon__row trial-coupon__row--${card.phase}`}>
-          <p className="trial-coupon__status">{card.status}</p>
-          {card.canActivate ? (
+      {card.items.map((item) => (
+        <div
+          key={item.id}
+          className={`trial-coupon__row trial-coupon__row--${item.phase}`}
+        >
+          <p className="trial-coupon__status">{item.status}</p>
+          {item.phase === 'unclaimed' ? (
             <button
               type="button"
               className="trial-coupon__btn"
-              disabled={busy}
-              onClick={() => void handleActivate()}
+              disabled={busy || !item.canActivate}
+              onClick={() => void handleActivate(item.id)}
             >
               실행하기
             </button>
           ) : null}
         </div>
-      ) : null}
+      ))}
     </section>
   );
 }

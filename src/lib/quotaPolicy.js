@@ -79,6 +79,15 @@ export function isDecemberPromoCode(raw) {
 }
 
 /**
+ * 12월 코드가 아닌 입력. 난수 쿠폰인지는 Firestore eventListCodes가 판정한다.
+ * @param {unknown} raw
+ */
+export function isEventListCouponCode(raw) {
+  if (isDecemberPromoCode(raw)) return false;
+  return Boolean(normalizeDecemberPromoCode(raw));
+}
+
+/**
  * 달력만으로 무제한이 되지 않는다. 12월도 기본은 limited.
  * @param {number} [nowMs] UTC epoch ms — 테스트·서버가 주입. 클라이언트 표시용 기본값은 Date.now()
  * @param {{ devRelaxed?: boolean }} [flags] dev는 환경 플래그만. 한도 값으로 추론하지 않는다

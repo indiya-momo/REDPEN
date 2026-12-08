@@ -68,12 +68,12 @@ describe('무료권·쿠폰과 일일 한도 판정', () => {
     expect(exported.exportCount).toBeUndefined();
   });
 
-  it('무료권이 24시간 지나면 다시 적용된다', async () => {
+  it('가입 7일이 지나면 다시 적용된다', async () => {
     const quota = await import('./betaDailyQuota.js');
     const local = await import('./trialCouponLocal.js');
     const uid = 'uid-trial-end';
     local.writeLocalTrialState(uid, {
-      freePassStartedAtMs: Date.now() - 24 * HOUR - 1000,
+      freePassStartedAtMs: Date.now() - 8 * 24 * HOUR,
       couponGrantedDayId: null,
       couponActivatedDayId: null,
     });
@@ -87,16 +87,14 @@ describe('무료권·쿠폰과 일일 한도 판정', () => {
     const uid = 'uid-coupon';
     const today = coupon.kstDayIdFromMs();
     local.writeLocalTrialState(uid, {
-      freePassStartedAtMs: Date.now() - 48 * HOUR,
-      couponGrantedDayId: today,
-      couponActivatedDayId: null,
+      freePassStartedAtMs: Date.now() - 8 * 24 * HOUR,
+      coupons: [{ id: 'c1', grantedDayId: today, activatedDayId: null }],
     });
     expect(quota.isBetaDailyQuotaEnforcedForUser(uid, '', 'free')).toBe(true);
 
     local.writeLocalTrialState(uid, {
-      freePassStartedAtMs: Date.now() - 48 * HOUR,
-      couponGrantedDayId: today,
-      couponActivatedDayId: today,
+      freePassStartedAtMs: Date.now() - 8 * 24 * HOUR,
+      coupons: [{ id: 'c1', grantedDayId: today, activatedDayId: today }],
     });
     expect(quota.isBetaDailyQuotaEnforcedForUser(uid, '', 'free')).toBe(false);
   });

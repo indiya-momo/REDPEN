@@ -1,33 +1,51 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DECEMBER_PROMO_CODE,
+  isEventListCouponCode,
+} from './quotaPolicy.js';
+import {
   TRIAL_POLICY,
   addDaysToDayId,
+  appendTrialCoupon,
   canActivateCoupon,
+  canActivateCouponItem,
   couponActiveEndDayId,
   couponClaimDeadlineDayId,
   describeDecemberPromo,
   describeFeedbackUsage,
   describeTrialCoupon,
   emptyTrialState,
-  freePassEndsAtMs,
   getCouponStatus,
   isDecemberPromoActive,
   isFeedbackUsageActive,
   isFreePassActive,
   isTrialUnlimitedNow,
+  joinUnlimitedEndDayId,
+  listTrialCoupons,
   shouldHideQuotaLines,
   kstDayIdFromMs,
   normalizeTrialState,
   planTrialGrant,
+  registerEventListCouponInState,
 } from './trialCoupon.js';
+
+/** @param {string} granted @param {string | null} [activated] @param {string} [id] */
+function couponItem(granted, activated = null, id = 'c1') {
+  return { id, grantedDayId: granted, activatedDayId: activated };
+}
+
+/** @param {...ReturnType<typeof couponItem>} items */
+function withCoupons(...items) {
+  return { ...emptyTrialState(), coupons: items };
+}
 
 /** KST 2026-11-28 12:00 */
 const NOON_1128 = Date.UTC(2026, 10, 28, 3, 0, 0);
 const HOUR = 60 * 60 * 1000;
 
 describe('기한 상수', () => {
-  it('24시간·7일·30일이 한 곳에 있다', () => {
-    expect(TRIAL_POLICY.freePassHours).toBe(24);
+  it('가입 7일·쿠폰 7일·30일이 한 곳에 있다', () => {
+    expect(TRIAL_POLICY.joinUnlimitedDays).toBe(7);
     expect(TRIAL_POLICY.couponUnlimitedDays).toBe(7);
     expect(TRIAL_POLICY.couponClaimWindowDays).toBe(30);
   });
@@ -46,26 +64,26 @@ describe('날짜 계산(한국 날짜)', () => {
   });
 });
 
-describe('24시간 무료권 — 시각 기준', () => {
+describe('가입 7일 무제한 — 한국 날짜 기준', () => {
   const state = { ...emptyTrialState(), freePassStartedAtMs: NOON_1128 };
 
-  it('시작 전·시작 시각부터 24시간 전까지만 진행 중', () => {
-    expect(isFreePassActive(state, NOON_1128 - 1)).toBe(false);
+  it('가입일 포함 7일째까지 진행 중', () => {
     expect(isFreePassActive(state, NOON_1128)).toBe(true);
-    expect(isFreePassActive(state, NOON_1128 + 24 * HOUR - 1)).toBe(true);
-    expect(isFreePassActive(state, NOON_1128 + 24 * HOUR)).toBe(false);
-    expect(freePassEndsAtMs(NOON_1128)).toBe(NOON_1128 + 24 * HOUR);
+    expect(joinUnlimitedEndDayId(NOON_1128)).toBe('2026-12-04');
+    const day7 = Date.UTC(2026, 11, 4, 14, 59, 0); // KST 12-04 23:59
+    expect(isFreePassActive(state, day7)).toBe(true);
+    const day8 = Date.UTC(2026, 11, 4, 15, 0, 0); // KST 12-05 00:00
+    expect(isFreePassActive(state, day8)).toBe(false);
   });
 
   it('시작 시각이 없으면 진행 중이 아니다', () => {
     expect(isFreePassActive(emptyTrialState(), NOON_1128)).toBe(false);
   });
 
-  it('자정을 넘겨도 시각 기준 24시간이 유지된다', () => {
+  it('가입일 자정 직전도 같은 한국 날짜면 7일에 든다', () => {
     const late = Date.UTC(2026, 10, 28, 14, 0, 0); // KST 23:00
     const s = { ...emptyTrialState(), freePassStartedAtMs: late };
     expect(isFreePassActive(s, late + 10 * HOUR)).toBe(true);
-    expect(isFreePassActive(s, late + 25 * HOUR)).toBe(false);
   });
 });
 
@@ -79,7 +97,7 @@ describe('7일 쿠폰 — 한국 날짜 기준', () => {
   });
 
   it('받기만 하고 실행 전이면 unclaimed, 기한 다음 날부터 expired', () => {
-    const state = { ...emptyTrialState(), couponGrantedDayId: '2026-11-28' };
+    const state = withCoupons(couponItem('2026-11-28'));
     expect(getCouponStatus(state, NOON_1128).phase).toBe('unclaimed');
     const lastDay = Date.UTC(2026, 11, 28, 3, 0, 0);
     expect(getCouponStatus(state, lastDay).phase).toBe('unclaimed');
@@ -89,11 +107,7 @@ describe('7일 쿠폰 — 한국 날짜 기준', () => {
   });
 
   it('실행한 날 포함 7일 동안 active, 8일째부터 used', () => {
-    const state = {
-      ...emptyTrialState(),
-      couponGrantedDayId: '2026-11-20',
-      couponActivatedDayId: '2026-11-28',
-    };
+    const state = withCoupons(couponItem('2026-11-20', '2026-11-28'));
     expect(getCouponStatus(state, NOON_1128).phase).toBe('active');
     const day7 = Date.UTC(2026, 11, 4, 14, 59, 0); // KST 12-04 23:59
     expect(getCouponStatus(state, day7).phase).toBe('active');
@@ -102,11 +116,7 @@ describe('7일 쿠폰 — 한국 날짜 기준', () => {
   });
 
   it('실행했으면 받은 지 30일이 지나도 expired가 아니라 사용 기록을 따른다', () => {
-    const state = {
-      ...emptyTrialState(),
-      couponGrantedDayId: '2026-01-01',
-      couponActivatedDayId: '2026-01-10',
-    };
+    const state = withCoupons(couponItem('2026-01-01', '2026-01-10'));
     expect(getCouponStatus(state, NOON_1128).phase).toBe('used');
   });
 
@@ -121,39 +131,35 @@ describe('isTrialUnlimitedNow', () => {
     expect(isTrialUnlimitedNow(s, NOON_1128 + HOUR)).toBe(true);
   });
 
-  it('무료권이 끝나도 쿠폰 사용 중이면 무제한', () => {
+  it('가입 7일이 끝나도 쿠폰 사용 중이면 무제한', () => {
     const s = {
-      freePassStartedAtMs: NOON_1128 - 48 * HOUR,
-      couponGrantedDayId: '2026-11-26',
-      couponActivatedDayId: '2026-11-28',
+      ...withCoupons(couponItem('2026-11-26', '2026-11-28')),
+      freePassStartedAtMs: NOON_1128 - 8 * 24 * HOUR,
     };
     expect(isTrialUnlimitedNow(s, NOON_1128)).toBe(true);
   });
 
   it('둘 다 끝나면 일일 검수권으로 복귀', () => {
     const s = {
-      freePassStartedAtMs: NOON_1128 - 48 * HOUR,
-      couponGrantedDayId: '2026-11-01',
-      couponActivatedDayId: '2026-11-10',
+      ...withCoupons(couponItem('2026-11-01', '2026-11-10')),
+      freePassStartedAtMs: NOON_1128 - 8 * 24 * HOUR,
     };
     expect(isTrialUnlimitedNow(s, NOON_1128)).toBe(false);
   });
 
   it('쿠폰을 받기만 하고 실행 전이면 무제한이 아니다', () => {
     const s = {
-      freePassStartedAtMs: NOON_1128 - 48 * HOUR,
-      couponGrantedDayId: '2026-11-28',
-      couponActivatedDayId: null,
+      ...withCoupons(couponItem('2026-11-28')),
+      freePassStartedAtMs: NOON_1128 - 8 * 24 * HOUR,
     };
     expect(isTrialUnlimitedNow(s, NOON_1128)).toBe(false);
   });
 });
 
 describe('planTrialGrant — 비어 있는 칸만', () => {
-  it('아무것도 없으면 둘 다 채운다', () => {
+  it('없으면 가입 시작 시각만 채운다', () => {
     expect(planTrialGrant(emptyTrialState(), NOON_1128)).toEqual({
       freePassStartedAtMs: NOON_1128,
-      couponGrantedDayId: '2026-11-28',
     });
   });
 
@@ -164,13 +170,6 @@ describe('planTrialGrant — 비어 있는 칸만', () => {
       couponActivatedDayId: null,
     };
     expect(planTrialGrant(s, NOON_1128)).toEqual({});
-  });
-
-  it('한 칸만 비어 있으면 그 칸만 채운다', () => {
-    const s = { ...emptyTrialState(), freePassStartedAtMs: 1000 };
-    expect(planTrialGrant(s, NOON_1128)).toEqual({
-      couponGrantedDayId: '2026-11-28',
-    });
   });
 });
 
@@ -189,39 +188,94 @@ describe('normalizeTrialState', () => {
 
 describe('describeTrialCoupon — 카드 문구', () => {
   it('실행 전', () => {
-    const s = { ...emptyTrialState(), couponGrantedDayId: '2026-11-28' };
+    const s = withCoupons(couponItem('2026-11-28'));
     const d = describeTrialCoupon(s, NOON_1128);
-    expect(d.status).toBe('7일 무제한 사용권 · 12월 28일까지 실행 가능');
+    expect(d.status).toBe('7일 무제한 쿠폰 · 12월 28일까지 실행 가능');
     expect(d.canActivate).toBe(true);
   });
 
   it('사용 중', () => {
-    const s = {
-      ...emptyTrialState(),
-      couponGrantedDayId: '2026-11-28',
-      couponActivatedDayId: '2026-11-28',
-    };
+    const s = withCoupons(couponItem('2026-11-28', '2026-11-28'));
     const d = describeTrialCoupon(s, NOON_1128);
     expect(d.status).toBe('사용 중 · 12월 4일까지');
     expect(d.canActivate).toBe(false);
   });
 
   it('사용 완료·기한 만료', () => {
-    const used = {
-      ...emptyTrialState(),
-      couponGrantedDayId: '2026-11-01',
-      couponActivatedDayId: '2026-11-10',
-    };
+    const used = withCoupons(couponItem('2026-11-01', '2026-11-10'));
     expect(describeTrialCoupon(used, NOON_1128).status).toBe('사용 완료');
-    const expired = { ...emptyTrialState(), couponGrantedDayId: '2026-10-01' };
+    const expired = withCoupons(couponItem('2026-10-01'));
     expect(describeTrialCoupon(expired, NOON_1128).status).toBe('기한 만료');
   });
 
-  it('무료권 진행 중이면 시각으로 안내한다', () => {
+  it('가입 7일 무제한이면 종료일로 안내한다', () => {
     const s = { ...emptyTrialState(), freePassStartedAtMs: NOON_1128 };
     expect(describeTrialCoupon(s, NOON_1128).freePassLine).toBe(
-      '24시간 무료권 사용 중 · 11월 29일 12시 00분까지',
+      '7일 무제한 사용권 · 12월 4일까지',
     );
+  });
+
+  it('쿠폰 2장 중 1장이 사용 중이면 나머지의 실행하기를 막는다', () => {
+    const first = appendTrialCoupon(emptyTrialState(), NOON_1128, 'c-a');
+    const two = appendTrialCoupon(
+      { ...emptyTrialState(), ...first },
+      NOON_1128 + HOUR,
+      'c-b',
+    );
+    const state = {
+      ...emptyTrialState(),
+      coupons: two.coupons.map((item) =>
+        item.id === 'c-a'
+          ? { ...item, activatedDayId: '2026-11-28' }
+          : item,
+      ),
+    };
+    expect(canActivateCoupon(state, NOON_1128)).toBe(false);
+    expect(canActivateCouponItem(state, 'c-b', NOON_1128)).toBe(false);
+    const d = describeTrialCoupon(state, NOON_1128);
+    const blocked = d.items.find((item) => item.id === 'c-b');
+    expect(blocked?.phase).toBe('unclaimed');
+    expect(blocked?.canActivate).toBe(false);
+  });
+
+  it('예전 쿠폰 칸만 있으면 카드에 0장이다', () => {
+    const s = normalizeTrialState({
+      couponGrantedDayId: '2026-11-28',
+      couponActivatedDayId: null,
+    });
+    expect(listTrialCoupons(s)).toEqual([]);
+    expect(describeTrialCoupon(s, NOON_1128).items).toEqual([]);
+  });
+
+  it('이벤트 코드를 등록하면 목록에 1장이 추가된다', () => {
+    const code = 'A1B2C3D4';
+    expect(isEventListCouponCode(code)).toBe(true);
+    expect(isEventListCouponCode(DECEMBER_PROMO_CODE)).toBe(false);
+    const granted = registerEventListCouponInState(
+      emptyTrialState(),
+      code,
+      NOON_1128,
+    );
+    expect(granted.ok).toBe(true);
+    expect(granted.already).toBe(false);
+    expect(listTrialCoupons(granted.state)).toHaveLength(1);
+    const d = describeTrialCoupon(granted.state, NOON_1128);
+    expect(d.canActivate).toBe(true);
+    expect(d.status).toBe('7일 무제한 쿠폰 · 12월 28일까지 실행 가능');
+    const again = registerEventListCouponInState(
+      granted.state,
+      code,
+      NOON_1128,
+    );
+    expect(again.already).toBe(true);
+    expect(listTrialCoupons(again.state)).toHaveLength(1);
+    const dec = registerEventListCouponInState(
+      emptyTrialState(),
+      DECEMBER_PROMO_CODE,
+      NOON_1128,
+    );
+    expect(dec.ok).toBe(false);
+    expect(dec.reason).toBe('invalid_code');
   });
 });
 
