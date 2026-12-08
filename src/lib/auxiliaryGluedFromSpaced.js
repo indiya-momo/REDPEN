@@ -79,12 +79,12 @@ export async function enrichAuxiliaryGluedFromSpaced(
   );
   if (!list.length && !rules.length) {
     await warmAuxiliaryMorphCache(list, opts);
-    return pruneAuxiliaryFalseMorph(list, opts);
+    return pruneAuxiliaryFalseMorph(list, { ...opts, pageTexts: pages });
   }
   if (!pages.length || !rules.length) {
     const base = groups ?? [];
     await warmAuxiliaryMorphCache(base, opts);
-    return pruneAuxiliaryFalseMorph(base, opts);
+    return pruneAuxiliaryFalseMorph(base, { ...opts, pageTexts: pages });
   }
 
   /** @type {Map<string, import('./ruleEngine.js').GroupedResult>} */
@@ -174,5 +174,5 @@ export async function enrichAuxiliaryGluedFromSpaced(
 
   const resolved = omitShorterOverlappingAuxStems(list);
   await warmAuxiliaryMorphCache(resolved, opts);
-  return pruneAuxiliaryFalseMorph(resolved, opts);
+  return pruneAuxiliaryFalseMorph(resolved, { ...opts, pageTexts: pages });
 }

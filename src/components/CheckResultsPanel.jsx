@@ -54,7 +54,10 @@ import {
   formatPhraseSlotStemStyleSignalText,
   interleavePhraseSlotStemStyleSignals,
 } from '../lib/phraseSlotStyleSignal.js';
-import { formatResultBundleChipText } from '../lib/resultBundleChips.js';
+import {
+  RESULT_BUNDLE_CHIP_LABEL,
+  formatResultBundleChipText,
+} from '../lib/resultBundleChips.js';
 
 /**
  * @param {{
@@ -69,7 +72,9 @@ function ResultFindingsCountCircle({
   shownCount = count,
   className = '',
   ariaLabel,
+  showCounts = true,
 }) {
+  if (!showCounts) return null;
   const partial = shownCount < count;
   const partialTip = partial ? `표시 ${shownCount}/${count}` : undefined;
   return (
@@ -170,7 +175,7 @@ function ResultsCategorySelectAll({
  *   onOpen: (id: string) => void,
  * }} props
  */
-function ResultBundleChips({ sections, onOpen }) {
+function ResultBundleChips({ sections, onOpen, showCounts = true }) {
   const chips = sections.filter((section) => section.number);
   if (chips.length === 0) return null;
   return (
@@ -182,7 +187,9 @@ function ResultBundleChips({ sections, onOpen }) {
           className={`results-bundle-chip results-bundle-chip--${section.id}`}
           onClick={() => onOpen(section.id)}
         >
-          {formatResultBundleChipText(section.id, section.findingsCount)}
+          {showCounts
+            ? formatResultBundleChipText(section.id, section.findingsCount)
+            : (RESULT_BUNDLE_CHIP_LABEL[section.id] ?? section.id)}
         </button>
       ))}
     </div>
@@ -195,6 +202,7 @@ function ResultHeaderSummary({
   ruleCount,
   totalFindings,
   visibleTotalFindings,
+  showCounts = true,
 }) {
   const totalShown =
     visibleTotalFindings === undefined ? totalFindings : visibleTotalFindings;
@@ -205,6 +213,7 @@ function ResultHeaderSummary({
         count={totalFindings}
         shownCount={totalShown}
         className="results-header__total-count"
+        showCounts={showCounts}
       />
     </span>
   );
@@ -230,6 +239,7 @@ function ResultHeaderSummary({
         <ResultFindingsCountCircle
           count={totalFindings}
           className="results-header__total-count"
+          showCounts={showCounts}
         />
       </span>
     </div>
@@ -444,6 +454,7 @@ export default function CheckResultsPanel({
   hasUnifyBundle = false,
   ran = null,
   embedded = false,
+  showCounts = true,
 }) {
   const showUnifyChip = Boolean(unifySlot) || hasUnifyBundle;
   const pageLabel = formatPageLabelProp ?? formatSystemPageLabel;
@@ -600,9 +611,13 @@ export default function CheckResultsPanel({
                                 {part.label}
                                 <span
                                   className="result-findings-count-plain"
-                                  aria-label={`${part.label} ${part.count}`}
+                                  aria-label={
+                                    showCounts
+                                      ? `${part.label} ${part.count}`
+                                      : part.label
+                                  }
                                 >
-                                  {part.count}
+                                  {showCounts ? part.count : null}
                                 </span>
                               </span>
                             </span>
@@ -645,6 +660,7 @@ export default function CheckResultsPanel({
               count={count}
               shownCount={shownCount}
               className="result-card-head__findings-count"
+              showCounts={showCounts}
             />
             {group.category === 'manual' && onRemoveManualInstance ? (
               <button
@@ -983,9 +999,11 @@ export default function CheckResultsPanel({
             ruleCount={ruleCount}
             totalFindings={totalFindingsFromEntries}
             visibleTotalFindings={visibleTotalFindings}
+            showCounts={showCounts}
           />
           {viewSource === 'spelling' ? (
             <ResultBundleChips
+              showCounts={showCounts}
               sections={[
                 ...spellingSections,
                 ...(showUnifyChip
@@ -1033,6 +1051,7 @@ export default function CheckResultsPanel({
                               count={solidTotal}
                               ariaLabel={`합성어 ${solidTotal}`}
                               className="results-category__findings"
+                              showCounts={showCounts}
                             />
                           </span>
                         );
@@ -1054,6 +1073,7 @@ export default function CheckResultsPanel({
                         count={section.findingsTotal}
                         shownCount={section.findingsCount}
                         className="results-category__findings"
+                        showCounts={showCounts}
                       />
                     }
                   />
@@ -1093,6 +1113,7 @@ export default function CheckResultsPanel({
         </>
       ) : showUnifyChip ? (
         <ResultBundleChips
+          showCounts={showCounts}
           sections={[
             {
               id: 'unifyFind',

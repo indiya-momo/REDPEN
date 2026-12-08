@@ -45,8 +45,11 @@ describe('auxiliaryVerbBundles', () => {
     const longSplit = bundles.find(
       (b) => b.bundleId === BON_BOJO_UI_GROUP.SPACE_REQUIRED,
     );
-    expect(longSplit?.itemIds).toEqual([BON_BOJO_LONG_COMPOUND_SPLIT_ID]);
-    expect(bundles.flatMap((b) => b.itemIds)).not.toContain('verb-boida');
+    expect(longSplit?.itemIds).toEqual([
+      'verb-boida',
+      BON_BOJO_LONG_COMPOUND_SPLIT_ID,
+    ]);
+    expect(bundles.flatMap((b) => b.itemIds)).toContain('verb-boida');
     expect(bundles.flatMap((b) => b.itemIds)).not.toContain('verb-malda');
     expect(bundles.flatMap((b) => b.itemIds)).not.toContain(
       BON_BOJO_NON_AEO_SPACE_ID,
@@ -91,16 +94,8 @@ describe('auxiliaryVerbBundles', () => {
     ).toBe(false);
   });
 
-  it('띄어쓰기 필수 칸은 3음절 복합어만으로 체크가 유지된다', () => {
+  it('띄어쓰기 필수 칸은 보이다와 3음절 복합어를 같이 켠다', () => {
     let rules = ensureDefaultAuxiliaryVerbs([]);
-    rules = rules.map((r) =>
-      r.bonBojoItemId === BON_BOJO_LONG_COMPOUND_SPLIT_ID
-        ? { ...r, enabled: true }
-        : { ...r, enabled: r.bonBojoItemId === 'verb-boida' ? false : r.enabled },
-    );
-    expect(
-      isAuxiliaryVerbBundleEnabled(rules, BON_BOJO_UI_GROUP.SPACE_REQUIRED),
-    ).toBe(true);
     rules = toggleAuxiliaryVerbBundle(
       rules,
       BON_BOJO_UI_GROUP.SPACE_REQUIRED,
@@ -108,6 +103,15 @@ describe('auxiliaryVerbBundles', () => {
     );
     expect(
       isAuxiliaryVerbBundleEnabled(rules, BON_BOJO_UI_GROUP.SPACE_REQUIRED),
+    ).toBe(true);
+    expect(
+      rules
+        .filter(
+          (r) =>
+            r.bonBojoItemId === 'verb-boida' ||
+            r.bonBojoItemId === BON_BOJO_LONG_COMPOUND_SPLIT_ID,
+        )
+        .every((r) => r.enabled === true),
     ).toBe(true);
   });
 

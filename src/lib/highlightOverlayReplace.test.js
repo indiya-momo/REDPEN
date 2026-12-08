@@ -91,7 +91,7 @@ describe('getHighlightOverlayReplace', () => {
           group: {
             patternKind: 'auxiliary-verb',
             bonBojoItemId: 'verb-boida',
-            category: 'spacing:nonAeoAux',
+            category: 'consistency',
             label: '(아/어) + 보이다',
           },
         },

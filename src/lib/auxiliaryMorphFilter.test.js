@@ -227,6 +227,40 @@ describe('pruneAuxiliaryFalseMorph', () => {
     expect(next[0].instances).toHaveLength(0);
   });
 
+  it('줄바꿈으로 끊긴 어절은 앞 줄 조각까지 붙여 분석한다', () => {
+    const seen = [];
+    const analyze = (text) => {
+      seen.push(text);
+      if (text === '참여하는') {
+        return {
+          tokens: [
+            { str: '참여', tag: 'NNG', position: 0, length: 2 },
+            { str: '하', tag: 'XSV', position: 2, length: 1 },
+            { str: '는', tag: 'ETM', position: 3, length: 1 },
+          ],
+        };
+      }
+      return {
+        tokens: [{ str: '하', tag: 'VV', position: 0, length: 1 }],
+      };
+    };
+    const page = '참여\n하는 일';
+    const next = pruneAuxiliaryFalseMorph(
+      [
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-hada',
+          instances: [
+            { matchedText: '하는', pageNum: 1, index: page.indexOf('하는') },
+          ],
+        },
+      ],
+      { analyze, pageTexts: [{ pageNum: 1, text: page }] },
+    );
+    expect(seen).toEqual(['참여하는']);
+    expect(next[0].instances).toEqual([]);
+  });
+
   it('들다 그룹 판별은 유지', () => {
     expect(isDeuldaAuxiliaryGroup({ bonBojoItemId: 'verb-delda' })).toBe(true);
     expect(isDeuldaAuxiliaryGroup({ bonBojoItemId: 'verb-boda1' })).toBe(false);
@@ -292,6 +326,79 @@ describe.skipIf(!HAS_KIWI_MODEL)('보조 용언 확인 (Node Kiwi)', () => {
     expect(isConfirmedAuxiliaryMorph(analyzeLine('녹아들어'), '들')).toBe(true);
     expect(isConfirmedAuxiliaryMorph(analyzeLine('쉬어가라고'), '가')).toBe(true);
     expect(isConfirmedAuxiliaryMorph(analyzeLine('해보이는'), '보이')).toBe(true);
+  });
+
+  it('본용언 활용과 조사는 빠지고, 보조 붙임·아어여 다음은 남는다', () => {
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('참여하는'), '하')).toBe(false);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('방어할'), '하')).toBe(false);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('내가 보기엔'), '보')).toBe(false);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('투자자라 하더라도'), '하')).toBe(false);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('의하여 한국'), '하')).toBe(false);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('나누어 가진'), '가')).toBe(false);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('돌아가는'), '가')).toBe(true);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('살펴보면'), '보')).toBe(true);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('좋아하는'), '하')).toBe(true);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('남아 있다'), '있')).toBe(true);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('잃어갔'), '가')).toBe(true);
+  });
+
+  it('이어진 보조용언은 앞쪽 행이 아니고 뒤쪽 기본형이다', () => {
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('돌아가보자'), '가')).toBe(false);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('돌아가보자'), '보')).toBe(true);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('들어가보자'), '가')).toBe(false);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('들어가보자'), '보')).toBe(true);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('따라가보자'), '가')).toBe(false);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('따라가보자'), '보')).toBe(true);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('늘어나버린'), '나')).toBe(false);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('늘어나버린'), '버리')).toBe(true);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('굴러들어올'), '들')).toBe(false);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('굴러들어올'), '오')).toBe(true);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('지켜봐온'), '보')).toBe(false);
+    expect(isConfirmedAuxiliaryMorph(analyzeLine('지켜봐온'), '오')).toBe(true);
+  });
+
+  it('이어진 보조용언 발견은 뒤쪽 행으로 옮긴다', () => {
+    const next = pruneAuxiliaryFalseMorph(
+      [
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-gada',
+          instances: [
+            { matchedText: '돌아가보자', pageNum: 1, index: 0 },
+            { matchedText: '들어가보자', pageNum: 1, index: 20 },
+            { matchedText: '따라가보자', pageNum: 1, index: 40 },
+          ],
+        },
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-nada',
+          instances: [{ matchedText: '늘어나버린', pageNum: 1, index: 60 }],
+        },
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-delda',
+          instances: [{ matchedText: '굴러들어올', pageNum: 1, index: 80 }],
+        },
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-boda1',
+          instances: [{ matchedText: '지켜봐온', pageNum: 1, index: 100 }],
+        },
+      ],
+      { analyze: analyzeLine },
+    );
+    const texts = (id) =>
+      (next.find((group) => group.bonBojoItemId === id)?.instances ?? [])
+        .map((inst) => inst.matchedText)
+        .sort();
+    expect(texts('verb-gada')).toEqual([]);
+    expect(texts('verb-nada')).toEqual([]);
+    expect(texts('verb-delda')).toEqual([]);
+    expect(texts('verb-boda1')).toEqual(
+      ['돌아가보자', '들어가보자', '따라가보자'].sort(),
+    );
+    expect(texts('verb-beorida')).toEqual(['늘어나버린']);
+    expect(texts('verb-oda')).toEqual(['굴러들어올', '지켜봐온'].sort());
   });
 
   it('나누어 가진은 빠지고, 살아 가지 않는다·가 버렸다·봐는 남는다', () => {

@@ -11,29 +11,19 @@ import {
 } from './verbBoidaSpacingFolder.js';
 
 describe('verbBoidaSpacingFolder', () => {
-  it('제47항이 켜져 있으면 보이다 규칙을 켠다(저장값이 꺼져 있어도)', () => {
-    const rules = ensureDefaultAuxiliaryVerbs([]).map((r) =>
-      isVerbBoidaItem(r) ? { ...r, enabled: false } : r,
-    );
-    const out = verbBoidaRulesForSpacingCheck(rules, { nonAeoAux: true });
-    expect(out.length).toBeGreaterThan(0);
-    expect(out.every((r) => r.bonBojoItemId === VERB_BOIDA_ITEM_ID)).toBe(true);
-    expect(out.every((r) => r.enabled === true)).toBe(true);
-    expect(out.every((r) => r.category === VERB_BOIDA_SPACING_CATEGORY)).toBe(
-      true,
-    );
-  });
-
-  it('제47항이 꺼져 있으면 보이다 규칙을 넣지 않는다', () => {
+  it('제47항 칸은 보이다 규칙을 넣지 않는다', () => {
     const rules = ensureDefaultAuxiliaryVerbs([]).map((r) =>
       isVerbBoidaItem(r) ? { ...r, enabled: true } : r,
+    );
+    expect(verbBoidaRulesForSpacingCheck(rules, { nonAeoAux: true })).toEqual(
+      [],
     );
     expect(verbBoidaRulesForSpacingCheck(rules, { nonAeoAux: false })).toEqual(
       [],
     );
   });
 
-  it('결과 그룹을 띄어쓰기 제47항 범주로 표시한다', () => {
+  it('보이다 그룹은 띄어쓰기 제47항 범주로 바꾸지 않는다', () => {
     const groups = markVerbBoidaGroupsAsSpacing([
       {
         bonBojoItemId: VERB_BOIDA_ITEM_ID,
@@ -48,12 +38,15 @@ describe('verbBoidaSpacingFolder', () => {
         instances: [],
       },
     ]);
-    expect(groups[0].category).toBe(VERB_BOIDA_SPACING_CATEGORY);
+    expect(groups[0].category).toBe('consistency');
+    expect(groups[0].category).not.toBe(VERB_BOIDA_SPACING_CATEGORY);
     expect(groups[1].category).toBe('consistency');
   });
 
-  it('제47항이 켜져 있으면 해보이는 → 해 보이는를 찾고 ∨을 쓴다', async () => {
-    const rules = verbBoidaRulesForSpacingCheck([], { nonAeoAux: true });
+  it('본조 경로에서 해보이는 → 해 보이는를 찾고 ∨을 쓴다', async () => {
+    const rules = ensureDefaultAuxiliaryVerbs([])
+      .filter((r) => isVerbBoidaItem(r) && !r.auxNonAeoGate)
+      .map((r) => ({ ...r, enabled: true, category: 'consistency' }));
     const analyze = (text) =>
       text === '해보이는'
         ? {
@@ -75,7 +68,7 @@ describe('verbBoidaSpacingFolder', () => {
       .flatMap((g) => (g.instances ?? []).map((inst) => ({ g, inst })))
       .find(({ inst }) => inst.matchedText === '해보이는');
     expect(hit?.inst.suggestedText).toBe('해 보이는');
-    expect(hit?.g.category).toBe(VERB_BOIDA_SPACING_CATEGORY);
+    expect(hit?.g.category).not.toBe(VERB_BOIDA_SPACING_CATEGORY);
     expect(hit?.g.patternKind).toBe('auxiliary-verb');
     expect(hit?.g.bonBojoItemId).toBe(VERB_BOIDA_ITEM_ID);
     expect(getHighlightOverlayReplace(hit.inst, { group: hit.g })).toBe(

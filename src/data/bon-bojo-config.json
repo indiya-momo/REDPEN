@@ -1,0 +1,209 @@
+{
+  "rows": [
+    {
+      "itemId": "verb-gada",
+      "lemma": "가다",
+      "targetCode": 707,
+      "ending": "-어",
+      "direction": "allow",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-nada",
+      "lemma": "나다",
+      "targetCode": 57495,
+      "ending": "-어",
+      "direction": "allow",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-nagada",
+      "lemma": "나가다",
+      "targetCode": 58523,
+      "ending": "-어",
+      "direction": "allow",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-naeda",
+      "lemma": "내다",
+      "targetCode": 61405,
+      "ending": "-어",
+      "direction": "allow",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-notda",
+      "lemma": "놓다",
+      "targetCode": 68357,
+      "ending": "-어",
+      "direction": "allow",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-duda",
+      "lemma": "두다",
+      "targetCode": 90897,
+      "ending": "-어",
+      "direction": "allow",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-delda",
+      "lemma": "들다",
+      "targetCode": 93761,
+      "ending": "-어",
+      "direction": "allow",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-boda1",
+      "lemma": "보다",
+      "targetCode": 149229,
+      "ending": "-어",
+      "direction": "allow",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-oda",
+      "lemma": "오다",
+      "targetCode": 237686,
+      "ending": "-어",
+      "direction": "allow",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-itta",
+      "lemma": "있다",
+      "targetCode": 275069,
+      "ending": "-어",
+      "direction": "allow",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-juda1",
+      "lemma": "주다",
+      "targetCode": 482489,
+      "ending": "-어",
+      "direction": "allow",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-beorida",
+      "lemma": "버리다",
+      "targetCode": 431206,
+      "ending": "-어",
+      "direction": "allow",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-deurida",
+      "lemma": "드리다",
+      "targetCode": 415398,
+      "ending": "-어",
+      "direction": "allow",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-gajida",
+      "lemma": "가지다",
+      "targetCode": 387187,
+      "ending": "-어",
+      "direction": "allow",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-gatda",
+      "lemma": "갖다",
+      "targetCode": 389090,
+      "ending": "-어",
+      "direction": "allow",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-gyesida",
+      "lemma": "계시다",
+      "targetCode": 395234,
+      "ending": "-어",
+      "direction": "allow",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-daeda",
+      "lemma": "대다",
+      "targetCode": 80022,
+      "ending": "-어",
+      "direction": "allow",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-chiuda",
+      "lemma": "치우다",
+      "targetCode": 493271,
+      "ending": "-어",
+      "direction": "allow",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-meokda",
+      "lemma": "먹다",
+      "targetCode": 425031,
+      "ending": "-어",
+      "direction": "allow",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-jida",
+      "lemma": "지다",
+      "targetCode": 481022,
+      "ending": "-어지다",
+      "direction": "glue",
+      "phraseExcept": false,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-hada",
+      "lemma": "하다",
+      "targetCode": 363685,
+      "ending": "-어하다",
+      "direction": "glue",
+      "phraseExcept": true,
+      "dictCompoundExcept": false
+    },
+    {
+      "itemId": "verb-oreuda",
+      "lemma": "오르다",
+      "ending": "-어",
+      "direction": "space",
+      "phraseExcept": false,
+      "dictCompoundExcept": true
+    },
+    {
+      "itemId": "verb-boida",
+      "lemma": "보이다",
+      "ending": "-어",
+      "direction": "space",
+      "phraseExcept": false,
+      "dictCompoundExcept": true
+    }
+  ]
+}

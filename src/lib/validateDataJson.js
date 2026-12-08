@@ -448,6 +448,62 @@ export function validateBonBojoRules(data, label = 'bon-bojo-rules.json') {
   return validateGroupedRulesDoc(data, label, { requireMatchMode: false });
 }
 
+const BON_BOJO_DIRECTIONS = new Set(['allow', 'glue', 'space']);
+
+/**
+ * @param {unknown} data
+ * @param {string} [label]
+ */
+export function validateBonBojoConfig(data, label = 'bon-bojo-config.json') {
+  /** @type {ValidationIssue[]} */
+  const issues = [];
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    pushIssue(issues, label, 'root must be an object');
+    return issues;
+  }
+  if (!Array.isArray(data.rows)) {
+    pushIssue(issues, `${label}.rows`, 'required array');
+    return issues;
+  }
+  const seen = new Set();
+  data.rows.forEach((row, i) => {
+    const path = `${label}.rows[${i}]`;
+    if (!row || typeof row !== 'object' || Array.isArray(row)) {
+      pushIssue(issues, path, 'must be an object');
+      return;
+    }
+    if (!isNonEmptyString(row.itemId)) {
+      pushIssue(issues, `${path}.itemId`, 'required non-empty string');
+    } else if (seen.has(row.itemId)) {
+      pushIssue(issues, `${path}.itemId`, `duplicate itemId (${row.itemId})`);
+    } else {
+      seen.add(row.itemId);
+    }
+    if (!isNonEmptyString(row.lemma)) {
+      pushIssue(issues, `${path}.lemma`, 'required non-empty string');
+    }
+    if (!isNonEmptyString(row.ending)) {
+      pushIssue(issues, `${path}.ending`, 'required non-empty string');
+    }
+    if (!BON_BOJO_DIRECTIONS.has(row.direction)) {
+      pushIssue(issues, `${path}.direction`, 'must be allow, glue, or space');
+    }
+    if (row.targetCode !== undefined && typeof row.targetCode !== 'number') {
+      pushIssue(issues, `${path}.targetCode`, 'must be a number');
+    }
+    if (row.phraseExcept !== undefined && !isBoolean(row.phraseExcept)) {
+      pushIssue(issues, `${path}.phraseExcept`, 'must be a boolean');
+    }
+    if (
+      row.dictCompoundExcept !== undefined &&
+      !isBoolean(row.dictCompoundExcept)
+    ) {
+      pushIssue(issues, `${path}.dictCompoundExcept`, 'must be a boolean');
+    }
+  });
+  return issues;
+}
+
 /**
  * @param {unknown} data
  * @param {string} [label]
@@ -470,4 +526,12 @@ export function assertValidCautionRules(data, label) {
  */
 export function assertValidBonBojoRules(data, label) {
   assertNoValidationIssues(validateBonBojoRules(data, label), label);
+}
+
+/**
+ * @param {unknown} data
+ * @param {string} [label]
+ */
+export function assertValidBonBojoConfig(data, label) {
+  assertNoValidationIssues(validateBonBojoConfig(data, label), label);
 }

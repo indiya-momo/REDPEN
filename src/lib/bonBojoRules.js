@@ -1,6 +1,10 @@
 import bonBojoJson from '../data/bon-bojo-rules.json';
+import bonBojoConfigJson from '../data/bon-bojo-config.json';
 import { partitionBonVerbAllowPhrases } from './bonNounHaeBlocklist.js';
-import { assertValidBonBojoRules } from './validateDataJson.js';
+import {
+  assertValidBonBojoConfig,
+  assertValidBonBojoRules,
+} from './validateDataJson.js';
 
 /** 일관성 탭·확인·결과 요약 — 본조 기능명 */
 export const AUXILIARY_VERB_FEATURE_LABEL =
@@ -12,10 +16,19 @@ export const AUXILIARY_VERB_BASIS_URL =
   'https://www.korean.go.kr/kornorms/regltn/regltnView.do#a198';
 
 /**
- * @typedef {{ id: string, label: string, stems?: string[], enabled?: boolean, displayLabel?: string, except?: string[] }} BonBojoItem
+ * @typedef {'allow' | 'glue' | 'space'} BonBojoDirection
+ * @typedef {{ itemId: string, lemma: string, targetCode?: number, ending: string, direction: BonBojoDirection, phraseExcept?: boolean, dictCompoundExcept?: boolean }} BonBojoConfigRow
+ * @typedef {{ rows: BonBojoConfigRow[] }} BonBojoConfig
+ * @typedef {{ id: string, label: string, stems?: string[], enabled?: boolean, displayLabel?: string, except?: string[], bonBojoDirection?: BonBojoDirection, bonBojoLemma?: string, bonBojoTargetCode?: number | null, bonBojoEnding?: string, bonBojoPhraseExcept?: boolean, bonBojoDictCompoundExcept?: boolean }} BonBojoItem
  * @typedef {{ id: string, title?: string, tip: string, bonVerbAllow?: string[], items: BonBojoItem[] }} BonBojoGroup
- * @typedef {{ itemId: string, primaryTail: string, variantTails: string[], displayLabel?: string, enabled: boolean, tip?: string }} BonBojoListItem
+ * @typedef {{ itemId: string, primaryTail: string, variantTails: string[], displayLabel?: string, enabled: boolean, tip?: string, direction?: BonBojoDirection }} BonBojoListItem
  */
+
+export const BON_BOJO_DIRECTION = {
+  ALLOW: 'allow',
+  GLUE: 'glue',
+  SPACE: 'space',
+};
 
 /** 시트에 없음 — 아는체하다 등, UI 없이 검사만 */
 const BON_BOJO_LOGIC_ONLY_GROUP = {
@@ -74,32 +87,114 @@ const BON_BOJO_LONG_COMPOUND_GROUP = {
   ],
 };
 
-/** @param {typeof bonBojoJson} raw */
-export function bonBojoRulesFingerprint(raw) {
+/** @param {string} payload */
+function fingerprintPayload(payload) {
   let hash = 0;
-  const payload = JSON.stringify(raw);
   for (let i = 0; i < payload.length; i += 1) {
     hash = (Math.imul(31, hash) + payload.charCodeAt(i)) | 0;
   }
   return `${payload.length}:${hash}`;
 }
 
-/** @param {typeof bonBojoJson} source */
-function buildRuntimeFromSource(source) {
+/**
+ * 시트 stems + 구성표. 구성표가 바뀌면 저장 지문도 바뀐다.
+ * @param {typeof bonBojoJson} sheet
+ * @param {BonBojoConfig} [config]
+ */
+export function bonBojoRulesFingerprint(sheet, config = bonBojoConfigSource) {
+  return fingerprintPayload(JSON.stringify({ sheet, config }));
+}
+
+/** @param {BonBojoGroup[]} sheetGroups */
+function sheetItemsById(sheetGroups) {
+  /** @type {Map<string, BonBojoItem>} */
+  const byId = new Map();
+  for (const group of sheetGroups) {
+    for (const item of group.items ?? []) {
+      const id = String(item.id ?? '').trim();
+      if (id) byId.set(id, item);
+    }
+  }
+  return byId;
+}
+
+/**
+ * @param {BonBojoConfigRow} row
+ * @param {BonBojoItem | undefined} sheetItem
+ * @returns {BonBojoItem}
+ */
+function itemFromConfigRow(row, sheetItem) {
+  const itemId = String(row.itemId ?? '').trim();
+  const lemma = String(row.lemma ?? '').trim();
+  const direction = row.direction;
+  const meta = {
+    bonBojoDirection: direction,
+    bonBojoLemma: lemma,
+    bonBojoTargetCode:
+      typeof row.targetCode === 'number' ? row.targetCode : null,
+    bonBojoEnding: String(row.ending ?? '').trim(),
+    bonBojoPhraseExcept: row.phraseExcept === true,
+    bonBojoDictCompoundExcept: row.dictCompoundExcept === true,
+  };
+  if (sheetItem) {
+    return { ...sheetItem, id: itemId, ...meta };
+  }
+  const label = lemma.replace(/다$/u, '') || lemma;
+  return {
+    id: itemId,
+    label,
+    enabled: false,
+    stems: [],
+    ...(lemma ? { displayLabel: `(아/어) + ${lemma}` } : {}),
+    ...meta,
+  };
+}
+
+/**
+ * 본보조 행은 구성표, stems는 시트.
+ * @param {typeof bonBojoJson} sheet
+ * @param {BonBojoConfig} config
+ */
+function buildRuntimeFromSource(sheet, config) {
   /** @type {BonBojoGroup[]} */
-  const sheetGroups = source.groups ?? [];
-  /** 시트에 같은 id가 있으면 합성 그룹을 넣지 않는다(중복 체크 방지). */
-  const sheetItemIds = new Set(
-    sheetGroups.flatMap((g) =>
-      (g.items ?? []).map((it) => String(it.id ?? '').trim()).filter(Boolean),
-    ),
-  );
+  const sheetGroups = sheet.groups ?? [];
+  const bySheetId = sheetItemsById(sheetGroups);
+  /** @type {Set<string>} */
+  const configItemIds = new Set();
+  /** @type {BonBojoItem[]} */
+  const configItems = [];
+  for (const row of config.rows ?? []) {
+    const itemId = String(row.itemId ?? '').trim();
+    if (!itemId || configItemIds.has(itemId)) continue;
+    configItemIds.add(itemId);
+    configItems.push(itemFromConfigRow(row, bySheetId.get(itemId)));
+  }
+  /** @type {BonBojoItem[]} */
+  const leftoverSheetItems = [];
+  for (const [id, item] of bySheetId) {
+    if (configItemIds.has(id)) continue;
+    leftoverSheetItems.push(item);
+  }
+  const verbBon = sheetGroups.find((g) => String(g.id ?? '') === 'verb-bon');
+  /** @type {Set<string>} */
+  const assembledIds = new Set([
+    ...configItemIds,
+    ...leftoverSheetItems.map((it) => String(it.id ?? '').trim()),
+  ]);
+  const verbBonGroup = {
+    id: 'verb-bon',
+    tip: String(verbBon?.tip ?? ''),
+    ...(Array.isArray(verbBon?.bonVerbAllow)
+      ? { bonVerbAllow: verbBon.bonVerbAllow }
+      : {}),
+    items: [...configItems, ...leftoverSheetItems],
+  };
   /** @type {BonBojoGroup[]} */
   const groups = [
-    ...sheetGroups,
+    verbBonGroup,
     BON_BOJO_LOGIC_ONLY_GROUP,
     BON_BOJO_GATE_ONLY_GROUP,
-    ...(sheetItemIds.has(BON_BOJO_LONG_COMPOUND_SPLIT_ID)
+    ...(assembledIds.has(BON_BOJO_LONG_COMPOUND_SPLIT_ID)
       ? []
       : [BON_BOJO_LONG_COMPOUND_GROUP]),
   ];
@@ -140,6 +235,7 @@ function buildRuntimeFromSource(source) {
         variantTails: tails.filter((t) => t !== primaryTail),
         displayLabel: item.displayLabel?.trim() || undefined,
         enabled: item.enabled === true,
+        ...(item.bonBojoDirection ? { direction: item.bonBojoDirection } : {}),
         ...(tip ? { tip } : {}),
       };
     });
@@ -155,9 +251,14 @@ function buildRuntimeFromSource(source) {
 
 /** @type {typeof bonBojoJson} */
 let bonBojoSource = bonBojoJson;
-let runtime = buildRuntimeFromSource(bonBojoSource);
+/** @type {BonBojoConfig} */
+let bonBojoConfigSource = bonBojoConfigJson;
+let runtime = buildRuntimeFromSource(bonBojoSource, bonBojoConfigSource);
 
-export const BON_BOJO_RULES_FP = bonBojoRulesFingerprint(bonBojoSource);
+export const BON_BOJO_RULES_FP = bonBojoRulesFingerprint(
+  bonBojoSource,
+  bonBojoConfigSource,
+);
 
 /** 시트 enabled:false·옛 상시켜짐 저장을 기본 켬(말다·게이트 제외)으로 한 번 맞춘다. */
 export const BON_BOJO_ENABLED_POLICY_VERSION = 1;
@@ -174,7 +275,16 @@ export function getBonBojoGroups() {
 export function replaceBonBojoRulesData(data) {
   assertValidBonBojoRules(data, 'replaceBonBojoRulesData');
   bonBojoSource = data;
-  runtime = buildRuntimeFromSource(data);
+  runtime = buildRuntimeFromSource(bonBojoSource, bonBojoConfigSource);
+}
+
+/**
+ * @param {BonBojoConfig} data
+ */
+export function replaceBonBojoConfigData(data) {
+  assertValidBonBojoConfig(data, 'replaceBonBojoConfigData');
+  bonBojoConfigSource = data;
+  runtime = buildRuntimeFromSource(bonBojoSource, bonBojoConfigSource);
 }
 
 /** @param {string | undefined} itemId */
@@ -218,8 +328,7 @@ export function auxiliarySearchTailsFromBonBojoItem(item) {
         .filter((s) => isAllowedBonBojoSearchStem(item, s))
     : [];
   if (stems.length > 0) return [...new Set(stems)];
-  const label = String(item.label ?? '').trim();
-  return label ? [label] : [];
+  return [];
 }
 
 /** @param {string} tailWord */
@@ -352,8 +461,8 @@ export function bonBojoUiGroupForItemId(itemId) {
     return BON_BOJO_UI_GROUP.SPACE_REQUIRED_NON_AEO;
   }
   if (id === 'verb-boida') {
-    // 화면은 맞춤법 탭 띄어쓰기 제47항 칸. 검사는 띄움 필수(∨) 유지.
-    return BON_BOJO_UI_GROUP.SPACE_REQUIRED_NON_AEO;
+    // 본조 띄움 필수(∨). 맞춤법 제47항 폴더에 두지 않는다.
+    return BON_BOJO_UI_GROUP.SPACE_REQUIRED;
   }
   if (id === BON_BOJO_LONG_COMPOUND_SPLIT_ID) {
     return BON_BOJO_UI_GROUP.SPACE_REQUIRED;
@@ -407,5 +516,12 @@ export function bonBojoItemIdForTail(tailWord) {
 /** @param {string} itemId */
 export function bonBojoDisplayLabelForItem(itemId) {
   return bonBojoListItem(itemId)?.displayLabel;
+}
+
+/** @param {string | undefined} itemId */
+export function bonBojoDirectionForItemId(itemId) {
+  const id = String(itemId ?? '').trim();
+  if (!id) return undefined;
+  return runtime.byItemId.get(id)?.direction;
 }
 

@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  auxiliarySearchTailsFromBonBojoItem,
   bonVerbAllowForItemId,
+  bonBojoDirectionForItemId,
   bonBojoRulesFingerprint,
+  getBonBojoGroups,
   listBonBojoUnifyReviewStems,
+  replaceBonBojoConfigData,
   replaceBonBojoRulesData,
   BON_BOJO_LONG_COMPOUND_SPLIT_ID,
   BON_BOJO_UI_GROUP,
   bonBojoUiGroupForItemId,
 } from './bonBojoRules.js';
 import bonBojoJson from '../data/bon-bojo-rules.json';
+import bonBojoConfigJson from '../data/bon-bojo-config.json';
 
 describe('listBonBojoUnifyReviewStems', () => {
   it('시트 stems의 띄움·붙임 쌍을 만든다', () => {
@@ -35,7 +40,7 @@ describe('bonBojoUiGroupForItemId', () => {
       BON_BOJO_UI_GROUP.SPACE_REQUIRED,
     );
     expect(bonBojoUiGroupForItemId('verb-boida')).toBe(
-      BON_BOJO_UI_GROUP.SPACE_REQUIRED_NON_AEO,
+      BON_BOJO_UI_GROUP.SPACE_REQUIRED,
     );
   });
 });
@@ -54,5 +59,67 @@ describe('replaceBonBojoRulesData', () => {
 
     replaceBonBojoRulesData(bonBojoJson);
     expect(bonVerbAllowForItemId('verb-boda1')).not.toContain('테스트허용');
+  });
+});
+
+describe('구성표 입구', () => {
+  it('표본 5행 방향·코드', () => {
+    expect(bonBojoDirectionForItemId('verb-gada')).toBe('allow');
+    expect(bonBojoDirectionForItemId('verb-jida')).toBe('glue');
+    expect(bonBojoDirectionForItemId('verb-hada')).toBe('glue');
+    expect(bonBojoDirectionForItemId('verb-oreuda')).toBe('space');
+    expect(bonBojoDirectionForItemId('verb-boida')).toBe('space');
+    const byId = Object.fromEntries(
+      bonBojoConfigJson.rows.map((r) => [r.itemId, r]),
+    );
+    expect(byId['verb-gada'].targetCode).toBe(707);
+    expect(byId['verb-jida'].targetCode).toBe(481022);
+    expect(byId['verb-hada'].targetCode).toBe(363685);
+    expect(byId['verb-hada'].phraseExcept).toBe(true);
+    expect(byId['verb-oreuda'].targetCode).toBeUndefined();
+    expect(byId['verb-boida'].dictCompoundExcept).toBe(true);
+  });
+
+  it('본보조 행은 구성표, stems는 시트, 말다는 시트 잔여', () => {
+    const verbBon = getBonBojoGroups().find((g) => g.id === 'verb-bon');
+    const ids = (verbBon?.items ?? []).map((it) => it.id);
+    expect(ids).toEqual([
+      ...bonBojoConfigJson.rows.map((r) => r.itemId),
+      'verb-malda',
+    ]);
+    const gada = verbBon?.items.find((it) => it.id === 'verb-gada');
+    const sheetGada = bonBojoJson.groups[0].items.find(
+      (it) => it.id === 'verb-gada',
+    );
+    expect(gada?.stems).toEqual(sheetGada?.stems);
+    const deurida = verbBon?.items.find((it) => it.id === 'verb-deurida');
+    expect(auxiliarySearchTailsFromBonBojoItem(deurida)).toEqual([]);
+  });
+
+  it('지문은 구성표를 포함한다', () => {
+    const withConfig = bonBojoRulesFingerprint(bonBojoJson, bonBojoConfigJson);
+    const emptyConfig = bonBojoRulesFingerprint(bonBojoJson, { rows: [] });
+    expect(withConfig).not.toBe(emptyConfig);
+    expect(withConfig).toBe(bonBojoRulesFingerprint(bonBojoJson));
+  });
+
+  it('구성표 교체 후 되돌린다', () => {
+    try {
+      replaceBonBojoConfigData({
+        rows: [
+          {
+            itemId: 'verb-gada',
+            lemma: '가다',
+            targetCode: 707,
+            ending: '-어',
+            direction: 'allow',
+          },
+        ],
+      });
+      expect(bonBojoDirectionForItemId('verb-jida')).toBeUndefined();
+    } finally {
+      replaceBonBojoConfigData(bonBojoConfigJson);
+    }
+    expect(bonBojoDirectionForItemId('verb-jida')).toBe('glue');
   });
 });

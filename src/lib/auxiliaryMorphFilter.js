@@ -3,7 +3,11 @@
  * 1차 찾기는 그대로. 분석 실패·토큰 없음은 버린다(fail-closed).
  */
 
-import { bonBojoListItem } from './bonBojoRules.js';
+import {
+  bonBojoDisplayLabelForItem,
+  bonBojoItemIdForTail,
+  bonBojoListItem,
+} from './bonBojoRules.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
 import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
 import { isJosaTag } from './kiwiMorph/tokens.js';
@@ -77,67 +81,169 @@ function laterVerbInSameEojeol(tokens, headIdx) {
   return false;
 }
 
+const AEO_ENDING = new Set(['아', '어', '여']);
+const SURFACE_GAP = /[\s\u00A0\u200B\uFEFF]/u;
+
 /**
- * 앞말 연결어미(EC) 바로 다음 용언 토큰.
+ * 아·어·여 연결어미 바로 다음 토큰이 그 기본형(VV·VX·XSV)인가.
+ * 같은 어절에 용언이 더 있으면 기본형이 아니다(가진 → 가+지).
  * @param {{ str?: string, tag?: string, position?: number, length?: number }[]} tokens
+ * @param {string} lemma
  */
-function auxiliaryHeadAfterLink(tokens) {
+function aeoLinkedLemma(tokens, lemma) {
   for (let i = 0; i < tokens.length - 1; i += 1) {
-    if (tagBase(tokens[i]?.tag) !== 'EC') continue;
+    const token = tokens[i];
+    if (tagBase(token?.tag) !== 'EC') continue;
+    if (!AEO_ENDING.has(String(token?.str ?? ''))) continue;
     const next = tokens[i + 1];
-    if (isAuxiliaryPredicateTag(next?.tag)) return i + 1;
+    if (!isAuxiliaryPredicateTag(next?.tag)) continue;
+    if (String(next?.str ?? '') !== lemma) continue;
+    if (laterVerbInSameEojeol(tokens, i + 1)) continue;
+    return true;
   }
-  return -1;
+  return false;
 }
 
 /**
- * @param {{ str?: string, tag?: string, position?: number, length?: number }[]} tokens
+ * @param {string | undefined} surface
+ * @param {{ str?: string, position?: number, length?: number }[]} tokens
+ */
+function surfaceHasSpace(surface, tokens) {
+  if (surface != null && surface !== '') return SURFACE_GAP.test(String(surface));
+  let prevEnd = null;
+  let sawPos = false;
+  for (const token of tokens) {
+    if (!hasCharPos(token)) continue;
+    sawPos = true;
+    const pos = Number(token.position);
+    if (prevEnd != null && pos > prevEnd) return true;
+    prevEnd = Math.max(prevEnd ?? 0, pos + Number(token.length));
+  }
+  if (sawPos) return false;
+  return tokens.some((token) => SURFACE_GAP.test(String(token?.str ?? '')));
+}
+
+/**
+ * 붙임 기본형 토큰 바로 뒤에 다른 보조용언(EC + VX)이 이어지는 위치.
+ * 「돌아가보자」의 가 뒤 어/EC+보/VX.
+ * @param {{ str?: string, tag?: string }[]} tokens
+ * @param {number} index
+ */
+function linkedAuxIndexAfter(tokens, index) {
+  const ec = tokens[index + 1];
+  const vx = tokens[index + 2];
+  if (tagBase(ec?.tag) !== 'EC') return -1;
+  if (tagBase(vx?.tag) !== 'VX') return -1;
+  return index + 2;
+}
+
+/**
+ * @param {{ str?: string, tag?: string }[]} tokens
  * @param {string} lemma
  * @param {number} index
  */
-function tokenIsLemma(tokens, lemma, index) {
+function tokenEndsWithLemma(tokens, lemma, index) {
   const token = tokens[index];
-  if (!isAuxiliaryPredicateTag(token?.tag)) return false;
+  const base = tagBase(token?.tag);
+  if (base !== 'VV' && base !== 'VX') return false;
   const str = String(token?.str ?? '');
-  if (!str) return false;
-  const exact = str === lemma;
-  const fused = str.length > lemma.length && str.endsWith(lemma);
-  // 위치 없는 대역 분석은 어미가 붙은 표면(보다·가다)을 한 토큰으로 둔다.
-  const surface = !hasCharPos(token) && str.startsWith(lemma);
-  if (!exact && !fused && !surface) return false;
-  if (exact && laterVerbInSameEojeol(tokens, index)) return false;
-  return true;
+  return Boolean(str) && str.endsWith(lemma);
 }
 
 /**
- * 기본형을 받으면, 연결어미 다음 토큰이 그 기본형(VV·VX·XSV)일 때만 인정.
- * 기본형이 없으면 품사만 본다.
+ * 공백 없는 붙임에서, 기본형으로 끝나는 VV·VX.
+ * 그 뒤에 EC+VX가 더 있으면 앞쪽 행이 아니다.
+ * @param {{ str?: string, tag?: string }[]} tokens
+ * @param {string} lemma
+ */
+function gluedLemmaToken(tokens, lemma) {
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (!tokenEndsWithLemma(tokens, lemma, i)) continue;
+    if (linkedAuxIndexAfter(tokens, i) >= 0) continue;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * (나)로 맞을 뻔한 앞쪽 행 뒤에 붙은 보조용언 기본형.
+ * @param {{ str?: string, tag?: string }[]} tokens
+ * @param {string} lemma
+ */
+function laterAuxLemmaAfterGlued(tokens, lemma) {
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (!tokenEndsWithLemma(tokens, lemma, i)) continue;
+    const vx = linkedAuxIndexAfter(tokens, i);
+    if (vx < 0) continue;
+    return String(tokens[vx]?.str ?? '').trim();
+  }
+  return '';
+}
+
+/**
+ * 위치 없는 대역 분석. 실 Kiwi(위치 있음)에는 쓰지 않는다.
+ * @param {{ str?: string, tag?: string, position?: number, length?: number }[]} tokens
+ * @param {string} lemma
+ */
+function positionlessLemma(tokens, lemma) {
+  if (tokens.some((token) => hasCharPos(token))) return false;
+  const preds = tokens.filter((token) => isAuxiliaryPredicateTag(token?.tag));
+  if (preds.length === 1 && String(preds[0]?.str ?? '').includes(lemma)) return true;
+  return preds.some((token) => {
+    const str = String(token?.str ?? '');
+    return str === lemma || str.startsWith(lemma) || str.endsWith(lemma);
+  });
+}
+
+/**
+ * (가) 아·어·여 바로 다음이 그 기본형(VV·VX·XSV)이거나
+ * (나) 공백 없는 붙임이고 그 기본형으로 끝나는 VV·VX가 있으면 인정.
+ * 기본형이 없으면 품사만 본다. 둘 다 아니면 제외.
  * @param {{ tokens?: { str?: string, tag?: string, position?: number, length?: number }[] } | null | undefined} analyzed
  * @param {string} [lemma]
+ * @param {string} [surface]
  * @returns {boolean | null} true=인정, false=비용언, null=판단 불가
  */
-export function isConfirmedAuxiliaryMorph(analyzed, lemma) {
+export function isConfirmedAuxiliaryMorph(analyzed, lemma, surface) {
   if (!analyzed) return null;
   const tokens = analyzed.tokens ?? [];
   if (!tokens.length) return null;
   const stem = String(lemma ?? '').trim();
   if (!stem) return tokens.some((t) => isAuxiliaryPredicateTag(t.tag));
-
-  const linked = auxiliaryHeadAfterLink(tokens);
-  if (linked >= 0) return tokenIsLemma(tokens, stem, linked);
-
-  for (let i = 0; i < tokens.length; i += 1) {
-    if (tokenIsLemma(tokens, stem, i)) return true;
-  }
-  const whole = tokens.filter((t) => isAuxiliaryPredicateTag(t.tag));
-  if (
-    whole.length === 1 &&
-    !hasCharPos(whole[0]) &&
-    String(whole[0]?.str ?? '').includes(stem)
-  ) {
-    return true;
-  }
+  if (aeoLinkedLemma(tokens, stem)) return true;
+  if (!surfaceHasSpace(surface, tokens) && gluedLemmaToken(tokens, stem)) return true;
+  if (positionlessLemma(tokens, stem)) return true;
   return false;
+}
+
+/**
+ * 매치가 들어 있는 어절. 줄바꿈으로 끊기면 앞 줄 조각을 붙인다.
+ * @param {string} pageText
+ * @param {{ index?: number, matchedText?: string }} inst
+ */
+export function auxiliaryAnalysisSurface(pageText, inst) {
+  const matched = String(inst?.matchedText ?? '');
+  const text = String(pageText ?? '');
+  const start = Number(inst?.index);
+  if (!text || !matched || !Number.isFinite(start) || start < 0) return matched;
+  const end0 = start + matched.length;
+  if (text.slice(start, end0) !== matched) return matched;
+
+  let end = end0;
+  while (end < text.length && !SURFACE_GAP.test(text[end])) end += 1;
+
+  let left = start;
+  while (left > 0 && !SURFACE_GAP.test(text[left - 1])) left -= 1;
+
+  let prev = '';
+  if (left > 0 && (text[left - 1] === '\n' || text[left - 1] === '\r')) {
+    let nl = left - 1;
+    if (text[nl] === '\n' && nl > 0 && text[nl - 1] === '\r') nl -= 1;
+    let from = nl;
+    while (from > 0 && !SURFACE_GAP.test(text[from - 1])) from -= 1;
+    if (from < nl) prev = text.slice(from, nl);
+  }
+  return prev + text.slice(left, end);
 }
 
 /**
@@ -201,19 +307,76 @@ export async function warmAuxiliaryMorphCache(groups, opts = {}) {
 
 /**
  * @param {import('./ruleEngine.js').GroupedResult[]} groups
- * @param {{ analyze?: typeof analyzeLine, kiwi?: unknown }} [opts]
+ * @param {{ analyze?: typeof analyzeLine, kiwi?: unknown, pageTexts?: { pageNum?: number, text?: string }[] }} [opts]
  */
+function hasNearbyAuxInstance(instances, inst) {
+  const page = inst?.pageNum;
+  const index = Number(inst?.index);
+  const text = String(inst?.matchedText ?? '');
+  return (instances ?? []).some((row) => {
+    if (row?.pageNum !== page) return false;
+    if (String(row?.matchedText ?? '') === text) return true;
+    const at = Number(row?.index);
+    return Number.isFinite(index) && Number.isFinite(at) && Math.abs(at - index) <= 4;
+  });
+}
+
 export function pruneAuxiliaryFalseMorph(groups, opts = {}) {
   const analyze = opts.analyze ?? analyzeLine;
-  return (groups ?? []).map((group) => {
+  const pageByNum = new Map(
+    (opts.pageTexts ?? []).map((page) => [page?.pageNum, String(page?.text ?? '')]),
+  );
+  /** @type {{ laterLemma: string, inst: object }[]} */
+  const pending = [];
+  const next = (groups ?? []).map((group) => {
     if (group?.patternKind !== 'auxiliary-verb') return group;
+    const lemma = auxiliaryLemmaFromGroup(group);
     const instances = (group.instances ?? []).filter((inst) => {
       const matched = String(inst?.matchedText ?? '');
       if (!matched) return false;
-      const analyzed = analyze(matched, opts);
-      const lemma = auxiliaryLemmaFromGroup(group);
-      return isConfirmedAuxiliaryMorph(analyzed, lemma) === true;
+      const surface = auxiliaryAnalysisSurface(pageByNum.get(inst?.pageNum) ?? '', inst);
+      const analyzed = analyze(surface || matched, opts);
+      if (isConfirmedAuxiliaryMorph(analyzed, lemma, surface || matched) === true) {
+        return true;
+      }
+      const laterLemma = laterAuxLemmaAfterGlued(analyzed?.tokens ?? [], lemma);
+      if (
+        laterLemma &&
+        isConfirmedAuxiliaryMorph(analyzed, laterLemma, surface || matched) === true
+      ) {
+        pending.push({ laterLemma, inst });
+      }
+      return false;
     });
     return { ...group, instances };
   });
+
+  /** @type {typeof next} */
+  const out = [...next];
+  for (const { laterLemma, inst } of pending) {
+    let group = out.find(
+      (row) =>
+        row?.patternKind === 'auxiliary-verb' &&
+        auxiliaryLemmaFromGroup(row) === laterLemma,
+    );
+    if (!group) {
+      const itemId = bonBojoItemIdForTail(laterLemma);
+      if (!itemId) continue;
+      const label = bonBojoDisplayLabelForItem(itemId) || laterLemma;
+      group = {
+        find: inst.find,
+        replace: inst.replace ?? '',
+        label,
+        groupDisplayLabel: label,
+        category: 'consistency',
+        patternKind: 'auxiliary-verb',
+        bonBojoItemId: itemId,
+        instances: [],
+      };
+      out.push(group);
+    }
+    if (hasNearbyAuxInstance(group.instances, inst)) continue;
+    group.instances = [...(group.instances ?? []), inst];
+  }
+  return out;
 }

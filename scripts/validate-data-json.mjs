@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import {
   assertNoValidationIssues,
   formatValidationIssues,
+  validateBonBojoConfig,
   validateBonBojoRules,
   validateCautionRules,
   validateSpellingRules,
@@ -88,6 +89,18 @@ async function main() {
       const msg = err instanceof Error ? err.message : String(err);
       console.error(msg);
       throw err;
+    }
+  }
+
+  {
+    const rel = 'src/data/bon-bojo-config.json';
+    const { data } = await readJson(rel);
+    const issues = validateBonBojoConfig(data, rel);
+    if (issues.length) {
+      console.error(formatValidationIssues(issues, rel));
+      allIssues.push(...issues);
+    } else {
+      console.log(`OK ${rel}`);
     }
   }
 

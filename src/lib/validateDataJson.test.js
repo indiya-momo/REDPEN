@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  validateBonBojoConfig,
   validateBonBojoRules,
   validateCautionRules,
   validateSpellingRules,
@@ -7,6 +8,7 @@ import {
 import spellingRules from '../data/spelling-rules.json';
 import cautionRules from '../data/caution-rules.json';
 import bonBojoRules from '../data/bon-bojo-rules.json';
+import bonBojoConfig from '../data/bon-bojo-config.json';
 
 describe('validateSpellingRules', () => {
   it('accepts committed spelling-rules.json', () => {
@@ -51,5 +53,11 @@ describe('validateCautionRules', () => {
 describe('validateBonBojoRules', () => {
   it('accepts committed bon-bojo-rules.json', () => {
     expect(validateBonBojoRules(bonBojoRules)).toEqual([]);
+  });
+});
+
+describe('validateBonBojoConfig', () => {
+  it('accepts committed bon-bojo-config.json', () => {
+    expect(validateBonBojoConfig(bonBojoConfig)).toEqual([]);
   });
 });

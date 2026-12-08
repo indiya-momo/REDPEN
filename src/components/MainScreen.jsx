@@ -2288,6 +2288,7 @@ export default function MainScreen({
         hasUnifyBundle={lastRunIncludesUnify && unifyFindStats.searched}
         unifyFindingCount={unifyFindStats.itemCount}
         ran={ruleCheck.lastAllCheckRan}
+        showCounts={!criteriaRunChecking}
       />
     ) : null;
 

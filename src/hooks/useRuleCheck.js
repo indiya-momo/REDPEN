@@ -135,11 +135,6 @@ import {
   UNLISTED_COMPOUND_NOUN_CAUTION_ID,
   buildUnlistedCompoundNounCautionGroups,
 } from '../lib/unlistedCompoundNounCaution.js';
-import {
-  finalizeVerbBoidaSpacingGroups,
-  isVerbBoidaItem,
-  verbBoidaRulesForSpacingCheck,
-} from '../lib/verbBoidaSpacingFolder.js';
 
 /** @param {{
  *   builtInEnabled: Record<string, boolean>,
@@ -246,8 +241,7 @@ export function useRuleCheck({
     () =>
       resolvedCustomRules
         // 비아/어 게이트는 enabled 토글만 — 1차 ruleEngine에 넣지 않음
-        // 보이다는 맞춤법 탭 제47항 칸에서 검사한다
-        .filter((r) => r.enabled && !r.auxNonAeoGate && !isVerbBoidaItem(r))
+        .filter((r) => r.enabled && !r.auxNonAeoGate)
         .map((r) => ({
           ...r,
           category:
@@ -535,28 +529,6 @@ export function useRuleCheck({
           const compoundGroups = buildUnlistedCompoundNounCautionGroups(pageTexts);
           if (compoundGroups.length) {
             merged = [...merged, ...compoundGroups];
-          }
-        }
-        const boidaRules = verbBoidaRulesForSpacingCheck(
-          resolvedCustomRules,
-          spacingEnabledMap,
-        );
-        if (boidaRules.length) {
-          await bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS });
-          const { results: boidaGrouped, errors: boidaErrors } =
-            await runRuleCheckAsync(pageTexts, boidaRules, {
-              globalExcludePhrases,
-              onProgress: reportCheckProgress,
-            });
-          allErrors.push(...boidaErrors);
-          const boidaGroups = await finalizeVerbBoidaSpacingGroups(
-            boidaGrouped,
-            boidaRules,
-            pageTexts,
-            { globalExcludePhrases },
-          );
-          if (boidaGroups.length) {
-            merged = [...merged, ...boidaGroups];
           }
         }
         merged = await enrichCautionYaldaGaneMorph(merged, pageTexts);
