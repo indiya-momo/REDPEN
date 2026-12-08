@@ -39,8 +39,8 @@
       "label": "직접 편집",
       "items": [
         { "slug": "consistency/direct-edit", "label": "직접 편집은 무엇인가요?" },
-        { "slug": "consistency/loanword-converter", "label": "외래어 표기" },
-        { "slug": "consistency/unify", "label": "표기 통일" },
+        { "slug": "consistency/loanword-converter", "label": "외래어 표기 변환" },
+        { "slug": "consistency/unify", "label": "표기 통일 찾기" },
         { "slug": "consistency/manual-list", "label": "수정 리스트" },
         { "slug": "consistency/common-items", "label": "여러/공통 항목 찾기" }
       ]

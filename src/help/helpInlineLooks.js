@@ -14,6 +14,14 @@ export const HELP_INLINE_LOOKS = [
     className: 'tooltip-guide__criteria-heading-look',
   },
   {
+    phrase: '외래어 표기 변환',
+    className: 'tooltip-guide__criteria-summary-label tooltip-guide__criteria-summary-label--bar-loanword',
+  },
+  {
+    phrase: '표기 통일 찾기',
+    className: 'tooltip-guide__criteria-summary-label tooltip-guide__criteria-summary-label--bar-consistency',
+  },
+  {
     phrase: '표기 통일하기',
     className: 'tooltip-guide__criteria-summary-label tooltip-guide__criteria-summary-label--bar-consistency',
   },

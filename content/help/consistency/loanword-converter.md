@@ -1,12 +1,12 @@
 ---
-title: 외래어 표기
+title: 외래어 표기 변환
 order: 10
 readMinutes: 1
 group: 직접 편집
 related: spelling/highlights/loanword
 ---
 
-외래어 표기는 영어·일본어 말의 한글 표기를 찾아 주는 도구입니다. 직접 편집 탭 맨 위에 있습니다.
+외래어 표기 변환은 영어·일본어 말의 한글 표기를 찾아 주는 도구입니다. 직접 편집 탭 맨 위에 있습니다.
 
 ## 어떻게 쓰나요?
 
@@ -14,8 +14,8 @@ related: spelling/highlights/loanword
 2. 「찾기」를 누릅니다.
 3. 아래에 한글 표기가 나옵니다.
 
-![외래어 표기](help-image:01-loanword-converter.png)
-*직접 편집 탭 맨 위의 외래어 표기 (원고 출처: 한국관광공사)*
+![외래어 표기 변환](help-image:01-loanword-converter.png)
+*직접 편집 탭 맨 위의 외래어 표기 변환 (원고 출처: 한국관광공사)*
 
 ## 결과는 어떻게 읽나요?
 
