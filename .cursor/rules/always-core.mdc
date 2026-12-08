@@ -24,6 +24,11 @@ alwaysApply: true
   - `npm test` = vitest 전체 + `validate-data`. `validate-data`는 부분 옵션이 없고 가벼우므로 데이터 JSON을 바꿨을 때만 `npm run validate-data`로 단독 실행한다.
   - `scripts/_measure_*`는 실행 전에 부분 실행 옵션부터 확인한다.
 
+## 바꾼 값을 읽는 곳
+
+- 조건·플래그·기본값·함수 반환값을 바꾸면, 그 이름을 `grep -rn "<이름>" src`로 찾아 **읽는 곳**이 새 값에서도 맞는지 본다. 보고 끝에 `영향 받는 곳:` 한 줄로 파일과 행을 적는다(없으면 「없음」).
+- 자동 검수 묶음(①~⑤) 켜고 끄기·완료 플래그를 바꾸면 ④만, ⑤만, ①~③만 켠 경우에도 결과창·다시 검수·다운로드가 열리는지 확인한다.
+
 ## git
 
 - `git commit`, `git push`, 배포는 **하지 않는다.** 커밋은 사용자가 PowerShell에서 직접 한다 (husky가 전체 시험·버전 올림을 실행한다). `git worktree add/remove/move`는 사용자가 명시적으로 요청할 때만 한다. worktree 폴더 rename은 Explorer F2 금지 → `git worktree move` 안내.
