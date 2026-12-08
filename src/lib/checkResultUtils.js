@@ -1,7 +1,10 @@
 import { SPELLING_RULES_FP } from './builtInRules.js';
 import { CAUTION_RULES_FP } from './cautionRules.js';
 import {
+  BON_BOJO_DIRECTION,
   BON_BOJO_UI_GROUP,
+  bonBojoDictCompoundExceptForItemId,
+  bonBojoDirectionForItemId,
   bonBojoUiGroupForItemId,
 } from './bonBojoRules.js';
 import { ruleDisplayLabel } from './regexFromFind.js';
@@ -618,20 +621,31 @@ export function mergeAuxiliaryResultsByBonBojoItem(results) {
 
 /**
  * 띄어쓰기 필수 줄 — 이미 띄운(올바른) 건은 빼고, 붙임→띄움 교정만 남긴다.
+ * 붙여쓰기 필수 줄 — 이미 붙인 건은 빼고, 띄운 것만 남긴다.
+ * 띄움 + dictCompoundExcept — 붙인 형태가 사전 등재 합성어면 뺀다.
  * @param {import('./ruleEngine.js').GroupedResult[]} results
  */
 export function pruneAuxiliarySpaceRequiredCorrectInstances(results) {
   return (results ?? []).flatMap((g) => {
     if (g?.patternKind !== 'auxiliary-verb') return [g];
     const ui = bonBojoUiGroupForItemId(g.bonBojoItemId);
+    const direction = bonBojoDirectionForItemId(g.bonBojoItemId);
     const spaceRequired =
       g.auxSplitLongCompound ||
       g.auxNonAeoSpace ||
       ui === BON_BOJO_UI_GROUP.SPACE_REQUIRED ||
       ui === BON_BOJO_UI_GROUP.SPACE_REQUIRED_NON_AEO;
-    if (!spaceRequired) return [g];
+    const glueRequired =
+      !spaceRequired &&
+      (direction === BON_BOJO_DIRECTION.GLUE ||
+        ui === BON_BOJO_UI_GROUP.GLUE_REQUIRED);
+    if (!spaceRequired && !glueRequired) return [g];
+    const dropDictCompound =
+      spaceRequired && bonBojoDictCompoundExceptForItemId(g.bonBojoItemId);
     const instances = (g.instances ?? []).filter((inst) => {
+      if (dropDictCompound && inst?.auxDictSolid) return false;
       const matched = String(inst?.matchedText ?? '');
+      if (glueRequired) return Boolean(matched) && /\s/.test(matched);
       if (!matched || /\s/.test(matched)) return false;
       const suggested = String(inst?.suggestedText ?? '').trim();
       if (!suggested || !/\s/.test(suggested)) return false;

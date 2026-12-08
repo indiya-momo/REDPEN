@@ -10,12 +10,14 @@
 
 import {
   auxiliarySearchTailsFromBonBojoItem,
+  bonBojoDictCompoundExceptForItemId,
   bonBojoDisplayLabelForItem,
   bonBojoListItem,
+  bonBojoUiGroupForItemId,
   bonVerbAllowForItemId,
   getBonBojoGroups,
   BON_BOJO_LONG_COMPOUND_SPLIT_ID,
-  isBonBojoRequiredItem,
+  BON_BOJO_UI_GROUP,
 } from './bonBojoRules.js';
 import { isBonVerbHeadOnAllowList } from './auxiliaryVerbMatchFilters.js';
 import {
@@ -357,7 +359,12 @@ export function pruneCompoundHeadsFromGlueOptional(groups) {
   return (groups ?? []).map((group) => {
     if (group?.patternKind !== 'auxiliary-verb') return group;
     if (group.auxSplitLongCompound || group.auxNonAeoSpace) return group;
-    if (isBonBojoRequiredItem(group.bonBojoItemId)) return group;
+    if (
+      bonBojoUiGroupForItemId(group.bonBojoItemId) !==
+      BON_BOJO_UI_GROUP.GLUE_OPTIONAL
+    ) {
+      return group;
+    }
     const allow = bonVerbAllowForItemId(group.bonBojoItemId);
     const instances = (group.instances ?? []).filter((inst) => {
       const head = bonVerbHeadFromAuxInstance(inst, group.bonBojoItemId);
@@ -537,6 +544,9 @@ export async function enrichAuxiliaryDictSolid(groups, opts = {}) {
         if (!job) return inst;
         if (job.kind === 'registered') return null;
         if (job.kind === 'glued-solid') {
+          if (bonBojoDictCompoundExceptForItemId(group.bonBojoItemId)) {
+            return null;
+          }
           return {
             ...inst,
             auxDictSolid: true,

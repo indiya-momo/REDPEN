@@ -1201,9 +1201,9 @@
       "connective": "아/어",
       "aux": "지다",
       "category": "jida-hada-aeo",
-      "expected": "glue-required",
-      "expectedSolid": true,
-      "note": "표준국어대사전 한 단어(붙임표 표제어). 붙여 쓴 형태는 기존 solid 처리: 카드는 '붙여 써도 됨'에 solid 표시. 다만 항목이 지다라 카드는 붙여 써야 함. 커-지다."
+      "expected": "none",
+      "expectedSolid": null,
+      "note": "붙임 필수는 이미 붙인 형태를 내지 않는다. 커지다는 사전 한 단어(커-지다)."
     },
     {
       "id": "hada-aeo-joa-sp",
@@ -1225,9 +1225,9 @@
       "connective": "아/어",
       "aux": "하다",
       "category": "jida-hada-aeo",
-      "expected": "glue-required",
-      "expectedSolid": true,
-      "note": "표준국어대사전 한 단어(붙임표 표제어). 붙여 쓴 형태는 기존 solid 처리: 카드는 '붙여 써도 됨'에 solid 표시. 다만 항목이 하다라 카드는 붙여 써야 함. 좋아-하다."
+      "expected": "none",
+      "expectedSolid": null,
+      "note": "붙임 필수는 이미 붙인 형태를 내지 않는다. 좋아하다는 사전 한 단어(좋아-하다)."
     },
     {
       "id": "hada-aeo-ttara-sp",
@@ -1249,9 +1249,9 @@
       "connective": "르불규칙",
       "aux": "하다",
       "category": "jida-hada-aeo",
-      "expected": "glue-required",
-      "expectedSolid": false,
-      "note": "따르다→따라 + 하다이므로 붙여 써야 함. 따라하다는 이번 verbs.tsv에 표제어로 없음."
+      "expected": "none",
+      "expectedSolid": null,
+      "note": "붙임 필수는 이미 붙인 형태를 내지 않는다. 따르다→따라 + 하다."
     },
     {
       "id": "jida-aeo-heulleo-sp",
@@ -1273,9 +1273,9 @@
       "connective": "르불규칙",
       "aux": "지다",
       "category": "jida-hada-aeo",
-      "expected": "glue-required",
-      "expectedSolid": false,
-      "note": "르 불규칙(-아/-어): 바로 앞 음절 ㄹ 받침을 '…르다'로 되돌리면 동사가 됨."
+      "expected": "none",
+      "expectedSolid": null,
+      "note": "붙임 필수는 이미 붙인 형태를 내지 않는다. 르 불규칙(-아/-어)."
     },
     {
       "id": "jida-aeo-meogeo-sp",
@@ -1297,9 +1297,9 @@
       "connective": "아/어",
       "aux": "지다",
       "category": "jida-hada-aeo",
-      "expected": "glue-required",
-      "expectedSolid": false,
-      "note": ""
+      "expected": "none",
+      "expectedSolid": null,
+      "note": "붙임 필수는 이미 붙인 형태를 내지 않는다."
     },
     {
       "id": "hada-nonaeo-meok-sp",

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   auxiliarySearchTailsFromBonBojoItem,
   bonVerbAllowForItemId,
+  bonBojoDictCompoundExceptForItemId,
   bonBojoDirectionForItemId,
   bonBojoRulesFingerprint,
   getBonBojoGroups,
@@ -42,6 +43,9 @@ describe('bonBojoUiGroupForItemId', () => {
     expect(bonBojoUiGroupForItemId('verb-boida')).toBe(
       BON_BOJO_UI_GROUP.SPACE_REQUIRED,
     );
+    expect(bonBojoUiGroupForItemId('verb-oreuda')).toBe(
+      BON_BOJO_UI_GROUP.SPACE_REQUIRED,
+    );
   });
 });
 
@@ -78,6 +82,9 @@ describe('구성표 입구', () => {
     expect(byId['verb-hada'].phraseExcept).toBe(true);
     expect(byId['verb-oreuda'].targetCode).toBeUndefined();
     expect(byId['verb-boida'].dictCompoundExcept).toBe(true);
+    expect(bonBojoDictCompoundExceptForItemId('verb-boida')).toBe(true);
+    expect(bonBojoDictCompoundExceptForItemId('verb-oreuda')).toBe(true);
+    expect(bonBojoDictCompoundExceptForItemId('verb-gada')).toBe(false);
   });
 
   it('본보조 행은 구성표, stems는 시트, 말다는 시트 잔여', () => {

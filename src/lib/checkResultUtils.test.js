@@ -191,6 +191,75 @@ describe('mergeConsistencyZeroFindGroups', () => {
     expect(pruned[0].instances[0].matchedText).toBe('뛰지말라');
   });
 
+  it('pruneAuxiliarySpaceRequiredCorrectInstances — 붙임 필수는 띄운 것만', () => {
+    const pruned = pruneAuxiliarySpaceRequiredCorrectInstances([
+      {
+        find: '어 지',
+        replace: '$0',
+        label: '(아/어) + 지다',
+        patternKind: 'auxiliary-verb',
+        bonBojoItemId: 'verb-jida',
+        groupDisplayLabel: '(아/어) + 지다',
+        instances: [
+          {
+            pageNum: 1,
+            index: 10,
+            matchedText: '만들어 지',
+            suggestedText: '만들어 지',
+            find: '어 지',
+            replace: '$0',
+          },
+          {
+            pageNum: 2,
+            index: 5,
+            matchedText: '만들어지',
+            suggestedText: '만들어 지',
+            find: '어 지',
+            replace: '$0',
+          },
+        ],
+      },
+    ]);
+    expect(pruned).toHaveLength(1);
+    expect(pruned[0].instances).toHaveLength(1);
+    expect(pruned[0].instances[0].matchedText).toBe('만들어 지');
+  });
+
+  it('pruneAuxiliarySpaceRequiredCorrectInstances — 띄움 등재 합성어는 뺀다', () => {
+    const pruned = pruneAuxiliarySpaceRequiredCorrectInstances([
+      {
+        find: '어 보이',
+        replace: '$0',
+        label: '(아/어) + 보이다',
+        patternKind: 'auxiliary-verb',
+        bonBojoItemId: 'verb-boida',
+        groupDisplayLabel: '(아/어) + 보이다',
+        instances: [
+          {
+            pageNum: 1,
+            index: 10,
+            matchedText: '굽어보이다',
+            suggestedText: '굽어 보이다',
+            auxDictSolid: true,
+            find: '어 보이',
+            replace: '$0',
+          },
+          {
+            pageNum: 2,
+            index: 5,
+            matchedText: '해보이는',
+            suggestedText: '해 보이는',
+            find: '해 보이',
+            replace: '$0',
+          },
+        ],
+      },
+    ]);
+    expect(pruned).toHaveLength(1);
+    expect(pruned[0].instances).toHaveLength(1);
+    expect(pruned[0].instances[0].matchedText).toBe('해보이는');
+  });
+
   it('mergeAuxiliaryResultsByBonBojoItem — 말다 1차·비아어 줄을 itemId로 한 줄·중복 건 제거', () => {
     const groups = [
       {

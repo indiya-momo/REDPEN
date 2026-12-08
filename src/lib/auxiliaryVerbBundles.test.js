@@ -46,6 +46,7 @@ describe('auxiliaryVerbBundles', () => {
       (b) => b.bundleId === BON_BOJO_UI_GROUP.SPACE_REQUIRED,
     );
     expect(longSplit?.itemIds).toEqual([
+      'verb-oreuda',
       'verb-boida',
       BON_BOJO_LONG_COMPOUND_SPLIT_ID,
     ]);
@@ -81,7 +82,8 @@ describe('auxiliaryVerbBundles', () => {
       .filter((r) => r.bonBojoItemId !== BON_BOJO_NON_AEO_SPACE_ID)
       .map((r) =>
         r.bonBojoItemId === BON_BOJO_LONG_COMPOUND_SPLIT_ID ||
-        r.bonBojoItemId === 'verb-boida'
+        r.bonBojoItemId === 'verb-boida' ||
+        r.bonBojoItemId === 'verb-oreuda'
           ? { ...r, enabled: true }
           : r,
       );
@@ -109,6 +111,7 @@ describe('auxiliaryVerbBundles', () => {
         .filter(
           (r) =>
             r.bonBojoItemId === 'verb-boida' ||
+            r.bonBojoItemId === 'verb-oreuda' ||
             r.bonBojoItemId === BON_BOJO_LONG_COMPOUND_SPLIT_ID,
         )
         .every((r) => r.enabled === true),

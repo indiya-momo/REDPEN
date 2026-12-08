@@ -21,7 +21,7 @@ export const AUXILIARY_VERB_BASIS_URL =
  * @typedef {{ rows: BonBojoConfigRow[] }} BonBojoConfig
  * @typedef {{ id: string, label: string, stems?: string[], enabled?: boolean, displayLabel?: string, except?: string[], bonBojoDirection?: BonBojoDirection, bonBojoLemma?: string, bonBojoTargetCode?: number | null, bonBojoEnding?: string, bonBojoPhraseExcept?: boolean, bonBojoDictCompoundExcept?: boolean }} BonBojoItem
  * @typedef {{ id: string, title?: string, tip: string, bonVerbAllow?: string[], items: BonBojoItem[] }} BonBojoGroup
- * @typedef {{ itemId: string, primaryTail: string, variantTails: string[], displayLabel?: string, enabled: boolean, tip?: string, direction?: BonBojoDirection }} BonBojoListItem
+ * @typedef {{ itemId: string, primaryTail: string, variantTails: string[], displayLabel?: string, enabled: boolean, tip?: string, direction?: BonBojoDirection, dictCompoundExcept?: boolean }} BonBojoListItem
  */
 
 export const BON_BOJO_DIRECTION = {
@@ -236,6 +236,7 @@ function buildRuntimeFromSource(sheet, config) {
         displayLabel: item.displayLabel?.trim() || undefined,
         enabled: item.enabled === true,
         ...(item.bonBojoDirection ? { direction: item.bonBojoDirection } : {}),
+        ...(item.bonBojoDictCompoundExcept ? { dictCompoundExcept: true } : {}),
         ...(tip ? { tip } : {}),
       };
     });
@@ -408,7 +409,12 @@ export function isBonBojoGateOnlyItem(itemId) {
 
 /** @param {string | undefined} itemId */
 export function isBonBojoRequiredItem(itemId) {
-  return itemId != null && BON_BOJO_REQUIRED_ITEM_IDS.has(String(itemId).trim());
+  const id = String(itemId ?? '').trim();
+  if (!id) return false;
+  const direction = bonBojoDirectionForItemId(id);
+  if (direction === BON_BOJO_DIRECTION.GLUE) return true;
+  if (direction) return false;
+  return BON_BOJO_REQUIRED_ITEM_IDS.has(id);
 }
 
 /** 일관성 탭 체크 목록 — 그룹 제목(엔진·결과 묶음과 무관) */
@@ -460,14 +466,20 @@ export function bonBojoUiGroupForItemId(itemId) {
   if (id === BON_BOJO_NON_AEO_SPACE_ID || isBonBojoNonAeoAuxItem(id)) {
     return BON_BOJO_UI_GROUP.SPACE_REQUIRED_NON_AEO;
   }
-  if (id === 'verb-boida') {
-    // 본조 띄움 필수(∨). 맞춤법 제47항 폴더에 두지 않는다.
-    return BON_BOJO_UI_GROUP.SPACE_REQUIRED;
-  }
   if (id === BON_BOJO_LONG_COMPOUND_SPLIT_ID) {
     return BON_BOJO_UI_GROUP.SPACE_REQUIRED;
   }
-  if (isBonBojoRequiredItem(id)) {
+  const direction = bonBojoDirectionForItemId(id);
+  if (direction === BON_BOJO_DIRECTION.SPACE) {
+    return BON_BOJO_UI_GROUP.SPACE_REQUIRED;
+  }
+  if (direction === BON_BOJO_DIRECTION.GLUE) {
+    return BON_BOJO_UI_GROUP.GLUE_REQUIRED;
+  }
+  if (direction === BON_BOJO_DIRECTION.ALLOW) {
+    return BON_BOJO_UI_GROUP.GLUE_OPTIONAL;
+  }
+  if (BON_BOJO_REQUIRED_ITEM_IDS.has(id)) {
     return BON_BOJO_UI_GROUP.GLUE_REQUIRED;
   }
   return BON_BOJO_UI_GROUP.GLUE_OPTIONAL;
@@ -523,5 +535,12 @@ export function bonBojoDirectionForItemId(itemId) {
   const id = String(itemId ?? '').trim();
   if (!id) return undefined;
   return runtime.byItemId.get(id)?.direction;
+}
+
+/** @param {string | undefined} itemId */
+export function bonBojoDictCompoundExceptForItemId(itemId) {
+  const id = String(itemId ?? '').trim();
+  if (!id) return false;
+  return runtime.byItemId.get(id)?.dictCompoundExcept === true;
 }
 

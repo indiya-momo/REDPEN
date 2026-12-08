@@ -11,6 +11,10 @@ import {
   warmAuxiliaryMorphCache,
 } from './auxiliaryMorphFilter.js';
 import { omitShorterOverlappingAuxStems } from './ruleEngine.js';
+import {
+  BON_BOJO_DIRECTION,
+  bonBojoDirectionForItemId,
+} from './bonBojoRules.js';
 
 /**
  * @param {import('./ruleEngine.js').MatchInstance[]} instances
@@ -75,7 +79,8 @@ export async function enrichAuxiliaryGluedFromSpaced(
       rule?.enabled !== false &&
       rule?.patternKind === 'auxiliary-verb' &&
       !rule.auxSplitLongCompound &&
-      gluedFindFromSpacedAuxFind(rule.find),
+      gluedFindFromSpacedAuxFind(rule.find) &&
+      bonBojoDirectionForItemId(rule.bonBojoItemId) !== BON_BOJO_DIRECTION.GLUE,
   );
   if (!list.length && !rules.length) {
     await warmAuxiliaryMorphCache(list, opts);

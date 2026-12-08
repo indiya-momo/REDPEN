@@ -293,6 +293,21 @@ describe('enrichAuxiliaryGluedFromSpaced', () => {
     expect(next[0].instances).toHaveLength(1);
   });
 
+  it('붙여쓰기 필수 줄은 붙임 표면을 보강하지 않는다', async () => {
+    const jida = {
+      ...buildAuxiliaryVerbFindRules('어 지')[0],
+      enabled: true,
+      bonBojoItemId: 'verb-jida',
+      label: '(아/어) + 지다',
+    };
+    const next = await enrichAuxiliaryGluedFromSpaced(
+      [],
+      [{ pageNum: 1, text: '만들어지는 길' }],
+      { rules: [jida], analyze: confirmAll },
+    );
+    expect(next).toHaveLength(0);
+  });
+
   it('긴복합 분리 규칙은 붙임 보강에 쓰지 않는다', async () => {
     const rule = {
       ...gadaRule(),

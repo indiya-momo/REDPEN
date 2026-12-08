@@ -39,6 +39,7 @@ const FIXTURE_VERB_FORMS = {
     관람하다: ['관람하니'],
     쉬어가다: ['쉬어가'],
     날아오르다: ['날아올라'],
+    굽어보이다: ['굽어보이'],
     정리해주다: ['정리해줘'],
   },
   hyphenLemmasOutsideK: ['어루만지다', '생각하다', '제출하다'],
@@ -196,6 +197,21 @@ describe('auxiliaryDictSolid', () => {
     expect(gluedCompoundLemma('쉬어가라고', 'verb-gada', '(아/어) + 가다')).toBe(
       '쉬어가다',
     );
+  });
+
+  it('띄움 필수 dictCompoundExcept — 등재 합성어 붙임은 뺀다', async () => {
+    const groups = [
+      auxGroup('verb-boida', '(아/어) + 보이다', '굽어보이다'),
+      auxGroup('verb-boida', '(아/어) + 보이다', '해보이는'),
+    ];
+    const next = await enrichAuxiliaryDictSolid(groups, {
+      analyze: () => null,
+      verbForms: FIXTURE_VERB_FORMS,
+    });
+    const texts = next.flatMap((g) =>
+      (g.instances ?? []).map((i) => i.matchedText),
+    );
+    expect(texts).toEqual(['해보이는']);
   });
 
   it('붙여 쓴 표면도 추출본 등재면 합성어로 표시한다', async () => {

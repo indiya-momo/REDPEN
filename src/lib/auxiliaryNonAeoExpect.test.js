@@ -51,7 +51,6 @@ const PENDING = {};
  */
 const PENDING_SOLID = {
   'aeo-boda-hae-gl': '세 글자 사전 단어(해-보다) solid 표시 누락 — 별건',
-  'jida-aeo-keo-gl': '세 글자 사전 단어(커-지다) solid 표시 누락 — 별건',
 };
 
 /** 축약 음절을 Kiwi가 되돌리는 기본형으로. 대역 분석이 위치 없이 표면만 줄 때. */

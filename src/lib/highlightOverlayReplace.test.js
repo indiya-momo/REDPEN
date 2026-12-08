@@ -77,6 +77,28 @@ describe('getHighlightOverlayReplace', () => {
     ).toBeNull();
   });
 
+  it('오르다 띄어쓰기 필수 — 날아올라에 ∨', () => {
+    expect(
+      getHighlightOverlayReplace(
+        {
+          find: '아 올라',
+          matchedText: '날아올라',
+          suggestedText: '날아 올라',
+          pageNum: 12,
+          index: 0,
+        },
+        {
+          group: {
+            patternKind: 'auxiliary-verb',
+            bonBojoItemId: 'verb-oreuda',
+            category: 'consistency',
+            label: '(아/어) + 오르다',
+          },
+        },
+      ),
+    ).toBe('→날아\u2228올라');
+  });
+
   it('보이다 띄어쓰기 필수 — 해보이는에 ∨', () => {
     expect(
       getHighlightOverlayReplace(
