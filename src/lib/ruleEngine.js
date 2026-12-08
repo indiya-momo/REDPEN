@@ -14,6 +14,10 @@ import { cautionHighlightSpan } from './cautionRules.js';
 import { isHangulSyllable } from './spellingRuleEntry.js';
 import { isDictBundleGroup } from './stdictLinkPairs.js';
 import {
+  BON_BOJO_LONG_COMPOUND_SPLIT_ID,
+  bonBojoListItem,
+} from './bonBojoRules.js';
+import {
   compileSpellingFindReplacesRegex,
   formatVariantPairsLabel,
   hasSpellingFindReplaces,
@@ -110,18 +114,39 @@ function instanceSpan(inst) {
 }
 
 /**
- * 같은 페이지에서 구간이 겹치면 더 긴(전체) 표기만 남긴다.
- * 예: 「맥도날드」와 그 안의 「도날드」→ 「맥도날드」만.
- * @param {Map<string, GroupedResult>} byKey
+ * 본조 행의 줄기 길이. 오르다(오르)가 오다(오)보다 길다.
+ * @param {GroupedResult | null | undefined} group
  */
-function suppressContainedOverlaps(byKey) {
-  /** @type {{ key: string, inst: MatchInstance, start: number, end: number, len: number }[]} */
+function auxiliaryStemLength(group) {
+  if (group?.patternKind !== 'auxiliary-verb') return 0;
+  const id = String(group?.bonBojoItemId ?? '').trim();
+  if (!id || id === BON_BOJO_LONG_COMPOUND_SPLIT_ID) return 0;
+  return String(bonBojoListItem(id)?.primaryTail ?? '').trim().length;
+}
+
+/**
+ * 같은 페이지에서 구간이 겹치면 더 긴 표기를 남긴다.
+ * 길이가 같으면 본조끼리만 줄기가 긴 행을 남긴다.
+ * @param {GroupedResult[]} groups
+ * @returns {WeakSet<MatchInstance>}
+ */
+function overlappedInstanceDropSet(groups) {
+  /** @type {{ inst: MatchInstance, aux: boolean, stemLen: number, start: number, end: number, len: number }[]} */
   const flat = [];
-  for (const [key, group] of byKey) {
-    for (const inst of group.instances) {
+  for (const group of groups) {
+    const stemLen = auxiliaryStemLength(group);
+    const aux = group?.patternKind === 'auxiliary-verb';
+    for (const inst of group?.instances ?? []) {
       const { start, end } = instanceSpan(inst);
       if (end <= start) continue;
-      flat.push({ key, inst, start, end, len: end - start });
+      flat.push({
+        inst,
+        aux,
+        stemLen,
+        start,
+        end,
+        len: end - start,
+      });
     }
   }
 
@@ -136,7 +161,11 @@ function suppressContainedOverlaps(byKey) {
   /** @type {WeakSet<MatchInstance>} */
   const drop = new WeakSet();
   for (const rows of byPage.values()) {
-    rows.sort((a, b) => b.len - a.len || a.start - b.start);
+    rows.sort((a, b) => {
+      if (b.len !== a.len) return b.len - a.len;
+      if (a.aux && b.aux && b.stemLen !== a.stemLen) return b.stemLen - a.stemLen;
+      return a.start - b.start;
+    });
     /** @type {{ start: number, end: number }[]} */
     const claimed = [];
     for (const row of rows) {
@@ -150,11 +179,35 @@ function suppressContainedOverlaps(byKey) {
       claimed.push({ start: row.start, end: row.end });
     }
   }
+  return drop;
+}
 
+/**
+ * 같은 페이지에서 구간이 겹치면 더 긴(전체) 표기만 남긴다.
+ * 예: 「맥도날드」와 그 안의 「도날드」→ 「맥도날드」만.
+ * 길이가 같으면 본조는 줄기가 긴 행을 남긴다. 「부풀어 오르기」는 오르다.
+ * @param {Map<string, GroupedResult>} byKey
+ */
+function suppressContainedOverlaps(byKey) {
+  const drop = overlappedInstanceDropSet([...byKey.values()]);
   for (const [key, group] of byKey) {
     group.instances = group.instances.filter((inst) => !drop.has(inst));
     if (group.instances.length === 0) byKey.delete(key);
   }
+}
+
+/**
+ * 붙임으로 나중에 붙은 발견도 같은 겹침 기준으로 줄기가 긴 행만 남긴다.
+ * 빈 카드는 지우지 않는다.
+ * @param {GroupedResult[]} groups
+ */
+export function omitShorterOverlappingAuxStems(groups) {
+  const list = groups ?? [];
+  const drop = overlappedInstanceDropSet(list);
+  return list.map((group) => ({
+    ...group,
+    instances: (group.instances ?? []).filter((inst) => !drop.has(inst)),
+  }));
 }
 
 /**

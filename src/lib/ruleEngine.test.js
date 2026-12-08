@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildAuxiliaryVerbFindRules } from './auxiliaryVerbPattern.js';
 import { buildCompoundFindRules } from './compoundFindPattern.js';
 import { ensureDefaultAuxiliaryVerbs } from './defaultAuxiliaryVerbs.js';
+import { enrichAuxiliaryGluedFromSpaced } from './auxiliaryGluedFromSpaced.js';
+import { mergeAuxiliaryResultsByBonBojoItem } from './checkResultUtils.js';
+import { loadKiwiNode, resolveKiwiNodePaths } from './kiwiMorph/loadNode.js';
+import { clearKiwiInstance } from './kiwiMorph/runtime.js';
 import { buildPageText } from './pdfService.js';
 import { runRuleCheck, runRuleCheckAsync } from './ruleEngine.js';
 
@@ -310,4 +314,55 @@ describe('ruleEngine', () => {
     expect(byFind['도날드']).toBe(1);
     expect(byFind['맥도날드']).toBe(1);
   });
+});
+
+describe('본조 겹침 — 길이가 같으면 긴 줄기', () => {
+  const kiwiReady = resolveKiwiNodePaths().ready;
+
+  beforeAll(async () => {
+    if (!kiwiReady) return;
+    await loadKiwiNode({ register: true });
+  }, 30_000);
+
+  afterAll(() => {
+    if (kiwiReady) clearKiwiInstance();
+  });
+
+  it.skipIf(!kiwiReady)(
+    '부풀어 오르기는 오르다, 돌아 오는은 오다',
+    async () => {
+      const rules = ensureDefaultAuxiliaryVerbs([
+        { patternKind: 'auxiliary-verb', bonBojoItemId: 'verb-oda', enabled: true },
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-oreuda',
+          enabled: true,
+        },
+      ]).filter(
+        (rule) =>
+          rule.bonBojoItemId === 'verb-oda' ||
+          rule.bonBojoItemId === 'verb-oreuda',
+      );
+      const pages = [
+        {
+          pageNum: 1,
+          text: '부풀어 오르기\n부풀어 오르는\n부풀어오르는\n돌아 오는',
+        },
+      ];
+      const grouped = mergeAuxiliaryResultsByBonBojoItem(
+        runRuleCheck(pages, rules).results,
+      );
+      const results = await enrichAuxiliaryGluedFromSpaced(grouped, pages, {
+        rules,
+      });
+      const texts = (id) =>
+        (results.find((group) => group.bonBojoItemId === id)?.instances ?? [])
+          .map((inst) => inst.matchedText)
+          .sort();
+      expect(texts('verb-oreuda')).toEqual(
+        ['부풀어 오르기', '부풀어 오르는', '부풀어오르는'].sort(),
+      );
+      expect(texts('verb-oda')).toEqual(['돌아 오는']);
+    },
+  );
 });

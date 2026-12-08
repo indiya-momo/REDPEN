@@ -10,6 +10,7 @@ import {
   pruneAuxiliaryFalseMorph,
   warmAuxiliaryMorphCache,
 } from './auxiliaryMorphFilter.js';
+import { omitShorterOverlappingAuxStems } from './ruleEngine.js';
 
 /**
  * @param {import('./ruleEngine.js').MatchInstance[]} instances
@@ -171,6 +172,7 @@ export async function enrichAuxiliaryGluedFromSpaced(
     if (itemId) byItem.set(itemId, nextGroup);
   }
 
-  await warmAuxiliaryMorphCache(list, opts);
-  return pruneAuxiliaryFalseMorph(list, opts);
+  const resolved = omitShorterOverlappingAuxStems(list);
+  await warmAuxiliaryMorphCache(resolved, opts);
+  return pruneAuxiliaryFalseMorph(resolved, opts);
 }

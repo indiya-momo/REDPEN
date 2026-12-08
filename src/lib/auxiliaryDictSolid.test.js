@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, beforeEach, vi } from 'vitest';
 import fs from 'node:fs';
 import { ensureDefaultAuxiliaryVerbs } from './defaultAuxiliaryVerbs.js';
 import { matches } from '../test/matchText.js';
@@ -27,6 +27,8 @@ import {
 } from './stdictVerbForms.js';
 import bonBojoJson from '../data/bon-bojo-rules.json';
 import { replaceBonBojoRulesData } from './bonBojoRules.js';
+import { loadKiwiNode, resolveKiwiNodePaths } from './kiwiMorph/loadNode.js';
+import { clearKiwiInstance } from './kiwiMorph/runtime.js';
 
 /** 추출본 대신 쓰는 작은 fixture. 등재·붙임표(H∖K) 판정. */
 const FIXTURE_VERB_FORMS = {
@@ -41,6 +43,17 @@ const FIXTURE_VERB_FORMS = {
   },
   hyphenLemmasOutsideK: ['어루만지다', '생각하다', '제출하다'],
 };
+
+const kiwiReady = resolveKiwiNodePaths().ready;
+
+beforeAll(async () => {
+  if (!kiwiReady) return;
+  await loadKiwiNode({ register: true });
+}, 30_000);
+
+afterAll(() => {
+  if (kiwiReady) clearKiwiInstance();
+});
 
 beforeEach(() => {
   clearAuxiliaryDictSolidCache();
@@ -224,6 +237,23 @@ describe('auxiliaryDictSolid', () => {
     expect(next[0].instances[0].suggestedText).toBe('들어온');
     expect(next[0].instances[0].tip).toBe('『표준국어대사전』 「들어오다」 등재');
     expect(auxiliaryDictSolidStdictCallCount().lastRun).toBe(0);
+  });
+
+  it('등재 뱃지도 보조용언 기본형이 아니면 내지 않는다', async () => {
+    const groups = [
+      auxGroup('verb-naeda', '(아/어) + 내다', '들어 내가'),
+      auxGroup('verb-jida', '(아/어) + 지다', '주가와 지난'),
+      auxGroup('verb-jida', '(아/어) + 지다', '받아 집을'),
+      auxGroup('verb-oda', '(아/어) + 오다', '들어 온'),
+    ];
+    const next = await enrichAuxiliaryDictSolid(groups, {
+      verbForms: FIXTURE_VERB_FORMS,
+    });
+    expect(next[0].instances).toEqual([]);
+    expect(next[1].instances).toEqual([]);
+    expect(next[2].instances).toEqual([]);
+    expect(next[3].instances[0].suggestedText).toBe('들어온');
+    expect(next[3].instances[0].tip).toBe('『표준국어대사전』 「들어오다」 등재');
   });
 
   it('오래 들어 온 노래와 방으로 들어 온을 추출본만으로는 가르지 못한다', async () => {

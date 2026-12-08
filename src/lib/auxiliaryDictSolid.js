@@ -4,7 +4,8 @@
  * 3음절 띄어쓰기 칸은 본용언 citation이 H(K∪H∖K)에 있을 때만 남긴다(로컬, API 없음).
  * 붙여쓰기 가능 칸에서는 추출본 띄움 필수 활용형(복합 본용언)을 빼고,
  * 단일어·mixed·미등재와 bon_allow 예외(깨뜨려 등)는 남긴다.
- * 키위는 긴 합성어 기본형을 만들 때만 쓴다. 1차 찾기(ruleEngine)는 건드리지 않는다.
+ * 합성어 등재 뱃지도 본보조 관문(연결어미 다음이 그 기본형)을 통과한 것만 남긴다.
+ * 1차 찾기(ruleEngine)는 건드리지 않는다.
  */
 
 import {
@@ -17,6 +18,10 @@ import {
   isBonBojoRequiredItem,
 } from './bonBojoRules.js';
 import { isBonVerbHeadOnAllowList } from './auxiliaryVerbMatchFilters.js';
+import {
+  auxiliaryLemmaFromGroup,
+  isConfirmedAuxiliaryMorph,
+} from './auxiliaryMorphFilter.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
 import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
 import {
@@ -368,14 +373,45 @@ export function pruneCompoundHeadsFromGlueOptional(groups) {
  * @param {import('./ruleEngine.js').GroupedResult[]} groups
  * @param {{ fetchImpl?: typeof fetch, timeoutMs?: number, analyze?: typeof analyzeLine, verbForms?: object, dataUrl?: string }} [opts]
  */
+/**
+ * 합성어 등재로 칠하기 전에, 글자열이 그 보조용언인지 본다.
+ * 분석이 없으면 등재 판정은 그대로 두고, 분석이 있으면 관문을 넘긴 것만 낸다.
+ * @param {typeof analyzeLine} analyze
+ * @param {string} matched
+ * @param {import('./ruleEngine.js').GroupedResult} group
+ */
+function passesAuxiliaryDictGate(analyze, matched, group) {
+  let analyzed = null;
+  try {
+    analyzed = analyze(String(matched ?? ''));
+  } catch {
+    analyzed = null;
+  }
+  if (!analyzed) return true;
+  return isConfirmedAuxiliaryMorph(analyzed, auxiliaryLemmaFromGroup(group)) === true;
+}
+
 export async function enrichAuxiliaryDictSolid(groups, opts = {}) {
   const list = groups ?? [];
   await ensureStdictVerbFormsLoaded(opts);
   /** @type {{ groupIndex: number, instIndex: number, lemma: string, kind: 'solid' | 'glued-solid' | 'registered' | 'plain', solid?: string, surface?: string, ok?: boolean }[]} */
   const jobs = [];
+  /** @type {Set<string>} */
+  const blocked = new Set();
   /** @type {{ groupIndex: number, instIndex: number, suggestedText: string }[]} */
   const pendingSplit = [];
   const analyze = opts.analyze ?? analyzeLine;
+  const blockKey = (groupIndex, instIndex) => `${groupIndex}:${instIndex}`;
+  const withoutBlocked = (groups) => {
+    if (!blocked.size) return groups;
+    return groups.map((group, groupIndex) => {
+      if (group?.auxSplitLongCompound) return group;
+      const instances = (group?.instances ?? []).filter(
+        (_, instIndex) => !blocked.has(blockKey(groupIndex, instIndex)),
+      );
+      return { ...group, instances };
+    });
+  };
 
   list.forEach((group, groupIndex) => {
     if (group?.patternKind !== 'auxiliary-verb') return;
@@ -393,6 +429,10 @@ export async function enrichAuxiliaryDictSolid(groups, opts = {}) {
     const displayLabel = group.groupDisplayLabel || group.label;
     (group.instances ?? []).forEach((inst, instIndex) => {
       const matched = String(inst?.matchedText ?? '');
+      if (!passesAuxiliaryDictGate(analyze, matched, group)) {
+        blocked.add(blockKey(groupIndex, instIndex));
+        return;
+      }
       if (/\s/.test(matched)) {
         const lemma = compoundLemma(matched, itemId, displayLabel);
         const solid = solidSurface(matched);
@@ -455,7 +495,7 @@ export async function enrichAuxiliaryDictSolid(groups, opts = {}) {
 
   if (!jobs.length) {
     lastRunStdictCalls = 0;
-    return pruneCompoundHeadsFromGlueOptional(list);
+    return pruneCompoundHeadsFromGlueOptional(withoutBlocked(list));
   }
 
   for (const job of jobs) {
@@ -471,8 +511,8 @@ export async function enrichAuxiliaryDictSolid(groups, opts = {}) {
   const hasHit = jobs.some((job) => job.ok);
   const hasPlain = jobs.some((job) => job.kind === 'plain');
   const next =
-    !jobs.length || (!hasHit && !hasPlain)
-      ? list
+    !hasHit && !hasPlain
+      ? withoutBlocked(list)
       : list.flatMap((group, groupIndex) => {
     const plainIndexes = new Set(
       jobs
@@ -482,9 +522,16 @@ export async function enrichAuxiliaryDictSolid(groups, opts = {}) {
     const registeredHits = jobs.filter(
       (job) => job.groupIndex === groupIndex && job.kind !== 'plain' && job.ok,
     );
-    if (!plainIndexes.size && !registeredHits.length) return [group];
+    if (!plainIndexes.size && !registeredHits.length) {
+      const instances = (group.instances ?? []).filter(
+        (_, instIndex) => !blocked.has(blockKey(groupIndex, instIndex)),
+      );
+      if (instances.length === (group.instances ?? []).length) return [group];
+      return [{ ...group, instances }];
+    }
     const instances = (group.instances ?? [])
       .map((inst, instIndex) => {
+        if (blocked.has(blockKey(groupIndex, instIndex))) return null;
         if (plainIndexes.has(instIndex)) return null;
         const job = registeredHits.find((row) => row.instIndex === instIndex);
         if (!job) return inst;
