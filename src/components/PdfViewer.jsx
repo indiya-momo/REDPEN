@@ -108,6 +108,7 @@ export default function PdfViewer({
   );
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
   const [rects, setRects] = useState([]);
+  const [pageShown, setPageShown] = useState(false);
   const [textLayerBoxes, setTextLayerBoxes] = useState([]);
   const [error, setError] = useState(null);
   /** @type {{ id: string, tip: string, matchedText: string, left: number, top: number } | null} */
@@ -294,7 +295,7 @@ export default function PdfViewer({
         const baseViewport = page.getViewport({ scale: 1 });
         const fitScale = scaleToFitContainer(baseViewport, stageSize);
         const scale = computePdfRenderScale(fitScale, zoomFactor);
-        const { viewport, renderTask } = startPageRenderOnCanvas(
+        const { viewport, renderTask, commit } = startPageRenderOnCanvas(
           page,
           canvasRef.current,
           scale,
@@ -302,6 +303,10 @@ export default function PdfViewer({
         renderTaskRef.current = renderTask;
         try {
           await renderTask.promise;
+          if (!cancelled) {
+            commit();
+            setPageShown(true);
+          }
         } catch (error) {
           if (renderTask.cancelled || cancelled) {
             const err = new Error('Render cancelled');
@@ -835,7 +840,12 @@ export default function PdfViewer({
       )}
       <div className="pdf-canvas-stage" ref={stageRef}>
         <div className="pdf-canvas-stage__align">
-          <div className="pdf-canvas-wrap" ref={wrapRef}>
+          <div
+            className={
+              pageShown ? 'pdf-canvas-wrap pdf-canvas-wrap--shown' : 'pdf-canvas-wrap'
+            }
+            ref={wrapRef}
+          >
           <canvas ref={canvasRef} className="pdf-canvas" />
           <div className="pdf-highlight-layer">
             {rects.map((r, i) => {

@@ -7745,6 +7745,12 @@
   justify-content: flex-start;
 }
 
+.pdf-work-pane .pdf-spread-pair .pdf-canvas-wrap:not(.pdf-canvas-wrap--shown) {
+  background: transparent;
+  box-shadow: none;
+  border-right: none;
+}
+
 .pdf-work-pane .pdf-spread-pair > :first-child .pdf-canvas-wrap {
   box-shadow:
     -2px 2px 8px rgb(26 21 16 / 10%),

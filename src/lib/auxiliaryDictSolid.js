@@ -30,6 +30,13 @@ import {
 } from './stdictVerbForms.js';
 
 const DICT_TIP = (lemma) => `『표준국어대사전』 「${lemma}」 등재`;
+const DICT_ENTRY_TIP = /^『표준국어대사전』 「([^」]+)」 등재$/;
+
+/** 등재 안내 문장에서 표제어. 아니면 빈 문자열. */
+export function auxiliaryDictEntryLemma(tip) {
+  const matched = DICT_ENTRY_TIP.exec(String(tip ?? '').trim());
+  return matched?.[1] ?? '';
+}
 
 /** @deprecated 붙임표는 로컬 H. 카운터는 0으로 유지(호환). */
 let sessionStdictCalls = 0;

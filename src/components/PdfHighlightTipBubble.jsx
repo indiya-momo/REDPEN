@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
+import { auxiliaryDictEntryLemma } from '../lib/auxiliaryDictSolid.js';
 import StdictCorrectionLink from './StdictCorrectionLink.jsx';
 import { useStdictLinkIndex } from '../hooks/useStdictLinkIndex.js';
 
@@ -107,6 +108,7 @@ export default function PdfHighlightTipBubble({
   const ref = useRef(null);
   const stdictLinkIndex = useStdictLinkIndex();
   const dictLabel = String(dictWord || '').trim();
+  const entryLemma = auxiliaryDictEntryLemma(tip);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -161,7 +163,25 @@ export default function PdfHighlightTipBubble({
           ) : null}
         </div>
       ) : null}
-      {tip ? <p className="pdf-highlight-tip__body">{tip}</p> : null}
+      {tip ? (
+        <p className="pdf-highlight-tip__body">
+          {entryLemma ? (
+            <>
+              {'『표준국어대사전』 「'}
+              <StdictCorrectionLink
+                word={entryLemma}
+                index={stdictLinkIndex}
+                fallback="search"
+              >
+                {entryLemma}
+              </StdictCorrectionLink>
+              {'」 등재'}
+            </>
+          ) : (
+            tip
+          )}
+        </p>
+      ) : null}
       {choices.length > 1 ? (
         <div className="pdf-highlight-tip__choices">
           <span className="pdf-highlight-tip__choices-arrow" aria-hidden>

@@ -4577,6 +4577,15 @@ html[data-build='prod'] .unify-candidate-find__list {
   background: var(--pdf-page-bg);
 }
 
+.pdf-canvas-wrap:not(.pdf-canvas-wrap--shown) {
+  background: transparent;
+  box-shadow: none;
+}
+
+.pdf-canvas-wrap:not(.pdf-canvas-wrap--shown) .pdf-canvas {
+  visibility: hidden;
+}
+
 .pdf-canvas {
   display: block;
   vertical-align: top;

@@ -260,6 +260,7 @@ export function cancelRenderTask(renderTask) {
 
 /**
  * 이미 가져온 page로 캔버스 렌더를 **동기 시작**하고 RenderTask를 즉시 반환.
+ * 보이는 캔버스는 비우지 않는다. 다 그린 뒤 `commit`이 한 번에 옮긴다.
  * 호출측은 반환 직후 `renderTaskRef`에 넣어 겹친 렌더를 cancel할 수 있다.
  * @param {import('pdfjs-dist').PDFPageProxy} page
  * @param {HTMLCanvasElement} canvas
@@ -268,17 +269,17 @@ export function cancelRenderTask(renderTask) {
 export function startPageRenderOnCanvas(page, canvas, scale = 1.2) {
   const viewport = page.getViewport({ scale });
   const outputScale = getPdfOutputScale();
-  const ctx = canvas.getContext('2d');
+  const cssWidth = Math.floor(viewport.width);
+  const cssHeight = Math.floor(viewport.height);
+  const pixelWidth = Math.floor(viewport.width * outputScale);
+  const pixelHeight = Math.floor(viewport.height * outputScale);
+  const buffer = document.createElement('canvas');
+  buffer.width = pixelWidth;
+  buffer.height = pixelHeight;
+  const ctx = buffer.getContext('2d');
   if (!ctx) {
     throw new Error('Canvas 2d context unavailable');
   }
-
-  const cssWidth = Math.floor(viewport.width);
-  const cssHeight = Math.floor(viewport.height);
-  canvas.width = Math.floor(viewport.width * outputScale);
-  canvas.height = Math.floor(viewport.height * outputScale);
-  canvas.style.width = `${cssWidth}px`;
-  canvas.style.height = `${cssHeight}px`;
 
   const transform =
     outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined;
@@ -289,7 +290,18 @@ export function startPageRenderOnCanvas(page, canvas, scale = 1.2) {
     transform,
   });
 
-  return { viewport, renderTask };
+  const commit = () => {
+    if (!canvas) return;
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+    canvas.style.width = `${cssWidth}px`;
+    canvas.style.height = `${cssHeight}px`;
+    const dest = canvas.getContext('2d');
+    if (!dest) return;
+    dest.drawImage(buffer, 0, 0);
+  };
+
+  return { viewport, renderTask, commit };
 }
 
 /**
@@ -312,10 +324,11 @@ export async function renderPageToCanvas(
   pageProxy = null,
 ) {
   const page = pageProxy ?? (await pdf.getPage(pageNum));
-  const { viewport, renderTask } = startPageRenderOnCanvas(page, canvas, scale);
+  const { viewport, renderTask, commit } = startPageRenderOnCanvas(page, canvas, scale);
 
   try {
     await renderTask.promise;
+    commit();
   } catch (error) {
     if (renderTask.cancelled) {
       const err = new Error('Render cancelled');

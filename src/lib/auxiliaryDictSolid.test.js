@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { ensureDefaultAuxiliaryVerbs } from './defaultAuxiliaryVerbs.js';
 import { matches } from '../test/matchText.js';
 import {
+  auxiliaryDictEntryLemma,
   auxiliaryDictSolidStdictCallCount,
   auxiliarySolidHitLabel,
   bonVerbHeadFromAuxInstance,
@@ -194,6 +195,10 @@ describe('auxiliaryDictSolid', () => {
     expect(isAuxiliaryDictSolidInstance(next[0].instances[0])).toBe(true);
     expect(next[0].instances[0].matchedText).toBe('쉬어가라고');
     expect(next[0].instances[0].tip).toBe('『표준국어대사전』 「쉬어가다」 등재');
+    expect(auxiliaryDictEntryLemma(next[0].instances[0].tip)).toBe('쉬어가다');
+    expect(auxiliaryDictEntryLemma('『표준국어대사전』 「번갈아들다」 등재')).toBe(
+      '번갈아들다',
+    );
     expect(auxiliaryDictSolidStdictCallCount().lastRun).toBe(0);
   });
 
