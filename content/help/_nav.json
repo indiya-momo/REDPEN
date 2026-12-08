@@ -25,13 +25,24 @@
     },
     {
       "id": "spelling",
-      "label": "맞춤법 검수",
+      "label": "자동 검수",
       "items": [
         { "slug": "spelling/overview", "label": "맞춤법 검수는 무엇인가요?" },
-        { "slug": "spelling/highlights/editor", "label": "편집자 검토 필요" },
         { "slug": "spelling/highlights/rules", "label": "맞춤법 규칙" },
+        { "slug": "spelling/highlights/spacing", "label": "띄어쓰기" },
         { "slug": "spelling/highlights/loanword", "label": "외래어 표기" },
-        { "slug": "spelling/highlights/spacing", "label": "띄어쓰기" }
+        { "slug": "spelling/highlights/editor", "label": "편집자 검토 필요" },
+        { "slug": "consistency/bon-bojo", "label": "본용언_보조용언" },
+        { "slug": "consistency/tabs", "label": "표기 통일은 무엇인가요?" },
+        { "slug": "consistency/recommend", "label": "표기 통일 추천" }
+      ]
+    },
+    {
+      "id": "consistency",
+      "label": "직접 작업",
+      "items": [
+        { "slug": "consistency/unify", "label": "원고 전체를 표기 통일하려면 어떻게 하나요?" },
+        { "slug": "consistency/common-items", "label": "여러/공통 항목 찾기" }
       ]
     },
     {
@@ -40,17 +51,6 @@
       "items": [
         { "slug": "spelling/export", "label": "검수 결과를 다운받을 수 있나요?" },
         { "slug": "spelling/export-use", "label": "다운받은 파일은 어떻게 활용하나요?" }
-      ]
-    },
-    {
-      "id": "consistency",
-      "label": "표기 통일",
-      "items": [
-        { "slug": "consistency/tabs", "label": "표기 통일은 무엇인가요?" },
-        { "slug": "consistency/recommend", "label": "표기 통일 추천" },
-        { "slug": "consistency/common-items", "label": "여러/공통 항목 찾기" },
-        { "slug": "consistency/bon-bojo", "label": "본용언_보조용언" },
-        { "slug": "consistency/unify", "label": "원고 전체를 표기 통일하려면 어떻게 하나요?" }
       ]
     },
     {

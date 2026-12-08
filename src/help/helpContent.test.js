@@ -72,7 +72,7 @@ describe('help content bundle', () => {
   it('resolves breadcrumb trail for nested highlight article', () => {
     const nav = getHelpNav();
     const trail = findNavTrail(nav.groups, 'spelling/highlights/spacing');
-    expect(trail?.groupLabel).toBe('맞춤법 검수');
+    expect(trail?.groupLabel).toBe('자동 검수');
     expect(trail?.crumbs.map((c) => c.slug)).toEqual([
       'spelling/highlights/spacing',
     ]);
