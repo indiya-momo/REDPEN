@@ -3190,7 +3190,7 @@
   {
     "find": "맥도날드",
     "replace": "맥도널드",
-    "enabled": false,
+    "enabled": true,
     "tip": "영어 McDonald. '-nald'는 [널드]라 '맥도널드'(브랜드는 '맥도날드'가 공식)",
     "dividerGroup": "C",
     "dividerLabel": "외래어 표기법(영어)",
@@ -3289,7 +3289,7 @@
   {
     "find": "브라더",
     "replace": "브러더",
-    "enabled": false,
+    "enabled": true,
     "tip": "영어 brother. 'o'는 [어]라 '브러더'",
     "dividerGroup": "C",
     "dividerLabel": "외래어 표기법(영어)",

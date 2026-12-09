@@ -292,6 +292,10 @@ export function shouldSkipLongCompoundSplit(rule, match) {
   if (head.endsWith('다') && /^가/.test(tail)) {
     return true;
   }
+  // `-고들` — 「끝났다고들」처럼 인용·복수 어미. 보조용언 들다가 아님.
+  if (head.endsWith('고') && /^들/.test(tail)) {
+    return true;
+  }
   if (bonVerbHeadSyllableCount(head) <= BON_VERB_HEAD_MAX_SYLLABLES) return true;
   if (isLexicalHaeCompoundHead(head)) return true;
   if (AUX_FALSE_HAE_HEAD_CAPTURES.has(head)) return true;

@@ -75,6 +75,19 @@ describe('3음절 이상 복합어 띄어쓰기', () => {
     }
   });
 
+  it('인용·복수 어미 -고들은 들다 보조로 보지 않는다', () => {
+    const rules = ensureDefaultAuxiliaryVerbs([]).map((r) =>
+      r.bonBojoItemId === BON_BOJO_LONG_COMPOUND_SPLIT_ID
+        ? { ...r, enabled: true }
+        : { ...r, enabled: false },
+    );
+    const { results } = runRuleCheck(
+      [{ pageNum: 1, text: '끝났다고들 말한다.' }],
+      rules,
+    );
+    expect(results).toEqual([]);
+  });
+
   it('시트로 켠 규칙도 어루만져주세요를 찾는다', () => {
     const rules = ensureDefaultAuxiliaryVerbs([]).map((r) =>
       r.bonBojoItemId === BON_BOJO_LONG_COMPOUND_SPLIT_ID
