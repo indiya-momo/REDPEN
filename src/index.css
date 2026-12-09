@@ -120,10 +120,11 @@ body:has(.welcome-pc) {
   --rule-start-x: var(--criteria-check-rail);
   --rule-text-start-offset: 20px;
 
-  /* 모서리 — 각진 네모 (인트로·작업 UI 공통) */
+  /* 모서리 — 각진 네모 (인트로·작업 UI 공통). 버튼만 --radius-btn */
   --radius-ui: 0;
   --radius-ui-lg: 0;
   --radius-ui-sm: 0;
+  --radius-btn: 4px;
   /* 찾기·변환 검색창 (외래어 변환 입력과 동일) */
   --radius-search: 0;
   --search-action-bg: #404a5a;
@@ -264,6 +265,10 @@ body:has(.welcome-pc) {
 button {
   font: inherit;
   cursor: pointer;
+  --radius-ui: var(--radius-btn);
+  --radius-ui-sm: var(--radius-btn);
+  --radius-ui-lg: var(--radius-btn);
+  border-radius: var(--radius-btn);
 }
 
 /* —— 버튼 톤 (primary / secondary 공통) —— */
@@ -1883,9 +1888,10 @@ details[open] > summary .details-chevron::before {
 
 .check-all-timeline__momo img {
   display: block;
-  width: 100%;
-  height: 100%;
+  width: min(7.5rem, 28vw);
+  height: min(7.5rem, 28vw);
   object-fit: cover;
+  flex-shrink: 0;
 }
 
 .check-all-timeline__title {
@@ -2970,10 +2976,12 @@ html[data-build='prod'] .unify-candidate-find__list {
 .printed-page-match__trigger {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  font-size: 0.82rem;
-  line-height: 1.2;
+  gap: 5px;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 0.78rem;
+  line-height: 1;
   white-space: nowrap;
 }
 
@@ -3155,7 +3163,7 @@ html[data-build='prod'] .unify-candidate-find__list {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  border-radius: calc(var(--radius-ui, 6px) - 2px);
+  border-radius: var(--radius-btn);
   background: #fff;
   border: none;
   color: var(--c-ink, var(--color-text));
@@ -5394,12 +5402,12 @@ html[data-build='prod'] .unify-candidate-find__list {
 /* 미리보기 스트립 닫힘 — 상단 헤더(.pdf-work-pane__topbar)와 동일 높이·패딩 */
 .pdf-preview-bar--chrome-only {
   gap: 0;
-  padding: var(--pdf-work-pane-chrome-pad-block) var(--pdf-work-pane-chrome-pad-inline);
+  padding: 4px var(--pdf-work-pane-chrome-pad-inline);
   border-top-color: var(--color-border);
 }
 
 .pdf-preview-bar--chrome-only .pdf-preview-bar__toolbar {
-  min-height: var(--pdf-work-pane-chrome-row-min);
+  min-height: 32px;
 }
 
 .pdf-preview-bar--chrome-only .pdf-preview-bar__strip-shell {

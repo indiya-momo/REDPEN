@@ -5058,6 +5058,7 @@
   width: 2.1rem;
   padding: 0;
   border: none;
+  border-radius: 0;
   background: transparent;
   color: var(--color-text-muted);
   cursor: pointer;
@@ -5258,6 +5259,7 @@
   min-width: 0;
   padding: 14px 8px;
   border: none;
+  border-radius: 0;
   background: var(--color-surface-inset);
   font-weight: 700;
   font-size: 1.275rem; /* 0.85rem × 1.5 */
@@ -5303,6 +5305,7 @@
   color: var(--color-text-subtle);
   background: transparent;
   border: none;
+  border-radius: 0;
   border-bottom: 2px solid transparent;
   cursor: pointer;
 }
@@ -7559,7 +7562,9 @@
 }
 
 .pdf-work-pane__coupon-notice {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
   margin: 0;
   padding: 2px 7px;
   border-radius: 999px;
@@ -7570,6 +7575,8 @@
   color: var(--accent-terracotta-deep);
   text-align: right;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pdf-work-pane__zoom-axis {

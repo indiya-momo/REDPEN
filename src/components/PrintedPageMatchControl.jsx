@@ -128,7 +128,7 @@ export default function PrintedPageMatchControl({
           aria-controls={open ? 'printed-page-match-popover' : undefined}
           onClick={() => setOpen((v) => !v)}
         >
-          <PageMatchIcon size={22} className="printed-page-match__icon" />
+          <PageMatchIcon size={16} className="printed-page-match__icon" />
           <span>페이지 맞추기</span>
         </button>
       </CriteriaHoverTip>
