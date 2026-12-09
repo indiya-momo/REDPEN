@@ -12,36 +12,41 @@ export function isHangulOrWordChar(ch) {
 const SPACE_NOT_BREAK = /[ \t\u00A0\u3000]/;
 
 /**
- * 줄바꿈으로 나뉜 같은 어절이면 앞 글자부터 이어 붙인다.
+ * 줄바꿈으로 나뉜 같은 어절이면 앞 글자부터 이어 붙인다(joinPrevLineChar일 때만).
  * 같은 줄에서 한글·영숫자가 앞에 있으면 중간 조각이라 null.
  * @param {string} text
  * @param {number} start
  * @param {number} end
+ * @param {{ joinPrevLineChar?: boolean, joinPrevLineWord?: boolean, preserveBreakAsSpace?: boolean }} [options]
  * @returns {{ start: number, end: number, joined: string } | null}
  */
-export function resolveEojeolMatch(text, start, end) {
+export function resolveEojeolMatch(text, start, end, options = {}) {
   if (start < 0 || end < start) return null;
   let s = start;
   if (s > 0 && isHangulOrWordChar(text[s - 1])) return null;
-  if (s > 0 && /\s/.test(text[s - 1])) {
+  if (
+    (options.joinPrevLineChar || options.joinPrevLineWord) &&
+    s > 0 &&
+    /\s/.test(text[s - 1])
+  ) {
     let i = s - 1;
     while (i >= 0 && /\s/.test(text[i])) i -= 1;
     if (i >= 0 && isHangulOrWordChar(text[i])) {
       const skipped = text.slice(i + 1, s);
       const matchSlice = text.slice(s, end);
       // 줄바꿈만 + 한 어절 조각이면 잇는다. 「줄\n물 속」처럼 띄어 쓴 다음 어절은 잇지 않음.
-      // 앞 어절이 두 글자 이상이면 소제목·다음 줄 새 어절(오르는\n부풀어)로 본다.
       if (
         !SPACE_NOT_BREAK.test(skipped) &&
         !SPACE_NOT_BREAK.test(matchSlice)
       ) {
         let j = i;
         while (j >= 0 && isHangulOrWordChar(text[j])) j -= 1;
-        if (i - j === 1) s = j + 1;
+        if (options.joinPrevLineWord || i - j === 1) s = j + 1;
       }
     }
   }
-  const joined = text.slice(s, end).replace(/[\n\r]+/g, '');
+  const breakReplacement = options.preserveBreakAsSpace ? ' ' : '';
+  const joined = text.slice(s, end).replace(/[\n\r]+/g, breakReplacement);
   if (!joined) return null;
   return { start: s, end, joined };
 }

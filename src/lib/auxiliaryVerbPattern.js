@@ -13,14 +13,32 @@ import { BON_BOJO_LONG_COMPOUND_SPLIT_LABEL } from './bonBojoRules.js';
 import { resolveEojeolMatch } from './matchFilters.js';
 import { encodeSpacesVisible } from './spaceVisibleText.js';
 
+const AUX_FRAGMENT_HEAD_RE = /^[아어여워려겨]$/;
+
 /**
- * 본조 매치 — 줄바꿈으로 나뉜 같은 어절이면 앞 글자부터 이어 붙인다.
+ * 본조 매치의 앞부분(본용언)이 연결어미 1글자 조각인지 판별.
+ * @param {string} slice
+ * @param {string} [headPart]
+ */
+export function isAuxiliaryFragmentMatch(slice, headPart) {
+  if (typeof headPart === 'string' && headPart.length > 0) {
+    return headPart.length === 1 && AUX_FRAGMENT_HEAD_RE.test(headPart);
+  }
+  return slice.length > 0 && AUX_FRAGMENT_HEAD_RE.test(slice[0]);
+}
+
+/**
+ * 본조 매치 — 줄바꿈으로 나뉜 같은 어절이면 앞줄 어절 전체를 이어 붙인다.
  * @param {string} text
  * @param {number} start
  * @param {number} end
+ * @param {string} [headPart]
  */
-export function resolveAuxiliaryEojeolMatch(text, start, end) {
-  return resolveEojeolMatch(text, start, end);
+export function resolveAuxiliaryEojeolMatch(text, start, end, headPart) {
+  const slice = text.slice(start, end);
+  return resolveEojeolMatch(text, start, end, {
+    joinPrevLineWord: isAuxiliaryFragmentMatch(slice, headPart),
+  });
 }
 
 const AUX_SPACE = AUXILIARY_FLEX_SPACE;

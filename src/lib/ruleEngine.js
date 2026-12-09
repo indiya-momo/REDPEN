@@ -10,7 +10,10 @@ import {
 } from './matchFilters.js';
 import { isLoanwordSpellingRule } from './loanwordCheckRules.js';
 import { getLineContextAtTextIndex } from '../toc-body/lib/pdfHeadingExtract.js';
-import { resolveAuxiliaryEojeolMatch } from './auxiliaryVerbPattern.js';
+import {
+  isAuxiliaryFragmentMatch,
+  resolveAuxiliaryEojeolMatch,
+} from './auxiliaryVerbPattern.js';
 import { isMatchSpatiallyCoherent } from './matchSpatial.js';
 import {
   buildPageByNum,
@@ -354,6 +357,7 @@ function applyCompoundFindByLines(rule, page, byKey, globalExcludePhrases) {
         searchText,
         globalIndex,
         matchEnd,
+        match[1],
       );
       const joined = resolved
         ? resolved.joined
@@ -431,16 +435,19 @@ function applyRuleToPages(rule, pages, byKey, globalExcludePhrases, errors) {
       ) {
         continue;
       }
-      const resolved = resolveEojeolMatch(text, match.index, matchEnd);
-      if (
-        !resolved &&
-        (rule.category === 'loanword' || isLoanwordSpellingRule(rule))
-      ) {
+      const isAuxiliaryVerbRule = rule.patternKind === 'auxiliary-verb';
+      const preserveBreakAsSpace = /\s/.test(String(rule.find ?? ''));
+      const resolved = resolveEojeolMatch(text, match.index, matchEnd, {
+        joinPrevLineWord:
+          isAuxiliaryVerbRule && isAuxiliaryFragmentMatch(match[0], match[1]),
+        preserveBreakAsSpace,
+      });
+      if (!resolved && rule.category === 'loanword') {
         continue;
       }
       const instanceMatchedText = resolved
         ? resolved.joined
-        : match[0].replace(/[\n\r]+/g, '');
+        : match[0].replace(/[\n\r]+/g, preserveBreakAsSpace ? ' ' : '');
       const instanceIndex = resolved ? resolved.start : match.index;
       if (ruleRequiresLeadingBoundary(rule) && instanceIndex > 0) {
         let atLineStart = false;
