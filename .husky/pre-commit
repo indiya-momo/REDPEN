@@ -1,6 +1,15 @@
-#!/usr/bin/env sh
-. "$(dirname "$0")/_/husky.sh"
+# 커밋 때는 스테이징된 파일에 걸린 시험만 돈다. 전체 시험은 pre-push의 npm test.
+# husky v9는 훅을 sh -e로 돌리므로, 맞는 줄이 없을 때 grep이 끝내지 않도록 || true를 붙인다.
+STAGED=$(git -c core.quotepath=off diff --cached --name-only --diff-filter=ACMR || true)
 
-npm test || exit 1
+SRC=$(printf '%s\n' "$STAGED" | grep -E '\.(js|jsx|mjs|cjs|ts|tsx)$' | grep -vE '^(docs|public|node_modules)/' || true)
+if [ -n "$SRC" ]; then
+  npx vitest related --run --passWithNoTests $SRC
+fi
+
+if printf '%s\n' "$STAGED" | grep -qE '^(src|public)/data/.*\.json$'; then
+  npm run validate-data
+fi
+
 node scripts/bump-version.mjs
 git add package.json
