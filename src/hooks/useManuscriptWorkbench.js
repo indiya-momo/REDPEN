@@ -356,9 +356,14 @@ export function useManuscriptWorkbench({
   const addUnifyChosenToManualList = useCallback(
     (manuals) => {
       if (!manuals?.length) return;
-      setManualGroups((groups) =>
-        addUnifyChosenManualFindings(groups, manuals, pageTexts),
+      const { skipped } = addUnifyChosenManualFindings([], manuals, pageTexts);
+      setManualGroups(
+        (groups) =>
+          addUnifyChosenManualFindings(groups, manuals, pageTexts).groups,
       );
+      if (skipped > 0 && typeof alert === 'function') {
+        alert(`${skipped}건은 원고 위치를 찾지 못해 리스트에 넣지 못했습니다`);
+      }
       setMode(null);
     },
     [pageTexts],

@@ -3,7 +3,10 @@
  * 찾기·미리보기 그룹을 다시 만들지 않는다.
  */
 
-import { addManualFinding } from './manuscriptWorkbench/addManualFinding.js';
+import {
+  addManualFinding,
+  canAddManualFinding,
+} from './manuscriptWorkbench/addManualFinding.js';
 import { unifyManualMemo } from './manuscriptWorkbench/types.js';
 import { findPhraseInSpan } from './pdfHighlightRange.js';
 
@@ -169,7 +172,7 @@ export function collectUnifyChosenManualFindings(
  * @param {import('./ruleEngine.js').GroupedResult[]} groups
  * @param {import('./manuscriptWorkbench/types.js').ManualFinding[]} manuals
  * @param {{ pageNum?: number, text?: string, visualText?: string }[]} [pageTexts]
- * @returns {import('./ruleEngine.js').GroupedResult[]}
+ * @returns {{ groups: import('./ruleEngine.js').GroupedResult[], skipped: number }}
  */
 export function addUnifyChosenManualFindings(
   groups,
@@ -180,12 +183,17 @@ export function addUnifyChosenManualFindings(
     (pageTexts ?? []).map((p) => [Number(p.pageNum), p]),
   );
   let next = groups ?? [];
+  let skipped = 0;
   for (const manual of manuals ?? []) {
     const aligned = alignUnifyManualToPage(
       manual,
       pageByNum.get(Number(manual.pageNum)),
     );
+    if (!canAddManualFinding(aligned.manual, aligned.page)) {
+      skipped += 1;
+      continue;
+    }
     next = addManualFinding(next, aligned.manual, aligned.page);
   }
-  return next;
+  return { groups: next, skipped };
 }

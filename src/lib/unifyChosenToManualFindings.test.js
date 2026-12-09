@@ -102,8 +102,9 @@ describe('collectUnifyChosenManualFindings', () => {
     expect(page.text.slice(rows[0].start, rows[0].end)).not.toBe(
       rows[0].matchedText,
     );
-    const groups = addUnifyChosenManualFindings([], rows, [page]);
+    const { groups, skipped } = addUnifyChosenManualFindings([], rows, [page]);
     expect(groups).toEqual([]);
+    expect(skipped).toBe(1);
   });
 
   it('줄바꿈으로 나뉜 경제 붕괴도 리스트에 남긴다', () => {
@@ -182,8 +183,10 @@ describe('addUnifyChosenManualFindings', () => {
       replace: '조선시대',
     };
     const once = addUnifyChosenManualFindings([], [manual], [page]);
-    const twice = addUnifyChosenManualFindings(once, [manual], [page]);
-    expect(once[0].instances).toHaveLength(1);
-    expect(twice[0].instances).toHaveLength(1);
+    const twice = addUnifyChosenManualFindings(once.groups, [manual], [page]);
+    expect(once.groups[0].instances).toHaveLength(1);
+    expect(once.skipped).toBe(0);
+    expect(twice.groups[0].instances).toHaveLength(1);
+    expect(twice.skipped).toBe(0);
   });
 });
