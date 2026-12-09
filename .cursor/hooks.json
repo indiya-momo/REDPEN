@@ -12,6 +12,17 @@
         "command": "node .cursor/hooks/require-gg.mjs",
         "matcher": "Write|StrReplace|Delete|EditNotebook",
         "failClosed": true
+      },
+      {
+        "command": "node .cursor/hooks/ask-computer-use.mjs",
+        "matcher": "CallDynamicTool",
+        "failClosed": true
+      }
+    ],
+    "beforeMCPExecution": [
+      {
+        "command": "node .cursor/hooks/ask-computer-use.mjs",
+        "failClosed": true
       }
     ],
     "beforeShellExecution": [
