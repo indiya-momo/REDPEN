@@ -77,6 +77,145 @@ describe('spacingFolderCheck', () => {
     expect(next[0].instances).toHaveLength(1);
   });
 
+  it('drops adnominal 것 that overlaps caution uinoun-geot', () => {
+    const spacing = [
+      {
+        category: 'spacing:dependentRieulKka',
+        moduleId: 'adnominal-dep',
+        instances: [
+          {
+            pageNum: 1,
+            index: 0,
+            matchedText: '좋은것',
+            suggestedText: '좋은 것',
+          },
+        ],
+      },
+    ];
+    const sheet = [
+      {
+        category: 'caution',
+        cautionId: 'uinoun-geot',
+        instances: [{ pageNum: 1, index: 0, matchedText: '좋은것' }],
+      },
+    ];
+    expect(filterSpacingAgainstSheetAndLoanword(spacing, sheet)).toEqual([]);
+  });
+
+  it('keeps adnominal 것 when caution 것 is off', () => {
+    const spacing = [
+      {
+        category: 'spacing:dependentRieulKka',
+        moduleId: 'adnominal-dep',
+        instances: [
+          {
+            pageNum: 1,
+            index: 0,
+            matchedText: '좋은것',
+            suggestedText: '좋은 것',
+          },
+        ],
+      },
+    ];
+    const next = filterSpacingAgainstSheetAndLoanword(spacing, []);
+    expect(next[0].instances).toHaveLength(1);
+  });
+
+  it('drops adnominal 만큼 that overlaps caution josa-uinoun-mankum', () => {
+    const spacing = [
+      {
+        category: 'spacing:dependentRieulKka',
+        moduleId: 'adnominal-dep',
+        instances: [
+          {
+            pageNum: 1,
+            index: 0,
+            matchedText: '잊을만큼',
+            suggestedText: '잊을 만큼',
+          },
+        ],
+      },
+    ];
+    const sheet = [
+      {
+        category: 'caution',
+        cautionId: 'josa-uinoun-mankum',
+        instances: [{ pageNum: 1, index: 0, matchedText: '잊을만큼' }],
+      },
+    ];
+    expect(filterSpacingAgainstSheetAndLoanword(spacing, sheet)).toEqual([]);
+  });
+
+  it('keeps adnominal 만큼 when caution 만큼 is off', () => {
+    const spacing = [
+      {
+        category: 'spacing:dependentRieulKka',
+        moduleId: 'adnominal-dep',
+        instances: [
+          {
+            pageNum: 1,
+            index: 0,
+            matchedText: '잊을만큼',
+            suggestedText: '잊을 만큼',
+          },
+        ],
+      },
+    ];
+    const next = filterSpacingAgainstSheetAndLoanword(spacing, []);
+    expect(next[0].instances).toHaveLength(1);
+  });
+
+  it('drops adnominal 때 that overlaps caution noun-ttae', () => {
+    const spacing = [
+      {
+        category: 'spacing:dependentRieulKka',
+        moduleId: 'adnominal-dep',
+        instances: [
+          {
+            pageNum: 1,
+            index: 0,
+            matchedText: '갈때',
+            suggestedText: '갈 때',
+          },
+        ],
+      },
+    ];
+    const sheet = [
+      {
+        category: 'caution',
+        cautionId: 'noun-ttae',
+        instances: [{ pageNum: 1, index: 0, matchedText: '갈때' }],
+      },
+    ];
+    expect(filterSpacingAgainstSheetAndLoanword(spacing, sheet)).toEqual([]);
+  });
+
+  it('keeps adnominal 수 even if caution 것 is on another span', () => {
+    const spacing = [
+      {
+        category: 'spacing:dependentRieulKka',
+        moduleId: 'adnominal-dep',
+        instances: [
+          {
+            pageNum: 1,
+            index: 0,
+            matchedText: '있을수',
+            suggestedText: '있을 수',
+          },
+        ],
+      },
+    ];
+    const sheet = [
+      {
+        category: 'caution',
+        cautionId: 'uinoun-geot',
+        instances: [{ pageNum: 1, index: 10, matchedText: '좋은것' }],
+      },
+    ];
+    const next = filterSpacingAgainstSheetAndLoanword(spacing, sheet);
+    expect(next[0].instances).toHaveLength(1);
+  });
+
   it('drops module hit overlapping loanword', () => {
     const spacing = [
       {

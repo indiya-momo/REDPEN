@@ -73,7 +73,7 @@ describe('decideAdnominalDependentSplit (목 토큰)', () => {
     );
   });
 
-  it('바 NNB KEEP', () => {
+  it('말한바 NNB KEEP', () => {
     expect(
       decideAdnominalDependentSplit('말한바', {
         tokens: [
@@ -84,6 +84,25 @@ describe('decideAdnominalDependentSplit (목 토큰)', () => {
         ],
       }),
     ).toBeNull();
+  });
+
+  it('ETM+NNB 바 → 띄어', () => {
+    expect(
+      decideAdnominalDependentSplit('어찌할바', {
+        tokens: [
+          { str: '어찌', tag: 'MAG', position: 0, length: 2 },
+          { str: '하', tag: 'XSV', position: 2, length: 1 },
+          { str: 'ᆯ', tag: 'ETM', position: 2, length: 1 },
+          { str: '바', tag: 'NNB', position: 3, length: 1 },
+        ],
+      }),
+    ).toEqual(
+      expect.objectContaining({
+        matchedText: '어찌할바',
+        suggestedText: '어찌할 바',
+        kind: '바',
+      }),
+    );
   });
 
   it('kiwi 없으면 findHits 빈 배열', () => {
@@ -175,6 +194,61 @@ describe.skipIf(!kiwiReady)('golden FIX · 실제 Kiwi', () => {
       expect.objectContaining({ matchedText: '먹을줄', suggestedText: '먹을 줄' }),
     ]);
   });
+
+  it('어찌할바 · 아는바가 · 할바를 → 바 띄어', () => {
+    expect(findAdnominalDependentNounHits('어찌할바를 모르겠다', { kiwi })).toEqual(
+      [
+        expect.objectContaining({
+          matchedText: '어찌할바',
+          suggestedText: '어찌할 바',
+          kind: '바',
+        }),
+      ],
+    );
+    expect(findAdnominalDependentNounHits('아는바가 있다', { kiwi })).toEqual([
+      expect.objectContaining({
+        matchedText: '아는바',
+        suggestedText: '아는 바',
+        kind: '바',
+      }),
+    ]);
+    expect(findAdnominalDependentNounHits('할바를 모르겠다', { kiwi })).toEqual([
+      expect.objectContaining({
+        matchedText: '할바',
+        suggestedText: '할 바',
+        kind: '바',
+      }),
+    ]);
+  });
+});
+
+describe('때 · 목 토큰', () => {
+  it('갈때: ㄹ/ETM + 때/NNG → 갈 때', () => {
+    expect(looksLikeGluedAdnominalNnb('갈때')).toBe(true);
+    expect(
+      decideAdnominalDependentSplit('갈때', {
+        tokens: [
+          { str: '가', tag: 'VV', position: 0, length: 1 },
+          { str: 'ᆯ', tag: 'ETM', position: 0, length: 1 },
+          { str: '때', tag: 'NNG', position: 1, length: 1 },
+        ],
+      }),
+    ).toEqual(
+      expect.objectContaining({
+        matchedText: '갈때',
+        suggestedText: '갈 때',
+        kind: '때',
+      }),
+    );
+  });
+
+  it('그때: 한 명사 → 없음', () => {
+    expect(
+      decideAdnominalDependentSplit('그때', {
+        tokens: [{ str: '그때', tag: 'NNG', position: 0, length: 2 }],
+      }),
+    ).toBeNull();
+  });
 });
 
 describe.skipIf(!kiwiReady)('golden KEEP · 실제 Kiwi', () => {
@@ -196,6 +270,12 @@ describe.skipIf(!kiwiReady)('golden KEEP · 실제 Kiwi', () => {
     ['K03', '할걸'],
     ['K04', '어떤지 몰라'],
     ['K05', '말한바와 같이'],
+    ['K-ba-in', '일인바 책임진다'],
+    ['K-ba-alba', '알바를 구한다'],
+    ['K-ba-spaced', '할 바 없다'],
+    ['K-ba-geomto', '검토한바'],
+    ['K-ba-josa', '조사한바'],
+    ['K-ba-claim', '주장하는바'],
     ['K06', '한 걸 알았다'],
     ['K-mag', '그만큼 깊다'],
     ['K-mag2', '이만큼'],
@@ -205,6 +285,9 @@ describe.skipIf(!kiwiReady)('golden KEEP · 실제 Kiwi', () => {
     ['K-mal', '말수가 적다'],
     ['K-sal', '살수차'],
     ['K-geot', '그것은 없다'],
+    ['K-ttae-geu', '그때'],
+    ['K-ttae-eottae', '어때'],
+    ['K-ttae-spaced', '갈 때'],
     ['K-jul-mm', '한줄 요약'],
     ['K-jul-nng', '날줄과 씨줄'],
     ['K-jul-blood', '핏줄'],
@@ -673,6 +756,33 @@ describe('무렵·녘·때문·동안 실색인', () => {
     expect(lookupStdictPosHits('해질무렵')).toEqual([]);
     // 색인(2026-11-06)에는 해질녘 표제어가 없다. 있으면 위 주입 테스트처럼 침묵한다.
     expect(lookupStdictPosHits('해질녘')).toEqual([]);
+    expect(lookupStdictPosHits('줄때').some((hit) => hit.pos === '명사')).toBe(
+      true,
+    );
+    expect(lookupStdictPosHits('갈때')).toEqual([]);
+
+    const ttaeKiwi = kiwiWith({
+      갈때: [
+        { str: '가', tag: 'VV', position: 0, length: 1 },
+        { str: 'ᆯ', tag: 'ETM', position: 0, length: 1 },
+        { str: '때', tag: 'NNG', position: 1, length: 1 },
+      ],
+      줄때: [
+        { str: '주', tag: 'VV', position: 0, length: 1 },
+        { str: 'ᆯ', tag: 'ETM', position: 0, length: 1 },
+        { str: '때', tag: 'NNG', position: 1, length: 1 },
+      ],
+    });
+    expect(findAdnominalDependentNounHits('갈때', { kiwi: ttaeKiwi })).toEqual([
+      expect.objectContaining({
+        matchedText: '갈때',
+        suggestedText: '갈 때',
+        kind: '때',
+      }),
+    ]);
+    expect(findAdnominalDependentNounHits('줄때', { kiwi: ttaeKiwi })).toEqual(
+      [],
+    );
 
     const nnb = (surface, noun, nounLen, insertAt) => [
       { str: surface.slice(0, insertAt), tag: 'ETM', position: 0, length: insertAt },
@@ -706,5 +816,45 @@ describe('무렵·녘·때문·동안 실색인', () => {
     expect(by['해질무렵']).toBe('해질 무렵');
     expect(by['사는동안']).toBe('사는 동안');
     expect(by['해질녘']).toBe('해질 녘');
+  });
+});
+
+describe.skipIf(!kiwiReady)('때 실색인 · 실제 Kiwi', () => {
+  /** @type {import('kiwi-nlp').Kiwi | null} */
+  let kiwi = null;
+
+  beforeAll(async () => {
+    const data = JSON.parse(
+      readFileSync(
+        new URL('../../public/data/stdict-pos-index.json', import.meta.url),
+        'utf8',
+      ),
+    );
+    setStdictPosIndexForTests(data);
+    kiwi = await loadKiwiNode({ register: false });
+  }, 60_000);
+
+  afterAll(() => {
+    clearStdictPosIndexCache();
+    clearKiwiInstance();
+  });
+
+  it('갈때·끝날때는 띄고, 줄때·저녁때는 침묵', () => {
+    expect(findAdnominalDependentNounHits('갈때', { kiwi })).toEqual([
+      expect.objectContaining({
+        matchedText: '갈때',
+        suggestedText: '갈 때',
+        kind: '때',
+      }),
+    ]);
+    expect(findAdnominalDependentNounHits('끝날때', { kiwi })).toEqual([
+      expect.objectContaining({
+        matchedText: '끝날때',
+        suggestedText: '끝날 때',
+        kind: '때',
+      }),
+    ]);
+    expect(findAdnominalDependentNounHits('줄때', { kiwi })).toEqual([]);
+    expect(findAdnominalDependentNounHits('저녁때', { kiwi })).toEqual([]);
   });
 });

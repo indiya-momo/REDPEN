@@ -3,11 +3,12 @@
  * 후보 어절만 Kiwi로 보고, ETM 직후 NNB가 확인될 때만 제안(fail-closed).
  * ruleEngine·시트 핫패스에 붙이지 않는다. 띄어쓰기 폴더 findHits만.
  *
- * KEEP: 할수록(EC) · 한줄/날줄/핏줄(줄=NNG) · 끝난걸/할걸(거+JKO·EF) · 그만큼(MAG) · 키만큼(JKB) · 말한바(바는 n-ba)
+ * KEEP: 할수록(EC) · 한줄/날줄/핏줄(줄=NNG) · 끝난걸/할걸(거+JKO·EF) · 그만큼(MAG) · 키만큼(JKB) · 말한바·인바(연결어미성 바) · 줄때/저녁때/그때(때=등재 명사)
  */
 
 import { analyzeLine } from './kiwiMorph/analyze.js';
 import { getKiwiInstance } from './kiwiMorph/runtime.js';
+import { N_BA_KEEP_GLUED } from './nBaDependentNoun.js';
 import { matchDeHeadwordGate } from './stdictDeHeadwords.js';
 import {
   lookupStdictPosHits,
@@ -20,7 +21,7 @@ export const ADNOMINAL_DEP_TIP =
   '「한글 맞춤법」 제42항: 관형사형 어미 뒤 의존명사(수·것·거·줄·만큼·지·데·무렵·녘·때문·동안)는 띄어 씀. 무렵·녘·때문·동안은 붙여 쓴 전체가 『표준국어대사전』 표제어이면 잡지 않음. 조사가 붙은 하는데다·좋은데가는 잡고, 연결어미로 쓰인 하는데·없는데·없는데도는 잡지 않는다.';
 
 /** 붙임 후보로만 훑는 의존명사 표면 (형태소 NNB 확인 전 필터). 걸=거+ㄹ 시각형 포함. */
-const NNB_SURFACE_HINT = /수|것|거|걸|줄|만큼|지|데|무렵|녘|때문|동안/;
+const NNB_SURFACE_HINT = /수|것|거|걸|줄|바|만큼|지|데|때|무렵|녘|때문|동안/;
 /** 힌트 집합은 위 정규식에서 그대로 가져온다. */
 const NNB_HINT_SET = new Set([
   '수',
@@ -28,9 +29,11 @@ const NNB_HINT_SET = new Set([
   '거',
   '걸',
   '줄',
+  '바',
   '만큼',
   '지',
   '데',
+  '때',
   '무렵',
   '녘',
   '때문',
@@ -38,10 +41,11 @@ const NNB_HINT_SET = new Set([
 ]);
 
 /**
- * 표제어 게이트를 거는 의존명사. 색인이 없으면 이 네 가지는 내지 않는다.
+ * 표제어 게이트를 거는 의존명사. 색인이 없으면 이 다섯은 내지 않는다.
  * 수·것·거·만큼·지·데는 기존과 같이 형태소만 본다.
+ * 때: Kiwi가 관형사형 뒤에도 NNG로 두므로, 등재 명사(줄때·저녁때)는 여기서 막는다.
  */
-const DICT_GATED_NNB = new Set(['무렵', '녘', '때문', '동안']);
+const DICT_GATED_NNB = new Set(['무렵', '녘', '때문', '동안', '때']);
 
 /** 표제어 조회 전에 어절 끝에서 한 번만 떼는 조사. 긴 것 우선. */
 const HEADWORD_GATE_PARTICLES = Object.freeze([
@@ -63,6 +67,9 @@ const HEADWORD_GATE_PARTICLES = Object.freeze([
   '과',
   '로',
 ]);
+
+/** 바: 바로 뒤 조사일 때만 잡음. 어절 끝 「바」는 연결어미로 보고 건너뜀. */
+const BA_OK_PARTICLES = ['이다', '가', '를', '는', '도', '만', '에', '와'];
 
 /** 는·은·ㄴ(+ 한) 뒤 데: 뜻을 가르는 조사가 있을 때만 잡음. 도·는은 침묵. */
 const DE_ETM_GUARD = new Set(['는', '은', 'ㄴ', 'ᆫ', '한']);
@@ -147,11 +154,17 @@ export function decideAdnominalDependentSplit(surface, analyzed) {
     const etm = tokens[i];
     const nnb = tokens[i + 1];
     if (tagBase(etm?.tag) !== 'ETM') continue;
-    if (tagBase(nnb?.tag) !== 'NNB') continue;
-
     const nnbStr = String(nnb.str ?? '');
-    // 바 — 연결어미성 「말한바」 KEEP (n-ba 모듈 담당)
-    if (nnbStr === '바') continue;
+    const nnbTag = tagBase(nnb?.tag);
+    // 때: 관형사형 뒤 의존명사인데 Kiwi는 NNG로 둔다.
+    if (nnbTag !== 'NNB' && !(nnbStr === '때' && nnbTag === 'NNG')) continue;
+    // 연결어미성 「말한바」「…인바」 KEEP (n-ba 목록)
+    if (
+      nnbStr === '바' &&
+      N_BA_KEEP_GLUED.some((keep) => s.startsWith(keep))
+    ) {
+      continue;
+    }
     // 힌트 밖 NNB(듯·뿐·대로 등)는 건너뛰고 다음 힌트 쌍을 본다.
     if (!NNB_HINT_SET.has(nnbStr)) continue;
 
@@ -178,6 +191,13 @@ export function decideAdnominalDependentSplit(surface, analyzed) {
     // 이미 띈 경우
     if (/\s/.test(s[insertAt - 1] ?? '')) continue;
 
+    // 바: 바+조사만. 어절 끝 바는 연결어미(-ㄴ바/-는바). 어찌할바만 조사 없이 잡음.
+    if (nnbStr === '바') {
+      const afterBa = s.slice(insertAt + 1);
+      const hasJosa = BA_OK_PARTICLES.some((p) => afterBa.startsWith(p));
+      if (!hasJosa && !s.startsWith('어찌할바')) continue;
+    }
+
     let end = insertAt + Math.max(Number(nnb.length) || 0, 1);
     // 걸까 — 거+이+ㄹ까가 같은 시각 위치에 붙음 → 매치 끝을 「걸까」까지
     if (nnbStr === '거') {
@@ -195,8 +215,10 @@ export function decideAdnominalDependentSplit(surface, analyzed) {
       nnbStr === '것' ||
       nnbStr === '수' ||
       nnbStr === '줄' ||
+      nnbStr === '바' ||
       nnbStr === '지' ||
-      nnbStr === '데'
+      nnbStr === '데' ||
+      nnbStr === '때'
     ) {
       end = insertAt + 1;
     } else {

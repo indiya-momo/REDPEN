@@ -10,13 +10,14 @@ export const N_BA_TIP =
   '의존명사 「바」는 띄어 쓰고, 연결어미처럼 쓰일 때(…인바·말한바)는 붙입니다.';
 
 /** 연결어미성 — 제안하지 않음 */
-const KEEP_GLUED = [
+export const N_BA_KEEP_GLUED = [
   '말한바',
   '일인바',
   '사실인바',
   '것인바',
   '바인바',
 ];
+const KEEP_GLUED = N_BA_KEEP_GLUED;
 
 /** 의존명사 바+조사 — 붙임 오류 → 띄어 */
 const SPLIT_ROWS = [

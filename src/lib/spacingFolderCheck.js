@@ -173,7 +173,59 @@ function spacingHitRows(def, pageTexts, manuscriptText) {
 }
 
 /**
+ * caution 시트 카드가 제42항과 같은 어절을 잡을 때, 모듈 hit를 내리는 바늘.
+ * 값 = adnominal suggestedText에 들어 있는 「띄운 의존명사」.
+ * @type {Readonly<Record<string, string>>}
+ */
+const ADNOMINAL_CAUTION_NEEDLE = Object.freeze({
+  'uinoun-geot': ' 것',
+  'josa-uinoun-mankum': ' 만큼',
+  'noun-ttae': ' 때',
+});
+
+/**
+ * @param {import('./ruleEngine.js').RuleResultGroup[]} sheetGroups
+ * @returns {Map<string, { pageNum: number, start: number, end: number }[]>}
+ */
+function collectCautionAdnominalOwnerRanges(sheetGroups) {
+  /** @type {Map<string, { pageNum: number, start: number, end: number }[]>} */
+  const byId = new Map();
+  for (const group of sheetGroups ?? []) {
+    if (group?.category !== 'caution') continue;
+    const id = String(group.cautionId ?? '');
+    if (!ADNOMINAL_CAUTION_NEEDLE[id]) continue;
+    for (const inst of group?.instances ?? []) {
+      const pageNum = Number(inst?.pageNum);
+      const start = Number(inst?.index);
+      if (!Number.isFinite(pageNum) || !Number.isFinite(start)) continue;
+      const end = instanceEnd(inst);
+      if (end <= start) continue;
+      const list = byId.get(id) ?? [];
+      list.push({ pageNum, start, end });
+      byId.set(id, list);
+    }
+  }
+  return byId;
+}
+
+/**
+ * @param {unknown} group
+ * @param {unknown} inst
+ * @returns {string} cautionId, 아니면 ''
+ */
+function adnominalCautionOwnerId(group, inst) {
+  const moduleId = String(group?.moduleId ?? inst?.moduleId ?? '');
+  if (moduleId !== 'adnominal-dep') return '';
+  const suggested = String(inst?.suggestedText ?? inst?.replace ?? '');
+  for (const [id, needle] of Object.entries(ADNOMINAL_CAUTION_NEEDLE)) {
+    if (suggested.includes(needle)) return id;
+  }
+  return '';
+}
+
+/**
  * 시트·built-in·loanword와 겹치는 모듈 hit 제거 (caution은 유지).
+ * caution「것」「만큼」「때」과 겹치는 제42항 같은 어절만 예외로 모듈 hit를 내린다.
  * @param {import('./ruleEngine.js').RuleResultGroup[]} spacingGroups
  * @param {import('./ruleEngine.js').RuleResultGroup[]} sheetGroups
  */
@@ -182,7 +234,8 @@ export function filterSpacingAgainstSheetAndLoanword(
   sheetGroups,
 ) {
   const ranges = collectSheetLoanwordRanges(sheetGroups);
-  if (!ranges.length) return spacingGroups ?? [];
+  const owned = collectCautionAdnominalOwnerRanges(sheetGroups);
+  if (!ranges.length && owned.size === 0) return spacingGroups ?? [];
 
   /** @type {import('./ruleEngine.js').RuleResultGroup[]} */
   const out = [];
@@ -192,11 +245,16 @@ export function filterSpacingAgainstSheetAndLoanword(
       const start = Number(inst?.index);
       if (!Number.isFinite(pageNum) || !Number.isFinite(start)) return false;
       const end = instanceEnd(inst);
-      return !ranges.some(
-        (r) =>
-          r.pageNum === pageNum &&
-          charRangesOverlap(start, end, r.start, r.end),
-      );
+      const overlaps = (list) =>
+        (list ?? []).some(
+          (r) =>
+            r.pageNum === pageNum &&
+            charRangesOverlap(start, end, r.start, r.end),
+        );
+      if (overlaps(ranges)) return false;
+      const ownerId = adnominalCautionOwnerId(group, inst);
+      if (ownerId && overlaps(owned.get(ownerId))) return false;
+      return true;
     });
     if (!instances.length) continue;
     out.push({ ...group, instances });
