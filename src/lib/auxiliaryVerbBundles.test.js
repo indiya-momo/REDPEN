@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { ensureDefaultAuxiliaryVerbs } from './defaultAuxiliaryVerbs.js';
 import {
   countAuxiliaryVerbBundlesActive,
+  hasEnabledAuxiliaryVerbRules,
   isAuxiliaryVerbBundleEnabled,
   listAuxiliaryVerbBundles,
   setAllAuxiliaryVerbBundles,
   toggleAuxiliaryVerbBundle,
+  toggleAuxiliaryVerbEntry,
 } from './auxiliaryVerbRegister.js';
 import {
   BON_BOJO_LONG_COMPOUND_SPLIT_ID,
@@ -24,6 +26,12 @@ describe('auxiliaryVerbBundles', () => {
     expect(bundles[0].itemIds.length).toBeGreaterThan(10);
 
     let rules = ensureDefaultAuxiliaryVerbs([]);
+    expect(
+      isAuxiliaryVerbBundleEnabled(rules, BON_BOJO_UI_GROUP.GLUE_OPTIONAL),
+    ).toBe(true);
+    expect(countAuxiliaryVerbBundlesActive(rules)).toBe(3);
+    rules = setAllAuxiliaryVerbBundles(rules, true);
+    expect(countAuxiliaryVerbBundlesActive(rules)).toBe(3);
     rules = setAllAuxiliaryVerbBundles(rules, false);
     expect(countAuxiliaryVerbBundlesActive(rules)).toBe(0);
 
@@ -38,6 +46,24 @@ describe('auxiliaryVerbBundles', () => {
     expect(
       isAuxiliaryVerbBundleEnabled(rules, BON_BOJO_UI_GROUP.GLUE_OPTIONAL),
     ).toBe(false);
+    expect(hasEnabledAuxiliaryVerbRules(rules)).toBe(true);
+  });
+
+  it('묶음이 일부만 켜져 있어도 ④ 검수는 돈다', () => {
+    let rules = setAllAuxiliaryVerbBundles(
+      ensureDefaultAuxiliaryVerbs([]),
+      false,
+    );
+    expect(countAuxiliaryVerbBundlesActive(rules)).toBe(0);
+    expect(hasEnabledAuxiliaryVerbRules(rules)).toBe(false);
+    const firstId = listAuxiliaryVerbBundles()[0].itemIds[0];
+    rules = toggleAuxiliaryVerbEntry(
+      rules,
+      { bonBojoItemId: firstId, tailWord: '' },
+      true,
+    );
+    expect(countAuxiliaryVerbBundlesActive(rules)).toBe(0);
+    expect(hasEnabledAuxiliaryVerbRules(rules)).toBe(true);
   });
 
   it('비아/어 줄(말다·게이트)은 묶음에 없고 규칙은 항상 꺼짐', () => {

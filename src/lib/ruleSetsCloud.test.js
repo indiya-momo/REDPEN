@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  openFreshDefaultWorkspace,
   resolveCloudActiveSetId,
   resolveHydratedActiveSetId,
 } from './ruleSetsCloud.js';
@@ -35,8 +36,12 @@ describe('resolveHydratedActiveSetId', () => {
     expect(resolveHydratedActiveSetId(sets, 'saved', 'draft')).toBe('saved');
   });
 
-  it('클라우드만 초안을 가리키면 최근 저장 프로젝트로 복귀', () => {
-    expect(resolveHydratedActiveSetId(sets, 'draft', 'draft')).toBe('saved');
+  it('로컬 초안이면 저장 프로젝트를 자동으로 열지 않는다', () => {
+    expect(resolveHydratedActiveSetId(sets, 'draft', 'draft')).toBe('draft');
+  });
+
+  it('활성 id가 없으면 이름 없는 초안을 고른다', () => {
+    expect(resolveHydratedActiveSetId(sets, null, null)).toBe('draft');
   });
 
   it('활성 id가 저장 프로젝트면 savedAt과 관계없이 그대로', () => {
@@ -46,5 +51,57 @@ describe('resolveHydratedActiveSetId', () => {
     ];
     expect(resolveHydratedActiveSetId(many, 'old', null)).toBe('old');
     expect(resolveHydratedActiveSetId(many, 'new', null)).toBe('new');
+  });
+});
+
+describe('openFreshDefaultWorkspace', () => {
+  function makeDefault() {
+    return {
+      id: 'fresh',
+      name: '',
+      builtInEnabled: { a: true },
+      cautionEnabled: { b: true },
+    };
+  }
+
+  it('이름 없는 초안을 기본 설정으로 덮고 그걸 연다', () => {
+    const sets = [
+      {
+        id: 'draft',
+        name: '',
+        builtInEnabled: { a: false },
+        cautionEnabled: { b: false },
+      },
+      {
+        id: 'saved',
+        name: '샘플',
+        savedAt: '2025-06-01T12:00:00.000Z',
+        builtInEnabled: { a: false },
+      },
+    ];
+    const opened = openFreshDefaultWorkspace(sets, makeDefault);
+    expect(opened.activeId).toBe('draft');
+    expect(opened.sets).toHaveLength(2);
+    expect(opened.sets.find((s) => s.id === 'saved')?.name).toBe('샘플');
+    expect(opened.sets.find((s) => s.id === 'draft')).toMatchObject({
+      id: 'draft',
+      name: '',
+      builtInEnabled: { a: true },
+      cautionEnabled: { b: true },
+    });
+  });
+
+  it('초안이 없으면 기본 설정 초안을 추가한다', () => {
+    const sets = [
+      {
+        id: 'saved',
+        name: '샘플',
+        savedAt: '2025-06-01T12:00:00.000Z',
+      },
+    ];
+    const opened = openFreshDefaultWorkspace(sets, makeDefault);
+    expect(opened.activeId).toBe('fresh');
+    expect(opened.sets).toHaveLength(2);
+    expect(opened.sets.map((s) => s.id)).toEqual(['saved', 'fresh']);
   });
 });

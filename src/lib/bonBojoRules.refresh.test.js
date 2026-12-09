@@ -137,7 +137,13 @@ describe('구성표 입구', () => {
     );
     expect(gada?.stems).toEqual(sheetGada?.stems);
     const deurida = verbBon?.items.find((it) => it.id === 'verb-deurida');
-    expect(auxiliarySearchTailsFromBonBojoItem(deurida)).toEqual([]);
+    expect(auxiliarySearchTailsFromBonBojoItem(deurida)).toEqual(
+      bonBojoJson.groups[0].items.find((it) => it.id === 'verb-deurida')
+        ?.stems,
+    );
+    expect(auxiliarySearchTailsFromBonBojoItem(deurida)?.length).toBeGreaterThan(
+      0,
+    );
   });
 
   it('방향별 카드·엑셀·PDF tip, 3음절은 기존 tip', () => {

@@ -57,10 +57,14 @@ import { appendWorkHistoryEntry } from '../lib/projectWorkHistory.js';
 import {
   isRuleSetsCloudEnabled,
   loadRuleSetsCloud,
-  resolveCloudActiveSetId,
+  openFreshDefaultWorkspace,
   resolveHydratedActiveSetId,
   saveRuleSetsCloud,
 } from '../lib/ruleSetsCloud.js';
+import {
+  consumeFreshLoginWorkspace,
+  isFreshLoginWorkspacePending,
+} from '../lib/freshLoginWorkspace.js';
 import {
   canAddCriteriaPreset,
   formatCriteriaPresetLimitMessage,
@@ -129,6 +133,8 @@ export function useRuleSets(authUid = '', authEmail = '', options = {}) {
   const cloudSyncTimerRef = useRef(null);
   const cloudHydratedUidRef = useRef('');
   const loadedAuthUidRef = useRef('');
+  /** 이 탭에서 구글 로그인을 막 끝냄 — 클라우드 hydrate가 저장 프로젝트를 자동으로 열지 않게 한다. */
+  const freshLoginHydrateRef = useRef(false);
   /** 이 훅이 방금 쓴 동기화 이벤트는 다시 불러오지 않는다(저장 직후 화면 리셋 방지). */
   const suppressLocalSyncRef = useRef(0);
 
@@ -338,11 +344,20 @@ export function useRuleSets(authUid = '', authEmail = '', options = {}) {
           userPlan,
         );
       }
-      const storedActive = loadActiveSetId(uid);
-      const activeId =
-        resolveHydratedActiveSetId(sets, storedActive, null) ??
-        sets[0]?.id ??
-        null;
+      const pendingFreshLogin = Boolean(uid) && isFreshLoginWorkspacePending();
+      let activeId = null;
+      if (pendingFreshLogin) {
+        consumeFreshLoginWorkspace();
+        freshLoginHydrateRef.current = true;
+        const opened = openFreshDefaultWorkspace(sets, createDefaultSet);
+        sets = opened.sets;
+        activeId = opened.activeId;
+      } else {
+        activeId =
+          resolveHydratedActiveSetId(sets, loadActiveSetId(uid), null) ??
+          sets[0]?.id ??
+          null;
+      }
       if (!activeId) return;
 
       ruleSetsRef.current = sets;
@@ -516,13 +531,17 @@ export function useRuleSets(authUid = '', authEmail = '', options = {}) {
         const cloud = await loadRuleSetsCloud(uid);
         if (cancelled) return;
 
+        const pendingFreshLogin =
+          freshLoginHydrateRef.current || isFreshLoginWorkspacePending();
         if (cloud?.ruleSets?.length) {
           if (autosaveTimerRef.current) {
             clearTimeout(autosaveTimerRef.current);
             autosaveTimerRef.current = null;
           }
           const diskSets = normalizeLoadedRuleSets(loadRuleSets(uid));
-          const memorySets = normalizeLoadedRuleSets(ruleSetsRef.current);
+          const memorySets = pendingFreshLogin
+            ? []
+            : normalizeLoadedRuleSets(ruleSetsRef.current);
           const localSets = mergeLocalRuleSetSources(diskSets, memorySets);
           const merged = mergeRuleSetsOnLogin(localSets, cloud.ruleSets);
           let tombstones = mergeTombstones(
@@ -540,13 +559,20 @@ export function useRuleSets(authUid = '', authEmail = '', options = {}) {
             authEmailRef.current,
             userPlan,
           );
-          const activeId = resolveHydratedActiveSetId(
-            sets,
-            loadActiveSetId(uid),
-            cloud.activeSetId,
-          );
-          if (!activeId) return;
-          applyRuleSets(sets, activeId);
+          if (pendingFreshLogin) {
+            const opened = openFreshDefaultWorkspace(sets, createDefaultSet);
+            consumeFreshLoginWorkspace();
+            freshLoginHydrateRef.current = false;
+            applyRuleSets(opened.sets, opened.activeId);
+          } else {
+            const activeId = resolveHydratedActiveSetId(
+              sets,
+              loadActiveSetId(uid),
+              cloud.activeSetId,
+            );
+            if (!activeId) return;
+            applyRuleSets(sets, activeId);
+          }
         } else {
           let tombstones = loadDeletedRuleSetIds(uid);
           let localSets = normalizeLoadedRuleSets(loadRuleSets(uid));
@@ -560,12 +586,26 @@ export function useRuleSets(authUid = '', authEmail = '', options = {}) {
             authEmailRef.current,
             userPlan,
           );
-          const activeId =
-            resolveHydratedActiveSetId(localSets, loadActiveSetId(uid), null) ??
-            localSets[0]?.id ??
-            null;
-          if (!activeId) return;
-          applyRuleSets(localSets, activeId);
+          if (pendingFreshLogin) {
+            const opened = openFreshDefaultWorkspace(
+              localSets,
+              createDefaultSet,
+            );
+            consumeFreshLoginWorkspace();
+            freshLoginHydrateRef.current = false;
+            applyRuleSets(opened.sets, opened.activeId);
+          } else {
+            const activeId =
+              resolveHydratedActiveSetId(
+                localSets,
+                loadActiveSetId(uid),
+                null,
+              ) ??
+              localSets[0]?.id ??
+              null;
+            if (!activeId) return;
+            applyRuleSets(localSets, activeId);
+          }
         }
         cloudHydratedUidRef.current = uid;
       } catch (e) {

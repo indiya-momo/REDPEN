@@ -28,6 +28,22 @@ describe('normalizeRuleSet project meta', () => {
     );
   });
 
+  it('본조 정책 버전이 오르면 꺼진 ④를 다시 켠다', () => {
+    const allOff = setAllAuxiliaryVerbBundles(
+      ensureDefaultAuxiliaryVerbs([]),
+      false,
+    );
+    const normalized = normalizeRuleSet({
+      id: 'set_1',
+      name: '테스트',
+      builtInEnabled: {},
+      cautionEnabled: {},
+      customRules: allOff,
+      bonBojoEnabledPolicyVersion: BON_BOJO_ENABLED_POLICY_VERSION - 1,
+    });
+    expect(countAuxiliaryVerbBundlesActive(normalized.customRules)).toBe(3);
+  });
+
   it('spacingFolderEnabled는 저장값을 유지하고 없는 칸만 기본값을 채운다', () => {
     const normalized = normalizeRuleSet({
       id: 'set_1',

@@ -6,9 +6,12 @@ import {
 } from './auxiliaryVerbPattern.js';
 import { parseCommaList } from './matchFilters.js';
 import {
+  auxiliarySearchTailsFromBonBojoItem,
   bonBojoListItem,
+  getBonBojoGroups,
   isBonBojoLogicOnlyItem,
   isBonBojoGateOnlyItem,
+  isBonBojoNonAeoAuxItem,
   BON_BOJO_LONG_COMPOUND_SPLIT_ID,
   listBonBojoBundleDefinitions,
 } from './bonBojoRules.js';
@@ -177,11 +180,36 @@ function bundleDef(bundleId) {
   return listBonBojoBundleDefinitions().find((b) => b.id === bundleId);
 }
 
+/** @param {string} itemId */
+function bonBojoSheetItem(itemId) {
+  for (const group of getBonBojoGroups()) {
+    const item = (group.items ?? []).find((it) => it.id === itemId);
+    if (item) return item;
+  }
+  return undefined;
+}
+
+/**
+ * 시트 1차 stems가 있는 item만 칸 켜짐에 센다.
+ * (stems가 비면 칸이 영원히 꺼진 것처럼 보임. 규칙 배열에 없는 항목은 끈 것으로 본다.)
+ * @param {readonly string[]} itemIds
+ */
+function checkableBundleItemIds(itemIds) {
+  return itemIds.filter((itemId) => {
+    if (itemId === BON_BOJO_LONG_COMPOUND_SPLIT_ID) return true;
+    const item = bonBojoSheetItem(itemId);
+    if (!item) return false;
+    return auxiliarySearchTailsFromBonBojoItem(item).length > 0;
+  });
+}
+
 /** @param {import('./ruleTypes.js').Rule[]} rules @param {string} bundleId */
 export function isAuxiliaryVerbBundleEnabled(rules, bundleId) {
   const def = bundleDef(bundleId);
   if (!def?.itemIds.length) return false;
-  return def.itemIds.every((itemId) => {
+  const ids = checkableBundleItemIds(def.itemIds);
+  if (!ids.length) return false;
+  return ids.every((itemId) => {
     const primary = bonBojoListItem(itemId)?.primaryTail ?? '';
     return isAuxiliaryVerbEntryEnabled(rules, {
       bonBojoItemId: itemId,
@@ -194,8 +222,10 @@ export function isAuxiliaryVerbBundleEnabled(rules, bundleId) {
 export function isAuxiliaryVerbBundlePartial(rules, bundleId) {
   const def = bundleDef(bundleId);
   if (!def?.itemIds.length) return false;
+  const ids = checkableBundleItemIds(def.itemIds);
+  if (!ids.length) return false;
   let on = 0;
-  for (const itemId of def.itemIds) {
+  for (const itemId of ids) {
     const primary = bonBojoListItem(itemId)?.primaryTail ?? '';
     if (
       isAuxiliaryVerbEntryEnabled(rules, {
@@ -206,7 +236,7 @@ export function isAuxiliaryVerbBundlePartial(rules, bundleId) {
       on += 1;
     }
   }
-  return on > 0 && on < def.itemIds.length;
+  return on > 0 && on < ids.length;
 }
 
 /**
@@ -243,4 +273,23 @@ export function countAuxiliaryVerbBundlesActive(rules) {
   return listAuxiliaryVerbBundles().filter((b) =>
     isAuxiliaryVerbBundleEnabled(rules, b.bundleId),
   ).length;
+}
+
+/**
+ * ④ 검수에 넣을지 — 묶음이 일부만 켜져 있어도 켠 항목은 돈다.
+ * (묶음 3개가 모두 부분 켜짐이면 countAuxiliaryVerbBundlesActive는 0이라 ④가 빠졌다.)
+ * @param {import('./ruleTypes.js').Rule[]} rules
+ */
+export function hasEnabledAuxiliaryVerbRules(rules) {
+  return (rules ?? []).some((r) => {
+    if (r.patternKind !== 'auxiliary-verb' || r.enabled !== true) return false;
+    if (r.auxNonAeoGate) return false;
+    const itemId = r.bonBojoItemId?.trim();
+    if (!itemId) return true;
+    if (isBonBojoLogicOnlyItem(itemId)) return false;
+    if (isBonBojoGateOnlyItem(itemId) || isBonBojoNonAeoAuxItem(itemId)) {
+      return false;
+    }
+    return true;
+  });
 }

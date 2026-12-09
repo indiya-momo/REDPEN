@@ -290,10 +290,10 @@ export function cautionRulesFingerprint(raw = cautionRulesJson) {
 }
 
 export const CAUTION_RULES_FP = cautionRulesFingerprint();
-export const CAUTION_ENABLED_POLICY_VERSION = 6;
+export const CAUTION_ENABLED_POLICY_VERSION = 7;
 
-/** 배포본과 같음. 「되, 돼」만 기본 끔. */
-export const CAUTION_DEFAULT_OFF_IDS = new Set(['eogan-eomi-doei']);
+/** 기본 끔 칸. 「되, 돼」도 기본 켬. */
+export const CAUTION_DEFAULT_OFF_IDS = new Set();
 
 /** @param {string} id */
 export function isCautionDefaultOn(id) {
@@ -367,7 +367,7 @@ export const MEANING_SPLIT_TOGGLE_FOLDER = '띄어쓰기로 뜻이 달라지는 
 
 /**
  * 편집자 검토 칸의 켜짐 여부. 뜻 갈림·사전에 없는 명사+명사는 값이 없으면 켜짐.
- * 「되, 돼」 등 나머지 검색 칸은 저장 true만 켠다.
+ * 나머지 검색 칸은 저장 true만 켠다.
  * @param {Record<string, boolean> | null | undefined} cautionEnabled
  * @param {string} id
  */

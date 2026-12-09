@@ -84,16 +84,11 @@ export default function AuxiliaryVerbCriteriaSection({
               checked={auxiliaryAllChecked}
               disabled={auxiliaryTotal === 0}
               onChange={() => {
-                // 켤 수 없는 묶음이 있어 「모두 켬」이 안 되는 경우가 있다. 켜도 늘지 않으면 모두 끈다(전체 취소).
-                const enabledAll = setAllAuxiliaryVerbBundles(customRules, true);
-                const canEnableMore =
-                  !auxiliaryAllChecked &&
-                  countAuxiliaryVerbBundlesActive(enabledAll) >
-                    auxiliaryActiveCount;
                 onApplyRules(
-                  canEnableMore
-                    ? enabledAll
-                    : setAllAuxiliaryVerbBundles(customRules, false),
+                  setAllAuxiliaryVerbBundles(
+                    customRules,
+                    !auxiliaryAllChecked,
+                  ),
                 );
               }}
               aria-label={`${AUXILIARY_CRITERIA_TITLE} 전체 선택`}

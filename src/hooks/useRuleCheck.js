@@ -59,7 +59,7 @@ import {
   filterCustomRulesByConsistencyScope,
   LITERAL_SLOT_PATTERN_KINDS,
 } from '../lib/consistencyCheckScopes.js';
-import { countAuxiliaryVerbBundlesActive } from '../lib/auxiliaryVerbRegister.js';
+import { hasEnabledAuxiliaryVerbRules } from '../lib/auxiliaryVerbRegister.js';
 import { ensureDefaultAuxiliaryVerbs } from '../lib/defaultAuxiliaryVerbs.js';
 import { AUXILIARY_VERB_FEATURE_LABEL } from '../lib/bonBojoRules.js';
 import {
@@ -749,8 +749,7 @@ export function useRuleCheck({
       spellingActiveRules.length > 0 ||
       spacingModulesMayRun ||
       isAnyDictAutoSearchEnabled(builtInEnabled);
-    const auxiliaryMayRun =
-      countAuxiliaryVerbBundlesActive(resolvedCustomRules) > 0;
+    const auxiliaryMayRun = hasEnabledAuxiliaryVerbRules(resolvedCustomRules);
     if (!spellingMayRun && !auxiliaryMayRun && !unifyMayRun) {
       alert('검수를 진행할 기준을 선택해 주세요');
       return;

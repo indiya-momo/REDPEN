@@ -27,6 +27,7 @@ import {
   clearWorkGuideAuthBound,
   syncWorkGuideOnAuthChange,
 } from './workGuideLoginSession.js';
+import { markFreshLoginWorkspace } from './freshLoginWorkspace.js';
 
 /** Firebase 웹 SDK 공개 설정 — 도메인 제한으로 보호됨(비밀키 아님). Vercel env 누락·캐시된 구버전 빌드 대비 */
 const FIREBASE_WEB_DEFAULTS = {
@@ -387,6 +388,9 @@ export async function completeGoogleRedirectIfNeeded() {
   await persistenceReady;
   try {
     const result = await getRedirectResult(auth);
+    if (result?.user) {
+      markFreshLoginWorkspace();
+    }
     const user = result?.user ?? auth.currentUser;
     if (user) {
       await hydrateUserEmail(user, result);
@@ -436,6 +440,7 @@ export async function signInWithGoogle() {
   try {
     const result = await signInWithPopup(auth, provider);
     if (result.user) {
+      markFreshLoginWorkspace();
       await hydrateUserEmail(result.user, result);
     }
   } catch (error) {

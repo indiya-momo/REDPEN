@@ -25,8 +25,15 @@ export function resolveCloudActiveSetId(activeSetId, sets) {
   return sets[0]?.id ?? null;
 }
 
+function idInSets(id, sets) {
+  const value = String(id ?? '').trim();
+  if (!value) return null;
+  return sets.some((set) => set.id === value) ? value : null;
+}
+
 /**
- * hydrate 후 활성 세트 — localStorage·저장 프로젝트를 클라우드 초안보다 우선
+ * hydrate 후 활성 세트 — 고른 id를 유지한다.
+ * 저장 프로젝트를 자동으로 열지 않는다(로그인 초안·불러오기 선택을 덮지 않음).
  * @param {import('./ruleSetsStorage.js').RuleSet[]} sets
  * @param {string | null | undefined} localActiveId
  * @param {string | null | undefined} cloudActiveId
@@ -35,31 +42,40 @@ export function resolveCloudActiveSetId(activeSetId, sets) {
 export function resolveHydratedActiveSetId(sets, localActiveId, cloudActiveId) {
   if (!sets.length) return null;
 
-  const localId = resolveCloudActiveSetId(localActiveId, sets);
-  if (localId) {
-    const localSet = sets.find((set) => set.id === localId);
-    const isSavedNamed = Boolean(
-      localSet?.savedAt && (localSet.name || '').trim(),
-    );
-    // 사용자가 고른 저장 프로젝트는 savedAt 순서로 덮어쓰지 않는다.
-    if (isSavedNamed) return localId;
-  }
+  const localId = idInSets(localActiveId, sets);
+  if (localId) return localId;
 
-  const savedNamed = [...sets]
-    .filter((set) => Boolean(set.savedAt) && (set.name || '').trim())
-    .sort(
-      (a, b) =>
-        Date.parse(b.savedAt ?? '') - Date.parse(a.savedAt ?? ''),
-    );
+  const cloudId = idInSets(cloudActiveId, sets);
+  if (cloudId) return cloudId;
 
-  if (savedNamed[0]) return savedNamed[0].id;
-
-  return (
-    resolveCloudActiveSetId(localActiveId, sets) ??
-    resolveCloudActiveSetId(cloudActiveId, sets) ??
-    sets[0]?.id ??
-    null
+  const draft = sets.find(
+    (set) => !set.savedAt && !(String(set.name ?? '').trim()),
   );
+  if (draft) return draft.id;
+
+  return sets[0]?.id ?? null;
+}
+
+/**
+ * 로그인 직후 작업창 — 이름 없는 초안을 기본 설정으로 활성화한다.
+ * 저장 프로젝트는 목록에 남기고, 불러오기 전에는 열지 않는다.
+ * @param {import('./ruleSetsStorage.js').RuleSet[]} sets
+ * @param {() => import('./ruleSetsStorage.js').RuleSet} createDefault
+ * @returns {{ sets: import('./ruleSetsStorage.js').RuleSet[], activeId: string }}
+ */
+export function openFreshDefaultWorkspace(sets, createDefault) {
+  const list = [...(sets ?? [])];
+  const fresh = createDefault();
+  const draftIndex = list.findIndex(
+    (set) => !set.savedAt && !(String(set.name ?? '').trim()),
+  );
+  if (draftIndex >= 0) {
+    const id = list[draftIndex].id;
+    list[draftIndex] = { ...fresh, id };
+    return { sets: list, activeId: id };
+  }
+  list.push(fresh);
+  return { sets: list, activeId: fresh.id };
 }
 
 /**

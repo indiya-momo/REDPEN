@@ -273,8 +273,8 @@ export const BON_BOJO_RULES_FP = bonBojoRulesFingerprint(
   bonBojoConfigSource,
 );
 
-/** 시트 enabled:false·옛 상시켜짐 저장을 기본 켬(말다·게이트 제외)으로 한 번 맞춘다. */
-export const BON_BOJO_ENABLED_POLICY_VERSION = 1;
+/** 시트 enabled:false·옛 상시켜짐·전체 체크로 꺼진 저장을 기본 켬(말다·게이트 제외)으로 맞춘다. */
+export const BON_BOJO_ENABLED_POLICY_VERSION = 2;
 
 /** @returns {BonBojoGroup[]} */
 export function getBonBojoGroups() {
