@@ -109,17 +109,17 @@ describe('맞춤법·표기 통일 합본 xlsx', () => {
     const loan = wb.getWorksheet('② 외래어 표기');
     expect(loan.getCell('A4').value).toBe('발견 없음');
     expect(loan.getCell('A2').value).toBe('0기준 0건');
-    expect(String(loan.autoFilter)).toMatch(/^A3:G/);
+    expect(String(loan.autoFilter)).toMatch(/^A3:H/);
     const spelling = wb.getWorksheet('① 맞춤법 규칙');
     expect(spelling.getCell('A4').value).not.toBe('발견 없음');
     expect(spelling.getCell('A2').value).toBe('1기준 1건');
-    expect(String(spelling.autoFilter)).toMatch(/^A3:G/);
+    expect(String(spelling.autoFilter)).toMatch(/^A3:H/);
     const caution = wb.getWorksheet('③ 편집자 검토');
     expect(caution.getCell('A2').value).toBe('0기준 0건');
     const unify = wb.getWorksheet('⑤ 표기 통일');
     expect(unify.getCell('A4').value).toBe('발견 없음');
     expect(unify.getCell('A2').value).toBe('0기준 0건');
-    expect(String(unify.autoFilter)).toMatch(/^A3:F/);
+    expect(String(unify.autoFilter)).toMatch(/^A3:G/);
     expect(wb.getWorksheet('④ 본용언·보조용언')).toBeUndefined();
   });
 
@@ -176,7 +176,7 @@ describe('맞춤법·표기 통일 합본 xlsx', () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buffer);
     const ws = wb.getWorksheet('① 맞춤법 규칙');
-    expect(ws.model.merges ?? []).toEqual(['A1:G1', 'A2:G2']);
+    expect(ws.model.merges ?? []).toEqual(['A1:H1', 'A2:H2']);
     expect(ws.getCell('C4').value).toBe('자리잡 → 자리 잡');
     expect([ws.getCell('C5').value, ws.getCell('C6').value, ws.getCell('C7').value]).toEqual([
       '월 말 → 월말',
@@ -232,30 +232,30 @@ describe('맞춤법·표기 통일 합본 xlsx', () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buffer);
     const spelling = wb.getWorksheet('① 맞춤법 규칙');
-    expect(spelling.model.merges ?? []).toEqual(['A1:G1', 'A2:G2']);
-    expect(spelling.columns.slice(0, 7).map((c) => c.width)).toEqual([
-      14, 26, 30, 46, 22, 22, 10,
+    expect(spelling.model.merges ?? []).toEqual(['A1:H1', 'A2:H2']);
+    expect(spelling.columns.slice(0, 8).map((c) => c.width)).toEqual([
+      14, 26, 30, 46, 22, 22, 10, 32,
     ]);
     expect(spelling.getColumn(6).width).toBe(22);
     expect(spelling.getCell('A1').alignment.wrapText).not.toBe(true);
     expect(spelling.getCell('A4').alignment.wrapText).toBe(true);
     expect(spelling.getCell('B4').alignment.wrapText).toBe(true);
-    expect(spelling.getCell('G4').alignment.wrapText).toBe(true);
-    expect(spelling.getCell('H4').alignment.wrapText).not.toBe(true);
+    expect(spelling.getCell('H4').alignment.wrapText).toBe(true);
+    expect(spelling.getCell('I4').alignment.wrapText).not.toBe(true);
     expect(spelling.getRow(4).height).toBeUndefined();
 
     const aux = wb.getWorksheet('④ 본용언·보조용언');
-    expect(aux.model.merges ?? []).toEqual(['A1:F1', 'A2:F2']);
-    expect(aux.columns.slice(0, 6).map((c) => c.width)).toEqual([
-      14, 30, 46, 22, 22, 10,
+    expect(aux.model.merges ?? []).toEqual(['A1:G1', 'A2:G2']);
+    expect(aux.columns.slice(0, 7).map((c) => c.width)).toEqual([
+      14, 30, 46, 22, 22, 10, 32,
     ]);
     expect(aux.getColumn(5).width).toBe(22);
     const unify = wb.getWorksheet('⑤ 표기 통일');
-    expect(unify.model.merges ?? []).toEqual(['A1:F1', 'A2:F2']);
+    expect(unify.model.merges ?? []).toEqual(['A1:G1', 'A2:G2']);
     expect(unify.getColumn(5).width).toBe(22);
     expect(aux.getCell('A4').alignment.wrapText).toBe(true);
-    expect(aux.getCell('F4').alignment.wrapText).toBe(true);
-    expect(aux.getCell('G4').alignment.wrapText).not.toBe(true);
+    expect(aux.getCell('G4').alignment.wrapText).toBe(true);
+    expect(aux.getCell('H4').alignment.wrapText).not.toBe(true);
   });
 
   it('ran.unify가 아니면 ⑤ 시트를 만들지 않는다', async () => {

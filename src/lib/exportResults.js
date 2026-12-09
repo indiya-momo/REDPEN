@@ -84,6 +84,7 @@ const SPELLING_HUMAN_HEADERS = [
   '발견 문구',
   '수정안',
   '페이지',
+  '앞뒤 문맥',
 ];
 const CONSISTENCY_HUMAN_HEADERS = [
   '구분',
@@ -92,12 +93,13 @@ const CONSISTENCY_HUMAN_HEADERS = [
   '발견 문구',
   '수정안',
   '페이지',
+  '앞뒤 문맥',
 ];
 
-/** ①②③ 구분·묶음·기준·설명·발견 문구·수정안·페이지 */
-const SPELLING_HUMAN_COL_WIDTHS = [14, 26, 30, 46, 22, 22, 10];
+/** ①②③ 구분·묶음·기준·설명·발견 문구·수정안·페이지·앞뒤 문맥 */
+const SPELLING_HUMAN_COL_WIDTHS = [14, 26, 30, 46, 22, 22, 10, 32];
 /** ④⑤ 묶음 열 없이 같은 비율 */
-const CONSISTENCY_HUMAN_COL_WIDTHS = [14, 30, 46, 22, 22, 10];
+const CONSISTENCY_HUMAN_COL_WIDTHS = [14, 30, 46, 22, 22, 10, 32];
 const MACHINE_COL_WIDTHS = [22, 10, 10, 10, 18, 10, 12];
 
 /** ①~⑤ 엑셀 시트. 옛 이름(맞춤법 확인·표기 통일 추천·표기 통일 확인)은 스냅숏 읽기용. */
@@ -559,7 +561,44 @@ function formatInstancePageText(inst, indexOnPage, totalOnPage, formatPageLabel)
  * }} options
  * @returns {SpellingExportModel}
  */
+/**
+ * 발견 앞뒤 10자 문맥. 줄바꿈은 ⏎로 표시.
+ * @param {string | undefined} pageText
+ * @param {unknown} index
+ * @param {string} matchedText
+ */
+export function buildExportContextSnippet(pageText, index, matchedText) {
+  const text = String(pageText ?? '');
+  const start = Number(index);
+  if (!text || !Number.isFinite(start) || start < 0 || start >= text.length) {
+    return '';
+  }
+  const len = Math.max(String(matchedText ?? '').length, 1);
+  let rawEnd = start;
+  let seen = 0;
+  while (rawEnd < text.length && seen < len) {
+    if (text[rawEnd] !== '\n' && text[rawEnd] !== '\r') seen += 1;
+    rawEnd += 1;
+  }
+  const from = Math.max(0, start - 10);
+  const to = Math.min(text.length, rawEnd + 10);
+  return text.slice(from, to).replace(/\r\n|\r|\n/g, '⏎');
+}
+
+/** @param {Array<{ pageNum?: number, text?: string }> | undefined} pageTexts */
+function buildPageTextMap(pageTexts) {
+  const map = new Map();
+  for (const p of pageTexts ?? []) {
+    if (p && p.pageNum != null) map.set(p.pageNum, String(p.text ?? ''));
+  }
+  return map;
+}
+
+/**
+ * @param {Parameters<typeof buildSpellingExportModel>[0]} options
+ */
 export function buildSpellingExportModel(options) {
+  const pageTextByNum = buildPageTextMap(options?.pageTexts);
   const {
     entries,
     formatPageLabel,
@@ -651,6 +690,11 @@ export function buildSpellingExportModel(options) {
               indexOnPage,
               totalOnPage,
               formatPageLabel,
+            ),
+            contextText: buildExportContextSnippet(
+              pageTextByNum.get(inst.pageNum),
+              inst.index,
+              matchedText,
             ),
             pageStrike: false,
             isCaution,
@@ -924,6 +968,10 @@ function addSpellingWorksheet(wb, model) {
     pagesCell.value = rowData.pageText || '';
     applyStyle(pagesCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true, border: null });
 
+    const contextCell = row.getCell(8);
+    setExcelTextCell(contextCell, rowData.contextText || '');
+    applyStyle(contextCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true, border: null });
+
     writeMachineExportCells(row, SPELLING_HUMAN_HEADERS.length + 1, rowData, bg);
   }
 
@@ -1164,6 +1212,7 @@ export function formatUnifyCandidateExcelSummaryLine(itemCount, findingsCount) {
  * @returns {ConsistencyExportModel}
  */
 export function buildConsistencyExportModel(options) {
+  const pageTextByNum = buildPageTextMap(options?.pageTexts);
   const {
     entries,
     formatPageLabel,
@@ -1251,6 +1300,11 @@ export function buildConsistencyExportModel(options) {
                   totalOnPage,
                   formatPageLabel,
                 ),
+                contextText: buildExportContextSnippet(
+                  pageTextByNum.get(inst.pageNum),
+                  inst.index,
+                  String(inst.matchedText ?? fill.text ?? '').trim(),
+                ),
                 pageStrike: false,
                 isAuxiliary: false,
                 pagesHidden: false,
@@ -1293,6 +1347,11 @@ export function buildConsistencyExportModel(options) {
               indexOnPage,
               totalOnPage,
               formatPageLabel,
+            ),
+            contextText: buildExportContextSnippet(
+              pageTextByNum.get(inst.pageNum),
+              inst.index,
+              String(inst.matchedText ?? '').trim(),
             ),
             pageStrike: false,
             isAuxiliary,
@@ -1338,6 +1397,11 @@ export function buildConsistencyExportModel(options) {
               indexOnPage,
               totalOnPage,
               formatPageLabel,
+            ),
+            contextText: buildExportContextSnippet(
+              pageTextByNum.get(inst.pageNum),
+              inst.index,
+              String(inst.matchedText ?? '').trim(),
             ),
             pageStrike: false,
             isAuxiliary: false,
@@ -1428,6 +1492,10 @@ function addConsistencyWorksheet(wb, sheet) {
     const pagesCell = row.getCell(6);
     pagesCell.value = rowData.pageText || '';
     applyStyle(pagesCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true, border: null });
+
+    const contextCell = row.getCell(7);
+    setExcelTextCell(contextCell, rowData.contextText || '');
+    applyStyle(contextCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true, border: null });
 
     writeMachineExportCells(row, CONSISTENCY_HUMAN_HEADERS.length + 1, rowData, bg);
   }
