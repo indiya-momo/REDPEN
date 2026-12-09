@@ -162,6 +162,19 @@ describe.skipIf(!kiwiReady)('golden FIX · 실제 Kiwi', () => {
       }),
     ]);
   });
+
+  it('할줄 안다 · 먹을줄도 → 줄 띄어', () => {
+    expect(findAdnominalDependentNounHits('할줄 안다', { kiwi })).toEqual([
+      expect.objectContaining({
+        matchedText: '할줄',
+        suggestedText: '할 줄',
+        kind: '줄',
+      }),
+    ]);
+    expect(findAdnominalDependentNounHits('먹을줄도 몰라', { kiwi })).toEqual([
+      expect.objectContaining({ matchedText: '먹을줄', suggestedText: '먹을 줄' }),
+    ]);
+  });
 });
 
 describe.skipIf(!kiwiReady)('golden KEEP · 실제 Kiwi', () => {
@@ -192,6 +205,11 @@ describe.skipIf(!kiwiReady)('golden KEEP · 실제 Kiwi', () => {
     ['K-mal', '말수가 적다'],
     ['K-sal', '살수차'],
     ['K-geot', '그것은 없다'],
+    ['K-jul-mm', '한줄 요약'],
+    ['K-jul-nng', '날줄과 씨줄'],
+    ['K-jul-blood', '핏줄'],
+    ['K-jul-gi', '한줄기 빛'],
+    ['K-jul-spaced', '할 줄 안다'],
   ])('%s %s', (_id, input) => {
     expect(findAdnominalDependentNounHits(input, { kiwi })).toEqual([]);
   });

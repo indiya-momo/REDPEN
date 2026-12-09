@@ -3,7 +3,7 @@
  * 후보 어절만 Kiwi로 보고, ETM 직후 NNB가 확인될 때만 제안(fail-closed).
  * ruleEngine·시트 핫패스에 붙이지 않는다. 띄어쓰기 폴더 findHits만.
  *
- * KEEP: 할수록(EC) · 끝난걸/할걸(거+JKO·EF) · 그만큼(MAG) · 키만큼(JKB) · 말한바(바는 n-ba)
+ * KEEP: 할수록(EC) · 한줄/날줄/핏줄(줄=NNG) · 끝난걸/할걸(거+JKO·EF) · 그만큼(MAG) · 키만큼(JKB) · 말한바(바는 n-ba)
  */
 
 import { analyzeLine } from './kiwiMorph/analyze.js';
@@ -17,16 +17,17 @@ import {
 export const ADNOMINAL_DEP_CATEGORY = '관형사형+의존명사';
 export const ADNOMINAL_DEP_LABEL = '관형사형+의존명사';
 export const ADNOMINAL_DEP_TIP =
-  '「한글 맞춤법」 제42항: 관형사형 어미 뒤 의존명사(수·것·거·만큼·지·데·무렵·녘·때문·동안)는 띄어 씀. 무렵·녘·때문·동안은 붙여 쓴 전체가 『표준국어대사전』 표제어이면 잡지 않음. 조사가 붙은 하는데다·좋은데가는 잡고, 연결어미로 쓰인 하는데·없는데·없는데도는 잡지 않는다.';
+  '「한글 맞춤법」 제42항: 관형사형 어미 뒤 의존명사(수·것·거·줄·만큼·지·데·무렵·녘·때문·동안)는 띄어 씀. 무렵·녘·때문·동안은 붙여 쓴 전체가 『표준국어대사전』 표제어이면 잡지 않음. 조사가 붙은 하는데다·좋은데가는 잡고, 연결어미로 쓰인 하는데·없는데·없는데도는 잡지 않는다.';
 
 /** 붙임 후보로만 훑는 의존명사 표면 (형태소 NNB 확인 전 필터). 걸=거+ㄹ 시각형 포함. */
-const NNB_SURFACE_HINT = /수|것|거|걸|만큼|지|데|무렵|녘|때문|동안/;
+const NNB_SURFACE_HINT = /수|것|거|걸|줄|만큼|지|데|무렵|녘|때문|동안/;
 /** 힌트 집합은 위 정규식에서 그대로 가져온다. */
 const NNB_HINT_SET = new Set([
   '수',
   '것',
   '거',
   '걸',
+  '줄',
   '만큼',
   '지',
   '데',
@@ -193,6 +194,7 @@ export function decideAdnominalDependentSplit(surface, analyzed) {
     } else if (
       nnbStr === '것' ||
       nnbStr === '수' ||
+      nnbStr === '줄' ||
       nnbStr === '지' ||
       nnbStr === '데'
     ) {
