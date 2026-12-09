@@ -150,6 +150,21 @@ export function isSpellingResultsSlotOpen({
 }
 
 /**
+ * 자동 검수 결과 칸에서 ⑤를 ①~④와 같이 결과 헤더로 둘지.
+ * 검수 전 대기 문구(명사 · 단위명사)는 기준 칸일 때만 쓴다.
+ * @param {{
+ *   tabCheckDone?: boolean,
+ *   lastRunIncludesUnify?: boolean,
+ * }} [input]
+ */
+export function isUnifyAllCheckResultOpen({
+  tabCheckDone = false,
+  lastRunIncludesUnify = false,
+} = {}) {
+  return Boolean(tabCheckDone && lastRunIncludesUnify);
+}
+
+/**
  * 이번 자동 검수에서 ①~⑤ 중 하나라도 돌렸는지.
  * @param {Partial<Record<string, boolean>> | null | undefined} ran
  */

@@ -427,6 +427,29 @@ export function instancesMatch(a, b) {
   return a.index === b.index;
 }
 
+/**
+ * 같은 자리(쪽·구간이 겹침)면 찾기·수정 리스트가 달라도 같은 키워드로 본다.
+ * @param {import('./ruleEngine.js').MatchInstance | null | undefined} a
+ * @param {import('./ruleEngine.js').MatchInstance | null | undefined} b
+ */
+export function instancesHighlightTogether(a, b) {
+  if (instancesMatch(a, b)) return true;
+  if (!a || !b) return false;
+  if (Number(a.pageNum) !== Number(b.pageNum)) return false;
+  const aStart = Number(a.index);
+  const bStart = Number(b.index);
+  if (!Number.isFinite(aStart) || !Number.isFinite(bStart)) return false;
+  const aLen = Math.max(String(a.matchedText ?? a.find ?? '').length, 1);
+  const bLen = Math.max(String(b.matchedText ?? b.find ?? '').length, 1);
+  const aEndRaw = Number(a.end);
+  const bEndRaw = Number(b.end);
+  const aEnd =
+    Number.isFinite(aEndRaw) && aEndRaw > aStart ? aEndRaw : aStart + aLen;
+  const bEnd =
+    Number.isFinite(bEndRaw) && bEndRaw > bStart ? bEndRaw : bStart + bLen;
+  return aStart < bEnd && bStart < aEnd;
+}
+
 /** @param {import('./ruleEngine.js').GroupedResult[]} results */
 /** @param {import('./ruleEngine.js').GroupedResult} group */
 export function groupContainsInstance(group, inst) {

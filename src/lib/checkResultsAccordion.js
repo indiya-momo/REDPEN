@@ -1,5 +1,6 @@
 import { consistencyGroupScope } from './consistencyCheckScopes.js';
 import { isConsistencyUnifyResultGroup } from './consistencyUnifyRegister.js';
+import { isLoanwordSpellingRule } from './loanwordCheckRules.js';
 
 /**
  * 맞춤법 검수 결과를 1단 카테고리(편집자 검토 / 맞춤법 규칙 / 외래어)로 나눈다.
@@ -33,7 +34,9 @@ export function partitionSpellingResultEntries(entries) {
     if (entry?.source !== 'spelling') continue;
     const cat = entry.group?.category;
     if (cat === 'caution') caution.push(entry);
-    else if (cat === 'loanword') loanword.push(entry);
+    else if (cat === 'loanword' || isLoanwordSpellingRule(entry.group)) {
+      loanword.push(entry);
+    }
     else if (typeof cat === 'string' && cat.startsWith('spacing:')) spacing.push(entry);
     else if (cat === 'manual') manual.push(entry);
     else if (cat === 'manuscript-search') search.push(entry);
@@ -61,6 +64,23 @@ export const SPELLING_SECTION_RAN_KEY = {
   caution: 'caution',
   auxiliary: 'auxiliary',
 };
+
+/**
+ * 결과 칸 헤더 체크 — 발견 PDF 표시.
+ * 이번 검수에 넣었는데 0건이면 기준이 빠진 것처럼 보이지 않게 켠다.
+ * @param {Array<{ source: string, group: unknown }>} entries
+ * @param {(source: string, group: unknown) => boolean} isGroupVisible
+ * @param {boolean} includedInRun
+ */
+export function resultsCategoryHeaderChecked(
+  entries,
+  isGroupVisible,
+  includedInRun = false,
+) {
+  const list = entries ?? [];
+  if (list.length === 0) return Boolean(includedInRun);
+  return list.every((entry) => isGroupVisible(entry.source, entry.group));
+}
 
 /**
  * 이번 검수에 넣은 ①~④는 발견 0이어도 칸을 둔다. ⑤와 같다.

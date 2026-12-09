@@ -174,6 +174,8 @@ function SearchForm({
   query,
   onQueryChange,
   onSearch,
+  onPrevHit,
+  onNextHit,
   searchAttempted,
   hitCount = 0,
   hitPosition = '',
@@ -190,6 +192,9 @@ function SearchForm({
         query={query}
         onQueryChange={onQueryChange}
         onSearch={onSearch}
+        onPrevHit={onPrevHit}
+        onNextHit={onNextHit}
+        canStepHits={hitCount > 0}
         hitPosition={hitPosition}
       />
       {hint ? <p className="manuscript-toolbox__hint">{hint}</p> : null}
@@ -197,7 +202,15 @@ function SearchForm({
   );
 }
 
-function SearchFields({ query, onQueryChange, onSearch, hitPosition = '' }) {
+function SearchFields({
+  query,
+  onQueryChange,
+  onSearch,
+  onPrevHit,
+  onNextHit,
+  canStepHits = false,
+  hitPosition = '',
+}) {
   return (
     <form className="manuscript-toolbox__search" onSubmit={(e) => submitSearch(e, onSearch)}>
       <span className="manuscript-toolbox__search-field">
@@ -212,6 +225,26 @@ function SearchFields({ query, onQueryChange, onSearch, hitPosition = '' }) {
             {hitPosition}
           </span>
         ) : null}
+      </span>
+      <span className="manuscript-toolbox__hit-nav">
+        <button
+          type="button"
+          className="pdf-work-pane__aux-btn pdf-work-pane__aux-btn--icon"
+          onClick={onPrevHit}
+          disabled={!canStepHits}
+          aria-label="이전 건"
+        >
+          ◀
+        </button>
+        <button
+          type="button"
+          className="pdf-work-pane__aux-btn pdf-work-pane__aux-btn--icon"
+          onClick={onNextHit}
+          disabled={!canStepHits}
+          aria-label="다음 건"
+        >
+          ▶
+        </button>
       </span>
       <button type="submit" className="pdf-work-pane__aux-btn manuscript-toolbox__commit">찾기</button>
     </form>

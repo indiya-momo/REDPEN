@@ -11,6 +11,7 @@ import {
   isConfirmedAuxiliaryMorph,
   isDeuldaAuxiliaryGroup,
   isFalseDeuldaAuxiliaryMorph,
+  collectAuxiliaryMorphSurfaces,
   pruneAuxiliaryFalseMorph,
   warmAuxiliaryMorphCache,
 } from './auxiliaryMorphFilter.js';
@@ -213,7 +214,7 @@ describe('pruneAuxiliaryFalseMorph', () => {
     expect(next[2].instances.map((i) => i.matchedText)).toEqual(['해보이는']);
   });
 
-  it('분석 불가면 버린다(fail-closed)', () => {
+  it('분석 불가면 1차를 유지한다', () => {
     const next = pruneAuxiliaryFalseMorph(
       [
         {
@@ -224,7 +225,22 @@ describe('pruneAuxiliaryFalseMorph', () => {
       ],
       { analyze: () => null },
     );
-    expect(next[0].instances).toHaveLength(0);
+    expect(next[0].instances).toHaveLength(1);
+    expect(next[0].instances[0].matchedText).toBe('모호한가');
+  });
+
+  it('토큰이 없어도 1차를 유지한다', () => {
+    const next = pruneAuxiliaryFalseMorph(
+      [
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-gada',
+          instances: [{ matchedText: '살아가는', pageNum: 1, index: 0 }],
+        },
+      ],
+      { analyze: () => ({ tokens: [] }) },
+    );
+    expect(next[0].instances.map((i) => i.matchedText)).toEqual(['살아가는']);
   });
 
   it('가+지가 같은 위치 EC로 쪼개지면 지다로 옮기지 않고 뺀다', () => {
@@ -317,6 +333,23 @@ describe('pruneAuxiliaryFalseMorph', () => {
   });
 });
 
+describe('collectAuxiliaryMorphSurfaces', () => {
+  it('2차가 보는 줄바꿈 이은 어절을 모은다', () => {
+    const texts = collectAuxiliaryMorphSurfaces(
+      [
+        {
+          patternKind: 'auxiliary-verb',
+          instances: [
+            { matchedText: '하는', pageNum: 1, index: '참여\n하는 일'.indexOf('하는') },
+          ],
+        },
+      ],
+      [{ pageNum: 1, text: '참여\n하는 일' }],
+    );
+    expect(texts).toEqual(['참여하는']);
+  });
+});
+
 describe('warmAuxiliaryMorphCache — 키위 비면 바른', () => {
   it('로컬 kiwi가 ready여도 토큰이 비면 prefetchBareun을 호출한다', async () => {
     clearRemoteAnalyzeCache();
@@ -354,6 +387,35 @@ describe('warmAuxiliaryMorphCache — 키위 비면 바른', () => {
     expect(stored).toBe(1);
     expect(getRemoteAnalyze('살펴 줄')?.tokens?.some((t) => t.tag === 'VX')).toBe(true);
     expect(isConfirmedAuxiliaryMorph(analyzeLine('살펴 줄'))).toBe(true);
+    clearKiwiInstance();
+    clearRemoteAnalyzeCache();
+  });
+
+  it('바른에 보내는 말은 2차가 보는 어절이다', async () => {
+    clearRemoteAnalyzeCache();
+    setKiwiInstance({
+      ready: () => true,
+      analyze: () => ({ tokens: [] }),
+    });
+    const prefetchBareun = vi.fn(async (texts) => texts.length);
+    const page = '참여\n하는 일';
+    await warmAuxiliaryMorphCache(
+      [
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-hada',
+          instances: [
+            { matchedText: '하는', pageNum: 1, index: page.indexOf('하는') },
+          ],
+        },
+      ],
+      {
+        prefetchKiwi: vi.fn(async () => 0),
+        prefetchBareun,
+        pageTexts: [{ pageNum: 1, text: page }],
+      },
+    );
+    expect(prefetchBareun).toHaveBeenCalledWith(['참여하는'], expect.any(Object));
     clearKiwiInstance();
     clearRemoteAnalyzeCache();
   });

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MAX_WORK_HISTORY_ENTRIES } from './projectWorkHistory.js';
 import {
+  capRuleSetForStorage,
   duplicateRuleSet,
   formatRuleSetSavedDate,
   formatRuleSetSummary,
@@ -105,6 +107,88 @@ describe('saveRuleSets / loadRuleSets', () => {
     const loaded = loadRuleSets();
     expect(loaded[0].builtInEnabled).toEqual({ '우리 나라': false });
     expect(loaded[0].cautionEnabled).toEqual({ c1: false });
+  });
+
+  it('수정 리스트는 자르지 않고 workHistory만 상한으로 저장한다', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key) => store.get(key) ?? null,
+      setItem: (key, value) => {
+        store.set(key, value);
+      },
+      removeItem: (key) => {
+        store.delete(key);
+      },
+    });
+    const manualFindings = Array.from({ length: 250 }, (_, i) => ({
+      pageNum: 1,
+      start: i,
+      end: i + 1,
+      matchedText: `m${i}`,
+      replace: '',
+    }));
+    const workHistory = Array.from(
+      { length: MAX_WORK_HISTORY_ENTRIES + 10 },
+      (_, i) => ({
+        at: `2026-01-${String((i % 28) + 1).padStart(2, '0')}T00:00:00.000Z`,
+        spelling: i,
+      }),
+    );
+    saveRuleSets([
+      {
+        id: 'set_1',
+        name: '테스트',
+        builtInEnabled: {},
+        cautionEnabled: {},
+        customRules: [],
+        manualFindings,
+        workHistory,
+      },
+    ]);
+    const loaded = loadRuleSets()[0];
+    expect(loaded.manualFindings).toHaveLength(250);
+    expect(loaded.workHistory).toHaveLength(MAX_WORK_HISTORY_ENTRIES);
+  });
+
+  it('setItem이 용량 초과여도 던지지 않는다', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: () => {
+        const err = new Error(
+          "Failed to execute 'setItem' on 'Storage': Setting the value exceeded the quota.",
+        );
+        err.name = 'QuotaExceededError';
+        throw err;
+      },
+      removeItem: () => {},
+    });
+    expect(() =>
+      saveRuleSets([
+        {
+          id: 'set_1',
+          name: '테스트',
+          builtInEnabled: {},
+          cautionEnabled: {},
+          customRules: [],
+        },
+      ]),
+    ).not.toThrow();
+  });
+});
+
+describe('capRuleSetForStorage', () => {
+  it('workHistory만 자르고 수정 리스트는 그대로 둔다', () => {
+    const capped = capRuleSetForStorage({
+      id: 'set_1',
+      manualFindings: Array.from({ length: 201 }, (_, i) => ({
+        matchedText: String(i),
+      })),
+      workHistory: Array.from(
+        { length: MAX_WORK_HISTORY_ENTRIES + 1 },
+        (_, i) => ({ at: `2026-01-01T00:00:00.000Z`, spelling: i }),
+      ),
+    });
+    expect(capped.manualFindings).toHaveLength(201);
+    expect(capped.workHistory).toHaveLength(MAX_WORK_HISTORY_ENTRIES);
   });
 });
 

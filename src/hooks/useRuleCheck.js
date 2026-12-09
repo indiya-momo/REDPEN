@@ -730,7 +730,7 @@ export function useRuleCheck({
     [runCheckScope],
   );
 
-  /** @param {{ includeUnify?: boolean, onCompleted?: () => void }} [opts] includeUnify=false면 ⑤ 명사 표기 통일 찾기를 건너뛴다(⑤ 체크 해제). onCompleted는 검수가 실제로 끝났을 때만 부른다. */
+  /** @param {{ includeUnify?: boolean, onCompleted?: (info?: { unify?: unknown, ran?: Record<string, boolean> }) => void }} [opts] includeUnify=false면 ⑤ 명사 표기 통일 찾기를 건너뛴다(⑤ 체크 해제). onCompleted는 검수가 실제로 끝났을 때만 부른다. */
   const runAllCheck = useCallback(async (opts = {}) => {
     const unifyMayRun = isUnifyCandidateFindEnabled() && opts.includeUnify !== false;
     if (!pageTexts.length) {
@@ -997,7 +997,7 @@ export function useRuleCheck({
       if (auxiliaryMayRun) {
         setConsistencyCheckDone(true);
       }
-      opts.onCompleted?.();
+      opts.onCompleted?.({ unify: unifyOut, ran: ranThisCheck });
     });
     // 자동 검수는 돈 묶음을 lastAllCheckRan으로 기록한다(이력·스냅숏이 읽음).
     setLastCompletedCheckScope('all');

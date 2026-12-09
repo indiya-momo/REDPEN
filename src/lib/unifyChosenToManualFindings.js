@@ -3,11 +3,74 @@
  * 찾기·미리보기 그룹을 다시 만들지 않는다.
  */
 
-import {
-  addManualFinding,
-  canAddManualFinding,
-} from './manuscriptWorkbench/addManualFinding.js';
+import { addManualFinding } from './manuscriptWorkbench/addManualFinding.js';
 import { unifyManualMemo } from './manuscriptWorkbench/types.js';
+import { findPhraseInSpan } from './pdfHighlightRange.js';
+
+/** 위치를 page.text로 옮기지 못한 줄에만 붙인다. */
+export const UNIFY_POS_NEED_CONFIRM = '위치 확인 필요';
+
+/**
+ * page.text 기준 위치로만 돌려준다. visualText 위치는 page.text로 다시 옮긴다.
+ * 「쪽 어디든」은 찾지 않는다.
+ * @param {import('./manuscriptWorkbench/types.js').ManualFinding} manual
+ * @param {{ pageNum?: number, text?: string, visualText?: string } | null | undefined} page
+ * @returns {{
+ *   manual: import('./manuscriptWorkbench/types.js').ManualFinding,
+ *   page: { text?: string, visualText?: string } | null | undefined,
+ * }}
+ */
+export function alignUnifyManualToPage(manual, page) {
+  const matchedText = String(manual?.matchedText ?? '');
+  const start = Number(manual?.start);
+  const end = Number(manual?.end);
+  const text = String(page?.text ?? '');
+
+  const confirm = () => ({
+    manual: { ...manual, tip: UNIFY_POS_NEED_CONFIRM },
+    page,
+  });
+
+  if (!matchedText || !text || !Number.isFinite(start) || start < 0) {
+    return confirm();
+  }
+
+  if (
+    Number.isFinite(end) &&
+    end > start &&
+    text.slice(start, end) === matchedText
+  ) {
+    return { manual, page };
+  }
+  if (text.slice(start, start + matchedText.length) === matchedText) {
+    return {
+      manual: {
+        ...manual,
+        start,
+        end: start + matchedText.length,
+        matchedText,
+      },
+      page,
+    };
+  }
+
+  const from = Math.max(0, start);
+  const atStart = findPhraseInSpan(text.slice(from), matchedText);
+  if (atStart && atStart.start === 0) {
+    const actualEnd = from + atStart.end;
+    return {
+      manual: {
+        ...manual,
+        start: from,
+        end: actualEnd,
+        matchedText: text.slice(from, actualEnd),
+      },
+      page,
+    };
+  }
+
+  return confirm();
+}
 
 /**
  * 붙임·띄움 출현을 모두 센다. 고른 표기(이미 붙은 것)도 포함한다.
@@ -65,28 +128,35 @@ export function collectUnifyChosenManualFindings(
         const matchedText = String(occ.matchedText ?? variant);
         if (!matchedText) continue;
         const end = start + matchedText.length;
-        const dup = `${pageNum}:${start}:${matchedText}`;
-        if (seen.has(dup)) continue;
-        const manual = {
-          pageNum,
-          start,
-          end,
-          matchedText,
-          replace: chosen,
-          fromUnify: true,
-          unifyGroupCount,
-        };
         const page = pageByNum.get(pageNum);
-        if (!canAddManualFinding(manual, page)) continue;
+        const aligned = alignUnifyManualToPage(
+          {
+            pageNum,
+            start,
+            end,
+            matchedText,
+            replace: chosen,
+            fromUnify: true,
+            unifyGroupCount,
+          },
+          page,
+        );
+        const row = aligned.manual;
+        const dup = `${row.pageNum}:${row.start}:${row.matchedText}`;
+        if (seen.has(dup)) continue;
         seen.add(dup);
-        clusterRows.push(manual);
+        clusterRows.push(row);
       }
     }
     clusterRows.sort((a, b) => {
       if (a.pageNum !== b.pageNum) return a.pageNum - b.pageNum;
       return a.start - b.start;
     });
-    const firstChange = clusterRows.find((row) => row.matchedText !== row.replace);
+    const firstChange = clusterRows.find(
+      (row) =>
+        row.matchedText !== row.replace &&
+        row.tip !== UNIFY_POS_NEED_CONFIRM,
+    );
     if (firstChange) {
       firstChange.tip = unifyManualMemo(unifyGroupCount);
     }
@@ -111,7 +181,11 @@ export function addUnifyChosenManualFindings(
   );
   let next = groups ?? [];
   for (const manual of manuals ?? []) {
-    next = addManualFinding(next, manual, pageByNum.get(Number(manual.pageNum)));
+    const aligned = alignUnifyManualToPage(
+      manual,
+      pageByNum.get(Number(manual.pageNum)),
+    );
+    next = addManualFinding(next, aligned.manual, aligned.page);
   }
   return next;
 }

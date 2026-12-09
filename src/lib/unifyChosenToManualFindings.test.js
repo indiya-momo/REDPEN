@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { discoverSpacingUnifyCandidates } from './unifyCandidateDiscover.js';
 import {
   addUnifyChosenManualFindings,
   collectUnifyChosenManualFindings,
@@ -77,6 +78,81 @@ describe('collectUnifyChosenManualFindings', () => {
     expect(rows.every((row) => row.fromUnify === true)).toBe(true);
     expect(rows[0].tip).toBe('표기 통일 2건');
     expect(rows[1].tip).toBeUndefined();
+  });
+
+  it('visualText 위치를 page.text로 못 옮기면 위치 확인 필요로 표시한다', () => {
+    const page = {
+      pageNum: 1,
+      text: '미국경제붕괴',
+      visualText: '미국 경제 붕괴',
+    };
+    const cluster = {
+      key: '경제붕괴',
+      variants: ['경제붕괴', '경제 붕괴'],
+      occurrencesByVariant: {
+        '경제 붕괴': [
+          { pageNum: 1, index: 3, matchedText: '경제 붕괴' },
+        ],
+      },
+    };
+    const chosen = new Map([['경제붕괴', '경제붕괴']]);
+    const rows = collectUnifyChosenManualFindings([cluster], chosen, [page]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].tip).toBe('위치 확인 필요');
+    expect(page.text.slice(rows[0].start, rows[0].end)).not.toBe(
+      rows[0].matchedText,
+    );
+    const groups = addUnifyChosenManualFindings([], rows, [page]);
+    expect(groups).toEqual([]);
+  });
+
+  it('줄바꿈으로 나뉜 경제 붕괴도 리스트에 남긴다', () => {
+    const page = { pageNum: 1, text: '경제\n붕괴' };
+    const cluster = {
+      key: '경제붕괴',
+      variants: ['경제붕괴', '경제 붕괴'],
+      occurrencesByVariant: {
+        '경제 붕괴': [
+          { pageNum: 1, index: 0, matchedText: '경제 붕괴' },
+        ],
+      },
+    };
+    const chosen = new Map([['경제붕괴', '경제붕괴']]);
+    const rows = collectUnifyChosenManualFindings([cluster], chosen, [page]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].replace).toBe('경제붕괴');
+    expect(rows[0].matchedText.replace(/\s+/g, '')).toBe('경제붕괴');
+    expect(page.text.slice(rows[0].start, rows[0].end).replace(/\s+/g, '')).toBe(
+      '경제붕괴',
+    );
+  });
+
+  it('미국 경제 붕괴와 줄바꿈 출현을 같은 묶음 5건으로 옮긴다', () => {
+    const pages = [
+      { pageNum: 1, text: '경제붕괴가 왔다.' },
+      { pageNum: 2, text: '경제 붕괴가 왔다.' },
+      { pageNum: 3, text: '미국 경제 붕괴가 왔다.' },
+      { pageNum: 4, text: '경제\n붕괴가 왔다.' },
+      { pageNum: 5, text: '또 경제 붕괴였다.' },
+    ];
+    const clusters = discoverSpacingUnifyCandidates(pages);
+    const cluster = clusters.find((c) => c.key === '경제붕괴');
+    expect(cluster).toBeTruthy();
+    const chosen = new Map([['경제붕괴', '경제붕괴']]);
+    const rows = collectUnifyChosenManualFindings(
+      [cluster],
+      chosen,
+      pages,
+    );
+    expect(rows).toHaveLength(5);
+    const usa = rows.find((row) => row.pageNum === 3);
+    expect(usa?.matchedText).toBe('경제 붕괴');
+    expect(usa?.replace).toBe('경제붕괴');
+    expect(pages[2].text.slice(usa.start, usa.end)).toBe('경제 붕괴');
+    expect(pages[2].text.slice(0, usa.start)).toContain('미국');
+    const wrap = rows.find((row) => row.pageNum === 4);
+    expect(wrap?.replace).toBe('경제붕괴');
+    expect(wrap?.matchedText.replace(/\s+/g, '')).toBe('경제붕괴');
   });
 
   it('선택이 없으면 비운다', () => {

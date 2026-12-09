@@ -38,6 +38,19 @@ export function nextSearchHitIndex(hits, activeHit) {
 }
 
 /**
+ * 앞 건. 처음의 앞은 마지막.
+ * @param {import('./types.js').TextHit[] | null | undefined} hits
+ * @param {import('./types.js').TextHit | null | undefined} activeHit
+ */
+export function prevSearchHitIndex(hits, activeHit) {
+  const list = hits ?? [];
+  if (!list.length) return -1;
+  const i = list.findIndex((hit) => sameSearchHit(hit, activeHit));
+  if (i < 0) return 0;
+  return (i - 1 + list.length) % list.length;
+}
+
+/**
  * @param {number} index0
  * @param {number} total
  */

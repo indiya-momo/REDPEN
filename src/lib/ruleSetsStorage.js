@@ -1,3 +1,5 @@
+import { MAX_WORK_HISTORY_ENTRIES } from './projectWorkHistory.js';
+
 export const RULE_SETS_STORAGE_KEY = 'pdf-proofread-rule-sets';
 export const RULE_SETS_ACTIVE_KEY = 'pdf-proofread-active-set-id';
 /** 삭제한 프로젝트 id 기록(툼스톤) — 로그인 병합 때 되살아나지 않게 한다 */
@@ -132,12 +134,41 @@ export function loadRuleSets(uid) {
 }
 
 /**
+ * @param {unknown} list
+ * @param {number} max
+ */
+function capStoredList(list, max) {
+  if (!Array.isArray(list)) return list;
+  if (list.length <= max) return list;
+  return list.slice(-max);
+}
+
+/**
+ * 검수 이력만 기존 상한으로 자른다. 수정 리스트는 프로젝트 저장분이라 자르지 않는다.
+ * @param {RuleSet} set
+ * @returns {RuleSet}
+ */
+export function capRuleSetForStorage(set) {
+  if (!set || typeof set !== 'object') return set;
+  return {
+    ...set,
+    workHistory: capStoredList(set.workHistory, MAX_WORK_HISTORY_ENTRIES),
+  };
+}
+
+/**
  * @param {RuleSet[]} sets
  * @param {string | undefined} [uid]
  */
 export function saveRuleSets(sets, uid) {
-  localStorage.setItem(ruleSetsStorageKey(uid), JSON.stringify(sets));
-  notifyRuleSetsLocalUpdated(uid);
+  const list = (Array.isArray(sets) ? sets : []).map(capRuleSetForStorage);
+  const key = ruleSetsStorageKey(uid);
+  try {
+    localStorage.setItem(key, JSON.stringify(list));
+    notifyRuleSetsLocalUpdated(uid);
+  } catch (err) {
+    console.warn('규칙 세트 저장 실패', err);
+  }
 }
 
 /**

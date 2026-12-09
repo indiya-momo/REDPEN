@@ -54,6 +54,7 @@ function ChipButton({ selected, label, count, onClick }) {
  *   formatPageLabel?: (pageNum: number) => string,
  *   reviewScope?: string,
  *   onSelectInstance?: (inst: object) => void,
+ *   onHighlightInstance?: (inst: object) => void,
  *   onSelectToc?: (inst: object) => void,
  *   onGoToPage?: (pageNum: number) => void,
  *   onRemoveManualInstance?: (inst: object) => void,
@@ -67,6 +68,7 @@ export default function ManualListCard({
   formatPageLabel,
   reviewScope = '',
   onSelectInstance,
+  onHighlightInstance,
   onSelectToc,
   onGoToPage,
   onRemoveManualInstance,
@@ -220,6 +222,12 @@ export default function ManualListCard({
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
+                      const row = page.rows.find((item) => item.source === 'manual')
+                        ?? page.rows[0];
+                      if (row?.source === 'manual') {
+                        (onHighlightInstance ?? onSelectInstance)?.(row.payload);
+                        return;
+                      }
                       onGoToPage?.(page.pageNum);
                     }}
                   >

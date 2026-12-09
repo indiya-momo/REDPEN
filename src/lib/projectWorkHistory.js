@@ -3,7 +3,7 @@
  * 같은 검수 직후 중복 기입만 짧게 합친다(실수로 두 번 호출 방지).
  */
 
-export const MAX_WORK_HISTORY_ENTRIES = 60;
+export const MAX_WORK_HISTORY_ENTRIES = 10;
 /** 그래프에 표시할 최근 검수 세션 수 (하루 여러 회차 포함) */
 export const WORK_CHART_SESSION_COUNT = 7;
 /** 꺾은선을 그릴 최소 세션 수 */

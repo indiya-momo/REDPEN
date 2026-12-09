@@ -43,10 +43,12 @@ import CautionDictTip from './CautionDictTip.jsx';
 import StdictCorrectionLink from './StdictCorrectionLink.jsx';
 import { useStdictLinkIndex } from '../hooks/useStdictLinkIndex.js';
 import {
+  SPELLING_SECTION_RAN_KEY,
   builtinFolderEntries,
   filterSpellingResultSections,
   partitionConsistencyResultEntries,
   partitionSpellingResultEntries,
+  resultsCategoryHeaderChecked,
   sumVisibleFindings,
   countGroupsWithVisibleFindings,
 } from '../lib/checkResultsAccordion.js';
@@ -119,17 +121,23 @@ function ResultsCategorySelectAll({
   entries,
   isGroupVisible,
   onToggleVisibility,
+  includedInRun = false,
 }) {
   const ref = useRef(/** @type {HTMLInputElement | null} */ (null));
   const visibles = entries.map((e) => isGroupVisible(e.source, e.group));
-  const allChecked = visibles.length > 0 && visibles.every(Boolean);
-  const noneChecked = visibles.every((v) => !v);
+  const allChecked = resultsCategoryHeaderChecked(
+    entries,
+    isGroupVisible,
+    includedInRun,
+  );
+  const noneChecked = visibles.length === 0 || visibles.every((v) => !v);
 
   useEffect(() => {
     if (ref.current) {
-      ref.current.indeterminate = !allChecked && !noneChecked;
+      ref.current.indeterminate =
+        visibles.length > 0 && !allChecked && !noneChecked;
     }
-  }, [allChecked, noneChecked]);
+  }, [allChecked, noneChecked, visibles.length]);
 
   return (
     <label
@@ -141,6 +149,7 @@ function ResultsCategorySelectAll({
         ref={ref}
         type="checkbox"
         checked={allChecked}
+        disabled={entries.length === 0}
         onChange={() => {
           const next = !allChecked;
           for (const { group, source } of entries) {
@@ -1073,6 +1082,9 @@ export default function CheckResultsPanel({
                     entries={section.entries}
                     isGroupVisible={isGroupVisible}
                     onToggleVisibility={onToggleVisibility}
+                    includedInRun={Boolean(
+                      ran?.[SPELLING_SECTION_RAN_KEY[section.id]],
+                    )}
                   />
                 }
                 meta={

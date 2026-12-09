@@ -7,6 +7,7 @@ import {
   getSpellingTabLayoutClassName,
   isSpellingResultsSlotOpen,
   isTabCheckDone,
+  isUnifyAllCheckResultOpen,
   lastAllCheckRanAny,
   shouldShowPdfViewer,
   sortSpellingResultsForDisplay,
@@ -237,6 +238,32 @@ describe('isSpellingResultsSlotOpen', () => {
         isChecking: false,
       }),
     ).toBe(true);
+  });
+});
+
+describe('isUnifyAllCheckResultOpen', () => {
+  it('검수 뒤 ⑤를 넣었으면 결과 헤더다', () => {
+    expect(
+      isUnifyAllCheckResultOpen({
+        tabCheckDone: true,
+        lastRunIncludesUnify: true,
+      }),
+    ).toBe(true);
+  });
+
+  it('검수 전이거나 ⑤를 뺐으면 검수 전 헤더다', () => {
+    expect(
+      isUnifyAllCheckResultOpen({
+        tabCheckDone: false,
+        lastRunIncludesUnify: true,
+      }),
+    ).toBe(false);
+    expect(
+      isUnifyAllCheckResultOpen({
+        tabCheckDone: true,
+        lastRunIncludesUnify: false,
+      }),
+    ).toBe(false);
   });
 });
 

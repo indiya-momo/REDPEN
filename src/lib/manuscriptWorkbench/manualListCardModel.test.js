@@ -135,7 +135,7 @@ describe('buildManualListRows', () => {
       ],
     });
     expect(rows).toHaveLength(1);
-    expect(rows[0].kind).toBe('1/8건 표기 통일');
+    expect(rows[0].kind).toBe('1/1건 표기 통일');
     expect(rows[0].count).toBe(1);
   });
 

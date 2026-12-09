@@ -6,6 +6,7 @@ import {
   defaultOpenSpellingCategory,
   filterSpellingResultSections,
   keepSpellingResultSection,
+  resultsCategoryHeaderChecked,
   orderSpellingEntriesLikeResultsPanel,
   partitionConsistencyResultEntries,
   partitionSpellingResultEntries,
@@ -48,6 +49,21 @@ describe('partitionSpellingResultEntries', () => {
       { source: 'spelling', group: { label: 'x' } },
     ]);
     expect(parts.builtin).toHaveLength(1);
+  });
+
+  it('묶음 이름이 외래어 표기법이면 category가 없어도 외래어 칸', () => {
+    const parts = partitionSpellingResultEntries([
+      {
+        source: 'spelling',
+        group: {
+          category: 'spelling',
+          dividerLabel: '외래어 표기법(영어)',
+          label: '가디건',
+        },
+      },
+    ]);
+    expect(parts.loanword).toHaveLength(1);
+    expect(parts.builtin).toHaveLength(0);
   });
 
   it('spacing:* 는 별도 배열(맞춤법 규칙 안 띄어쓰기 폴더용)에만 넣는다', () => {
@@ -346,5 +362,24 @@ describe('filterSpellingResultSections', () => {
         null,
       ),
     ).toEqual([filledLoanword]);
+  });
+});
+
+describe('resultsCategoryHeaderChecked', () => {
+  const visible = () => true;
+  const hidden = () => false;
+
+  it('이번 검수에 넣은 칸은 발견 0이어도 켠다', () => {
+    expect(resultsCategoryHeaderChecked([], visible, true)).toBe(true);
+  });
+
+  it('이번 검수에 안 넣은 빈 칸은 끈다', () => {
+    expect(resultsCategoryHeaderChecked([], visible, false)).toBe(false);
+  });
+
+  it('발견이 있으면 PDF 표시만 본다', () => {
+    const entries = [{ source: 'spelling', group: { label: 'a' } }];
+    expect(resultsCategoryHeaderChecked(entries, visible, false)).toBe(true);
+    expect(resultsCategoryHeaderChecked(entries, hidden, true)).toBe(false);
   });
 });

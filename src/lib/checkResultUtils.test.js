@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  instancesHighlightTogether,
   mergeAuxiliaryResultsByBonBojoItem,
   mergeAuxiliaryZeroFindByItem,
   mergeConsistencyZeroFindGroups,
@@ -7,6 +8,35 @@ import {
 } from './checkResultUtils.js';
 import { ruleDisplayLabel } from './regexFromFind.js';
 import { BON_BOJO_DIRECTION_TIP } from './bonBojoRules.js';
+
+describe('instancesHighlightTogether', () => {
+  it('찾기와 수정 리스트가 같은 자리를 가리키면 같다', () => {
+    const search = {
+      pageNum: 213,
+      index: 10,
+      find: '미국 경제',
+      replace: '',
+      matchedText: '미국 경제',
+    };
+    const manual = {
+      pageNum: 213,
+      index: 10,
+      find: '미국 경제',
+      replace: '미국경제',
+      matchedText: '미국 경제',
+    };
+    expect(instancesHighlightTogether(search, manual)).toBe(true);
+  });
+
+  it('다른 쪽이면 아니다', () => {
+    expect(
+      instancesHighlightTogether(
+        { pageNum: 1, index: 0, find: '가', replace: '', matchedText: '가' },
+        { pageNum: 2, index: 0, find: '가', replace: '', matchedText: '가' },
+      ),
+    ).toBe(false);
+  });
+});
 
 describe('mergeConsistencyZeroFindGroups', () => {
   it('adds empty groups for enabled compound-find and phrase-slot rules', () => {

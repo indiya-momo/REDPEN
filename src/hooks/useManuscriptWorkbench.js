@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   formatSearchHitPosition,
   nextSearchHitIndex,
+  prevSearchHitIndex,
   searchManuscript,
 } from '../lib/manuscriptWorkbench/searchManuscript.js';
 import {
@@ -199,6 +200,22 @@ export function useManuscriptWorkbench({
     activeHit,
     goToPdfPage,
   ]);
+
+  const stepSearchHit = useCallback(
+    (direction) => {
+      if (!hits.length) return;
+      const at =
+        direction < 0
+          ? prevSearchHitIndex(hits, activeHit)
+          : nextSearchHitIndex(hits, activeHit);
+      const nextHit = hits[at] ?? hits[0] ?? null;
+      setActiveHit(nextHit);
+      if (nextHit) goToPdfPage(nextHit.pageNum);
+    },
+    [hits, activeHit, goToPdfPage],
+  );
+  const goPrevHit = useCallback(() => stepSearchHit(-1), [stepSearchHit]);
+  const goNextHit = useCallback(() => stepSearchHit(1), [stepSearchHit]);
 
   const pickHit = useCallback(
     (hit) => {
@@ -453,6 +470,8 @@ export function useManuscriptWorkbench({
     hitPosition,
     activeHit,
     runSearch,
+    goPrevHit,
+    goNextHit,
     pickHit,
     draft,
     replace,

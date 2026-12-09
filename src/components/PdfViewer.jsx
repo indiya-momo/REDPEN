@@ -902,6 +902,9 @@ export default function PdfViewer({
                     handleHighlightClick(r, e);
                   }}
                 >
+                  {r.primary ? (
+                    <span className="pdf-highlight__oval" aria-hidden />
+                  ) : null}
                   {r.layoutKind && r.layoutKind !== 'indent' ? (
                     <span
                       className={`pdf-layout-mark pdf-layout-mark--${r.layoutKind}`}

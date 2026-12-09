@@ -4306,22 +4306,20 @@
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
 }
 
-/* 말풍선 안 — 원고 PDF 선택 하이라이트(맞춤법 primary) */
+/* 말풍선 안 — 원고 PDF 선택 하이라이트(맞춤법 primary, 가로로 긴 타원) */
 .tooltip-guide__pdf-highlight-look {
-  display: inline;
+  display: inline-block;
   margin: 0 1px;
-  padding: 0.08em 0.22em;
+  padding: 0.12em 0.55em;
   border: none;
-  border-radius: 0;
+  border-radius: 50%;
   font-family: inherit;
   font-weight: 700;
   line-height: 1.2;
   vertical-align: baseline;
   color: var(--color-text);
   background: var(--pdf-highlight-fill-spelling-hover);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--pillar-spelling) 22%, transparent),
-    0 1px 3px color-mix(in srgb, var(--pillar-spelling) 14%, transparent);
+  box-shadow: 0 0 0 var(--pdf-highlight-selected-pad) var(--pdf-highlight-selected-wash);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
@@ -7466,12 +7464,13 @@
 .pdf-work-pane__chrome-start {
   grid-column: 1;
   grid-row: 1;
-  justify-self: start;
+  justify-self: stretch;
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
   max-width: 100%;
+  overflow: hidden;
 }
 
 .pdf-work-pane__chrome-start > .tooltip-guide-anchor {
@@ -7484,6 +7483,8 @@
 .pdf-work-pane__toolbox {
   flex: 0 1 auto;
   min-width: 0;
+  width: max-content;
+  max-width: 100%;
 }
 
 .pdf-work-pane__chrome-end {
@@ -7571,8 +7572,8 @@
   grid-column: 2;
   grid-row: 1;
   justify-self: center;
-  position: static;
-  z-index: 1;
+  position: relative;
+  z-index: 5;
   transform: none;
   pointer-events: auto;
 }

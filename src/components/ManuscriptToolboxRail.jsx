@@ -1,6 +1,6 @@
 import { GripVertical } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { MANUSCRIPT_TOOLBOX_MODES } from '../lib/manuscriptWorkbench/modes.js';
 import { LayoutMarkGlyph } from '../lib/layoutMark/layoutMarkGlyphs.jsx';
 import { isTipEditSideClickSuppressed } from '../lib/manuscriptWorkbench/tipEditGuard.js';
@@ -114,6 +114,48 @@ export default function ManuscriptToolboxRail({
   railRef,
 }) {
   const dragRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const slotEl = slotRef.current;
+    const railEl = railRef.current;
+    if (!placement.docked) {
+      if (railEl) {
+        railEl.style.zoom = '';
+        railEl.style.transform = '';
+        railEl.style.transformOrigin = '';
+      }
+      if (slotEl) {
+        slotEl.style.width = '';
+        slotEl.style.height = '';
+      }
+      return undefined;
+    }
+    const host =
+      slotEl?.closest('.pdf-work-pane__chrome-start') ?? slotEl;
+    if (!host || !railEl || !slotEl) return undefined;
+
+    const fit = () => {
+      railEl.style.zoom = '';
+      railEl.style.transform = '';
+      slotEl.style.width = '';
+      slotEl.style.height = '';
+      const avail = host.clientWidth;
+      const need = railEl.scrollWidth;
+      const needH = railEl.offsetHeight;
+      if (avail <= 0 || need <= 0) return;
+      if (avail >= need) return;
+      const scale = avail / need;
+      railEl.style.transformOrigin = 'left center';
+      railEl.style.transform = `scale(${scale})`;
+      slotEl.style.width = `${Math.floor(need * scale)}px`;
+      slotEl.style.height = `${needH}px`;
+    };
+
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(host);
+    return () => ro.disconnect();
+  }, [placement.docked, slotRef, railRef]);
 
   const applyPlacement = (next) => {
     setPlacement(next);

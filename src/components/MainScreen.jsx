@@ -159,6 +159,7 @@ import {
   getSpellingTabLayoutClassName,
   isSpellingResultsSlotOpen,
   isTabCheckDone,
+  isUnifyAllCheckResultOpen,
   lastAllCheckRanAny,
   persistThumbStripOpenPreference,
   readThumbStripOpenPreference,
@@ -1016,7 +1017,10 @@ export default function MainScreen({
     activeSource:
       workTab === 'spelling' ? ruleCheck.activeSource : 'consistency',
     selectedInstance:
-      workTab === 'spelling' || manuscript.mode === 'search'
+      workTab === 'spelling' ||
+      manuscript.mode === 'search' ||
+      manuscript.mode === 'manual-add' ||
+      ruleCheck.activeSource === 'spelling'
         ? ruleCheck.selectedInstance
         : ruleCheck.consistencySelected,
     customRules,
@@ -1665,6 +1669,10 @@ export default function MainScreen({
   });
 
   const showSpellingResultsSlot = tabCheckDone;
+  const unifyAllCheckResultOpen = isUnifyAllCheckResultOpen({
+    tabCheckDone,
+    lastRunIncludesUnify,
+  });
   const unifyHeaderToggleRef = useRef(
     /** @type {((nextVisible: boolean) => void) | null} */ (null),
   );
@@ -1677,7 +1685,16 @@ export default function MainScreen({
     void ruleCheck
       .runAllCheck({
         includeUnify,
-        onCompleted: () => setLastRunIncludesUnify(includeUnify),
+        onCompleted: (info) => {
+          setLastRunIncludesUnify(includeUnify);
+          if (!includeUnify) return;
+          const unify = info?.unify;
+          setUnifyFindStats({
+            searched: Boolean(unify?.ok),
+            itemCount: unify?.itemCount ?? 0,
+            findings: unify?.findings ?? 0,
+          });
+        },
       })
       .finally(() => {
         allCheckRunningRef.current = false;
@@ -2339,7 +2356,7 @@ export default function MainScreen({
         formatPageLabel={formatMatchLabel}
         onRemoveManualInstance={manuscript.removeManual}
         customRules={customRules}
-        hasUnifyBundle={lastRunIncludesUnify && unifyFindStats.searched}
+        hasUnifyBundle={unifyAllCheckResultOpen}
         unifyFindingCount={unifyFindStats.itemCount}
         ran={ruleCheck.lastAllCheckRan}
         showCounts={!criteriaRunChecking}
@@ -2419,6 +2436,8 @@ export default function MainScreen({
         onSearch={() => {
           manuscript.runSearch();
         }}
+        onPrevHit={manuscript.goPrevHit}
+        onNextHit={manuscript.goNextHit}
         hitCount={manuscript.hits.length}
         hitPosition={manuscript.hitPosition}
         draft={manuscript.draft}
@@ -3156,15 +3175,19 @@ export default function MainScreen({
                   className="all-check-unify-find"
                   number={ALL_CHECK_TIMELINE_STEPS[4].number}
                   label={
-                    <>
-                      표기 통일
-                      <span
-                        className="loanword-converter__free-badge"
-                        aria-label="추천"
-                      >
-                        BEST
-                      </span>
-                    </>
+                    unifyAllCheckResultOpen ? (
+                      '표기 통일'
+                    ) : (
+                      <>
+                        표기 통일
+                        <span
+                          className="loanword-converter__free-badge"
+                          aria-label="추천"
+                        >
+                          BEST
+                        </span>
+                      </>
+                    )
                   }
                   selectAll={
                     <label
@@ -3185,7 +3208,7 @@ export default function MainScreen({
                     </label>
                   }
                   meta={
-                    lastRunIncludesUnify && unifyFindStats.searched ? (
+                    unifyAllCheckResultOpen ? (
                       <ResultsCategoryMeta
                         findings={
                           <span
@@ -3205,6 +3228,7 @@ export default function MainScreen({
                 >
                   <UnifyCandidateFindPanel
                     headerSelectAllToggleRef={unifyHeaderToggleRef}
+                    inResultsSlot={unifyAllCheckResultOpen}
                     onListStats={setUnifyFindStats}
                     hasPdf={pdf.pageTexts.length > 0}
                     pageTexts={pdf.pageTexts}
@@ -3470,7 +3494,13 @@ export default function MainScreen({
                       tocGroups={tocCheck.results}
                       formatPageLabel={formatMatchLabel}
                       reviewScope={`${activeSetId ?? ''}:${pdf.pdfFileName ?? ''}`}
-                      onSelectInstance={manuscript.beginEditManual}
+                      onSelectInstance={(inst) => {
+                        manuscript.beginEditManual(inst);
+                        ruleCheck.selectInstance(inst, 'spelling');
+                      }}
+                      onHighlightInstance={(inst) => {
+                        ruleCheck.selectInstance(inst, 'spelling');
+                      }}
                       onSelectToc={tocCheck.selectInstance}
                       onGoToPage={(pageNum) => {
                         // 수정 리스트 조판 줄은 쪽만 옮긴다. 자동 검수 선택(ruleCheck.goToPage)은 건드리지 않는다.

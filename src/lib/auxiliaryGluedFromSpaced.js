@@ -83,12 +83,12 @@ export async function enrichAuxiliaryGluedFromSpaced(
       bonBojoDirectionForItemId(rule.bonBojoItemId) !== BON_BOJO_DIRECTION.GLUE,
   );
   if (!list.length && !rules.length) {
-    await warmAuxiliaryMorphCache(list, opts);
+    await warmAuxiliaryMorphCache(list, { ...opts, pageTexts: pages });
     return pruneAuxiliaryFalseMorph(list, { ...opts, pageTexts: pages });
   }
   if (!pages.length || !rules.length) {
     const base = groups ?? [];
-    await warmAuxiliaryMorphCache(base, opts);
+    await warmAuxiliaryMorphCache(base, { ...opts, pageTexts: pages });
     return pruneAuxiliaryFalseMorph(base, { ...opts, pageTexts: pages });
   }
 
@@ -180,6 +180,6 @@ export async function enrichAuxiliaryGluedFromSpaced(
   }
 
   const resolved = omitShorterOverlappingAuxStems(list);
-  await warmAuxiliaryMorphCache(resolved, opts);
+  await warmAuxiliaryMorphCache(resolved, { ...opts, pageTexts: pages });
   return pruneAuxiliaryFalseMorph(resolved, { ...opts, pageTexts: pages });
 }

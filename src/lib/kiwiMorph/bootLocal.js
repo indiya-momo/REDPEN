@@ -88,7 +88,7 @@ export async function bootKiwiIfNeeded(opts = {}) {
 }
 
 /**
- * 로컬 wasm 보강 — 서버 C만 ready면 analyzeLine이 remoteCache 미스 → 본조 fail-closed.
+ * 로컬 wasm 보강 — 서버 C만 ready면 analyzeLine이 remoteCache 미스. 본조 2차는 그때 1차를 유지한다.
  * 잡음 필터·본조 동기 morph용. 대기는 maxWaitMs로 끊음.
  * @param {{ maxWaitMs?: number }} [opts]
  */

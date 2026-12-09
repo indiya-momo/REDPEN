@@ -1,6 +1,7 @@
 /**
  * 본조 2차 — 시트·regex로 후보를 잡은 뒤, 형태소로 **용언이 확인된 것만** 남긴다.
- * 1차 찾기는 그대로. 분석 실패·토큰 없음은 버린다(fail-closed).
+ * 1차 찾기는 그대로. 분석이 있으면 용언이 아닌 것만 버린다.
+ * 분석이 없으면 1차를 유지한다(없으면 ④가 통째로 0이 된다).
  */
 
 import {
@@ -312,18 +313,27 @@ export function isFalseDeuldaAuxiliaryMorph(matched, analyzed) {
 }
 
 /**
- * 본조 후보 matchedText 수집 — prefetch용.
+ * 본조 2차가 보는 어절 — prefetch도 이 문자열만 보낸다.
  * @param {import('./ruleEngine.js').GroupedResult[]} groups
+ * @param {{ pageNum?: number, text?: string }[]} [pageTexts]
  * @returns {string[]}
  */
-export function collectAuxiliaryMorphSurfaces(groups) {
+export function collectAuxiliaryMorphSurfaces(groups, pageTexts = []) {
+  const pageByNum = new Map(
+    (pageTexts ?? []).map((page) => [page?.pageNum, String(page?.text ?? '')]),
+  );
   /** @type {string[]} */
   const out = [];
   for (const group of groups ?? []) {
     if (group?.patternKind !== 'auxiliary-verb') continue;
     for (const inst of group.instances ?? []) {
       const matched = String(inst?.matchedText ?? '').trim();
-      if (matched) out.push(matched);
+      if (!matched) continue;
+      const surface = auxiliaryAnalysisSurface(
+        pageByNum.get(inst?.pageNum) ?? '',
+        inst,
+      );
+      out.push(surface || matched);
     }
   }
   return out;
@@ -343,7 +353,7 @@ export function collectAuxiliaryMorphSurfaces(groups) {
  */
 export async function warmAuxiliaryMorphCache(groups, opts = {}) {
   if (typeof opts.analyze === 'function') return 0;
-  const texts = collectAuxiliaryMorphSurfaces(groups);
+  const texts = collectAuxiliaryMorphSurfaces(groups, opts.pageTexts);
   if (!texts.length) return 0;
   return fillMorphRemoteCache(texts, opts);
 }
@@ -379,10 +389,11 @@ export function pruneAuxiliaryFalseMorph(groups, opts = {}) {
       if (!matched) return false;
       const surface = auxiliaryAnalysisSurface(pageByNum.get(inst?.pageNum) ?? '', inst);
       const analyzed = analyze(surface || matched, opts);
+      if (!analyzed || !(analyzed.tokens ?? []).length) return true;
       if (isConfirmedAuxiliaryMorph(analyzed, lemma, surface || matched) === true) {
         return true;
       }
-      const tokens = analyzed?.tokens ?? [];
+      const tokens = analyzed.tokens ?? [];
       const laterLemma = laterAuxLemmaAfterGlued(tokens, lemma);
       if (
         laterLemma &&

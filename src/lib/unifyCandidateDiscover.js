@@ -3,7 +3,7 @@
  *
  * 정책: project-docs/unify-candidate-spacing-redesign-2026-07-29.md
  * - 스캔은 page.textLayout 우선(음절 자간 가짜 공백 제외), 없으면 text
- * - **줄 단위만 스캔** — 줄바꿈으로 생긴 붙임/띄움 이형태는 전부 제외
+ * - **줄 단위만 1차 스캔** — rematerialize는 붙임 키가 든 쪽의 page.text만 다시 훑어 긴 구절 안·줄바꿈 띄움을 같은 키에 넣음
  * - **쉼표(,)** 는 후보에서 제외. 기호만 스캔 시 제거. **끝 조사는 키·variant에서 제거**(붉은표시가/붉은표시를 → 붉은표시)
  * - **순수 숫자 토큰·어절 앞뒤 숫자**는 제거(각주·줄번호 174노동시장 / 175노동시장 → 노동시장).
  *   목차·쪽번호 세로선(`┃` 등)이 숫자와 한글 사이에 끼어도 동일 (`331┃케인즈` → `케인즈`).
@@ -912,11 +912,27 @@ export function rematerializeConflictOccurrencesFromPageText(
   const hasSpaced = variants.some((v) => /\s/.test(normalizeUnifyVariant(v)));
   if ((!hasGlued || !hasSpaced) && !hasHangulDigitNumeralMix(variants)) return false;
 
+  const glued = variants
+    .map((x) => normalizeUnifyVariant(x))
+    .find((x) => x && !/\s/.test(x));
   const pageNums = new Set();
-  for (const variant of variants) {
-    for (const occ of occurrencesByVariant[variant] ?? []) {
-      const n = Number(occ.pageNum) || 0;
-      if (n) pageNums.add(n);
+  if (glued && pageByNum instanceof Map) {
+    for (const [n, page] of pageByNum) {
+      const num = Number(n);
+      if (!num) continue;
+      const source = prepareUnifyScanText(page?.text ?? '');
+      if (!source) continue;
+      if (source.includes(glued) || findPhraseInSpan(source, glued)) {
+        pageNums.add(num);
+      }
+    }
+  }
+  if (!pageNums.size) {
+    for (const variant of variants) {
+      for (const occ of occurrencesByVariant[variant] ?? []) {
+        const n = Number(occ.pageNum) || 0;
+        if (n) pageNums.add(n);
+      }
     }
   }
   if (!pageNums.size) return false;
@@ -946,7 +962,7 @@ export function rematerializeConflictOccurrencesFromPageText(
           next.push({
             pageNum,
             index: span.start,
-            matchedText: v,
+            matchedText: source.slice(span.start, span.end) || v,
           });
         }
       }

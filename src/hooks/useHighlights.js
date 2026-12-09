@@ -3,7 +3,7 @@ import { getBuiltInTip } from '../lib/builtInRules.js';
 import { getConsistencyHighlightTip } from '../lib/consistencyHighlightTip.js';
 import {
   findActiveGroup,
-  instancesMatch,
+  instancesHighlightTogether,
   isInstanceVisible,
 } from '../lib/checkResultUtils.js';
 import {
@@ -157,7 +157,8 @@ function buildRulePageHighlights({
           : highlightRangeForSpelling(pageData, inst);
       if (!range) return null;
       const primary = Boolean(
-        selectedInstance != null && instancesMatch(inst, selectedInstance),
+        selectedInstance != null &&
+          instancesHighlightTogether(inst, selectedInstance),
       );
       const overlayReplace =
         group.category === 'manuscript-search'
@@ -348,7 +349,9 @@ export function useHighlights({
 
   const currentFindingIndex = useMemo(() => {
     if (!selectedInstance || !sortedFindings.length) return -1;
-    return sortedFindings.findIndex((i) => instancesMatch(i, selectedInstance));
+    return sortedFindings.findIndex((i) =>
+      instancesHighlightTogether(i, selectedInstance),
+    );
   }, [selectedInstance, sortedFindings]);
 
   return {

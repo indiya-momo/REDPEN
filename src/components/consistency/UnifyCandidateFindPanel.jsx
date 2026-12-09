@@ -855,6 +855,7 @@ function Phase2ConditionSummary({
  *   onSeriesSpacingGuideSelect?: () => void,
  *   directUnifySlot?: import('react').ReactNode,
  *   headerSelectAllToggleRef?: import('react').MutableRefObject<((nextVisible: boolean) => void) | null>,
+ *   inResultsSlot?: boolean,
  * }} props
  */
 export default function UnifyCandidateFindPanel({
@@ -885,6 +886,7 @@ export default function UnifyCandidateFindPanel({
   onSeriesSpacingGuideSelect,
   directUnifySlot = null,
   headerSelectAllToggleRef = null,
+  inResultsSlot = false,
 }) {
   const [finding, setFinding] = useState(false);
   const [slmReviewing, setSlmReviewing] = useState(false);
@@ -1087,7 +1089,10 @@ export default function UnifyCandidateFindPanel({
       });
       return { ok: false };
     }
-    if (finding || slmReviewing || findInFlightRef.current) {
+    if (
+      !options.skipBusyGuard &&
+      (finding || slmReviewing || findInFlightRef.current)
+    ) {
       return { ok: false, skipped: true };
     }
     findInFlightRef.current = true;
@@ -1854,7 +1859,7 @@ export default function UnifyCandidateFindPanel({
         .filter(Boolean)
         .join(' ')}
     >
-      {!searched || finding ? (
+      {(!searched || finding) && !inResultsSlot ? (
       <div className="unify-candidate-find__body">
         <div className="unify-candidate-find__intro-row">
           <p

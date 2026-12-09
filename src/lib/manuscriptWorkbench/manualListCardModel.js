@@ -190,10 +190,7 @@ export function buildManualListRows(input) {
       }
       continue;
     }
-    const counted = sorted.reduce((max, item) => {
-      const n = Number(item.inst.unifyGroupCount);
-      return Number.isFinite(n) && n > max ? n : max;
-    }, sorted.length);
+    const counted = sorted.length;
     sorted.forEach((item, i) => {
       rows.push(
         manualListRow(
