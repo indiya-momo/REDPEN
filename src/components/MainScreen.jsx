@@ -157,6 +157,7 @@ import {
   countTabTotalFindings,
   getCenterRunLabel,
   getSpellingTabLayoutClassName,
+  isSpellingResultsSlotOpen,
   isTabCheckDone,
   lastAllCheckRanAny,
   persistThumbStripOpenPreference,
@@ -1496,15 +1497,22 @@ export default function MainScreen({
   const allCheckRanAny = lastAllCheckRanAny(ruleCheck.lastAllCheckRan);
   const tabCheckDone = useMemo(
     () =>
-      isTabCheckDone(
-        workTab,
-        ruleCheck.spellingCheckDone || allCheckRanAny,
-        consistencyWorkDone,
-      ),
+      workTab === 'spelling'
+        ? isSpellingResultsSlotOpen({
+            spellingCheckDone: ruleCheck.spellingCheckDone,
+            allCheckRanAny,
+            isChecking: criteriaRunChecking,
+          })
+        : isTabCheckDone(
+            workTab,
+            ruleCheck.spellingCheckDone,
+            consistencyWorkDone,
+          ),
     [
       workTab,
       ruleCheck.spellingCheckDone,
       allCheckRanAny,
+      criteriaRunChecking,
       consistencyWorkDone,
     ],
   );

@@ -5,6 +5,7 @@ import {
   countTabTotalFindings,
   getCenterRunLabel,
   getSpellingTabLayoutClassName,
+  isSpellingResultsSlotOpen,
   isTabCheckDone,
   lastAllCheckRanAny,
   shouldShowPdfViewer,
@@ -200,6 +201,42 @@ describe('isTabCheckDone', () => {
   it('탭에 따라 완료 플래그를 고른다', () => {
     expect(isTabCheckDone('spelling', true, false)).toBe(true);
     expect(isTabCheckDone('consistency', false, true)).toBe(true);
+  });
+});
+
+describe('isSpellingResultsSlotOpen', () => {
+  it('검수 중에는 기준 칸을 유지한다', () => {
+    expect(
+      isSpellingResultsSlotOpen({
+        spellingCheckDone: false,
+        allCheckRanAny: true,
+        isChecking: true,
+      }),
+    ).toBe(false);
+    expect(
+      isSpellingResultsSlotOpen({
+        spellingCheckDone: true,
+        allCheckRanAny: true,
+        isChecking: true,
+      }),
+    ).toBe(false);
+  });
+
+  it('검수가 끝나면 결과 칸을 연다', () => {
+    expect(
+      isSpellingResultsSlotOpen({
+        spellingCheckDone: true,
+        allCheckRanAny: true,
+        isChecking: false,
+      }),
+    ).toBe(true);
+    expect(
+      isSpellingResultsSlotOpen({
+        spellingCheckDone: false,
+        allCheckRanAny: true,
+        isChecking: false,
+      }),
+    ).toBe(true);
   });
 });
 

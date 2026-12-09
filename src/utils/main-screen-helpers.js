@@ -131,6 +131,25 @@ export function isTabCheckDone(workTab, spellingCheckDone, consistencyWorkDone) 
 }
 
 /**
+ * 맞춤법 탭에서 결과 칸을 열지.
+ * 검수 중에는 열지 않는다 — 시작 때 lastAllCheckRan만 켜 두면 ①~④가 빈 결과 칸이 되고
+ * ⑤만 검수전 체크처럼 남는다.
+ * @param {{
+ *   spellingCheckDone?: boolean,
+ *   allCheckRanAny?: boolean,
+ *   isChecking?: boolean,
+ * }} [input]
+ */
+export function isSpellingResultsSlotOpen({
+  spellingCheckDone = false,
+  allCheckRanAny = false,
+  isChecking = false,
+} = {}) {
+  if (isChecking) return false;
+  return Boolean(spellingCheckDone || allCheckRanAny);
+}
+
+/**
  * 이번 자동 검수에서 ①~⑤ 중 하나라도 돌렸는지.
  * @param {Partial<Record<string, boolean>> | null | undefined} ran
  */
