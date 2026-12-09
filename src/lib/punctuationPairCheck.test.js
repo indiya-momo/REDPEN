@@ -116,8 +116,17 @@ describe('짝 맞춤 기호 — 경계와 예외', () => {
   });
 
   it('닫는 자리의 여는 괄호는 모양 오류로 올리고, 뒤에 닫는 괄호가 있으면 짝으로 본다', () => {
-    expect(kinds('곡선( 89 끝')).toEqual([CARD_KIND.SHAPE_OPENER_AT_CLOSE]);
+    expect(kinds('(주석(')).toEqual([CARD_KIND.SHAPE_OPENER_AT_CLOSE]);
     expect(kinds('곡선( 89 끝)')).toEqual([]);
+  });
+
+  it('여는 괄호 뒤 연도 주석은 기호 모양이 아니다', () => {
+    expect(kinds('연도(2003년 한국은행 통계)')).not.toContain(
+      CARD_KIND.SHAPE_OPENER_AT_CLOSE,
+    );
+    expect(kinds('연도(\n2003년 한국은행 통계)')).not.toContain(
+      CARD_KIND.SHAPE_OPENER_AT_CLOSE,
+    );
   });
 
   it('닫는 기호가 뒤 30자 안에 있으면 (?) 같은 정상 표기로 본다', () => {

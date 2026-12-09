@@ -257,4 +257,12 @@ describe('unifyNoiseList (1차 정적 리스트)', () => {
     expect(shouldRejectUnifyCandidateNoise('쉽게 대출', '쉽게대출')).toBe(true);
     expect(shouldRejectUnifyCandidateNoise('내가 공무원')).toBe(true);
   });
+
+  it('앞말 용언 관형은 빼고 잘린·줄바꿈 후보는 둔다', () => {
+    expect(shouldRejectByNoiseList('대한 시장')).toBe(true);
+    expect(shouldRejectByNoiseList('대한 대출')).toBe(true);
+    expect(shouldRejectByNoiseList('경제/붕괴')).toBe(false);
+    expect(shouldRejectByNoiseList('금융 시스')).toBe(false);
+    expect(shouldRejectUnifyCandidateNoise('대한시장', '대한시장')).toBe(false);
+  });
 });

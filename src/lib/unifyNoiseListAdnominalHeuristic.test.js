@@ -120,7 +120,7 @@ describe('isSpacedLeftAdnominalNoiseEojeol', () => {
     expect(shouldRejectByNoiseList('섬세한 무늬')).toBe(true);
     expect(shouldRejectByNoiseList('아름다운 무늬')).toBe(true);
     expect(shouldRejectByNoiseList('사진 시장')).toBe(false);
-    expect(shouldRejectByNoiseList('대한 민국')).toBe(false);
+    expect(shouldRejectByNoiseList('대한 민국')).toBe(true);
     expect(isPatternRuleHeadBlacklisted('붉은')).toBe(true);
     expect(isPatternRuleHeadBlacklisted('오려낸')).toBe(true);
     expect(isPatternRuleHeadBlacklisted('섬세한')).toBe(true);

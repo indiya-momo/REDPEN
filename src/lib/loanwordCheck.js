@@ -16,7 +16,7 @@ import {
   buildLoanwordTip,
   loanwordBundleIdOf,
 } from './loanwordCheckRules.js';
-import { isGloballyExcluded } from './matchFilters.js';
+import { isGloballyExcluded, resolveEojeolMatch } from './matchFilters.js';
 import {
   buildPageByNum,
   sortInstancesReadingOrder,
@@ -30,10 +30,11 @@ function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** @param {string} ch */
-function isHangulOrWordChar(ch) {
-  if (!ch) return false;
-  return /[\p{L}\p{N}]/u.test(ch);
+/** 한 단어 오표기는 글자 사이 줄바꿈만 허용. 띄어 쓴 다단어는 공백 그대로. */
+function compileLoanwordTypoBody(typo) {
+  const t = String(typo ?? '');
+  if (/\s/.test(t) || t.length <= 1) return escapeRegExp(t);
+  return [...t].map(escapeRegExp).join('[\\n\\r]*');
 }
 
 /**
@@ -52,7 +53,7 @@ export function buildLoanwordMatchers(dict, enabled) {
   /** @type {RegExp[]} */
   const matchers = [];
   for (let i = 0; i < typos.length; i += CHUNK_SIZE) {
-    const chunk = typos.slice(i, i + CHUNK_SIZE).map(escapeRegExp);
+    const chunk = typos.slice(i, i + CHUNK_SIZE).map(compileLoanwordTypoBody);
     matchers.push(new RegExp(chunk.join('|'), 'g'));
   }
   return matchers;
@@ -105,37 +106,34 @@ export function runLoanwordCheck(pages, dict, enabled, options = {}) {
         const start = match.index;
         const end = start + matched.length;
 
-        // 앞글자가 붙은 부분일치 제외 — '아지로'의 '지로' 등
-        const prevChar = text[start - 1] ?? '';
-        if (isHangulOrWordChar(prevChar)) continue;
-        // 줄바꿈에 걸친 다단어 오표기 제외
-        if (matched.includes('\n')) continue;
-        if (isGloballyExcluded(matched, globalExcludePhrases)) continue;
-        // 긴 오표기가 이미 차지한 구간이면 건너뜀 (교대식은 긴 것부터 훑음)
-        if (overlapsClaimed(claimed, start, end)) continue;
-        claimed.set(start, end);
-
-        const entry = dict[matched];
+        const resolved = resolveEojeolMatch(text, start, end);
+        if (!resolved) continue;
+        const joined = resolved.joined;
+        const entry = dict[joined];
         if (!entry) continue;
+        if (isGloballyExcluded(joined, globalExcludePhrases)) continue;
+        if (overlapsClaimed(claimed, resolved.start, end)) continue;
+        claimed.set(resolved.start, end);
+
         const suggestion = buildLoanwordSuggestion(entry.c);
-        const key = `${matched}\0${suggestion}`;
+        const key = `${joined}\0${suggestion}`;
         if (!byKey.has(key)) {
           byKey.set(key, {
-            find: matched,
+            find: joined,
             replace: suggestion,
-            label: `${matched} → ${suggestion}`,
+            label: `${joined} → ${suggestion}`,
             category: LOANWORD_CATEGORY,
             tip: buildLoanwordTip(entry.c, entry.s),
             instances: [],
           });
         }
         byKey.get(key).instances.push({
-          find: matched,
+          find: joined,
           replace: suggestion,
-          matchedText: matched,
+          matchedText: joined,
           suggestedText: suggestion,
           pageNum: page.pageNum,
-          index: start,
+          index: resolved.start,
         });
       }
     }

@@ -808,3 +808,55 @@ describe('뜻 갈림 카드 제목의 붙여 쓴 말', () => {
     expect(meaningSplitChipParts('그다음')).toBeNull();
   });
 });
+
+/** @param {string} id @param {string} text */
+function cautionMatched(id, text) {
+  const enabled = Object.fromEntries(
+    CAUTION_RULES.map((r) => [r.id, r.id === id]),
+  );
+  const { results, errors } = runRuleCheck(
+    [{ pageNum: 1, text, items: [], itemRefs: [] }],
+    buildCautionCheckRules(enabled),
+  );
+  expect(errors).toEqual([]);
+  return results.flatMap((g) => g.instances.map((i) => i.matchedText));
+}
+
+describe('261209 주의 오탐', () => {
+  it('verb-verb-chida: 치명적인은 빼고 치뤘다는 남긴다', () => {
+    expect(cautionMatched('verb-verb-chida', '치명적인 친구와 칠레')).toEqual(
+      [],
+    );
+    expect(
+      cautionMatched('verb-verb-chida', '대가를 치뤘다').some((t) =>
+        t.includes('치뤘'),
+      ),
+    ).toBe(true);
+  });
+
+  it('verb-verb-geureoda: 그렇게는 뺀다', () => {
+    expect(cautionMatched('verb-verb-geureoda', '그렇게 말했다')).toEqual([]);
+  });
+
+  it('verb-verb-geureoda: 그렇다는 뺀다', () => {
+    expect(cautionMatched('verb-verb-geureoda', '그렇다')).toEqual([]);
+  });
+
+  it('eomi-eomi-deongi: 얼마든지는 뺀다', () => {
+    expect(cautionMatched('eomi-eomi-deongi', '얼마든지 도와 주겠다')).toEqual(
+      [],
+    );
+  });
+
+  it('eomi-eomi-deongi: 않았던가는 뺀다', () => {
+    expect(cautionMatched('eomi-eomi-deongi', '없었던가')).toEqual([]);
+  });
+
+  it('verb-verb-chida: 줄이 나뉜 치뤘은 잡는다', () => {
+    expect(
+      cautionMatched('verb-verb-chida', '대가를 치\n뤘다').some((t) =>
+        t.replace(/[\n\r]+/g, '').includes('치뤘'),
+      ),
+    ).toBe(true);
+  });
+});

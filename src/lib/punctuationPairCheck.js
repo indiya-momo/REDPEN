@@ -120,10 +120,21 @@ function contextAt(text, i) {
     .replace(/\s+/g, ' ');
 }
 
+function nextNonSpaceChar(text, i) {
+  let k = i + 1;
+  while (k < text.length && isSpace(text[k])) k += 1;
+  return k < text.length ? text[k] : '';
+}
+
 /** 여는 기호가 닫는 자리에 쓰였는가 (r5 규칙: 앞이 한글·영숫자, 뒤가 공백·문장부호·줄 끝). */
 function isOpenerAtCloseSlot(text, i, pair, hasOpenSameKind) {
   const prev = i > 0 ? text[i - 1] : '';
   const next = i + 1 < text.length ? text[i + 1] : '';
+  // 괄호류: 공백·줄바꿈 뒤에 글자·숫자가 오면 여는 주석 `(2003년`이지, 닫는 자리의 여는 모양이 아니다.
+  if (pair.nest) {
+    const after = nextNonSpaceChar(text, i);
+    if (isHangul(after) || isAlnum(after)) return false;
+  }
   // 따옴표·낫표는 중첩하지 않으므로, 앞에 열린 기호가 있는데 한글 뒤에 같은 여는 기호가 오면 닫는 자리의 오류다 (예: `‘여기‘다`).
   const nestingNotAllowedHere = !pair.nest && hasOpenSameKind && (isHangul(next) || isAlnum(next));
   const slot = i > 0 && (isHangul(prev) || isAlnum(prev))

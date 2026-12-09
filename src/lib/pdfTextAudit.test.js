@@ -83,7 +83,7 @@ describe('pdfTextAudit', () => {
 
     const rules = buildCompoundFindRules('불확실성의 케이크');
     const { results } = runRuleCheck([page], rules);
-    expect(results[0]?.instances.length).toBe(1);
+    expect(results[0]?.instances.length).toBe(2);
     expect(results[0]?.instances[0]?.matchedText).toContain('케이크');
   });
 });

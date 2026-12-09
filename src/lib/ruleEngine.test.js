@@ -194,6 +194,23 @@ describe('ruleEngine', () => {
     expect(hits.some((h) => /만들어\s+내/.test(h))).toBe(true);
   });
 
+  it('명사+명사 합성어는 줄바꿈으로 나뉜 경제/성장을 잡는다', () => {
+    const rules = buildCompoundFindRules('경제 성장');
+    const { results } = runRuleCheck(
+      [
+        {
+          pageNum: 1,
+          text: '올해 경제\n성장이 둔화했다',
+          items: [],
+          itemRefs: [],
+        },
+      ],
+      rules,
+    );
+    const hits = results.flatMap((g) => g.instances.map((i) => i.matchedText));
+    expect(hits).toEqual(['경제성장']);
+  });
+
   it('auxiliary-verb는 줄 단위로만 매칭해 소제목·본문 줄이 이어진 오탐을 막는다', () => {
     const rules = buildAuxiliaryVerbFindRules('여 준');
     const page = { pageNum: 1, text: '보여\n준다', items: [], itemRefs: [] };

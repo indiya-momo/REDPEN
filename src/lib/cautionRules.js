@@ -1,5 +1,6 @@
 import cautionRulesJson from '../data/caution-rules.json';
 import { tailRegexFragmentForFind } from './compoundPatternCommon.js';
+import { compileLiteralFindBody } from './regexFromFind.js';
 import {
   UNLISTED_COMPOUND_NOUN_CAUTION_FOLDER,
   UNLISTED_COMPOUND_NOUN_CAUTION_ID,
@@ -482,21 +483,29 @@ export function migrateCautionEnabled(
  */
 /** stems 시트 나열 형태 — PDF 공백/NBSP/ZWSP 허용 */
 export function cautionStemListPattern(stem) {
-  const core = tailRegexFragmentForFind(String(stem ?? '').trim());
-  return core || '(?!.)';
+  const s = String(stem ?? '').trim();
+  if (!s) return '(?!.)';
+  if (/\s/.test(s)) {
+    const core = tailRegexFragmentForFind(s);
+    return core || '(?!.)';
+  }
+  return compileLiteralFindBody(s) || '(?!.)';
 }
 
 /** @internal 테스트·문서용 */
 export function cautionFindPattern(label, matchMode) {
+  if (matchMode === 'stem-list') {
+    return cautionStemListPattern(label);
+  }
   if (
-    matchMode === 'stem-list' ||
     matchMode === 'kiwi-doe-dwae' ||
     matchMode === 'kiwi-verb' ||
     matchMode === 'kiwi-nnb' ||
     matchMode === 'kiwi-aniyo'
   ) {
     // kiwi-*: 글자 후보 뒤 morph로 가린다. 되·돼는 cautionDoeDwaeMorphFilter.
-    return cautionStemListPattern(label);
+    const core = tailRegexFragmentForFind(String(label ?? '').trim());
+    return core || '(?!.)';
   }
   const esc = escapeRegex(label);
   if (

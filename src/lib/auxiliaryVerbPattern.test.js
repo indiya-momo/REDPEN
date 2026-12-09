@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildAuxiliaryVerbFindRules } from './auxiliaryVerbPattern.js';
+import { enrichAuxiliaryGluedFromSpaced } from './auxiliaryGluedFromSpaced.js';
+import {
+  buildAuxiliaryVerbFindRules,
+  resolveAuxiliaryEojeolMatch,
+} from './auxiliaryVerbPattern.js';
+import { ensureDefaultAuxiliaryVerbs } from './defaultAuxiliaryVerbs.js';
+import { runRuleCheck } from './ruleEngine.js';
 import { matches, matchesRegex } from '../test/matchText.js';
 
 describe('auxiliaryVerbPattern', () => {
@@ -148,6 +154,28 @@ describe('auxiliaryVerbPattern', () => {
     expect(matches(rules[0], '상상해 보아요')).toBe(true);
     expect(matchesRegex(rules[0], '상상해보아요')).toBe(false);
     expect(matchesRegex(rules[0], '해보세요')).toBe(false);
+  });
+
+  it('줄바꿈으로 나뉜 같은 어절은 앞 글자부터 이어 붙인다', () => {
+    const resolved = resolveAuxiliaryEojeolMatch('일\n어났기', 2, 5);
+    expect(resolved).toEqual({ start: 0, end: 5, joined: '일어났기' });
+  });
+
+  it('④ (아/어) + 나다: 일/어났기는 일어났기 1건', async () => {
+    const rules = ensureDefaultAuxiliaryVerbs([]).filter(
+      (r) => r.bonBojoItemId === 'verb-nada' && r.enabled !== false,
+    );
+    const pages = [
+      { pageNum: 1, text: '그래서 일\n어났기 때문이다', items: [], itemRefs: [] },
+    ];
+    const { results } = runRuleCheck(pages, rules);
+    const next = await enrichAuxiliaryGluedFromSpaced(results, pages, {
+      rules,
+    });
+    const hits = next.flatMap((g) =>
+      (g.instances ?? []).map((i) => i.matchedText),
+    );
+    expect(hits).toEqual(['일어났기']);
   });
 });
 

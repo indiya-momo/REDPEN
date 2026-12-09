@@ -10,7 +10,18 @@ import {
 } from './compoundPatternCommon.js';
 import { buildAdjectiveCheHadaRules, isAdjectiveCheHadaTail } from './adjectiveCheHadaPattern.js';
 import { BON_BOJO_LONG_COMPOUND_SPLIT_LABEL } from './bonBojoRules.js';
+import { resolveEojeolMatch } from './matchFilters.js';
 import { encodeSpacesVisible } from './spaceVisibleText.js';
+
+/**
+ * 본조 매치 — 줄바꿈으로 나뉜 같은 어절이면 앞 글자부터 이어 붙인다.
+ * @param {string} text
+ * @param {number} start
+ * @param {number} end
+ */
+export function resolveAuxiliaryEojeolMatch(text, start, end) {
+  return resolveEojeolMatch(text, start, end);
+}
 
 const AUX_SPACE = AUXILIARY_FLEX_SPACE;
 

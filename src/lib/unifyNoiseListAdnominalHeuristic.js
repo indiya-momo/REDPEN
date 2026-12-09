@@ -110,6 +110,25 @@ const SPACED_ADNOMINAL_HAN_NOUN_EXCLUDE = Object.freeze(
 );
 
 /**
+ * 앞말 용언 관형(대하다·위하다·관하다·의하다·통하다).
+ * 어간 1음절+한이라 {@link isSpacedLeftAdnominalNoiseEojeol} 밖.
+ * 띄움 앞말에만 쓴다. 잘린·줄바꿈 붙임키에는 쓰지 않는다.
+ * source: manual-heuristic
+ * @type {ReadonlySet<string>}
+ */
+export const SPACED_LEFT_VERB_HAN_ADNOMINALS = Object.freeze(
+  new Set(['대한', '위한', '관한', '의한', '통한']),
+);
+
+/**
+ * @param {string} eojeol
+ */
+export function isSpacedLeftVerbHanAdnominalEojeol(eojeol) {
+  const h = hangulOnlyNoise(eojeol);
+  return Boolean(h) && SPACED_LEFT_VERB_HAN_ADNOMINALS.has(h);
+}
+
+/**
  * -인 관형 오탐 — 국가+인 명사복합 (한국+인 ≠ 히다 관형).
  * @param {string} h hangul-only
  */

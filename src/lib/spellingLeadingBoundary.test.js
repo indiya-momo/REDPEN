@@ -86,6 +86,27 @@ describe('맞춤법 띄어쓰기 규칙 — 앞 한글 경계', () => {
     ]);
   });
 
+  it('외래어 1차는 어절 중간 조각을 빼고 어절 첫머리만 잡는다', () => {
+    const mid = buildSpellingCheckRuleFromBuiltIn({
+      find: '어났기',
+      replace: '태어났기',
+      enabled: true,
+      builtIn: true,
+      category: 'loanword',
+      dividerLabel: '외래어 표기법(영어)',
+    });
+    const head = buildSpellingCheckRuleFromBuiltIn({
+      find: '시스',
+      replace: '시스템',
+      enabled: true,
+      builtIn: true,
+      category: 'loanword',
+      dividerLabel: '외래어 표기법(영어)',
+    });
+    expect(hits([mid], '태어났기')).toEqual([]);
+    expect(hits([head], '금융 시스')).toEqual(['시스']);
+  });
+
   it('붙여 쓴 오기 행(되요 등)은 경계를 켜지 않는다 — 안되요도 잡음', () => {
     const rule = buildSpellingCheckRuleFromBuiltIn({
       find: '되요',
@@ -179,6 +200,7 @@ describe('맞춤법 띄어쓰기 규칙 — 앞 한글 경계', () => {
       ['블루즈 음악을 들었다'],
       ['툴루즈에서 만났다'],
       ['산타크루즈 제도'],
+      ['립루즈를 고른다'],
     ])('「%s」는 잡지 않는다', (text) => {
       expect(hits([luju], text)).toEqual([]);
     });
@@ -187,7 +209,6 @@ describe('맞춤법 띄어쓰기 규칙 — 앞 한글 경계', () => {
       ['루즈 색 립스틱', '루즈'],
       ['그녀는 루즈를 발랐다', '루즈'],
       ['루즈\n색', '루즈'],
-      ['립루즈를 고른다', '루즈'],
     ])('「%s」는 잡는다', (text, expected) => {
       expect(hits([luju], text)).toEqual([expected]);
     });

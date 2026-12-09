@@ -62,7 +62,9 @@ function builtInRuleFromRow(row) {
     ...(findReplaces ? { findReplaces } : {}),
     ...(displayLabel ? { displayLabel } : {}),
     // 붙여 쓴 find는 spellingLeadingHangulBoundary가 안 켜짐 → 어절 시작만
-    ...(row.find === '쳐지' ||
+    // 외래어 1차는 어절 첫머리만 (어났기·아와 중간 조각 제외)
+    ...(isLoanwordSpellingRule(row) ||
+    row.find === '쳐지' ||
     row.find === '해질녘' ||
     row.find === '해질무렵'
       ? { requireLeadingBoundary: true }

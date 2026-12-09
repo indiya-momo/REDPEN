@@ -34,6 +34,7 @@ import { isSpacedLeftJosaNoiseEojeol } from './unifyNoiseListLeftHeuristic.js';
 import {
   isSpacedJeokAdnominalNoiseEojeol,
   isSpacedLeftAdnominalNoiseEojeol,
+  isSpacedLeftVerbHanAdnominalEojeol,
   matchesAdnominalPlusNounInfix,
 } from './unifyNoiseListAdnominalHeuristic.js';
 import {
@@ -171,6 +172,7 @@ export function shouldRejectByNoiseList(spacedVariant, clusterKey = '') {
     const alone = hangulOnlyNoise(spacedVariant) || hangulOnlyNoise(clusterKey);
     return alone ? shouldRejectByNoiseListEojeol(alone) : false;
   }
+  if (isSpacedLeftVerbHanAdnominalEojeol(parts[0])) return true;
   for (const part of parts) {
     const h = hangulOnlyNoise(part);
     if (!h) continue;

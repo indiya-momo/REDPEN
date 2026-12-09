@@ -104,4 +104,29 @@ describe('runLoanwordCheck', () => {
       runLoanwordCheck([page('제트더블유\n형')], DICT, BOTH_ON),
     ).toEqual([]);
   });
+
+  it('줄이 나뉜 외래어 오표기는 이어 붙여 잡는다', () => {
+    const results = runLoanwordCheck(
+      [page('가디\n건을 입는다')],
+      DICT,
+      MAIN_ONLY,
+    );
+    expect(results.map((g) => g.find)).toEqual(['가디건']);
+    expect(results[0].instances[0].matchedText).toBe('가디건');
+  });
+
+  it('어절 중간 조각은 빼고 어절 첫머리 시스는 남긴다', () => {
+    const dict = {
+      어났기: { c: ['태어났기'] },
+      아냈기: { c: ['태어냈기'] },
+      아와: { c: ['아워'] },
+      시스: { c: ['시스템'] },
+    };
+    const both = { main: true, short: true };
+    expect(runLoanwordCheck([page('태어났기')], dict, both)).toEqual([]);
+    expect(runLoanwordCheck([page('바뀌어났기')], dict, both)).toEqual([]);
+    expect(runLoanwordCheck([page('보아와')], dict, both)).toEqual([]);
+    const keep = runLoanwordCheck([page('금융 시스')], dict, both);
+    expect(keep.map((g) => g.find)).toEqual(['시스']);
+  });
 });

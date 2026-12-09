@@ -5,6 +5,7 @@
 
 import { AUXILIARY_FLEX_SPACE } from './compoundPatternCommon.js';
 import { compileRuleRegex } from './regexFromFind.js';
+import { resolveAuxiliaryEojeolMatch } from './auxiliaryVerbPattern.js';
 import { isGloballyExcluded, shouldSkipMatch } from './matchFilters.js';
 import {
   pruneAuxiliaryFalseMorph,
@@ -128,24 +129,44 @@ export async function enrichAuxiliaryGluedFromSpaced(
             re.lastIndex += 1;
             continue;
           }
-          if (/\s/.test(match[0])) continue;
+          const index = lineStart + match.index;
+          const resolved = resolveAuxiliaryEojeolMatch(
+            text,
+            index,
+            index + match[0].length,
+          );
+          const joined = resolved
+            ? resolved.joined
+            : match[0].replace(/[\n\r]+/g, '');
+          const instIndex = resolved ? resolved.start : index;
+          if (/\s/.test(joined)) continue;
           if (
-            isGloballyExcluded(match[0], phrases) ||
+            isGloballyExcluded(joined, phrases) ||
             shouldSkipMatch(rule, match, line)
           ) {
             continue;
           }
-          const index = lineStart + match.index;
           const existing = group?.instances ?? [];
-          if (hasNearbyInstance(existing, pageNum, index)) continue;
-          if (hasNearbyInstance(added, pageNum, index)) continue;
+          if (hasNearbyInstance(existing, pageNum, instIndex)) continue;
+          if (hasNearbyInstance(added, pageNum, instIndex)) continue;
+          const surface = match[0].replace(/[\n\r]+/g, '');
+          const extra = joined.slice(
+            0,
+            Math.max(0, joined.length - surface.length),
+          );
+          const head = `${extra}${match[1] ?? ''}`;
+          const tail = match[2] ?? '';
+          const suggested =
+            extra && head && tail && joined === `${head}${tail}`
+              ? `${head} ${tail}`
+              : spacedSuggestionFromGluedAuxMatch(match);
           added.push({
             find: rule.find,
             replace: rule.replace,
-            matchedText: match[0],
-            suggestedText: spacedSuggestionFromGluedAuxMatch(match),
+            matchedText: joined,
+            suggestedText: suggested,
             pageNum,
-            index,
+            index: instIndex,
           });
         }
       }

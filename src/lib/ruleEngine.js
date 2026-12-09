@@ -3,8 +3,14 @@ import {
   compileRuleRegex,
   ruleDisplayLabel,
 } from './regexFromFind.js';
-import { isGloballyExcluded, shouldSkipMatch } from './matchFilters.js';
+import {
+  isGloballyExcluded,
+  resolveEojeolMatch,
+  shouldSkipMatch,
+} from './matchFilters.js';
+import { isLoanwordSpellingRule } from './loanwordCheckRules.js';
 import { getLineContextAtTextIndex } from '../toc-body/lib/pdfHeadingExtract.js';
+import { resolveAuxiliaryEojeolMatch } from './auxiliaryVerbPattern.js';
 import { isMatchSpatiallyCoherent } from './matchSpatial.js';
 import {
   buildPageByNum,
@@ -319,10 +325,19 @@ function applyCompoundFindByLines(rule, page, byKey, globalExcludePhrases) {
   /** @type {import('./pdfService.js').PageData} */
   const searchPage = { ...page, text: searchText, itemRefs: searchRefs };
 
-  let offset = 0;
-  for (const line of searchText.split('\n')) {
-    const lineStart = offset;
-    offset += line.length + 1;
+  const scanChunks =
+    rule.patternKind === 'compound-find'
+      ? [{ line: searchText, lineStart: 0 }]
+      : (() => {
+          const chunks = [];
+          let offset = 0;
+          for (const line of searchText.split('\n')) {
+            chunks.push({ line, lineStart: offset });
+            offset += line.length + 1;
+          }
+          return chunks;
+        })();
+  for (const { line, lineStart } of scanChunks) {
     if (!line) continue;
 
     const re = new RegExp(regex.source, regex.flags);
@@ -334,31 +349,41 @@ function applyCompoundFindByLines(rule, page, byKey, globalExcludePhrases) {
       }
       const globalIndex = lineStart + match.index;
       // 본조 필터(앞 어절·의존명사)가 윗줄을 보도록 페이지 좌표로 넘긴다.
+      const matchEnd = globalIndex + match[0].length;
+      const resolved = resolveAuxiliaryEojeolMatch(
+        searchText,
+        globalIndex,
+        matchEnd,
+      );
+      const joined = resolved
+        ? resolved.joined
+        : match[0].replace(/[\n\r]+/g, '');
+      const instIndex = resolved ? resolved.start : globalIndex;
       const matchForSkip = Object.assign([match[0], match[1], match[2]], {
-        index: globalIndex,
+        index: instIndex,
         input: searchText,
         groups: match.groups,
       });
       if (
-        isGloballyExcluded(match[0], globalExcludePhrases) ||
+        isGloballyExcluded(joined, globalExcludePhrases) ||
         shouldSkipMatch(rule, matchForSkip, searchText)
       ) {
         continue;
       }
-      if (ruleRequiresLeadingBoundary(rule) && match.index > 0) {
+      if (ruleRequiresLeadingBoundary(rule) && instIndex > 0) {
         let atLineStart = false;
         if (searchRefs?.length) {
-          const ctx = getLineContextAtTextIndex(searchPage, globalIndex);
-          if (ctx && globalIndex <= ctx.lineStart + 2) {
+          const ctx = getLineContextAtTextIndex(searchPage, instIndex);
+          if (ctx && instIndex <= ctx.lineStart + 2) {
             atLineStart = true;
           }
         }
         if (!atLineStart) {
-          const prevChar = line[match.index - 1] ?? '';
+          const prevChar = searchText[instIndex - 1] ?? '';
           if (prevChar && isLetterOrDigit(prevChar)) continue;
         }
       }
-      pushCompoundFindInstance(rule, page, byKey, globalIndex, match[0], match);
+      pushCompoundFindInstance(rule, page, byKey, instIndex, joined, match);
     }
   }
 
@@ -406,16 +431,27 @@ function applyRuleToPages(rule, pages, byKey, globalExcludePhrases, errors) {
       ) {
         continue;
       }
-      if (ruleRequiresLeadingBoundary(rule) && match.index > 0) {
+      const resolved = resolveEojeolMatch(text, match.index, matchEnd);
+      if (
+        !resolved &&
+        (rule.category === 'loanword' || isLoanwordSpellingRule(rule))
+      ) {
+        continue;
+      }
+      const instanceMatchedText = resolved
+        ? resolved.joined
+        : match[0].replace(/[\n\r]+/g, '');
+      const instanceIndex = resolved ? resolved.start : match.index;
+      if (ruleRequiresLeadingBoundary(rule) && instanceIndex > 0) {
         let atLineStart = false;
         if (page.itemRefs?.length) {
-          const ctx = getLineContextAtTextIndex(page, match.index);
-          if (ctx && match.index <= ctx.lineStart + 2) {
+          const ctx = getLineContextAtTextIndex(page, instanceIndex);
+          if (ctx && instanceIndex <= ctx.lineStart + 2) {
             atLineStart = true;
           }
         }
         if (!atLineStart) {
-          const prevChar = text[match.index - 1] ?? '';
+          const prevChar = text[instanceIndex - 1] ?? '';
           if (prevChar && isLetterOrDigit(prevChar)) {
             continue;
           }
@@ -429,9 +465,6 @@ function applyRuleToPages(rule, pages, byKey, globalExcludePhrases, errors) {
         rule.patternKind === 'compound-spacing' ||
         rule.patternKind === 'phrase-slot-find' ||
         isAuxiliaryVerb;
-      if (isCompoundRule && matchSlice.includes('\n') && !isAuxiliaryVerb) {
-        continue;
-      }
       let maxLineGap = isCompoundRule ? 1.35 : 2.8;
       if (isAuxiliaryVerb) {
         maxLineGap = matchSlice.includes('\n') ? 6 : 2.5;
@@ -444,15 +477,15 @@ function applyRuleToPages(rule, pages, byKey, globalExcludePhrases, errors) {
       }
       const variant =
         rule.category !== 'caution' && hasSpellingFindReplaces(rule)
-          ? resolveSpellingVariant(rule, match[0])
+          ? resolveSpellingVariant(rule, instanceMatchedText)
           : null;
       // display_label이 분류 이름(→ 없음)인 행: 결과엔 찾은 말 → 고칠 말 쌍
       const labelPair =
         !variant &&
         rule.category !== 'caution' &&
         isSpellingCategoryLabelRule(rule)
-          ? (resolveSpellingLabelPair(rule, match[0]) ?? {
-              find: match[0].replace(/\s+/g, ' ').trim(),
+          ? (resolveSpellingLabelPair(rule, instanceMatchedText) ?? {
+              find: instanceMatchedText.replace(/\s+/g, ' ').trim(),
               replace: String(rule.replace ?? '').trim(),
             })
           : null;
@@ -513,10 +546,10 @@ function applyRuleToPages(rule, pages, byKey, globalExcludePhrases, errors) {
       byKey.get(key).instances.push({
         find: rule.find,
         replace: rule.replace,
-        matchedText: match[0],
+        matchedText: instanceMatchedText,
         suggestedText: suggested,
         pageNum: page.pageNum,
-        index: match.index,
+        index: instanceIndex,
         ...(variant ? { variantFind: variant.find, variantReplace: variant.replace } : {}),
         ...(labelPair ? { pairFind: labelPair.find, pairReplace: labelPair.replace } : {}),
         ...(highlightText ? { highlightText, highlightIndex } : {}),
