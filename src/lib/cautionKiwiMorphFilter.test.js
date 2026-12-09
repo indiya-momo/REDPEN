@@ -25,6 +25,8 @@ describe('kiwi caution match mode', () => {
     expect(normalizeMatchMode('kiwi-가량')).toBe('kiwi-garyang');
     expect(normalizeMatchMode('kiwi-jungdo')).toBe('kiwi-jungdo');
     expect(normalizeMatchMode('kiwi-depend')).toBe('kiwi-depend');
+    expect(normalizeMatchMode('kiwi-majeo')).toBe('kiwi-majeo');
+    expect(normalizeMatchMode('kiwi-마저')).toBe('kiwi-majeo');
     expect(normalizeMatchMode('kiwi-gatda')).toBe('kiwi-gatda');
     expect(normalizeMatchMode('kiwi-같다')).toBe('kiwi-gatda');
     expect(normalizeMatchMode('kiwi-aniyo')).toBe('kiwi-aniyo');
@@ -44,6 +46,9 @@ describe('kiwi caution match mode', () => {
     );
     expect(new RegExp(cautionFindPattern('처럼', 'kiwi-keonyeong')).test('꽃 처럼')).toBe(true);
     expect(new RegExp(cautionFindPattern('처럼', 'kiwi-keonyeong')).test('꽃처럼')).toBe(false);
+    expect(new RegExp(cautionFindPattern('마저', 'kiwi-majeo')).test('꽃 마저')).toBe(true);
+    expect(new RegExp(cautionFindPattern('마저', 'kiwi-majeo')).test('꽃마저')).toBe(true);
+    expect(new RegExp(cautionFindPattern('마저', 'kiwi-majeo')).test('그리고마저')).toBe(true);
     expect(new RegExp(cautionFindPattern('투성이', 'kiwi-tuseongi')).test('흙 투성이')).toBe(true);
     expect(new RegExp(cautionFindPattern('투성이', 'kiwi-tuseongi')).test('흙투성이')).toBe(false);
     expect(new RegExp(cautionFindPattern('가량', 'kiwi-garyang')).test('삼 가량')).toBe(true);
@@ -149,6 +154,85 @@ describe('isKiwiCautionHit', () => {
         '처럼',
       ),
     ).toBe(false);
+  });
+
+  it('마저는 체언 뒤 띄움·체언 아닌 말 뒤 붙임만 남긴다', () => {
+    expect(
+      isKiwiCautionHit(
+        'kiwi-majeo',
+        { tokens: [token('꽃', 'NNG', 0, 1), token('마저', 'MAG', 2, 2)] },
+        '꽃 마저',
+        2,
+        '마저',
+      ),
+    ).toBe(true);
+    expect(
+      isKiwiCautionHit(
+        'kiwi-majeo',
+        { tokens: [token('꽃', 'NNG', 0, 1), token('마저', 'JX', 1, 2)] },
+        '꽃마저',
+        1,
+        '마저',
+      ),
+    ).toBe(false);
+    expect(
+      isKiwiCautionHit(
+        'kiwi-majeo',
+        {
+          tokens: [
+            token('그리고', 'MAJ', 0, 3),
+            token('마저', 'MAG', 4, 2),
+          ],
+        },
+        '그리고 마저',
+        4,
+        '마저',
+      ),
+    ).toBe(false);
+    expect(
+      isKiwiCautionHit(
+        'kiwi-majeo',
+        {
+          tokens: [
+            token('그리고', 'MAJ', 0, 3),
+            token('마저', 'MAG', 3, 2),
+          ],
+        },
+        '그리고마저',
+        3,
+        '마저',
+      ),
+    ).toBe(true);
+    expect(
+      isKiwiCautionHit(
+        'kiwi-majeo',
+        {
+          tokens: [
+            token('나머지', 'NNG', 0, 3),
+            token('를', 'JKO', 3, 1),
+            token('마저', 'MAG', 5, 2),
+          ],
+        },
+        '나머지를 마저',
+        5,
+        '마저',
+      ),
+    ).toBe(false);
+    expect(
+      isKiwiCautionHit(
+        'kiwi-majeo',
+        {
+          tokens: [
+            token('나머지', 'NNG', 0, 3),
+            token('를', 'JKO', 3, 1),
+            token('마저', 'MAG', 4, 2),
+          ],
+        },
+        '나머지를마저',
+        4,
+        '마저',
+      ),
+    ).toBe(true);
   });
 
   it('투성이/XSN만 남긴다', () => {
@@ -502,6 +586,87 @@ describe('pruneKiwiCautionMorph kiwi-gatda', () => {
       },
     );
     expect(pruned).toEqual([]);
+  });
+});
+
+describe('pruneKiwiCautionMorph kiwi-majeo', () => {
+  it('체언 뒤 띄움과 부사 붙임만 남긴다', () => {
+    const groups = [
+      {
+        matchMode: 'kiwi-majeo',
+        cautionStems: ['마저'],
+        instances: [
+          {
+            pageNum: 1,
+            index: 0,
+            highlightIndex: 2,
+            highlightText: '마저',
+            matchedText: '꽃 마저',
+          },
+          {
+            pageNum: 2,
+            index: 1,
+            highlightIndex: 1,
+            highlightText: '마저',
+            matchedText: '꽃마저',
+          },
+          {
+            pageNum: 3,
+            index: 4,
+            highlightIndex: 4,
+            highlightText: '마저',
+            matchedText: '고 마저',
+          },
+          {
+            pageNum: 4,
+            index: 3,
+            highlightIndex: 3,
+            highlightText: '마저',
+            matchedText: '그리고마저',
+          },
+        ],
+      },
+    ];
+    const analyze = (surface) => {
+      if (surface === '꽃 마저') {
+        return {
+          tokens: [token('꽃', 'NNG', 0, 1), token('마저', 'MAG', 2, 2)],
+        };
+      }
+      if (surface === '꽃마저') {
+        return {
+          tokens: [token('꽃', 'NNG', 0, 1), token('마저', 'JX', 1, 2)],
+        };
+      }
+      if (surface.includes('그리고마저')) {
+        return {
+          tokens: [
+            token('그리고', 'MAJ', 0, 3),
+            token('마저', 'MAG', 3, 2),
+          ],
+        };
+      }
+      return {
+        tokens: [
+          token('그리고', 'MAJ', 0, 3),
+          token('마저', 'MAG', 4, 2),
+        ],
+      };
+    };
+    const pruned = pruneKiwiCautionMorph(
+      groups,
+      [
+        { pageNum: 1, text: '꽃 마저' },
+        { pageNum: 2, text: '꽃마저' },
+        { pageNum: 3, text: '그리고 마저 먹었다' },
+        { pageNum: 4, text: '그리고마저 먹었다' },
+      ],
+      { analyze },
+    );
+    expect(pruned[0].instances.map((inst) => inst.matchedText)).toEqual([
+      '꽃 마저',
+      '그리고마저',
+    ]);
   });
 });
 

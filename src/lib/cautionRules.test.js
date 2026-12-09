@@ -526,6 +526,63 @@ describe('josa-attach-eseobuteo', () => {
   });
 });
 
+describe('josa-busa-majeo', () => {
+  it('붙여 쓰는 경우가 아니고 띄움·붙임 모두 1차에 오른다', () => {
+    const item = CAUTION_RULES.find((r) => r.id === 'josa-busa-majeo');
+    expect(item?.groupId).toBe('josa-busa');
+    expect(item?.label).toBe('마저');
+    expect(item?.displayLabel).toBe('마저(조사 또는 부사)');
+    expect(item?.matchMode).toBe('kiwi-majeo');
+    expect(item?.tip).toBe(
+      '조사: 체언 뒤에 붙어 하나 남은 마지막(너마저).\n부사: 모두를 뜻하며 띄어쓴다 (밥 마저 먹어라)',
+    );
+    expect(CAUTION_RULES.find((r) => r.id === 'josa-attach-majeo')).toBeUndefined();
+    const enabled = Object.fromEntries(
+      CAUTION_RULES.map((r) => [r.id, r.id === 'josa-busa-majeo']),
+    );
+    const rules = buildCautionCheckRules(enabled);
+    expect(rules).toHaveLength(1);
+    expect(rules[0].label).toBe('마저(조사 또는 부사)');
+    expect(rules[0].cautionStems).toEqual(['마저']);
+    const { results, errors } = runRuleCheck(
+      [{ pageNum: 1, text: '꽃 마저. 꽃마저. 그리고마저.', items: [], itemRefs: [] }],
+      rules,
+    );
+    expect(errors).toEqual([]);
+    expect(results).toHaveLength(1);
+    const hits = results[0].instances.map((i) => i.matchedText);
+    expect(hits).toContain('꽃 마저');
+    expect(hits.some((h) => h.includes('꽃마저'))).toBe(true);
+    expect(hits.some((h) => h.includes('그리고마저'))).toBe(true);
+  });
+});
+
+describe('josa-attach-cheoreom', () => {
+  it('꽃 처럼은 잡고 꽃처럼은 제외한다', () => {
+    const item = CAUTION_RULES.find((r) => r.id === 'josa-attach-cheoreom');
+    expect(item?.label).toBe('처럼');
+    expect(item?.displayLabel).toBe('처럼(조사)');
+    expect(item?.tip).toBe('앞말에 붙여 비슷하거나 같음을 나타냄');
+    expect(item?.matchMode).toBe('kiwi-keonyeong');
+    const enabled = Object.fromEntries(
+      CAUTION_RULES.map((r) => [r.id, r.id === 'josa-attach-cheoreom']),
+    );
+    const rules = buildCautionCheckRules(enabled);
+    expect(rules).toHaveLength(1);
+    expect(rules[0].label).toBe('처럼(조사)');
+    expect(rules[0].cautionStems).toEqual(['처럼']);
+    const { results, errors } = runRuleCheck(
+      [{ pageNum: 1, text: '꽃 처럼. 꽃처럼.', items: [], itemRefs: [] }],
+      rules,
+    );
+    expect(errors).toEqual([]);
+    expect(results).toHaveLength(1);
+    const hits = results[0].instances.map((i) => i.matchedText);
+    expect(hits).toContain('꽃 처럼');
+    expect(hits.some((h) => h.includes('꽃처럼'))).toBe(false);
+  });
+});
+
 describe('dannoun-space-gaji numeral-det-before', () => {
   it('두가지·몇가지는 잡고 따라가지·여름가지는 제외', () => {
     const gaji = CAUTION_RULES.find((r) => r.id === 'dannoun-space-gaji');

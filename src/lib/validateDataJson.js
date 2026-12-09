@@ -15,6 +15,7 @@ export const CAUTION_MATCH_MODES = new Set([
   'kiwi-garyang',
   'kiwi-jungdo',
   'kiwi-depend',
+  'kiwi-majeo',
   'kiwi-gatda',
   'kiwi-aniyo',
   'kiwi-verb',

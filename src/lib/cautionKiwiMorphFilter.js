@@ -2,6 +2,7 @@
  * 주의 키위 2차 — 1차 글자 후보 뒤, 품사·앞 토큰으로 남긴다.
  * kiwi-bakke: 밖에/JX (밖+에 는 버림)
  * kiwi-keonyeong: 커녕·은커녕·는커녕/JX, 그 외 줄기(에서부터)는 J*
+ * kiwi-majeo: 체언 뒤 띄운 마저, 체언이 아닌 말 뒤에 붙은 마저
  * kiwi-tuseongi: 투성이/XSN
  * kiwi-garyang: 띄어 쓴 가량·쯤. 토큰이 없으면 1차를 유지(일 년 쯤).
  * kiwi-jungdo: 앞말에 붙은 정도/NNG
@@ -33,6 +34,7 @@ export const KIWI_CAUTION_MODES = new Set([
   'kiwi-garyang',
   'kiwi-jungdo',
   'kiwi-depend',
+  'kiwi-majeo',
   'kiwi-gatda',
   'kiwi-aniyo',
   'kiwi-verb',
@@ -239,6 +241,17 @@ export function isKiwiCautionHit(mode, analyzed, surface, stemPos, stem) {
     if (prevTag === 'ETM' && !gap) return true;
     if (NOUN_TAGS.has(prevTag) && gap) return true;
     return false;
+  }
+  if (mode === 'kiwi-majeo') {
+    const tok = hits.find((token) => String(token.str ?? '') === '마저');
+    if (!tok) return false;
+    const prev = tokenImmediatelyBefore(tokens, Number(tok.position));
+    if (!prev) return false;
+    const prevEnd =
+      Number(prev.position) + Math.max(Number(prev.length) || 0, 1);
+    const gap = Number(tok.position) - prevEnd > 0;
+    if (NOUN_TAGS.has(tagBase(prev.tag))) return gap;
+    return !gap;
   }
   if (mode === 'kiwi-gatda') {
     if (stdictPosIndexBareKeyCount() === 0) return false;

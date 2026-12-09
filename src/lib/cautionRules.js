@@ -13,7 +13,7 @@ export {
 };
 
 /**
- * @typedef {'any-before' | 'spaced-before' | 'attached-before' | 'stem-list' | 'fixed-phrase' | 'sentence-end' | 'numeral-det-before' | 'kiwi-doe-dwae' | 'kiwi-bakke' | 'kiwi-keonyeong' | 'kiwi-tuseongi' | 'kiwi-garyang' | 'kiwi-jungdo' | 'kiwi-depend' | 'kiwi-gatda' | 'kiwi-aniyo' | 'kiwi-verb' | 'kiwi-nnb'} CautionMatchMode
+ * @typedef {'any-before' | 'spaced-before' | 'attached-before' | 'stem-list' | 'fixed-phrase' | 'sentence-end' | 'numeral-det-before' | 'kiwi-doe-dwae' | 'kiwi-bakke' | 'kiwi-keonyeong' | 'kiwi-tuseongi' | 'kiwi-garyang' | 'kiwi-jungdo' | 'kiwi-depend' | 'kiwi-majeo' | 'kiwi-gatda' | 'kiwi-aniyo' | 'kiwi-verb' | 'kiwi-nnb'} CautionMatchMode
  * @typedef {{ id: string, label: string, stems?: string[], tip?: string, enabled?: boolean, matchMode?: CautionMatchMode, displayLabel?: string, groupLabel?: string, inventoryOnly?: boolean, except?: string[] }} CautionItem
  * @typedef {{ id: string, title?: string, tip?: string, hideGroupTitle?: boolean, tipInline?: boolean, items: CautionItem[] }} CautionGroup
  * @typedef {{ id: string, label: string, stems: string[], tip: string, groupId: string, enabled: boolean, matchMode: CautionMatchMode, displayLabel: string, inventoryOnly: boolean, except?: string[] }} CautionRule
@@ -175,6 +175,7 @@ export function normalizeMatchMode(mode) {
   }
   if (v === 'kiwi-jungdo' || v === 'kiwi-정도') return 'kiwi-jungdo';
   if (v === 'kiwi-depend' || v === 'kiwi-만큼') return 'kiwi-depend';
+  if (v === 'kiwi-majeo' || v === 'kiwi-마저') return 'kiwi-majeo';
   if (v === 'kiwi-gatda' || v === 'kiwi-같다' || v === 'kiwi-같은') {
     return 'kiwi-gatda';
   }
@@ -245,6 +246,7 @@ export function cautionDisplayLabel(item) {
     item.matchMode === 'kiwi-garyang' ||
     item.matchMode === 'kiwi-jungdo' ||
     item.matchMode === 'kiwi-depend' ||
+    item.matchMode === 'kiwi-majeo' ||
     item.matchMode === 'kiwi-gatda'
   ) {
     return item.label;

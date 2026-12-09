@@ -73,6 +73,16 @@
           ],
           "tip": "보조사 '밖에'는 붙여 쓴다. 뒤에는 부정 표현이 온다",
           "groupLabel": "붙여 쓰는 경우"
+        },
+        {
+          "id": "josa-attach-cheoreom",
+          "label": "처럼",
+          "enabled": true,
+          "matchMode": "kiwi-keonyeong",
+          "inventoryOnly": false,
+          "displayLabel": "처럼(조사)",
+          "tip": "앞말에 붙여 비슷하거나 같음을 나타냄",
+          "groupLabel": "붙여 쓰는 경우"
         }
       ]
     },
@@ -497,9 +507,19 @@
     },
     {
       "id": "josa-busa",
-      "tip": "'같이'가 명사·대명사 뒤 비교(~처럼)나 동시(때)일 때는 조사로 붙이고, \n동반(함께)을 뜻할 때는 부사로 띄어 쓴다",
+      "tip": "조사: 체언 뒤에 붙어 하나 남은 마지막(너마저).\n부사: 모두를 뜻하며 띄어쓴다 (밥 마저 먹어라)",
       "title": "띄어쓰기로 뜻이 달라지는 경우(용언 등)",
       "items": [
+        {
+          "id": "josa-busa-majeo",
+          "label": "마저",
+          "enabled": true,
+          "matchMode": "kiwi-majeo",
+          "inventoryOnly": false,
+          "displayLabel": "마저(조사 또는 부사)",
+          "tip": "조사: 체언 뒤에 붙어 하나 남은 마지막(너마저).\n부사: 모두를 뜻하며 띄어쓴다 (밥 마저 먹어라)",
+          "groupLabel": "띄어쓰기로 뜻이 달라지는 경우(용언 등)"
+        },
         {
           "id": "josa-busa-gachi",
           "label": "같이",
