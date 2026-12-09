@@ -1871,7 +1871,7 @@ details[open] > summary .details-chevron::before {
 }
 
 .check-all-timeline__momo {
-  width: min(7.5rem, 28vw);
+  width: min(10.5rem, 36vw);
   aspect-ratio: 1;
   flex: 0 0 auto;
   display: flex;
@@ -1891,8 +1891,9 @@ details[open] > summary .details-chevron::before {
 .check-all-timeline__title {
   margin: 0;
   flex: 0 0 auto;
-  font-size: 1.15rem;
-  font-weight: 800;
+  font-family: 'GanaChocolate', var(--font-family-title);
+  font-size: 1.35rem;
+  font-weight: 400;
   color: var(--color-text);
 }
 
