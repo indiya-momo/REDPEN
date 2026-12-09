@@ -2330,6 +2330,19 @@ function previewOccsAlreadyHaveItemHits(occs, pageNum) {
  * }} [options] pageNum이 있으면 그 쪽 출현이 있는 클러스터·출현만 MatchInstance로 만든다.
  * @returns {import('./ruleEngine.js').GroupedResult[]}
  */
+/** @param {UnifySpacingCluster} cluster */
+function formatUnifyClusterCountsTip(cluster) {
+  const variants = cluster?.variants ?? [];
+  const byVar = cluster?.occurrencesByVariant ?? {};
+  const parts = variants
+    .map((v) => {
+      const n = (byVar[v] ?? []).length;
+      return n > 0 ? `${v} ${n}건` : '';
+    })
+    .filter(Boolean);
+  return parts.join(', ');
+}
+
 export function buildUnifyCandidatePreviewGroups(clusters, options = {}) {
   const registeredByKey = options.registeredByKey ?? null;
   const pages = options.pages ?? [];
@@ -2372,6 +2385,7 @@ export function buildUnifyCandidatePreviewGroups(clusters, options = {}) {
         }
         if (!occs.length) continue;
         const isChosen = variant === chosen;
+        const countsTip = formatUnifyClusterCountsTip(cluster);
         groups.push({
           find: variant,
           replace: chosen,
@@ -2380,7 +2394,7 @@ export function buildUnifyCandidatePreviewGroups(clusters, options = {}) {
           patternKind: 'compound-spacing',
           unifyClusterKey: cluster.key,
           tip: isChosen
-            ? `문서 내 「${variant}」 표기 (통일형)`
+            ? countsTip || `${variant} ${occs.length}건`
             : `「${chosen}」으로 통일`,
           ...(!isChosen && overlay ? { overlayReplace: overlay } : {}),
           instances: instancesFromOccs(occs, variant, chosen, pageByNum),
@@ -2390,6 +2404,7 @@ export function buildUnifyCandidatePreviewGroups(clusters, options = {}) {
     }
 
     const recommended = cluster.recommendedUnify;
+    const countsTip = formatUnifyClusterCountsTip(cluster);
     for (const variant of cluster.variants) {
       let occs = cluster.occurrencesByVariant?.[variant] ?? [];
       if (pageNum != null) {
@@ -2403,10 +2418,7 @@ export function buildUnifyCandidatePreviewGroups(clusters, options = {}) {
         category: 'consistency',
         patternKind: 'compound-spacing',
         unifyClusterKey: cluster.key,
-        tip:
-          variant === recommended
-            ? `문서 내 「${variant}」 표기`
-            : `문서 내 다수형 「${recommended}」와 띄어쓰기가 다른 표기`,
+        tip: countsTip || `${variant} ${occs.length}건`,
         instances: instancesFromOccs(occs, variant, recommended, pageByNum),
       });
     }
@@ -2459,19 +2471,17 @@ export function applyUnifyCandidatePreviewChoices(
     let tip;
     /** @type {string | undefined} */
     let overlayReplace;
+    const countsTip = formatUnifyClusterCountsTip(cluster);
     if (explicit) {
       tip = isChosenVariant
-        ? `문서 내 「${g.find}」 표기 (통일형)`
+        ? countsTip || `${g.find} ${(g.instances ?? []).length}건`
         : `「${chosen}」으로 통일`;
       if (!isChosenVariant) {
         const overlay = formatUnifySpacingDecisionOverlay(chosen, cluster);
         if (overlay) overlayReplace = overlay;
       }
     } else {
-      tip =
-        g.find === recommended
-          ? `문서 내 「${g.find}」 표기`
-          : `문서 내 다수형 「${recommended}」와 띄어쓰기가 다른 표기`;
+      tip = countsTip || `${g.find} ${(g.instances ?? []).length}건`;
     }
 
     const prevOverlay = g.overlayReplace ?? undefined;

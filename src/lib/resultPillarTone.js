@@ -25,6 +25,15 @@ export function resultPillarTone(source, group) {
   if (source === 'spelling') {
     if (group?.category === 'caution') return 'caution';
     if (group?.category === 'loanword') return 'loanword';
+    if (
+      group?.unifyBundleKey ||
+      String(group?.tip ?? '').includes('표기 통일') ||
+      group?.instances?.some(
+        (i) => i?.unifyBundleKey || String(i?.tip ?? '').includes('표기 통일'),
+      )
+    ) {
+      return 'consistency';
+    }
     return 'spelling';
   }
   if (group?.patternKind === 'auxiliary-verb') return 'auxiliary';

@@ -1573,7 +1573,8 @@
   font-weight: 700;
   color: #4a3b2c;
   background: #f5eedb;
-  border: 1px solid #dfd3b8;
+  border: none;
+  border-radius: 999px;
   box-shadow: none;
 }
 

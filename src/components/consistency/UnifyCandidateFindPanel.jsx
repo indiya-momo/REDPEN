@@ -1866,7 +1866,7 @@ export default function UnifyCandidateFindPanel({
             className="hint consistency-hint-block unify-candidate-find__hint"
             data-work-guide="unify-find"
           >
-            띄어쓰기가 달라 통일이 필요한 명사, 단위명사를 찾아 제안합니다
+            띄어쓰기 통일이 필요한 명사, 단위명사를 찾습니다
             <br />
             <ConsistencyHintExample>
               <span className="consistency-hint-batang">경제˅학자</span>

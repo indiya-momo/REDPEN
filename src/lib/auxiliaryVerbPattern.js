@@ -32,15 +32,30 @@ const AUX_TAIL_FORBIDDEN_AFTER = {
 };
 
 /**
+ * 보조 tail 1음절 뒤 어미 첫 음절 화이트리스트(명사·부사·조사 오탐 차단)
+ * - 가: 「체제와 가장」「통해 가치를」 등 차단, 「살펴 가며」「돌아 가다」「상상해 가」 유지
+ * - 집: 「받아 집을」 등 명사+조사 차단, 「집니다」「집니까」만 허용
+ */
+const AUX_TAIL_ALLOWED_AFTER = {
+  가: '(?:다|고|면|는|서|야|지|게|니|자|며|든|도|나|네|라|오|요|시|셔|셨|실|신|심|십|겠|았|려|렵|잖|듯|거|걸|기|긴|길|구|군|냐|느|던|리|세|소)[\\uAC00-\\uD7A3]*',
+  집: '니[\\uAC00-\\uD7A3]*',
+};
+
+/**
  * @param {string} head
  * @param {string} tailSyl
  */
 function auxStem(head, tailSyl) {
+  const allow = AUX_TAIL_ALLOWED_AFTER[tailSyl];
   const forbid = AUX_TAIL_FORBIDDEN_AFTER[tailSyl];
-  const tailPart = forbid
-    ? String.raw`${escapeRegex(tailSyl)}(?!${forbid})${STEM_TAIL_END}`
-    : String.raw`${escapeRegex(tailSyl)}${STEM_TAIL_END}`;
-  return String.raw`(\S*${escapeRegex(head)})${AUX_SPACE}(${tailPart})(?!으로)${STEM_TAIL_BOUNDARY}`;
+  const tailPart = allow
+    ? tailSyl === '집'
+      ? String.raw`${escapeRegex(tailSyl)}${allow}`
+      : String.raw`${escapeRegex(tailSyl)}(?:${allow})?`
+    : forbid
+      ? String.raw`${escapeRegex(tailSyl)}(?!${forbid})${STEM_TAIL_END}`
+      : String.raw`${escapeRegex(tailSyl)}${STEM_TAIL_END}`;
+  return String.raw`(?<![\uAC00-\uD7A3])(\S*${escapeRegex(head)})${AUX_SPACE}(${tailPart})(?!으로)${STEM_TAIL_BOUNDARY}`;
 }
 
 /**
@@ -98,8 +113,13 @@ export function buildLongCompoundSplitRules(stems) {
 
 /** @param {string} tailSyl */
 function tailAlternative(tailSyl) {
-  const forbid = AUX_TAIL_FORBIDDEN_AFTER[tailSyl];
+  const allow = AUX_TAIL_ALLOWED_AFTER[tailSyl];
   const core = escapeRegex(tailSyl);
+  if (allow) {
+    // 붙임형에서 단독 「가」(아시아가 등 명사+조사)는 제외하고 어미가 붙을 때만 허용
+    return `${core}${allow}`;
+  }
+  const forbid = AUX_TAIL_FORBIDDEN_AFTER[tailSyl];
   const neg = forbid ? `(?!${forbid})` : '';
   return `${core}${neg}${STEM_TAIL_END}`;
 }
@@ -133,7 +153,7 @@ export function buildAuxiliaryVerbFindRules(tailWord) {
   if (isAuxiliaryStem(tail)) {
     rules.push({
       ...base,
-      find: String.raw`${COMPOUND_PREFIX}${AUX_SPACE}${escapeRegex(tail)}${HANGUL_SUFFIX}(?!으로)`,
+      find: String.raw`(?<![\uAC00-\uD7A3])${COMPOUND_PREFIX}${AUX_SPACE}${escapeRegex(tail)}${HANGUL_SUFFIX}(?!으로)`,
     });
     return rules;
   }
@@ -152,14 +172,14 @@ export function buildAuxiliaryVerbFindRules(tailWord) {
     const tailFrag = parts.map(escapeRegex).join(AUX_SPACE);
     rules.push({
       ...base,
-      find: String.raw`${COMPOUND_PREFIX}${AUX_SPACE}${tailFrag}${HANGUL_SUFFIX}(?!으로)`,
+      find: String.raw`(?<![\uAC00-\uD7A3])${COMPOUND_PREFIX}${AUX_SPACE}${tailFrag}${HANGUL_SUFFIX}(?!으로)`,
     });
     return rules;
   }
 
   rules.push({
     ...base,
-    find: String.raw`${COMPOUND_PREFIX}${AUX_SPACE}${esc}${HANGUL_SUFFIX}(?!으로)`,
+    find: String.raw`(?<![\uAC00-\uD7A3])${COMPOUND_PREFIX}${AUX_SPACE}${esc}${HANGUL_SUFFIX}(?!으로)`,
   });
   return rules;
 }

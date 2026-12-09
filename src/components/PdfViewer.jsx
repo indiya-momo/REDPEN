@@ -775,6 +775,13 @@ export default function PdfViewer({
       return;
     }
 
+    const pillarMatch = String(
+      el.className || live?.className || rect.className || '',
+    ).match(
+      /pdf-highlight--pillar-(spelling|loanword|caution|auxiliary|consistency)\b/,
+    );
+    const pillarTone = pillarMatch ? pillarMatch[1] : '';
+
     tipEditPayloadRef.current = editPayload;
     setOpenTip({
       id: rect.highlightId,
@@ -784,6 +791,7 @@ export default function PdfViewer({
       ).trim(),
       suggestText: String(editPayload?.replace || '').trim(),
       dictWord,
+      pillarTone,
       choices,
       editPayload,
       left,
@@ -1058,6 +1066,7 @@ export default function PdfViewer({
               matchedText={openTip.matchedText}
               suggestText={openTip.suggestText}
               dictWord={openTip.dictWord}
+              pillarTone={openTip.pillarTone}
               left={openTip.left}
               top={openTip.top}
               choices={openTip.choices}

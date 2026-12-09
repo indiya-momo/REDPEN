@@ -97,6 +97,7 @@ export default function PdfHighlightTipBubble({
   matchedText = '',
   suggestText = '',
   dictWord = '',
+  pillarTone = '',
   left,
   top,
   onClose,
@@ -209,12 +210,14 @@ export default function PdfHighlightTipBubble({
       onPointerUp={handleDragEnd}
       onPointerCancel={handleDragEnd}
     >
-      {onEdit || matchedText || dictLabel ? (
+      {onEdit || matchedText || dictLabel || pillarTone === 'auxiliary' || pillarTone === 'consistency' ? (
         <div className="pdf-highlight-tip__head">
           {onEdit ? (
             <button
               type="button"
-              className="pdf-highlight-tip__box"
+              className={`pdf-highlight-tip__box${
+                pillarTone ? ` pdf-highlight-tip__box--${pillarTone}` : ''
+              }`}
               onPointerDown={(event) => {
                 if (event.button != null && event.button !== 0) return;
                 event.preventDefault();
@@ -242,6 +245,11 @@ export default function PdfHighlightTipBubble({
             >
               {dictLabel}
             </StdictCorrectionLink>
+          ) : null}
+          {pillarTone === 'auxiliary' || pillarTone === 'consistency' ? (
+            <span className="pdf-highlight-tip__pillar-tag">
+              {pillarTone === 'auxiliary' ? '본·보조용언' : '표기 통일'}
+            </span>
           ) : null}
         </div>
       ) : null}

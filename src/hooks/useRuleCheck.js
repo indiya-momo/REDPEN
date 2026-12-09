@@ -581,26 +581,29 @@ export function useRuleCheck({
         );
         allErrors.push(...errors);
         const withZeroRows = finalizeConsistencyCheckResults(
-          await enrichAuxiliaryDictSolid(
-            await enrichAuxiliaryNonAeoSpace(
-              await enrichAuxiliaryGluedFromSpaced(
-                finalizeConsistencyCheckResults(
-                  grouped,
-                  consistencyRules,
+          pruneSpellingHitsOnNonBodyLines(
+            await enrichAuxiliaryDictSolid(
+              await enrichAuxiliaryNonAeoSpace(
+                await enrichAuxiliaryGluedFromSpaced(
+                  finalizeConsistencyCheckResults(
+                    grouped,
+                    consistencyRules,
+                  ),
+                  pageTexts,
+                  {
+                    rules: consistencyRules,
+                    globalExcludePhrases,
+                  },
                 ),
                 pageTexts,
                 {
-                  rules: consistencyRules,
+                  rules: resolvedCustomRules,
                   globalExcludePhrases,
                 },
               ),
-              pageTexts,
-              {
-                rules: resolvedCustomRules,
-                globalExcludePhrases,
-              },
+              { pageTexts },
             ),
-            { pageTexts },
+            pageTexts,
           ),
           consistencyRules,
         );
@@ -1139,23 +1142,26 @@ export function useRuleCheck({
               )
             : prevResults.filter((g) => consistencyGroupScope(g) !== subset);
       const enrichedResults = finalizeConsistencyCheckResults(
-        await enrichAuxiliaryDictSolid(
-          await enrichAuxiliaryNonAeoSpace(
-            await enrichAuxiliaryGluedFromSpaced(
-              finalizeConsistencyCheckResults(
-                [...kept, ...withZeroRows],
-                rules,
+        pruneSpellingHitsOnNonBodyLines(
+          await enrichAuxiliaryDictSolid(
+            await enrichAuxiliaryNonAeoSpace(
+              await enrichAuxiliaryGluedFromSpaced(
+                finalizeConsistencyCheckResults(
+                  [...kept, ...withZeroRows],
+                  rules,
+                ),
+                pageTexts,
+                { rules, globalExcludePhrases },
               ),
               pageTexts,
-              { rules, globalExcludePhrases },
+              {
+                rules: resolvedCustomRules,
+                globalExcludePhrases,
+              },
             ),
-            pageTexts,
-            {
-              rules: resolvedCustomRules,
-              globalExcludePhrases,
-            },
+            { pageTexts },
           ),
-          { pageTexts },
+          pageTexts,
         ),
         rules,
       );
