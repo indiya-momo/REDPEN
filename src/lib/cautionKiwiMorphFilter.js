@@ -1,7 +1,7 @@
 /**
  * 주의 키위 2차 — 1차 글자 후보 뒤, 품사·앞 토큰으로 남긴다.
  * kiwi-bakke: 밖에/JX (밖+에 는 버림)
- * kiwi-keonyeong: 커녕·은커녕·는커녕/JX
+ * kiwi-keonyeong: 커녕·은커녕·는커녕/JX, 그 외 줄기(에서부터)는 J*
  * kiwi-tuseongi: 투성이/XSN
  * kiwi-garyang: 띄어 쓴 가량·쯤. 토큰이 없으면 1차를 유지(일 년 쯤).
  * kiwi-jungdo: 앞말에 붙은 정도/NNG
@@ -14,6 +14,7 @@
  */
 
 import { analyzeLine } from './kiwiMorph/analyze.js';
+import { isJosaTag } from './kiwiMorph/tokens.js';
 import {
   bootKiwiIfNeeded,
   KIWI_BROWSER_LOAD_MAX_MS,
@@ -178,10 +179,10 @@ export function isKiwiCautionHit(mode, analyzed, surface, stemPos, stem) {
   if (mode === 'kiwi-keonyeong') {
     return hits.some((token) => {
       const form = String(token.str ?? '');
-      return (
-        tagBase(token.tag) === 'JX' &&
-        (form === '커녕' || form === '은커녕' || form === '는커녕')
-      );
+      if (form === '커녕' || form === '은커녕' || form === '는커녕') {
+        return tagBase(token.tag) === 'JX';
+      }
+      return form === String(stem ?? '') && isJosaTag(token.tag);
     });
   }
   if (mode === 'kiwi-tuseongi') {

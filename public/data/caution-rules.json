@@ -28,6 +28,16 @@
           "displayLabel": "투성이(접미사)",
           "tip": "접미사 '투성이'는 앞말에 붙여 쓴다",
           "groupLabel": "붙여 쓰는 경우"
+        },
+        {
+          "id": "josa-attach-eseobuteo",
+          "label": "에서부터",
+          "enabled": true,
+          "matchMode": "kiwi-keonyeong",
+          "inventoryOnly": false,
+          "displayLabel": "에서부터(조사)",
+          "tip": "격조사 ‘에서’와 보조사 ‘부터’가 결합 , 앞말에 붙여 쓴다.",
+          "groupLabel": "붙여 쓰는 경우"
         }
       ]
     },
@@ -841,8 +851,12 @@
           "matchMode": "kiwi-doe-dwae",
           "inventoryOnly": false,
           "stems": [
+            "돼고",
+            "돼며",
+            "돼다",
+            "돼니",
             "됬",
-            "돼니"
+            "되"
           ],
           "displayLabel": "되, 돼",
           "tip": "돼'는 '되어'의 준말이다. '되어'로 바꿔 말이 되면 '돼', 안 되면 '되'",

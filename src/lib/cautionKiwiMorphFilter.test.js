@@ -36,6 +36,14 @@ describe('kiwi caution match mode', () => {
     expect(new RegExp(cautionFindPattern('밖에', 'kiwi-bakke')).test('집 밖에')).toBe(true);
     expect(new RegExp(cautionFindPattern('커녕', 'kiwi-keonyeong')).test('밥 커녕')).toBe(true);
     expect(new RegExp(cautionFindPattern('커녕', 'kiwi-keonyeong')).test('밥커녕')).toBe(false);
+    expect(new RegExp(cautionFindPattern('에서부터', 'kiwi-keonyeong')).test('꽃 에서부터')).toBe(
+      true,
+    );
+    expect(new RegExp(cautionFindPattern('에서부터', 'kiwi-keonyeong')).test('꽃에서부터')).toBe(
+      false,
+    );
+    expect(new RegExp(cautionFindPattern('처럼', 'kiwi-keonyeong')).test('꽃 처럼')).toBe(true);
+    expect(new RegExp(cautionFindPattern('처럼', 'kiwi-keonyeong')).test('꽃처럼')).toBe(false);
     expect(new RegExp(cautionFindPattern('투성이', 'kiwi-tuseongi')).test('흙 투성이')).toBe(true);
     expect(new RegExp(cautionFindPattern('투성이', 'kiwi-tuseongi')).test('흙투성이')).toBe(false);
     expect(new RegExp(cautionFindPattern('가량', 'kiwi-garyang')).test('삼 가량')).toBe(true);
@@ -103,6 +111,42 @@ describe('isKiwiCautionHit', () => {
         '밥 커녕',
         2,
         '커녕',
+      ),
+    ).toBe(false);
+    expect(
+      isKiwiCautionHit(
+        'kiwi-keonyeong',
+        { tokens: [token('꽃', 'NNG', 0, 1), token('에서부터', 'JKB', 2, 4)] },
+        '꽃 에서부터',
+        2,
+        '에서부터',
+      ),
+    ).toBe(true);
+    expect(
+      isKiwiCautionHit(
+        'kiwi-keonyeong',
+        { tokens: [token('꽃', 'NNG', 0, 1), token('에서부터', 'NNG', 2, 4)] },
+        '꽃 에서부터',
+        2,
+        '에서부터',
+      ),
+    ).toBe(false);
+    expect(
+      isKiwiCautionHit(
+        'kiwi-keonyeong',
+        { tokens: [token('꽃', 'NNG', 0, 1), token('처럼', 'JKB', 2, 2)] },
+        '꽃 처럼',
+        2,
+        '처럼',
+      ),
+    ).toBe(true);
+    expect(
+      isKiwiCautionHit(
+        'kiwi-keonyeong',
+        { tokens: [token('꽃', 'NNG', 0, 1), token('처럼', 'NNG', 2, 2)] },
+        '꽃 처럼',
+        2,
+        '처럼',
       ),
     ).toBe(false);
   });

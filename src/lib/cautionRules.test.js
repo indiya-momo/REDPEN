@@ -238,36 +238,12 @@ describe('kiwi-doe-dwae matchMode', () => {
     expect(matches(findTypo, '됐다')).toBe(false);
   });
 
-  it('isKiwiDoeDwaeError: ① 돼/VV → 지적, 돼+어요 축약은 통과', () => {
-    expect(
-      isKiwiDoeDwaeError(
-        {
-          tokens: [
-            { str: '돼', tag: 'VV', position: 0, length: 1 },
-            { str: '면', tag: 'EC', position: 1, length: 1 },
-          ],
-        },
-        '돼면',
-        0,
-        '돼',
-      ),
-    ).toBe(true);
-    expect(
-      isKiwiDoeDwaeError(
-        {
-          tokens: [
-            { str: '되', tag: 'VV', position: 0, length: 1 },
-            { str: '어요', tag: 'EF', position: 0, length: 2 },
-          ],
-        },
-        '돼요',
-        0,
-        '돼',
-      ),
-    ).toBe(false);
+  it('isKiwiDoeDwaeError: 돼고·됬은 표면 줄기라 morph 없이 유지', () => {
+    expect(isKiwiDoeDwaeError(null, '돼고', 0, '돼고')).toBe(true);
+    expect(isKiwiDoeDwaeError(null, '됬다', 0, '됬')).toBe(true);
   });
 
-  it('isKiwiDoeDwaeError: ②③ 되/VV + SF·요 → 지적, 고는 통과', () => {
+  it('isKiwiDoeDwaeError: 되/VV + SF는 지적, 되/VV + 요·고는 통과', () => {
     expect(
       isKiwiDoeDwaeError(
         {
@@ -294,7 +270,7 @@ describe('kiwi-doe-dwae matchMode', () => {
         0,
         '되',
       ),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       isKiwiDoeDwaeError(
         {
@@ -310,7 +286,7 @@ describe('kiwi-doe-dwae matchMode', () => {
     ).toBe(false);
   });
 
-  it('isKiwiDoeDwaeError: 되/NNB·돼지/NNG·되도록/MAG·됬 stem', () => {
+  it('isKiwiDoeDwaeError: 되/NNB·되도록/MAG는 통과, 돼지는 표면 줄기', () => {
     expect(
       isKiwiDoeDwaeError(
         {
@@ -336,7 +312,7 @@ describe('kiwi-doe-dwae matchMode', () => {
         0,
         '돼',
       ),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       isKiwiDoeDwaeError(
         { tokens: [{ str: '되도록', tag: 'MAG', position: 0, length: 3 }] },
@@ -345,7 +321,6 @@ describe('kiwi-doe-dwae matchMode', () => {
         '되',
       ),
     ).toBe(false);
-    expect(isKiwiDoeDwaeError(null, '됬다', 0, '됬')).toBe(true);
   });
 });
 
@@ -356,8 +331,7 @@ describe.skipIf(!kiwiDoeDwaeReady)('kiwi-doe-dwae + Kiwi 통합', () => {
     await loadKiwiNode({ register: true });
   }, 60_000);
 
-  const typoStems = ['됬', '돼니', '됄', '됀'];
-  const stems = ['되', '돼', ...typoStems];
+  const stems = ['돼고', '돼며', '돼다', '돼니', '됬', '되'];
 
   function buildDoeDwaeRules() {
     const find = [...stems]
@@ -400,19 +374,13 @@ describe.skipIf(!kiwiDoeDwaeReady)('kiwi-doe-dwae + Kiwi 통합', () => {
   it('틀림만 지적한다', async () => {
     const wrong = [
       '안되.',
+      '안 되.',
       '“안되”',
-      '되 버렸다',
-      '되요',
-      '되서',
-      '되도',
-      '되야',
-      '돼면',
-      '돼는',
-      '됄까',
-      '됀다',
+      '돼고',
+      '돼며',
+      '돼다',
       '됬다',
       '돼니',
-      '되 안되',
     ];
     for (const text of wrong) {
       const hits = await hitsFor(text);
@@ -427,6 +395,7 @@ describe.skipIf(!kiwiDoeDwaeReady)('kiwi-doe-dwae + Kiwi 통합', () => {
       '돼 안돼',
       '안 돼.',
       '돼 버렸다',
+      '되요',
       '되고',
       '되면',
       '됩니다',
@@ -519,6 +488,41 @@ describe('jubsa-garyang spaced-before', () => {
       rules,
     ).results.flatMap((g) => g.instances.map((i) => i.matchedText));
     expect(spaced).toContain('년 쯤');
+  });
+});
+
+describe('josa-attach-eseobuteo', () => {
+  it('꽃 에서부터 카드 이름·안내문은 시트 문구다', () => {
+    const item = CAUTION_RULES.find((r) => r.id === 'josa-attach-eseobuteo');
+    expect(item?.label).toBe('에서부터');
+    expect(item?.displayLabel).toBe('에서부터(조사)');
+    expect(item?.tip).toBe(
+      '격조사 ‘에서’와 보조사 ‘부터’가 결합 , 앞말에 붙여 쓴다.',
+    );
+    expect(item?.matchMode).toBe('kiwi-keonyeong');
+    const enabled = Object.fromEntries(
+      CAUTION_RULES.map((r) => [r.id, r.id === 'josa-attach-eseobuteo']),
+    );
+    const rules = buildCautionCheckRules(enabled);
+    expect(rules).toHaveLength(1);
+    expect(rules[0].label).toBe('에서부터(조사)');
+    expect(rules[0].tip).toBe(
+      '격조사 ‘에서’와 보조사 ‘부터’가 결합 , 앞말에 붙여 쓴다.',
+    );
+    expect(rules[0].cautionStems).toEqual(['에서부터']);
+    const { results, errors } = runRuleCheck(
+      [{ pageNum: 1, text: '꽃 에서부터', items: [], itemRefs: [] }],
+      rules,
+    );
+    expect(errors).toEqual([]);
+    expect(results).toHaveLength(1);
+    expect(results[0].label).toBe('에서부터(조사)');
+    expect(results[0].tip).toBe(
+      '격조사 ‘에서’와 보조사 ‘부터’가 결합 , 앞말에 붙여 쓴다.',
+    );
+    expect(results[0].instances.map((i) => i.matchedText)).toContain(
+      '꽃 에서부터',
+    );
   });
 });
 

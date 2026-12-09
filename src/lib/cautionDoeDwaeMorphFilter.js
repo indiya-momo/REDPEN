@@ -2,12 +2,10 @@
  * 주의「되, 돼」(matchMode kiwi-doe-dwae) — 1차 stems 글자 찾기 뒤
  * Kiwi로 틀린 꼴만 남긴다.
  *
- * ① 돼/VV·VA·VX → 되
- * ② 되/VV 바로 뒤 SF·SSC·VX·문장 끝 → 돼
- * ③ 되/VV 바로 뒤 어미 요·서·도·야 → 돼
- * ④ 되/NNG 바로 뒤 안·못 → 돼
+ * 형태소(stem 되): 되/VV 바로 뒤가 없거나 SF·SE·SSC (안 되.)
+ * 되/VV+요는 맞춤법 「되요」행이 잡으므로 여기서는 빼 카드가 두 장 나오지 않게 함.
+ * 됬·돼고·돼며·돼다·돼니 등(되가 아닌 글자)은 morph 없이 유지.
  * 되/NNB·되/EC·돼지/NNG·되도록/MAG 는 지적하지 않음.
- * stems 됬·돼니 등(되·돼가 아닌 글자)은 morph 없이 유지.
  */
 
 import { analyzeLine } from './kiwiMorph/analyze.js';
@@ -21,13 +19,10 @@ export const DOE_DWAE_CAUTION_ID = 'eogan-eomi-doei';
 export const DOE_DWAE_MATCH_MODE = 'kiwi-doe-dwae';
 
 /** @type {ReadonlySet<string>} */
-const KIWI_JUDGE_STEMS = new Set(['되', '돼']);
+const KIWI_JUDGE_STEMS = new Set(['되']);
 
 /** @type {ReadonlySet<string>} */
-const VV_LIKE = new Set(['VV', 'VA', 'VX']);
-
-/** @type {ReadonlySet<string>} */
-const DOE_TO_DWAE_ENDINGS = new Set(['요', '서', '도', '야']);
+const SENTENCE_END_TAGS = new Set(['SF', 'SE', 'SSC']);
 
 /** @param {string | undefined} tag */
 function tagBase(tag) {
@@ -60,7 +55,8 @@ export function doeDwaeHighlightStem(inst, stems) {
 }
 
 /**
- * 분석 창 — 하이라이트 음절이 속한 어절(+뒤 한 어절).
+ * 분석 창 — 하이라이트 음절이 속한 어절(+앞·뒤 한 어절).
+ * 앞 어절이 있어야 「안 되.」가 되/VV로 붙고, 「되.」단독은 되/NNB다.
  * @param {string} pageText
  * @param {import('./ruleEngine.js').MatchInstance} inst
  * @param {string} stem
@@ -86,6 +82,8 @@ export function doeDwaeAnalyzeSurface(pageText, inst, stem) {
   const stemEnd = start + Math.max(String(stem).length, 1);
   let from = start;
   while (from > 0 && /[^\s]/.test(text[from - 1] ?? '')) from -= 1;
+  const beforeGap = text.slice(0, from).match(/([^\s]+)[ \u00A0]+$/);
+  if (beforeGap) from -= beforeGap[0].length;
   let to = stemEnd;
   while (to < text.length && /[^\s]/.test(text[to] ?? '')) to += 1;
   const afterGap = text.slice(to).match(/^[ \u00A0]+([^\s]+)/);
@@ -150,51 +148,6 @@ export function isKiwiDoeDwaeError(analyzed, _surface, stemPos, stem) {
     if (str === '되도록' && base === 'MAG') return false;
   }
 
-  // ① 돼/VV·VA·VX
-  for (const { t } of covering) {
-    if (String(t.str ?? '') === '돼' && VV_LIKE.has(tagBase(t.tag))) {
-      return true;
-    }
-  }
-
-  const atStart = tokens.filter((t) => Number(t.position) === stemPos);
-  const doeVv = atStart.find(
-    (t) => String(t.str ?? '') === '되' && tagBase(t.tag) === 'VV',
-  );
-  const eoExact = atStart.find((t) => {
-    const str = String(t.str ?? '');
-    const base = tagBase(t.tag);
-    return str === '어' && (base === 'EC' || base === 'EF');
-  });
-
-  // 표면 돼 = 되+어 축약. 돼는(되+어+는)만 틀리고, 돼요·돼서·돼 버렸다 등은 통과.
-  if (s === '돼' && doeVv && eoExact) {
-    const next = firstTokenAfterPos(tokens, stemPos);
-    if (next) {
-      const nStr = String(next.str ?? '');
-      if (nStr === '는' || nStr.startsWith('는')) return true;
-    }
-    return false;
-  }
-  if (s === '돼') {
-    return false;
-  }
-
-  // stem === '되'
-  const doeNng = covering.find(
-    ({ t }) => String(t.str ?? '') === '되' && tagBase(t.tag) === 'NNG',
-  );
-  if (doeNng) {
-    const next = firstTokenAfterPos(
-      tokens,
-      Number(doeNng.t.position) + Math.max(Number(doeNng.t.length) || 1, 1) - 1,
-    );
-    const nStr = String(next?.str ?? '');
-    // ④ 되/NNG 바로 뒤 안·못
-    if (nStr === '안' || nStr === '못') return true;
-    return false;
-  }
-
   const doeVvCover = covering.find(
     ({ t }) => String(t.str ?? '') === '되' && tagBase(t.tag) === 'VV',
   );
@@ -206,17 +159,8 @@ export function isKiwiDoeDwaeError(analyzed, _surface, stemPos, stem) {
       Math.max(Number(doeVvCover.t.length) || 1, 1) -
       1,
   );
-  if (!next) {
-    // ② 문장 끝
-    return true;
-  }
-  const nBase = tagBase(next.tag);
-  const nStr = String(next.str ?? '');
-  // ② SF·SSC·VX
-  if (nBase === 'SF' || nBase === 'SSC' || nBase === 'VX') return true;
-  // ③ 요·서·도·야
-  if (DOE_TO_DWAE_ENDINGS.has(nStr)) return true;
-  return false;
+  if (!next) return true;
+  return SENTENCE_END_TAGS.has(tagBase(next.tag));
 }
 
 /**
