@@ -33,7 +33,7 @@ describe('proofreadExportFilename', () => {
 
   it('buildCheckResultsZipBasename', () => {
     expect(buildCheckResultsZipBasename('고구려조선본없음', day)).toBe(
-      '260719_고구려조선본없음_검수결과',
+      '260719_고구려조선본없음_인디야',
     );
   });
 

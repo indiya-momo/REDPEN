@@ -1,7 +1,7 @@
 /**
  * 작업대 검수결과 다운로드·허브 ZIP 공통 파일명.
  * 엑셀: 260719_고구려조선본없음_맞춤법검수.xlsx
- * ZIP:  260719_고구려조선본없음_검수결과.zip
+ * ZIP:  260719_고구려조선본없음_인디야.zip
  */
 
 /**
@@ -32,7 +32,7 @@ export function sanitizeProofreadProjectPart(pdfFileNameOrProject) {
  * @returns {string}
  */
 export function proofreadExportLabelForKind(kind) {
-  if (kind === 'combined') return '검수결과';
+  if (kind === 'combined') return '인디야';
   return kind === 'consistency' ? '표기통일검수' : '맞춤법검수';
 }
 
@@ -63,5 +63,5 @@ export function buildProofreadExportFilename(
 export function buildCheckResultsZipBasename(projectName, date = new Date()) {
   const datePart = formatProofreadYymmdd(date);
   const projectPart = sanitizeProofreadProjectPart(projectName || '검수결과');
-  return `${datePart}_${projectPart}_검수결과`;
+  return `${datePart}_${projectPart}_인디야`;
 }

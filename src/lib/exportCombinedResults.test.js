@@ -278,8 +278,8 @@ describe('맞춤법·표기 통일 합본 xlsx', () => {
     ]);
   });
 
-  it('합본 파일명 라벨은 검수결과다', () => {
-    expect(proofreadExportLabelForKind('combined')).toBe('검수결과');
+  it('합본 파일명 라벨은 인디야다', () => {
+    expect(proofreadExportLabelForKind('combined')).toBe('인디야');
     expect(proofreadExportLabelForKind('spelling')).toBe('맞춤법검수');
     expect(proofreadExportLabelForKind('consistency')).toBe('표기통일검수');
   });

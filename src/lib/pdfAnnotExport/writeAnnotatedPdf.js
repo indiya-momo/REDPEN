@@ -16,7 +16,7 @@ import {
 import { spacingEditOps } from './annotClassify.js';
 import { spacingOnlyMarks } from '../highlightOverlayReplace.js';
 
-export const ANNOT_AUTHOR = '인디야';
+export const ANNOT_AUTHOR = 'I';
 /** pdf.js PermissionFlag.MODIFY_ANNOTATIONS */
 export const PDFJS_PERM_MODIFY_ANNOTATIONS = 0x20;
 

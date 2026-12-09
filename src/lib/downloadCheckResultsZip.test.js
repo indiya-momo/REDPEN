@@ -90,7 +90,7 @@ describe('downloadCheckResultsAsZip', () => {
           filename: '표기통일_검사결과.xlsx',
         },
       ],
-      zipFilename: '260719_고구려조선본없음_검수결과',
+      zipFilename: '260719_고구려조선본없음_인디야',
     });
 
     expect(result.ok).toBe(true);

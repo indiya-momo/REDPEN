@@ -225,7 +225,7 @@ describe('pdf 문자열·파일 쓰기', () => {
     expect(annots.size()).toBe(3);
     const ink = out.context.lookup(annots.get(1));
     expect(ink.get(PDFName.of('Subtype')).toString()).toBe('/Ink');
-    expect(ink.lookup(PDFName.of('T')).decodeText()).toBe('인디야');
+    expect(ink.lookup(PDFName.of('T')).decodeText()).toBe('I');
     expect(ink.lookup(PDFName.of('Contents')).decodeText()).toContain('할때 → 할 때');
     expect(ink.get(PDFName.of('AP'))).toBeTruthy();
   });
