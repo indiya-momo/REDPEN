@@ -250,6 +250,7 @@ export function getHighlightOverlayReplace(inst, options = {}) {
     const matched = String(inst?.matchedText ?? inst?.find ?? '')
       .replaceAll(AUX_GLUE_MARK, ' ')
       .replaceAll(SPACE_INSERT_MARK, '');
+    if (matched.trim() === suggested) return null;
     // 리스트 데이터는 교체형. 화면만 붙임·띄움 기호로 그린다.
     const glue =
       spacingGlueOverlay(matched, suggested) ||

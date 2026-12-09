@@ -135,6 +135,8 @@ function manualListRow(item, formatPageLabel, kind, unifyBundle, count = 1) {
     kindId: 'manual-add',
     kind,
     count: rowItemCount(count),
+    find,
+    replace,
     content: `${find} → ${replace}`,
     source: 'manual',
     payload: unifyBundle ? { ...inst, unifyBundle: true } : inst,

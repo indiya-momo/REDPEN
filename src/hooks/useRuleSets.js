@@ -218,19 +218,17 @@ export function useRuleSets(authUid = '', authEmail = '', options = {}) {
   );
 
   const flushPendingRuleSetsSave = useCallback(() => {
-    if (autosaveTimerRef.current) {
-      clearTimeout(autosaveTimerRef.current);
-      autosaveTimerRef.current = null;
-    }
+    if (!autosaveTimerRef.current) return;
+    clearTimeout(autosaveTimerRef.current);
+    autosaveTimerRef.current = null;
     flushRuleSets(ruleSetsRef.current, activeSetIdRef.current);
     void flushCloudRuleSetsImmediate();
   }, [flushRuleSets, flushCloudRuleSetsImmediate]);
 
   const flushPendingRuleSetsSaveAsync = useCallback(async () => {
-    if (autosaveTimerRef.current) {
-      clearTimeout(autosaveTimerRef.current);
-      autosaveTimerRef.current = null;
-    }
+    if (!autosaveTimerRef.current) return;
+    clearTimeout(autosaveTimerRef.current);
+    autosaveTimerRef.current = null;
     flushRuleSets(ruleSetsRef.current, activeSetIdRef.current);
     await flushCloudRuleSetsImmediate();
   }, [flushRuleSets, flushCloudRuleSetsImmediate]);
@@ -454,20 +452,14 @@ export function useRuleSets(authUid = '', authEmail = '', options = {}) {
       setRuleSets((prev) => {
         const next = prev.map((s) => {
           if (s.id !== setId) return s;
-          const touchesCriteria =
-            patch.builtInEnabled !== undefined ||
-            patch.cautionEnabled !== undefined ||
-            patch.spacingFolderEnabled !== undefined ||
-            patch.customRules !== undefined ||
-            patch.consistencyDecisions !== undefined ||
-            patch.manualFindings !== undefined;
-          const savedAtBump =
-            s.savedAt && touchesCriteria
-              ? { savedAt: new Date().toISOString() }
-              : {};
-          return { ...s, ...patch, ...savedAtBump };
+          return { ...s, ...patch };
         });
-        scheduleRuleSetsSave(next);
+        ruleSetsRef.current = next;
+        // 이미 저장된 프로젝트는 저장 버튼을 누르기 전까지 자동 덮어쓰기하지 않는다.
+        const target = next.find((s) => s.id === setId);
+        if (!target?.savedAt) {
+          scheduleRuleSetsSave(next);
+        }
         return next;
       });
     },
@@ -915,14 +907,25 @@ export function useRuleSets(authUid = '', authEmail = '', options = {}) {
       );
       ruleSetsRef.current = next;
       setRuleSets(next);
-      // 검수 1회 커밋은 마이페이지 창이 storage 이벤트로 바로 읽도록 즉시 flush
+      // 저장 버튼을 누르기 전 기준 변경은 덮어쓰지 않고, 디스크 저장본에는 이력·메타만 반영한다.
+      const uid = authUidRef.current;
+      const diskSets = normalizeLoadedRuleSets(loadRuleSets(uid));
+      const diskHasTarget = diskSets.some((s) => s.id === sourceId);
+      const persistSets = diskHasTarget
+        ? diskSets.map((s) =>
+            s.id === sourceId
+              ? normalizeRuleSet({ ...s, projectContext, workHistory })
+              : s,
+          )
+        : next;
       if (patch.commitWorkHistory) {
-        flushPendingRuleSetsSave();
+        flushRuleSets(persistSets, sourceId, uid);
+        void flushCloudRuleSetsImmediate();
       } else {
-        scheduleRuleSetsSave(next);
+        flushRuleSets(persistSets, sourceId, uid);
       }
     },
-    [flushPendingRuleSetsSave, scheduleRuleSetsSave],
+    [flushRuleSets, flushCloudRuleSetsImmediate],
   );
 
   /** 저장한 기준 프리셋 삭제(목록·localStorage) */

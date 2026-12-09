@@ -14,7 +14,7 @@ import ResultsCategoryFolder, {
 import TooltipGuide from '../TooltipGuide.jsx';
 import AuxiliaryVerbBundleChecklist from './AuxiliaryVerbBundleChecklist.jsx';
 
-const AUXILIARY_CRITERIA_TITLE = '본용언 + 보조용언 표기 통일';
+const AUXILIARY_CRITERIA_TITLE = '본용언 + 보조용언';
 
 /**
  * 자동 검수 ④ — 본용언·보조용언 기준 칸 (검수 전 대기).

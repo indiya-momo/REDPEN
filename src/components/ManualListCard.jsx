@@ -17,13 +17,55 @@ import {
   writeReviewedMap,
 } from '../lib/manuscriptWorkbench/manualListCardModel.js';
 
-function SpaceMarks({ text }) {
-  const encoded = encodeSpacesVisible(text ?? '');
-  if (!encoded) return null;
+function joinOffsetsBetween(compact, spaced) {
+  const a = String(compact ?? '');
+  const b = String(spaced ?? '');
+  if (!a || !b || /\s/.test(a) || !/\s/.test(b)) return [];
+  if (a !== b.replace(/\s+/g, '')) return [];
+  /** @type {number[]} */
+  const offsets = [];
+  let pos = 0;
+  for (const ch of b) {
+    if (/\s/.test(ch)) {
+      if (pos > 0 && pos < a.length && offsets[offsets.length - 1] !== pos) {
+        offsets.push(pos);
+      }
+    } else {
+      pos += 1;
+    }
+  }
+  return offsets;
+}
+
+function SpaceMarks({ text, joinAgainst }) {
+  const raw = String(text ?? '');
+  if (!raw) return null;
+  const joins = new Set(joinOffsetsBetween(raw, joinAgainst));
+  if (joins.size > 0) {
+    /** @type {import('react').ReactNode[]} */
+    const out = [];
+    Array.from(raw).forEach((ch, i) => {
+      if (joins.has(i)) {
+        out.push(
+          <span
+            key={`j-${i}`}
+            className="manuscript-toolbox__join-mark"
+            aria-hidden
+          />,
+        );
+      }
+      out.push(ch);
+    });
+    return out;
+  }
+  const encoded = encodeSpacesVisible(raw);
   return Array.from(encoded, (ch, i) =>
     ch === SPACE_VISIBLE_CHAR ? (
-      <span key={i} className="manuscript-toolbox__space-mark">
-        {SPACE_VISIBLE_CHAR}
+      <span
+        key={i}
+        className="manuscript-toolbox__space-mark manuscript-toolbox__space-mark--clear"
+      >
+        V
       </span>
     ) : (
       ch
@@ -275,7 +317,21 @@ export default function ManualListCard({
                             {row.kind}
                           </span>
                           <span className="manual-list-card__body">
-                            <SpaceMarks text={row.content} />
+                            {row.source === 'manual' ? (
+                              <>
+                                <SpaceMarks
+                                  text={row.find}
+                                  joinAgainst={row.replace}
+                                />
+                                {' → '}
+                                <SpaceMarks
+                                  text={row.replace}
+                                  joinAgainst={row.find}
+                                />
+                              </>
+                            ) : (
+                              <SpaceMarks text={row.content} />
+                            )}
                           </span>
                         </button>
                         <button

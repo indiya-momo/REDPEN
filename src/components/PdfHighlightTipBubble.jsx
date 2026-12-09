@@ -106,6 +106,16 @@ export default function PdfHighlightTipBubble({
   onEdit,
 }) {
   const ref = useRef(null);
+  const dragRef = useRef({
+    active: false,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    baseX: 0,
+    baseY: 0,
+    offsetX: 0,
+    offsetY: 0,
+  });
   const stdictLinkIndex = useStdictLinkIndex();
   const dictLabel = String(dictWord || '').trim();
   const entryLemma = auxiliaryDictEntryLemma(tip);
@@ -113,8 +123,76 @@ export default function PdfHighlightTipBubble({
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    dragRef.current.active = false;
+    dragRef.current.pointerId = null;
+    dragRef.current.offsetX = 0;
+    dragRef.current.offsetY = 0;
+    el.style.setProperty('--pdf-tip-drag-x', '0px');
+    el.style.setProperty('--pdf-tip-drag-y', '0px');
+    el.classList.remove('pdf-highlight-tip--dragging', 'pdf-highlight-tip--moved');
     placePdfHighlightTip(el);
   }, [left, top, tip, matchedText, suggestText, dictLabel, choices.length]);
+
+  const handleDragStart = (event) => {
+    if (event.button != null && event.button !== 0) return;
+    const target = event.target;
+    if (
+      target instanceof Element &&
+      target.closest('button, a, input, textarea, select')
+    ) {
+      return;
+    }
+    const el = ref.current;
+    if (!el) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const d = dragRef.current;
+    d.active = true;
+    d.pointerId = event.pointerId;
+    d.startX = event.clientX;
+    d.startY = event.clientY;
+    d.baseX = d.offsetX;
+    d.baseY = d.offsetY;
+    el.classList.add('pdf-highlight-tip--dragging');
+    try {
+      el.setPointerCapture(event.pointerId);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const handleDragMove = (event) => {
+    const d = dragRef.current;
+    if (!d.active || d.pointerId !== event.pointerId) return;
+    const el = ref.current;
+    if (!el) return;
+    const dx = event.clientX - d.startX;
+    const dy = event.clientY - d.startY;
+    d.offsetX = d.baseX + dx;
+    d.offsetY = d.baseY + dy;
+    el.style.setProperty('--pdf-tip-drag-x', `${d.offsetX}px`);
+    el.style.setProperty('--pdf-tip-drag-y', `${d.offsetY}px`);
+    if (Math.abs(d.offsetX) > 2 || Math.abs(d.offsetY) > 2) {
+      el.classList.add('pdf-highlight-tip--moved');
+    }
+  };
+
+  const handleDragEnd = (event) => {
+    const d = dragRef.current;
+    if (!d.active || d.pointerId !== event.pointerId) return;
+    d.active = false;
+    d.pointerId = null;
+    const el = ref.current;
+    if (!el) return;
+    el.classList.remove('pdf-highlight-tip--dragging');
+    try {
+      if (el.hasPointerCapture(event.pointerId)) {
+        el.releasePointerCapture(event.pointerId);
+      }
+    } catch {
+      /* ignore */
+    }
+  };
 
   return (
     <div
@@ -126,6 +204,10 @@ export default function PdfHighlightTipBubble({
       }}
       role="dialog"
       aria-label="검수 안내"
+      onPointerDown={handleDragStart}
+      onPointerMove={handleDragMove}
+      onPointerUp={handleDragEnd}
+      onPointerCancel={handleDragEnd}
     >
       {onEdit || matchedText || dictLabel ? (
         <div className="pdf-highlight-tip__head">

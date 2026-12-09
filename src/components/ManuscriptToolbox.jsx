@@ -1,6 +1,7 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { unifyManualListKey } from '../lib/manuscriptWorkbench/findingsSink.js';
 import { isLayoutMarkMode } from '../lib/manuscriptWorkbench/modes.js';
 import {
   MANUAL_ADD_CANCEL_HINT,
@@ -20,13 +21,59 @@ import ManuscriptToolboxRail, {
   readRailPlacement,
 } from './ManuscriptToolboxRail.jsx';
 
-function SpaceMarks({ text }) {
-  const encoded = encodeSpacesVisible(text ?? '');
-  if (!encoded) return null;
+function joinOffsetsBetween(compact, spaced) {
+  const a = String(compact ?? '');
+  const b = String(spaced ?? '');
+  if (!a || !b || /\s/.test(a) || !/\s/.test(b)) return [];
+  if (a !== b.replace(/\s+/g, '')) return [];
+  /** @type {number[]} */
+  const offsets = [];
+  let pos = 0;
+  for (const ch of b) {
+    if (/\s/.test(ch)) {
+      if (pos > 0 && pos < a.length && offsets[offsets.length - 1] !== pos) {
+        offsets.push(pos);
+      }
+    } else {
+      pos += 1;
+    }
+  }
+  return offsets;
+}
+
+function SpaceMarks({ text, clear = false, joinAgainst }) {
+  const raw = String(text ?? '');
+  if (!raw) return null;
+  if (clear) {
+    const joins = new Set(joinOffsetsBetween(raw, joinAgainst));
+    if (joins.size > 0) {
+      /** @type {import('react').ReactNode[]} */
+      const out = [];
+      Array.from(raw).forEach((ch, i) => {
+        if (joins.has(i)) {
+          out.push(
+            <span
+              key={`j-${i}`}
+              className="manuscript-toolbox__join-mark"
+              aria-hidden
+            />,
+          );
+        }
+        out.push(ch);
+      });
+      return out;
+    }
+  }
+  const encoded = encodeSpacesVisible(raw);
   return Array.from(encoded, (ch, i) =>
     ch === SPACE_VISIBLE_CHAR ? (
-      <span key={i} className="manuscript-toolbox__space-mark">
-        {SPACE_VISIBLE_CHAR}
+      <span
+        key={i}
+        className={`manuscript-toolbox__space-mark${
+          clear ? ' manuscript-toolbox__space-mark--clear' : ''
+        }`}
+      >
+        {clear ? 'V' : SPACE_VISIBLE_CHAR}
       </span>
     ) : (
       ch
@@ -255,6 +302,48 @@ function ManualForm(props) {
   return <ManualBody {...props} />;
 }
 
+function manualNavList(manualGroups, draft) {
+  const all = [];
+  for (const group of manualGroups ?? []) {
+    for (const inst of group.instances ?? []) {
+      const pageNum = Number(inst.pageNum);
+      const index = Number(inst.index);
+      if (!Number.isFinite(pageNum) || !Number.isFinite(index)) continue;
+      const find = String(inst.matchedText ?? group.find ?? '');
+      const replace = String(
+        inst.suggestedText ?? inst.replace ?? group.replace ?? '',
+      );
+      all.push({
+        inst,
+        pageNum,
+        index,
+        fromUnify: inst.fromUnify === true || group.fromUnify === true,
+        unifyKey: unifyManualListKey(find, replace),
+      });
+    }
+  }
+  all.sort((a, b) =>
+    a.pageNum !== b.pageNum ? a.pageNum - b.pageNum : a.index - b.index,
+  );
+  if (!all.length || !draft) return { items: [], pos: -1 };
+  const pageNum = Number(draft.pageNum);
+  const start = Number(draft.start);
+  const current = all.find(
+    (item) => item.pageNum === pageNum && item.index === start,
+  );
+  const scoped =
+    current?.fromUnify
+      ? all.filter(
+          (item) => item.fromUnify && item.unifyKey === current.unifyKey,
+        )
+      : all;
+  const items = scoped.length >= 2 ? scoped : all;
+  const pos = items.findIndex(
+    (item) => item.pageNum === pageNum && item.index === start,
+  );
+  return { items, pos };
+}
+
 function ManualBody({
   currentPageHasText,
   draft,
@@ -268,7 +357,17 @@ function ManualBody({
   longRangeHint,
   editing = false,
   onModeChange,
+  manualGroups = [],
+  onSelectInstance,
 }) {
+  const { items: navItems, pos: navPos } = manualNavList(manualGroups, draft);
+  const canStep = navItems.length >= 2 && Boolean(onSelectInstance);
+  const stepTo = (delta) => {
+    if (!canStep) return;
+    const base = navPos >= 0 ? navPos : 0;
+    const nextIdx = (base + delta + navItems.length) % navItems.length;
+    onSelectInstance(navItems[nextIdx].inst);
+  };
   const hint = currentPageHasText ? (
     <>
       {MANUAL_ADD_HINT}({MANUAL_ADD_CANCEL_HINT})
@@ -282,6 +381,26 @@ function ManualBody({
     <div>
       <div className="manuscript-toolbox__form-head">
         <p className="manuscript-toolbox__hint">{hint}</p>
+        {canStep ? (
+          <div className="manuscript-toolbox__nav" aria-label="항목 이동">
+            <button
+              type="button"
+              className="pdf-work-pane__aux-btn pdf-work-pane__aux-btn--icon"
+              onClick={() => stepTo(-1)}
+              aria-label="이전 항목"
+            >
+              <ChevronLeft size={16} strokeWidth={2.25} aria-hidden />
+            </button>
+            <button
+              type="button"
+              className="pdf-work-pane__aux-btn pdf-work-pane__aux-btn--icon"
+              onClick={() => stepTo(1)}
+              aria-label="다음 항목"
+            >
+              <ChevronRight size={16} strokeWidth={2.25} aria-hidden />
+            </button>
+          </div>
+        ) : null}
         <button
           type="button"
           className="pdf-work-pane__aux-btn pdf-work-pane__aux-btn--icon manuscript-toolbox__list-dock"
@@ -342,11 +461,28 @@ function DraftFields({
   return (
     <div className="manuscript-toolbox__draft">
       <p className="manuscript-toolbox__found">
-        원본: {draft?.matchedText ? <SpaceMarks text={draft.matchedText} /> : ''}
+        원본:{' '}
+        {draft?.matchedText ? (
+          <SpaceMarks
+            text={draft.matchedText}
+            clear
+            joinAgainst={replace}
+          />
+        ) : (
+          ''
+        )}
       </p>
       <p className="manuscript-toolbox__found">
-        수정: {replace ? <SpaceMarks text={replace} /> : ''}
-        {' '}
+        수정:{' '}
+        {replace ? (
+          <SpaceMarks
+            text={replace}
+            clear
+            joinAgainst={draft?.matchedText}
+          />
+        ) : (
+          ''
+        )}{' '}
         ({formatReplaceDiff(draft?.matchedText, replace)})
       </p>
       {longRangeHint ? (

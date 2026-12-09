@@ -2603,7 +2603,7 @@ export default function MainScreen({
               >
                 {proofreadPdfBusy
                   ? 'PDF 만드는 중…'
-                  : '검수 결과 다운로드(EXCEL, PDF)'}
+                  : '결과 파일 다운로드'}
               </button>
             </TooltipGuide>
           ) : (
@@ -2623,7 +2623,7 @@ export default function MainScreen({
             >
               {proofreadPdfBusy
                 ? 'PDF 만드는 중…'
-                : '검수 결과 다운로드(EXCEL, PDF)'}
+                : '결과 파일 다운로드'}
             </button>
           )}
         </div>
@@ -3704,10 +3704,12 @@ export default function MainScreen({
               />
               <div className="pdf-work-pane__chrome-end">
               <div className="pdf-work-pane__header-meta">
-                {greetingParagraph}
                 {showDecemberCouponNotice ? (
-                  <p className="pdf-work-pane__coupon-notice">
-                    무제한 검수 쿠폰이 반영중입니다
+                  <p
+                    className="pdf-work-pane__coupon-notice"
+                    title={`${greetingName ? `${greetingName}님, ` : ''}검수 쿠폰이 반영중입니다`}
+                  >
+                    쿠폰 반영 중
                   </p>
                 ) : null}
               </div>

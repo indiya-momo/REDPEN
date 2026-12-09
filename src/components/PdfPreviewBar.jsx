@@ -52,11 +52,11 @@ import PrintedPageMatchControl from './PrintedPageMatchControl.jsx';
  * }} props
  */
 const HIGHLIGHT_LEGEND_ITEMS = [
-  ['spelling', '① 맞춤법'],
-  ['loanword', '② 외래어 표기'],
-  ['caution', '③ 편집자 검토'],
-  ['auxiliary', '④ 본용언·보조용언'],
-  ['consistency', '⑤ 명사 표기 통일'],
+  ['spelling', '맞춤법'],
+  ['loanword', '외래어'],
+  ['caution', '편집자 검토'],
+  ['auxiliary', '본·보조용언'],
+  ['consistency', '표기 통일'],
 ];
 
 export default function PdfPreviewBar({
@@ -129,6 +129,20 @@ export default function PdfPreviewBar({
         <div className="pdf-preview-bar__toolbar">
           {toolbox ? (
             <div className="pdf-preview-bar__status-col">{toolbox}</div>
+          ) : showHighlightLegend ? (
+            <div className="pdf-preview-bar__status-col">
+              <nav className="pdf-highlight-legend" aria-label="원고 하이라이트 범례">
+                {HIGHLIGHT_LEGEND_ITEMS.map(([tone, label]) => (
+                  <span key={tone} className="pdf-highlight-legend__item">
+                    <span
+                      className={`pdf-highlight-legend__swatch pdf-highlight-legend__swatch--${tone}`}
+                      aria-hidden="true"
+                    />
+                    {label}
+                  </span>
+                ))}
+              </nav>
+            </div>
           ) : null}
 
           <div
@@ -245,7 +259,7 @@ export default function PdfPreviewBar({
           </div>
         </div>
 
-        {showHighlightLegend ? (
+        {toolbox && showHighlightLegend ? (
           <nav className="pdf-highlight-legend" aria-label="원고 하이라이트 범례">
             {HIGHLIGHT_LEGEND_ITEMS.map(([tone, label]) => (
               <span key={tone} className="pdf-highlight-legend__item">

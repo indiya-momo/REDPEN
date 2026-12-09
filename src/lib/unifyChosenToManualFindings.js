@@ -145,6 +145,7 @@ export function collectUnifyChosenManualFindings(
           page,
         );
         const row = aligned.manual;
+        if (row.matchedText === row.replace) continue;
         const dup = `${row.pageNum}:${row.start}:${row.matchedText}`;
         if (seen.has(dup)) continue;
         seen.add(dup);

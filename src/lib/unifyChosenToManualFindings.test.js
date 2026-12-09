@@ -8,7 +8,7 @@ import {
 describe('collectUnifyChosenManualFindings', () => {
   const page = { pageNum: 1, text: '조선 시대와 조선시대가 있다.' };
 
-  it('고른 표기와 이미 같은 출현을 모두 수정 리스트 후보로 모은다', () => {
+  it('고른 표기와 다른 출현만 수정 리스트 후보로 모은다', () => {
     const cluster = {
       key: '조선시대',
       variants: ['조선시대', '조선 시대'],
@@ -21,22 +21,17 @@ describe('collectUnifyChosenManualFindings', () => {
     };
     const chosen = new Map([['조선시대', '조선시대']]);
     const rows = collectUnifyChosenManualFindings([cluster], chosen, [page]);
-    expect(rows).toHaveLength(2);
-    expect(rows.find((row) => row.start === 0)).toMatchObject({
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      start: 0,
       matchedText: '조선 시대',
       replace: '조선시대',
       tip: '표기 통일 2건',
       unifyGroupCount: 2,
     });
-    expect(rows.find((row) => row.start === 7)).toMatchObject({
-      matchedText: '조선시대',
-      replace: '조선시대',
-      unifyGroupCount: 2,
-    });
-    expect(rows.find((row) => row.start === 7)?.tip).toBeUndefined();
   });
 
-  it('이미 붙은 출현도 묶음 건수에 넣는다', () => {
+  it('이미 붙은 출현은 리스트에서 빼되 묶음 건수에는 넣는다', () => {
     const page = {
       pageNum: 1,
       text: '미국 경제와 미국경제와 미국 경제',
@@ -54,7 +49,7 @@ describe('collectUnifyChosenManualFindings', () => {
     };
     const chosen = new Map([['미국경제', '미국경제']]);
     const rows = collectUnifyChosenManualFindings([cluster], chosen, [page]);
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(2);
     expect(rows.every((row) => row.unifyGroupCount === 3)).toBe(true);
     expect(rows.find((row) => row.start === 0)?.tip).toBe('표기 통일 3건');
     expect(rows.filter((row) => row.tip)).toHaveLength(1);
@@ -128,7 +123,7 @@ describe('collectUnifyChosenManualFindings', () => {
     );
   });
 
-  it('미국 경제 붕괴와 줄바꿈 출현을 같은 묶음 5건으로 옮긴다', () => {
+  it('미국 경제 붕괴와 줄바꿈 출현 중 고칠 4건만 옮긴다', () => {
     const pages = [
       { pageNum: 1, text: '경제붕괴가 왔다.' },
       { pageNum: 2, text: '경제 붕괴가 왔다.' },
@@ -145,7 +140,8 @@ describe('collectUnifyChosenManualFindings', () => {
       chosen,
       pages,
     );
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(4);
+    expect(rows.some((row) => row.pageNum === 1)).toBe(false);
     const usa = rows.find((row) => row.pageNum === 3);
     expect(usa?.matchedText).toBe('경제 붕괴');
     expect(usa?.replace).toBe('경제붕괴');
