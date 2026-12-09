@@ -8,12 +8,7 @@ import {
   resolveEojeolMatch,
   shouldSkipMatch,
 } from './matchFilters.js';
-import { isLoanwordSpellingRule } from './loanwordCheckRules.js';
 import { getLineContextAtTextIndex } from '../toc-body/lib/pdfHeadingExtract.js';
-import {
-  isAuxiliaryFragmentMatch,
-  resolveAuxiliaryEojeolMatch,
-} from './auxiliaryVerbPattern.js';
 import { isMatchSpatiallyCoherent } from './matchSpatial.js';
 import {
   buildPageByNum,
@@ -143,6 +138,7 @@ function overlappedInstanceDropSet(groups) {
   /** @type {{ inst: MatchInstance, aux: boolean, stemLen: number, start: number, end: number, len: number }[]} */
   const flat = [];
   for (const group of groups) {
+    if (group?.auxSplitLongCompound) continue;
     const stemLen = auxiliaryStemLength(group);
     const aux = group?.patternKind === 'auxiliary-verb';
     for (const inst of group?.instances ?? []) {
@@ -353,12 +349,7 @@ function applyCompoundFindByLines(rule, page, byKey, globalExcludePhrases) {
       const globalIndex = lineStart + match.index;
       // 본조 필터(앞 어절·의존명사)가 윗줄을 보도록 페이지 좌표로 넘긴다.
       const matchEnd = globalIndex + match[0].length;
-      const resolved = resolveAuxiliaryEojeolMatch(
-        searchText,
-        globalIndex,
-        matchEnd,
-        match[1],
-      );
+      const resolved = resolveEojeolMatch(searchText, globalIndex, matchEnd);
       const joined = resolved
         ? resolved.joined
         : match[0].replace(/[\n\r]+/g, '');
@@ -435,16 +426,14 @@ function applyRuleToPages(rule, pages, byKey, globalExcludePhrases, errors) {
       ) {
         continue;
       }
-      const isAuxiliaryVerbRule = rule.patternKind === 'auxiliary-verb';
-      const preserveBreakAsSpace = /\s/.test(String(rule.find ?? ''));
+      const preserveBreakAsSpace =
+        /\s/.test(String(rule.find ?? '')) ||
+        Boolean(rule.spellingLeadingHangulBoundary) ||
+        (Array.isArray(rule.spellingFinds) &&
+          rule.spellingFinds.some((f) => /\s/.test(String(f ?? ''))));
       const resolved = resolveEojeolMatch(text, match.index, matchEnd, {
-        joinPrevLineWord:
-          isAuxiliaryVerbRule && isAuxiliaryFragmentMatch(match[0], match[1]),
         preserveBreakAsSpace,
       });
-      if (!resolved && rule.category === 'loanword') {
-        continue;
-      }
       const instanceMatchedText = resolved
         ? resolved.joined
         : match[0].replace(/[\n\r]+/g, preserveBreakAsSpace ? ' ' : '');

@@ -5,12 +5,17 @@
 
 import { AUXILIARY_FLEX_SPACE } from './compoundPatternCommon.js';
 import { compileRuleRegex } from './regexFromFind.js';
-import { resolveAuxiliaryEojeolMatch } from './auxiliaryVerbPattern.js';
-import { isGloballyExcluded, shouldSkipMatch } from './matchFilters.js';
+import {
+  isGloballyExcluded,
+  resolveEojeolMatch,
+  shouldSkipMatch,
+} from './matchFilters.js';
 import {
   pruneAuxiliaryFalseMorph,
   warmAuxiliaryMorphCache,
 } from './auxiliaryMorphFilter.js';
+import { ensureStdictPosIndexLoaded } from './stdictPosIndex.js';
+import { ensureStdictVerbFormsLoaded } from './stdictVerbForms.js';
 import { omitShorterOverlappingAuxStems } from './ruleEngine.js';
 import {
   BON_BOJO_DIRECTION,
@@ -84,12 +89,20 @@ export async function enrichAuxiliaryGluedFromSpaced(
       bonBojoDirectionForItemId(rule.bonBojoItemId) !== BON_BOJO_DIRECTION.GLUE,
   );
   if (!list.length && !rules.length) {
-    await warmAuxiliaryMorphCache(list, { ...opts, pageTexts: pages });
+    await Promise.all([
+      ensureStdictPosIndexLoaded(),
+      ensureStdictVerbFormsLoaded(),
+      warmAuxiliaryMorphCache(list, { ...opts, pageTexts: pages }),
+    ]);
     return pruneAuxiliaryFalseMorph(list, { ...opts, pageTexts: pages });
   }
   if (!pages.length || !rules.length) {
     const base = groups ?? [];
-    await warmAuxiliaryMorphCache(base, { ...opts, pageTexts: pages });
+    await Promise.all([
+      ensureStdictPosIndexLoaded(),
+      ensureStdictVerbFormsLoaded(),
+      warmAuxiliaryMorphCache(base, { ...opts, pageTexts: pages }),
+    ]);
     return pruneAuxiliaryFalseMorph(base, { ...opts, pageTexts: pages });
   }
 
@@ -130,7 +143,7 @@ export async function enrichAuxiliaryGluedFromSpaced(
             continue;
           }
           const index = lineStart + match.index;
-          const resolved = resolveAuxiliaryEojeolMatch(
+          const resolved = resolveEojeolMatch(
             text,
             index,
             index + match[0].length,
@@ -201,6 +214,10 @@ export async function enrichAuxiliaryGluedFromSpaced(
   }
 
   const resolved = omitShorterOverlappingAuxStems(list);
-  await warmAuxiliaryMorphCache(resolved, { ...opts, pageTexts: pages });
+  await Promise.all([
+    ensureStdictPosIndexLoaded(),
+    ensureStdictVerbFormsLoaded(),
+    warmAuxiliaryMorphCache(resolved, { ...opts, pageTexts: pages }),
+  ]);
   return pruneAuxiliaryFalseMorph(resolved, { ...opts, pageTexts: pages });
 }

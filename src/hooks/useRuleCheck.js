@@ -1012,6 +1012,7 @@ export function useRuleCheck({
         spellingGroups,
         consistencyGroups,
         customRules,
+        manualGroups: opts.manualGroups ?? [],
         unifyFindings: unifyOut?.ok ? (unifyOut.itemCount ?? 0) : 0,
         includeUnifyChip: Boolean(ranThisCheck.unify),
         unifyClusters: unifyOut?.clusters ?? [],

@@ -327,6 +327,172 @@ describe('pruneAuxiliaryFalseMorph', () => {
     expect(next[0].instances).toEqual([]);
   });
 
+  it('도움을/해준은 2차를 통과하고 붕/돌아온은 앞줄을 잇지 않고 분석한다', () => {
+    const seen = [];
+    const analyze = (text) => {
+      seen.push(text);
+      if (text === '도움을해준') {
+        return {
+          tokens: [
+            { str: '도움', tag: 'NNG', position: 0, length: 2 },
+            { str: '을', tag: 'JKO', position: 2, length: 1 },
+            { str: '하', tag: 'XSV', position: 3, length: 1 },
+            { str: '어', tag: 'EC', position: 3, length: 1 },
+            { str: '주', tag: 'VX', position: 4, length: 1 },
+            { str: 'ㄴ', tag: 'ETM', position: 4, length: 1 },
+          ],
+        };
+      }
+      if (text === '돌아온') {
+        return {
+          tokens: [
+            { str: '돌', tag: 'VV', position: 0, length: 1 },
+            { str: '아', tag: 'EC', position: 1, length: 1 },
+            { str: '오', tag: 'VX', position: 2, length: 1 },
+            { str: 'ㄴ', tag: 'ETM', position: 2, length: 1 },
+          ],
+        };
+      }
+      return { tokens: [] };
+    };
+    const p1 = '도움을\n해준';
+    const p2 = '붕\n돌아온';
+    const next = pruneAuxiliaryFalseMorph(
+      [
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-juda',
+          instances: [
+            { matchedText: '해준', pageNum: 1, index: p1.indexOf('해준') },
+          ],
+        },
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-oda',
+          instances: [
+            { matchedText: '돌아온', pageNum: 2, index: p2.indexOf('돌아온') },
+          ],
+        },
+      ],
+      {
+        analyze,
+        pageTexts: [
+          { pageNum: 1, text: p1 },
+          { pageNum: 2, text: p2 },
+        ],
+      },
+    );
+    expect(seen).toEqual(['도움을해준', '해준', '붕돌아온']);
+    expect(next[0].instances.map((i) => i.matchedText)).toEqual(['해준']);
+    expect(next[1].instances.map((i) => i.matchedText)).toEqual(['돌아온']);
+  });
+
+  it('줄바꿈 경계 앞말이 등재 용언이면 잇고(가르/쳐준·얼/어붙어버렸다·일/어났기·살/펴본), 아니면 줄 다음 부분만 남긴다(붕/돌아온)', () => {
+    const analyze = (text) => {
+      if (text === '가르쳐준') {
+        return {
+          tokens: [
+            { str: '가르치', tag: 'VV', position: 0, length: 3 },
+            { str: '어', tag: 'EC', position: 2, length: 1 },
+            { str: '주', tag: 'VX', position: 3, length: 1 },
+            { str: 'ㄴ', tag: 'ETM', position: 3, length: 1 },
+          ],
+        };
+      }
+      if (text === '얼어붙어버렸다') {
+        return {
+          tokens: [
+            { str: '얼어붙', tag: 'VV', position: 0, length: 3 },
+            { str: '어', tag: 'EC', position: 3, length: 1 },
+            { str: '버리', tag: 'VX', position: 4, length: 2 },
+            { str: '었', tag: 'EP', position: 5, length: 1 },
+            { str: '다', tag: 'EF', position: 6, length: 1 },
+          ],
+        };
+      }
+      if (text === '일어났기') {
+        return {
+          tokens: [
+            { str: '일어나', tag: 'VV', position: 0, length: 3 },
+            { str: '었', tag: 'EP', position: 2, length: 1 },
+            { str: '기', tag: 'ETN', position: 3, length: 1 },
+          ],
+        };
+      }
+      if (text === '살펴본') {
+        return {
+          tokens: [
+            { str: '살펴보', tag: 'VV', position: 0, length: 3 },
+            { str: 'ㄴ', tag: 'ETM', position: 2, length: 1 },
+          ],
+        };
+      }
+      if (text === '붕돌아온') {
+        return {
+          tokens: [
+            { str: '붕', tag: 'MAG', position: 0, length: 1 },
+            { str: '돌아오', tag: 'VV', position: 1, length: 3 },
+            { str: 'ㄴ', tag: 'ETM', position: 3, length: 1 },
+          ],
+        };
+      }
+      if (text === '돌아온') {
+        return {
+          tokens: [
+            { str: '돌아오', tag: 'VV', position: 0, length: 3 },
+            { str: 'ㄴ', tag: 'ETM', position: 2, length: 1 },
+          ],
+        };
+      }
+      return { tokens: [] };
+    };
+    const pages = [
+      { pageNum: 1, text: '붕\n돌아온' },
+      { pageNum: 2, text: '가르\n쳐준' },
+      { pageNum: 3, text: '얼\n어붙어버렸다' },
+      { pageNum: 4, text: '일\n어났기' },
+      { pageNum: 5, text: '살\n펴본' },
+    ];
+    const next = pruneAuxiliaryFalseMorph(
+      [
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-oda',
+          instances: [{ matchedText: '돌아온', suggestedText: '돌아 온', pageNum: 1, index: 2 }],
+        },
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-juda1',
+          instances: [{ matchedText: '쳐준', suggestedText: '쳐 준', pageNum: 2, index: 3 }],
+        },
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-long-compound-split',
+          auxSplitLongCompound: true,
+          instances: [{ matchedText: '어붙어버렸다', suggestedText: '어붙어 버렸다', pageNum: 3, index: 2 }],
+        },
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-nada',
+          instances: [{ matchedText: '어났기', suggestedText: '어 났기', pageNum: 4, index: 2 }],
+        },
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-boda1',
+          instances: [{ matchedText: '펴본', suggestedText: '펴 본', pageNum: 5, index: 2 }],
+        },
+      ],
+      { analyze, pageTexts: pages },
+    );
+    expect(next.map((g) => g.instances.map((i) => i.matchedText))).toEqual([
+      ['돌아온'],
+      ['가르쳐준'],
+      ['얼어붙어버렸다'],
+      ['일어났기'],
+      ['살펴본'],
+    ]);
+  });
+
   it('들다 그룹 판별은 유지', () => {
     expect(isDeuldaAuxiliaryGroup({ bonBojoItemId: 'verb-delda' })).toBe(true);
     expect(isDeuldaAuxiliaryGroup({ bonBojoItemId: 'verb-boda1' })).toBe(false);
@@ -346,7 +512,7 @@ describe('collectAuxiliaryMorphSurfaces', () => {
       ],
       [{ pageNum: 1, text: '참여\n하는 일' }],
     );
-    expect(texts).toEqual(['참여하는']);
+    expect(texts).toEqual(['참여하는', '하는']);
   });
 });
 
@@ -415,7 +581,10 @@ describe('warmAuxiliaryMorphCache — 키위 비면 바른', () => {
         pageTexts: [{ pageNum: 1, text: page }],
       },
     );
-    expect(prefetchBareun).toHaveBeenCalledWith(['참여하는'], expect.any(Object));
+    expect(prefetchBareun).toHaveBeenCalledWith(
+      ['참여하는', '하는'],
+      expect.any(Object),
+    );
     clearKiwiInstance();
     clearRemoteAnalyzeCache();
   });

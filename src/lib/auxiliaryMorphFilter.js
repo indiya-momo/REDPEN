@@ -12,6 +12,16 @@ import {
 import { analyzeLine } from './kiwiMorph/analyze.js';
 import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
 import { isJosaTag } from './kiwiMorph/tokens.js';
+import { isAuxiliaryFragmentMatch } from './auxiliaryVerbPattern.js';
+import {
+  lookupStdictPosHits,
+  stdictPosIndexBareKeyCount,
+} from './stdictPosIndex.js';
+import { isSpaceRequiredCompoundLemma } from './stdictVerbForms.js';
+
+const HANGUL_SYLLABLE = /[\uAC00-\uD7A3]/;
+const SPACE_NOT_BREAK = /[ \t\u00A0\u3000]/;
+const STDICT_VERB_POS = new Set(['동사', '형용사', '보조 동사', '보조 형용사']);
 
 /** @param {string | undefined} tag */
 function tagBase(tag) {
@@ -47,6 +57,7 @@ export function isDeuldaAuxiliaryGroup(group) {
  * @param {{ bonBojoItemId?: string } | null | undefined} group
  */
 export function auxiliaryLemmaFromGroup(group) {
+  if (group?.auxSplitLongCompound) return '';
   const id = String(group?.bonBojoItemId ?? '').trim();
   if (!id) return '';
   return String(bonBojoListItem(id)?.primaryTail ?? '').trim();
@@ -261,33 +272,146 @@ export function isConfirmedAuxiliaryMorph(analyzed, lemma, surface) {
 }
 
 /**
+ * `start` 바로 앞이 줄바꿈이고 그 앞이 한글 어절이면 `{ prevStart, prev }` 반환.
+ * 공백이 끼어 있거나 앞 어절 끝이 한글이 아니면 null.
+ * @param {string} text
+ * @param {number} start
+ * @returns {{ prevStart: number, prev: string } | null}
+ */
+export function prevLineHangulWordBefore(text, start) {
+  if (!text || start <= 0 || start > text.length) return null;
+  if (text[start - 1] !== '\n' && text[start - 1] !== '\r') return null;
+  let i = start - 1;
+  while (i >= 0 && (text[i] === '\n' || text[i] === '\r')) i -= 1;
+  if (i < 0 || !HANGUL_SYLLABLE.test(text[i])) return null;
+  if (SPACE_NOT_BREAK.test(text.slice(i + 1, start))) return null;
+  let j = i;
+  while (j >= 0 && HANGUL_SYLLABLE.test(text[j])) j -= 1;
+  const prevStart = j + 1;
+  if (prevStart > i) return null;
+  return { prevStart, prev: text.slice(prevStart, i + 1) };
+}
+
+/** @param {string} lemma */
+function isRegisteredStdictVerbLemma(lemma) {
+  const q = String(lemma ?? '').trim();
+  if (!q) return false;
+  if (isSpaceRequiredCompoundLemma(q)) return true;
+  if (stdictPosIndexBareKeyCount() > 0) {
+    return lookupStdictPosHits(q).some((h) => STDICT_VERB_POS.has(h.pos));
+  }
+  // 사전 색인이 로드되지 않은 단위 테스트에서는 Kiwi 용언 경계 판정을 그대로 쓴다.
+  return true;
+}
+
+/** @param {string | undefined} tag */
+function isVerbOrAdjTag(tag) {
+  const base = tagBase(tag);
+  return (
+    base === 'VV' ||
+    base === 'VA' ||
+    base === 'VX' ||
+    base === 'XSV' ||
+    base === 'XSA'
+  );
+}
+
+/**
+ * 앞줄 한글 어절 `prev`와 다음 줄 `surface`를 이어 분석했을 때,
+ * 줄바꿈 경계(`prev.length`)를 가로질러 표준국어대사전 등재 용언이 되는지 판별한다.
+ * - 용언 어간 토큰이 경계를 가로지름(가르+쳐준 → 가르치다, 얼+어붙어버렸다 → 얼어붙다)
+ * - 경계 직전 용언 어간 + 경계 직후 EC(만들+어낸 → 만들다)
+ * - 경계 직전 체언·어근(NNG/XR) + 경계 직후 XSV/XSA(참여+하는 → 참여하다)
+ * @param {string} prev
+ * @param {{ tokens?: { str?: string, tag?: string, position?: number, length?: number }[] } | null | undefined} analyzed
+ */
+export function shouldJoinPrevLineByMorph(prev, analyzed) {
+  const boundary = String(prev ?? '').length;
+  if (boundary <= 0) return false;
+  const tokens = analyzed?.tokens ?? [];
+  if (!tokens.length) return false;
+
+  for (let i = 0; i < tokens.length; i += 1) {
+    const t = tokens[i];
+    if (!hasCharPos(t)) continue;
+    const pos = Number(t.position);
+    const end = pos + Number(t.length);
+    const base = tagBase(t.tag);
+
+    // 1) 용언/형용사 토큰이 줄바꿈 경계를 가로지름
+    if (isVerbOrAdjTag(t.tag) && pos < boundary && end > boundary) {
+      if (isRegisteredStdictVerbLemma(`${String(t.str ?? '')}다`)) return true;
+    }
+
+    // 2) 경계 직전 용언 어간 + 경계 직후 연결어미(EC)
+    if (isVerbOrAdjTag(t.tag) && end === boundary && i + 1 < tokens.length) {
+      const next = tokens[i + 1];
+      if (
+        hasCharPos(next) &&
+        Number(next.position) === boundary &&
+        tagBase(next.tag) === 'EC'
+      ) {
+        if (isRegisteredStdictVerbLemma(`${String(t.str ?? '')}다`)) return true;
+      }
+    }
+
+    // 3) 경계 직전 체언·어근 + 경계 직후 용언 파생 접미사(XSV/XSA)
+    if (
+      (base === 'NNG' || base === 'XR') &&
+      end === boundary &&
+      i + 1 < tokens.length
+    ) {
+      const next = tokens[i + 1];
+      const nextBase = tagBase(next?.tag);
+      if (
+        hasCharPos(next) &&
+        Number(next.position) === boundary &&
+        (nextBase === 'XSV' || nextBase === 'XSA')
+      ) {
+        const lemma = `${String(t.str ?? '')}${String(next.str ?? '')}다`;
+        if (isRegisteredStdictVerbLemma(lemma)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * 매치가 들어 있는 현재 줄 어절과, 줄바꿈 직전 한글 어절 정보를 뽑는다.
+ * @param {string} pageText
+ * @param {{ index?: number, matchedText?: string }} inst
+ */
+function lineWordContextForInst(pageText, inst) {
+  const matched = String(inst?.matchedText ?? '');
+  const text = String(pageText ?? '');
+  const start = Number(inst?.index);
+  if (!text || !matched || !Number.isFinite(start) || start < 0) {
+    return { wordSurface: matched, prevInfo: null };
+  }
+  const end0 = start + matched.length;
+  if (text.slice(start, end0) !== matched) {
+    return { wordSurface: matched, prevInfo: null };
+  }
+  let end = end0;
+  while (end < text.length && !SURFACE_GAP.test(text[end])) end += 1;
+  let left = start;
+  while (left > 0 && !SURFACE_GAP.test(text[left - 1])) left -= 1;
+  const wordSurface = text.slice(left, end);
+  const prevInfo =
+    !/\s/.test(matched) && left === start
+      ? prevLineHangulWordBefore(text, left)
+      : null;
+  return { wordSurface, prevInfo };
+}
+
+/**
  * 매치가 들어 있는 어절. 줄바꿈으로 끊기면 앞 줄 조각을 붙인다.
  * @param {string} pageText
  * @param {{ index?: number, matchedText?: string }} inst
  */
 export function auxiliaryAnalysisSurface(pageText, inst) {
-  const matched = String(inst?.matchedText ?? '');
-  const text = String(pageText ?? '');
-  const start = Number(inst?.index);
-  if (!text || !matched || !Number.isFinite(start) || start < 0) return matched;
-  const end0 = start + matched.length;
-  if (text.slice(start, end0) !== matched) return matched;
-
-  let end = end0;
-  while (end < text.length && !SURFACE_GAP.test(text[end])) end += 1;
-
-  let left = start;
-  while (left > 0 && !SURFACE_GAP.test(text[left - 1])) left -= 1;
-
-  let prev = '';
-  if (left > 0 && (text[left - 1] === '\n' || text[left - 1] === '\r')) {
-    let nl = left - 1;
-    if (text[nl] === '\n' && nl > 0 && text[nl - 1] === '\r') nl -= 1;
-    let from = nl;
-    while (from > 0 && !SURFACE_GAP.test(text[from - 1])) from -= 1;
-    if (from < nl) prev = text.slice(from, nl);
-  }
-  return prev + text.slice(left, end);
+  const { wordSurface, prevInfo } = lineWordContextForInst(pageText, inst);
+  return prevInfo ? `${prevInfo.prev}${wordSurface}` : wordSurface;
 }
 
 /**
@@ -329,11 +453,14 @@ export function collectAuxiliaryMorphSurfaces(groups, pageTexts = []) {
     for (const inst of group.instances ?? []) {
       const matched = String(inst?.matchedText ?? '').trim();
       if (!matched) continue;
-      const surface = auxiliaryAnalysisSurface(
+      const { wordSurface, prevInfo } = lineWordContextForInst(
         pageByNum.get(inst?.pageNum) ?? '',
         inst,
       );
-      out.push(surface || matched);
+      if (prevInfo) {
+        out.push(`${prevInfo.prev}${wordSurface}`);
+      }
+      out.push(wordSurface || matched);
     }
   }
   return out;
@@ -374,6 +501,22 @@ function hasNearbyAuxInstance(instances, inst) {
   });
 }
 
+function upgradeInstWithPrevLine(inst, prevInfo) {
+  const matched = String(inst?.matchedText ?? '');
+  const suggested = String(inst?.suggestedText ?? '');
+  const nextMatched = `${prevInfo.prev}${matched}`;
+  const nextSuggested =
+    suggested && !suggested.startsWith(prevInfo.prev)
+      ? `${prevInfo.prev}${suggested}`
+      : suggested || nextMatched;
+  return {
+    ...inst,
+    index: prevInfo.prevStart,
+    matchedText: nextMatched,
+    suggestedText: nextSuggested,
+  };
+}
+
 export function pruneAuxiliaryFalseMorph(groups, opts = {}) {
   const analyze = opts.analyze ?? analyzeLine;
   const pageByNum = new Map(
@@ -384,25 +527,57 @@ export function pruneAuxiliaryFalseMorph(groups, opts = {}) {
   const next = (groups ?? []).map((group) => {
     if (group?.patternKind !== 'auxiliary-verb') return group;
     const lemma = auxiliaryLemmaFromGroup(group);
-    const instances = (group.instances ?? []).filter((inst) => {
+    const instances = [];
+    for (const inst of group.instances ?? []) {
       const matched = String(inst?.matchedText ?? '');
-      if (!matched) return false;
-      const surface = auxiliaryAnalysisSurface(pageByNum.get(inst?.pageNum) ?? '', inst);
-      const analyzed = analyze(surface || matched, opts);
-      if (!analyzed || !(analyzed.tokens ?? []).length) return true;
-      if (isConfirmedAuxiliaryMorph(analyzed, lemma, surface || matched) === true) {
-        return true;
+      if (!matched) continue;
+      const pageText = pageByNum.get(inst?.pageNum) ?? '';
+      const { wordSurface, prevInfo } = lineWordContextForInst(pageText, inst);
+
+      let resolvedInst = inst;
+      let surface = wordSurface || matched;
+      let analyzed = null;
+
+      if (prevInfo) {
+        const joinedSurface = `${prevInfo.prev}${wordSurface}`;
+        const analyzedJoined = analyze(joinedSurface, opts);
+        if (analyzedJoined && (analyzedJoined.tokens ?? []).length > 0) {
+          if (shouldJoinPrevLineByMorph(prevInfo.prev, analyzedJoined)) {
+            resolvedInst = upgradeInstWithPrevLine(inst, prevInfo);
+            surface = joinedSurface;
+            analyzed = analyzedJoined;
+          } else {
+            analyzed = analyze(surface, opts);
+          }
+        } else {
+          // 형태소 분석기가 없을 때는 1글자 연결어미 조각만 앞줄과 잇고 1차 유지
+          if (isAuxiliaryFragmentMatch(matched)) {
+            resolvedInst = upgradeInstWithPrevLine(inst, prevInfo);
+          }
+          instances.push(resolvedInst);
+          continue;
+        }
+      } else {
+        analyzed = analyze(surface, opts);
+      }
+
+      if (!analyzed || !(analyzed.tokens ?? []).length) {
+        instances.push(resolvedInst);
+        continue;
+      }
+      if (isConfirmedAuxiliaryMorph(analyzed, lemma, surface) === true) {
+        instances.push(resolvedInst);
+        continue;
       }
       const tokens = analyzed.tokens ?? [];
       const laterLemma = laterAuxLemmaAfterGlued(tokens, lemma);
       if (
         laterLemma &&
-        isConfirmedAuxiliaryMorph(analyzed, laterLemma, surface || matched) === true
+        isConfirmedAuxiliaryMorph(analyzed, laterLemma, surface) === true
       ) {
-        pending.push({ laterLemma, inst, tokens });
+        pending.push({ laterLemma, inst: resolvedInst, tokens });
       }
-      return false;
-    });
+    }
     return { ...group, instances };
   });
 

@@ -10,9 +10,11 @@ export function isHangulOrWordChar(ch) {
 }
 
 const SPACE_NOT_BREAK = /[ \t\u00A0\u3000]/;
+const HANGUL_SYLLABLE = /[\uAC00-\uD7A3]/;
 
 /**
- * 줄바꿈으로 나뉜 같은 어절이면 앞 글자부터 이어 붙인다(joinPrevLineChar일 때만).
+ * 줄바꿈으로 나뉜 같은 어절이면 앞 글자부터 이어 붙인다(joinPrevLineChar/joinPrevLineWord일 때만).
+ * 앞줄 잇기는 한글 어절일 때만 한다(로마자·숫자 어절 제외).
  * 같은 줄에서 한글·영숫자가 앞에 있으면 중간 조각이라 null.
  * @param {string} text
  * @param {number} start
@@ -31,7 +33,7 @@ export function resolveEojeolMatch(text, start, end, options = {}) {
   ) {
     let i = s - 1;
     while (i >= 0 && /\s/.test(text[i])) i -= 1;
-    if (i >= 0 && isHangulOrWordChar(text[i])) {
+    if (i >= 0 && HANGUL_SYLLABLE.test(text[i])) {
       const skipped = text.slice(i + 1, s);
       const matchSlice = text.slice(s, end);
       // 줄바꿈만 + 한 어절 조각이면 잇는다. 「줄\n물 속」처럼 띄어 쓴 다음 어절은 잇지 않음.
@@ -40,7 +42,7 @@ export function resolveEojeolMatch(text, start, end, options = {}) {
         !SPACE_NOT_BREAK.test(matchSlice)
       ) {
         let j = i;
-        while (j >= 0 && isHangulOrWordChar(text[j])) j -= 1;
+        while (j >= 0 && HANGUL_SYLLABLE.test(text[j])) j -= 1;
         if (options.joinPrevLineWord || i - j === 1) s = j + 1;
       }
     }

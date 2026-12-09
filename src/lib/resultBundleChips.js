@@ -9,6 +9,7 @@ import {
   sumVisibleFindings,
 } from './checkResultsAccordion.js';
 import { omitCautionGroupsOverlappingUnify } from './omitUnlistedCautionUnifyOverlap.js';
+import { coveredByManualFinding } from './manuscriptWorkbench/findingsSink.js';
 
 export const RESULT_BUNDLE_CHIP_LABEL = {
   builtin: '맞춤법',
@@ -50,12 +51,25 @@ export function buildAllCheckResultSummary({
   spellingGroups = [],
   consistencyGroups = [],
   customRules = [],
+  manualGroups = [],
   unifyFindings = 0,
   includeUnifyChip = true,
   unifyClusters = [],
   unifyRan = false,
   ran = null,
 } = {}) {
+  const hasManuals = Array.isArray(manualGroups) && manualGroups.length > 0;
+  const visibleInstanceCount = hasManuals
+    ? (_source, group) => {
+        if (group?.category === 'manual') {
+          return group.instances?.length ?? 0;
+        }
+        return (group?.instances ?? []).filter(
+          (inst) =>
+            Boolean(inst?.manual) || !coveredByManualFinding(inst, manualGroups),
+        ).length;
+      }
+    : undefined;
   const spellingForUi = omitCautionGroupsOverlappingUnify(
     spellingGroups,
     unifyClusters,
@@ -86,7 +100,7 @@ export function buildAllCheckResultSummary({
     .filter((section) => keepSpellingResultSection(section, ran))
     .map((section) => ({
       id: section.id,
-      findingsCount: sumVisibleFindings(section.entries),
+      findingsCount: sumVisibleFindings(section.entries, visibleInstanceCount),
     }));
   if (includeUnifyChip) {
     chips.push({ id: 'unifyFind', findingsCount: unifyFindings });
@@ -100,7 +114,8 @@ export function buildAllCheckResultSummary({
   ];
   const unifyCount = includeUnifyChip ? unifyFindings : 0;
   return {
-    totalFindings: sumVisibleFindings(totalEntries) + unifyCount,
+    totalFindings:
+      sumVisibleFindings(totalEntries, visibleInstanceCount) + unifyCount,
     chips,
   };
 }

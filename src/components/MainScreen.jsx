@@ -1685,6 +1685,7 @@ export default function MainScreen({
     void ruleCheck
       .runAllCheck({
         includeUnify,
+        manualGroups: manuscript.manualGroups,
         onCompleted: (info) => {
           setLastRunIncludesUnify(includeUnify);
           if (!includeUnify) return;
@@ -1699,7 +1700,7 @@ export default function MainScreen({
       .finally(() => {
         allCheckRunningRef.current = false;
       });
-  }, [ruleCheck.runAllCheck, unifyHeaderAllVisible]);
+  }, [ruleCheck.runAllCheck, unifyHeaderAllVisible, manuscript.manualGroups]);
 
   const handleCriteriaSpellingCheck = useCallback(() => {
     markGuestBrowseCriteriaClick();
