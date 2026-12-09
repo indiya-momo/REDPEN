@@ -34,22 +34,11 @@ const WELCOME_PC_AFTER = `${import.meta.env.BASE_URL}welcome/after1.png`;
 const WELCOME_PC_PEN = publicAssetUrl('momo/pen_transparent.png');
 
 const SPARKLE_PATH = 'M12 0l2.4 9.6L24 12l-9.6 2.4L12 24l-2.4-9.6L0 12l9.6-2.4z';
-/** 방패 실루엣 — currentColor로 금색 적용 */
-const SHIELD_PATH =
-  'M12 2.2l7.2 2.4v6.1c0 4.6-3.1 8.7-7.2 10.1-4.1-1.4-7.2-5.5-7.2-10.1V4.6L12 2.2z';
 
 function WelcomePcSparkle({ className }) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
       <path fill="currentColor" d={SPARKLE_PATH} />
-    </svg>
-  );
-}
-
-function WelcomePcShield({ className }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="currentColor" d={SHIELD_PATH} />
     </svg>
   );
 }
@@ -222,17 +211,6 @@ export default function WelcomePcScreen({
             ✓
           </span>
           AI를 사용하지 않고, 내부 규칙으로 작동하는 PDF 검수 프로그램입니다
-        </p>
-        <p className="welcome-pc__desc-line">
-          <span
-            className="welcome-pc__desc-icon welcome-pc__desc-icon--no symbol-gold"
-            aria-hidden
-          >
-            <WelcomePcShield className="welcome-pc__desc-shield" />
-          </span>
-          <span className="welcome-pc__desc-emphasis">
-            PDF 파일은 서버에 올라가지 않습니다. 분석용 문장은 외부 분석 서버로 보내지며, 유료 검수 결과 문구는 저장됩니다
-          </span>
         </p>
       </div>
       {noAiSticker}

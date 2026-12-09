@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, Lock } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import AppVersionBadge from '../../components/AppVersionBadge.jsx';
 import WelcomeMoMomoHero from './WelcomeMoMomoHero.jsx';
 import {
@@ -40,12 +40,6 @@ export default function WelcomeMoScreen({ onOpenRoom }) {
               PDF에서 맞춤법 · 표기 통일을 검수합니다
             </span>
           </p>
-          <div className="welcome-mo__trust" role="note" aria-label="개인정보·원고 보관 안내">
-            <Lock size={15} strokeWidth={2} aria-hidden className="welcome-mo__trust-icon" />
-            <p className="welcome-mo__trust-text">
-              PDF 파일은 서버에 올라가지 않습니다. 분석용 문장은 외부 분석 서버로 보내지며, 유료 검수 결과 문구는 저장됩니다
-            </p>
-          </div>
         </header>
 
         <aside className="welcome-mo__pc-banner" aria-label="PC 이용 안내">

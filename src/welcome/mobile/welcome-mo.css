@@ -113,31 +113,6 @@
 .welcome-mo__lead-line {
   display: block;
 }
-.welcome-mo__trust {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: calc(0.5rem * var(--welcome-scale));
-  width: 100%;
-  margin: calc(0.15rem * var(--welcome-scale)) 0 0;
-  padding: calc(0.175rem * var(--welcome-scale)) 0 0;
-  text-align: center;
-}
-.welcome-mo__trust-icon {
-  flex-shrink: 0;
-  margin-top: 0;
-  color: var(--welcome-accent-muted);
-}
-.welcome-mo__trust-text {
-  margin: 0;
-  font-size: calc(0.8rem * var(--welcome-scale));
-  font-weight: 700;
-  line-height: 1.55;
-  color: var(--welcome-text);
-  text-align: center;
-  word-break: keep-all;
-}
 .welcome-mo__pc-banner {
   box-sizing: border-box;
   width: var(--welcome-content-max);
