@@ -76,7 +76,7 @@ export default function CheckAllTimeline({
       <div className="check-all-timeline__momo">
         <img src={pdfFullIcon} alt="" />
       </div>
-      <p className="check-all-timeline__title">모모가 열심히 검수중입니다</p>
+      <p className="check-all-timeline__title">모모는 검수중</p>
       <p className="check-all-timeline__privacy">
         원고는 브라우저에 있으며, 서버로 전송되지 않습니다
       </p>
