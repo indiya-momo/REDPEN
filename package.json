@@ -1,7 +1,7 @@
 {
   "name": "pdf-publish-proofread",
   "private": true,
-  "version": "1.580",
+  "version": "1.581",
   "type": "module",
   "scripts": {
     "dev": "vite",

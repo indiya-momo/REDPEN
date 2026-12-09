@@ -112,6 +112,8 @@ export function collectSpacingFolderGroups(pageTexts, spacingFolderEnabled) {
       const index = Number(hit?.index);
       if (!matchedText || !Number.isFinite(index)) continue;
 
+      const hitTip = String(hit?.tip ?? '').trim();
+      const hitLabel = String(hit?.label ?? '').trim();
       const instance = {
         find: matchedText,
         replace: suggestedText,
@@ -120,8 +122,12 @@ export function collectSpacingFolderGroups(pageTexts, spacingFolderEnabled) {
         pageNum,
         index,
         moduleId: ref.moduleId,
+        ...(hitTip ? { tip: hitTip } : {}),
+        ...(hitLabel ? { label: hitLabel } : {}),
       };
-      const key = `${ref.bundleId}:${ref.moduleId}`;
+      const groupTip = hitTip || String(def.tip ?? '').trim() || SPACING_SOURCE_TIP;
+      const groupLabel = hitLabel || def.label;
+      const key = `${ref.bundleId}:${ref.moduleId}:${groupLabel}:${groupTip}`;
       const existing = groupByKey.get(key);
       if (existing) {
         existing.instances.push(instance);
@@ -130,9 +136,9 @@ export function collectSpacingFolderGroups(pageTexts, spacingFolderEnabled) {
       const group = {
         find: matchedText,
         replace: suggestedText,
-        label: def.label,
+        label: groupLabel,
         category,
-        tip: String(def.tip ?? '').trim() || SPACING_SOURCE_TIP,
+        tip: groupTip,
         moduleId: ref.moduleId,
         instances: [instance],
       };
@@ -180,6 +186,8 @@ function spacingHitRows(def, pageTexts, manuscriptText) {
 const ADNOMINAL_CAUTION_NEEDLE = Object.freeze({
   'uinoun-geot': ' 것',
   'josa-uinoun-mankum': ' 만큼',
+  'josa-uinoun-ppun': ' 뿐',
+  'josa-uinoun-daero': ' 대로',
   'noun-ttae': ' 때',
 });
 
@@ -225,7 +233,7 @@ function adnominalCautionOwnerId(group, inst) {
 
 /**
  * 시트·built-in·loanword와 겹치는 모듈 hit 제거 (caution은 유지).
- * caution「것」「만큼」「때」과 겹치는 제42항 같은 어절만 예외로 모듈 hit를 내린다.
+ * caution「것」「만큼」「뿐」「대로」「때」와 겹치는 제42항 같은 어절만 예외로 모듈 hit를 내린다.
  * @param {import('./ruleEngine.js').RuleResultGroup[]} spacingGroups
  * @param {import('./ruleEngine.js').RuleResultGroup[]} sheetGroups
  */

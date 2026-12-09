@@ -9,7 +9,7 @@
           "id": "jubsa-garyang",
           "label": "가량, 쯤",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "kiwi-garyang",
           "inventoryOnly": false,
           "stems": [
             "가량",
@@ -23,7 +23,7 @@
           "id": "jubsa-attach-tuseongi",
           "label": "투성이",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "kiwi-tuseongi",
           "inventoryOnly": false,
           "displayLabel": "투성이(접미사)",
           "tip": "접미사 '투성이'는 앞말에 붙여 쓴다",
@@ -40,7 +40,7 @@
           "id": "josa-attach-keonyeong",
           "label": "커녕",
           "enabled": true,
-          "matchMode": "spaced-before",
+          "matchMode": "kiwi-keonyeong",
           "inventoryOnly": false,
           "stems": [
             "커녕",
@@ -317,13 +317,19 @@
           "id": "eogan-katten",
           "label": "같은",
           "enabled": true,
-          "matchMode": "attached-before",
+          "matchMode": "kiwi-gatda",
           "inventoryOnly": false,
           "stems": [
             "같은",
             "같은데",
             "같은지",
-            "같은가"
+            "같은가",
+            "같다",
+            "같아",
+            "같고",
+            "같으니",
+            "같지만",
+            "같아서"
           ],
           "displayLabel": "같은(형용사)",
           "except": [
@@ -1431,7 +1437,7 @@
             "데웠"
           ],
           "displayLabel": "덥히다, 데우다",
-          "tip": "덥히다: '덥다'의 사동사, 온도를 높히다 \n데우다: 식었거나 찬 것을 덥게 하다.",
+          "tip": "덥히다: '덥다'의 사동사, 온도를 높이다 \n데우다: 식었거나 찬 것을 덥게 하다.",
           "groupLabel": "헷갈리기 쉬운 경우"
         },
         {
@@ -1556,6 +1562,30 @@
             "얇실"
           ],
           "tip": "'얇다'는 두께(종이), '가늘다'는 굵기(기둥)",
+          "groupLabel": "헷갈리기 쉬운 경우"
+        },
+        {
+          "id": "verb-verb-chida",
+          "label": "치다. 치루다",
+          "enabled": true,
+          "matchMode": "spaced-before",
+          "inventoryOnly": false,
+          "stems": [
+            "치",
+            "친",
+            "쳤",
+            "치여",
+            "치였",
+            "쳐",
+            "칠",
+            "치루",
+            "치룬",
+            "치뤘",
+            "치룬",
+            "치룰"
+          ],
+          "displayLabel": "치르다, 치루다",
+          "tip": "시험은 '치르다',  그 외는 '치다'",
           "groupLabel": "헷갈리기 쉬운 경우"
         }
       ]

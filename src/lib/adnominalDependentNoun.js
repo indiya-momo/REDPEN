@@ -3,7 +3,7 @@
  * 후보 어절만 Kiwi로 보고, ETM 직후 NNB가 확인될 때만 제안(fail-closed).
  * ruleEngine·시트 핫패스에 붙이지 않는다. 띄어쓰기 폴더 findHits만.
  *
- * KEEP: 할수록(EC) · 한줄/날줄/핏줄(줄=NNG) · 끝난걸/할걸(거+JKO·EF) · 그만큼(MAG) · 키만큼(JKB) · 말한바·인바(연결어미성 바) · 줄때/저녁때/그때(때=등재 명사)
+ * KEEP: 할수록(EC) · 한줄/날줄/핏줄(줄=NNG) · 끝난걸/할걸(거+JKO·EF) · 그만큼(MAG) · 키만큼(JKB) · 말한바·인바(연결어미성 바) · 줄때/저녁때/그때(때=등재 명사) · 이것뿐(JX) · 사뿐(MAG) · 할뿐더러(-ㄹ뿐더러) · 되는대로(등재 부사) · 법대로(JX) · 그대로(MAG) · 한듯하다·올듯했다·듯싶다(제47항) · 쓰듯·먹듯이(어미)
  */
 
 import { analyzeLine } from './kiwiMorph/analyze.js';
@@ -19,9 +19,13 @@ export const ADNOMINAL_DEP_CATEGORY = '관형사형+의존명사';
 export const ADNOMINAL_DEP_LABEL = '관형사형+의존명사';
 export const ADNOMINAL_DEP_TIP =
   '「한글 맞춤법」 제42항: 관형사형 어미 뒤 의존명사(수·것·거·줄·만큼·지·데·무렵·녘·때문·동안)는 띄어 씀. 무렵·녘·때문·동안은 붙여 쓴 전체가 『표준국어대사전』 표제어이면 잡지 않음. 조사가 붙은 하는데다·좋은데가는 잡고, 연결어미로 쓰인 하는데·없는데·없는데도는 잡지 않는다.';
+/** 「때」는 사전 품사 명사. 제42항 이름·안내문을 쓰지 않는다. */
+export const ADNOMINAL_TTAE_LABEL = '때(명사)';
+export const ADNOMINAL_TTAE_TIP =
+  '「한글 맞춤법」 제2항: 문장의 각 단어는 띄어 씀을 원칙으로 한다.';
 
 /** 붙임 후보로만 훑는 의존명사 표면 (형태소 NNB 확인 전 필터). 걸=거+ㄹ 시각형 포함. */
-const NNB_SURFACE_HINT = /수|것|거|걸|줄|바|만큼|지|데|때|무렵|녘|때문|동안/;
+const NNB_SURFACE_HINT = /수|것|거|걸|줄|바|뿐|만큼|지|데|때|듯|듯이|무렵|녘|때문|대로|동안/;
 /** 힌트 집합은 위 정규식에서 그대로 가져온다. */
 const NNB_HINT_SET = new Set([
   '수',
@@ -30,22 +34,27 @@ const NNB_HINT_SET = new Set([
   '걸',
   '줄',
   '바',
+  '뿐',
   '만큼',
   '지',
   '데',
   '때',
+  '듯',
+  '듯이',
   '무렵',
   '녘',
   '때문',
+  '대로',
   '동안',
 ]);
 
 /**
- * 표제어 게이트를 거는 의존명사. 색인이 없으면 이 다섯은 내지 않는다.
+ * 표제어 게이트를 거는 의존명사·명사. 색인이 없으면 이 여섯은 내지 않는다.
  * 수·것·거·만큼·지·데는 기존과 같이 형태소만 본다.
- * 때: Kiwi가 관형사형 뒤에도 NNG로 두므로, 등재 명사(줄때·저녁때)는 여기서 막는다.
+ * 때: 명사. Kiwi가 관형사형 뒤에도 NNG로 두므로, 등재 명사(줄때·저녁때)는 여기서 막는다.
+ * 대로: 등재 부사(되는대로)는 막고, 미등재 관형사형+대로만 띄운다.
  */
-const DICT_GATED_NNB = new Set(['무렵', '녘', '때문', '동안', '때']);
+const DICT_GATED_NNB = new Set(['무렵', '녘', '때문', '동안', '때', '대로']);
 
 /** 표제어 조회 전에 어절 끝에서 한 번만 떼는 조사. 긴 것 우선. */
 const HEADWORD_GATE_PARTICLES = Object.freeze([
@@ -156,7 +165,7 @@ export function decideAdnominalDependentSplit(surface, analyzed) {
     if (tagBase(etm?.tag) !== 'ETM') continue;
     const nnbStr = String(nnb.str ?? '');
     const nnbTag = tagBase(nnb?.tag);
-    // 때: 관형사형 뒤 의존명사인데 Kiwi는 NNG로 둔다.
+    // 때: 관형사형 뒤 명사인데 Kiwi는 NNG로 둔다.
     if (nnbTag !== 'NNB' && !(nnbStr === '때' && nnbTag === 'NNG')) continue;
     // 연결어미성 「말한바」「…인바」 KEEP (n-ba 목록)
     if (
@@ -165,7 +174,7 @@ export function decideAdnominalDependentSplit(surface, analyzed) {
     ) {
       continue;
     }
-    // 힌트 밖 NNB(듯·뿐·대로 등)는 건너뛰고 다음 힌트 쌍을 본다.
+    // 힌트 밖 NNB는 건너뛰고 다음 힌트 쌍을 본다.
     if (!NNB_HINT_SET.has(nnbStr)) continue;
 
     const next = tokens[i + 2];
@@ -197,6 +206,15 @@ export function decideAdnominalDependentSplit(surface, analyzed) {
       const hasJosa = BA_OK_PARTICLES.some((p) => afterBa.startsWith(p));
       if (!hasJosa && !s.startsWith('어찌할바')) continue;
     }
+    // 뿐더러: 연결어미 「-ㄹ뿐더러」. 의존명사 뿐+만은 아래에서 띄운다.
+    if (nnbStr === '뿐' && s.slice(insertAt + 1).startsWith('더러')) continue;
+    // 듯하다·듯싶다: 제47항 보조 용언 붙임 허용. 한듯·할듯은 아래에서 띄운다.
+    if (nnbStr === '듯' && next) {
+      const nextTag = tagBase(next.tag);
+      const nextStr = String(next.str ?? '');
+      if (nextStr === '하' && (nextTag === 'XSA' || nextTag === 'XSV')) continue;
+      if (nextStr === '싶') continue;
+    }
 
     let end = insertAt + Math.max(Number(nnb.length) || 0, 1);
     // 걸까 — 거+이+ㄹ까가 같은 시각 위치에 붙음 → 매치 끝을 「걸까」까지
@@ -209,7 +227,7 @@ export function decideAdnominalDependentSplit(surface, analyzed) {
         // 단독 「거」 음절
         end = insertAt + 1;
       }
-    } else if (nnbStr === '만큼') {
+    } else if (nnbStr === '만큼' || nnbStr === '대로' || nnbStr === '듯이') {
       end = insertAt + 2;
     } else if (
       nnbStr === '것' ||
@@ -218,7 +236,9 @@ export function decideAdnominalDependentSplit(surface, analyzed) {
       nnbStr === '바' ||
       nnbStr === '지' ||
       nnbStr === '데' ||
-      nnbStr === '때'
+      nnbStr === '때' ||
+      nnbStr === '뿐' ||
+      nnbStr === '듯'
     ) {
       end = insertAt + 1;
     } else {
@@ -287,6 +307,9 @@ export function findAdnominalDependentNounHits(text, opts = {}) {
       matchedText: decided.matchedText,
       suggestedText: decided.suggestedText,
       kind: decided.kind,
+      ...(decided.kind === '때'
+        ? { label: ADNOMINAL_TTAE_LABEL, tip: ADNOMINAL_TTAE_TIP }
+        : {}),
     });
   }
 

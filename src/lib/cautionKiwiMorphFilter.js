@@ -1,8 +1,12 @@
 /**
  * 주의 키위 2차 — 1차 글자 후보 뒤, 품사·앞 토큰으로 남긴다.
  * kiwi-bakke: 밖에/JX (밖+에 는 버림)
+ * kiwi-keonyeong: 커녕·은커녕·는커녕/JX
+ * kiwi-tuseongi: 투성이/XSN
+ * kiwi-garyang: 띄어 쓴 가량·쯤. 토큰이 없으면 1차를 유지(일 년 쯤).
  * kiwi-jungdo: 앞말에 붙은 정도/NNG
  * kiwi-depend: 체언 뒤 띄어 쓴 만큼·뿐·대로, 관형형 뒤 붙여 쓴 것
+ * kiwi-gatda: 체언 뒤 붙여 쓴 같/VA (사전형 X같다·같이/MAG는 버림)
  * kiwi-aniyo: 아니오/IC
  * kiwi-verb: 겹치는 토큰이 용언
  * kiwi-nnb: 주기/NNB · 주년/NNB
@@ -15,11 +19,20 @@ import {
   KIWI_BROWSER_LOAD_MAX_MS,
 } from './kiwiMorph/bootLocal.js';
 import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
+import {
+  ensureStdictPosIndexLoaded,
+  lookupStdictPosHits,
+  stdictPosIndexBareKeyCount,
+} from './stdictPosIndex.js';
 
 export const KIWI_CAUTION_MODES = new Set([
   'kiwi-bakke',
+  'kiwi-keonyeong',
+  'kiwi-tuseongi',
+  'kiwi-garyang',
   'kiwi-jungdo',
   'kiwi-depend',
+  'kiwi-gatda',
   'kiwi-aniyo',
   'kiwi-verb',
   'kiwi-nnb',
@@ -107,6 +120,40 @@ function overlapping(tokens, stemPos, stemLen) {
 }
 
 /**
+ * @param {{ str?: string, tag?: string, position?: number, length?: number }[]} tokens
+ * @param {number} atPos
+ */
+function tokenImmediatelyBefore(tokens, atPos) {
+  let prev = null;
+  for (const token of tokens) {
+    const pos = Number(token.position);
+    const len = Math.max(Number(token.length) || 0, 1);
+    if (!Number.isFinite(pos) || pos + len > atPos) continue;
+    if (!prev || pos > Number(prev.position)) prev = token;
+  }
+  return prev;
+}
+
+/**
+ * 체언+같/VA 표제어(귀신같다). 색인이 비면 사전 예외를 적용하지 못한다.
+ * @param {{ tokens?: { str?: string, tag?: string, position?: number, length?: number }[] } | null | undefined} analyzed
+ * @param {number} stemPos
+ * @param {string} stem
+ */
+function isRegisteredGatdaLemma(analyzed, stemPos, stem) {
+  const tokens = analyzed?.tokens ?? [];
+  const stemLen = Math.max(String(stem ?? '').length, 1);
+  const gat = overlapping(tokens, stemPos, stemLen).find(
+    (token) => token.str === '같' && tagBase(token.tag) === 'VA',
+  );
+  if (!gat) return false;
+  const prev = tokenImmediatelyBefore(tokens, Number(gat.position));
+  if (!prev || !NOUN_TAGS.has(tagBase(prev.tag))) return false;
+  const lemma = `${String(prev.str ?? '')}같다`;
+  return lookupStdictPosHits(lemma).length > 0;
+}
+
+/**
  * @param {string} mode
  * @param {{ tokens?: { str?: string, tag?: string, position?: number, length?: number }[] } | null | undefined} analyzed
  * @param {string} surface
@@ -116,7 +163,9 @@ function overlapping(tokens, stemPos, stemLen) {
  */
 export function isKiwiCautionHit(mode, analyzed, surface, stemPos, stem) {
   const tokens = analyzed?.tokens ?? [];
-  if (!tokens.length || !Number.isFinite(stemPos) || stemPos < 0) return false;
+  if (!Number.isFinite(stemPos) || stemPos < 0) return false;
+  if (mode === 'kiwi-garyang' && !tokens.length) return true;
+  if (!tokens.length) return false;
   const stemLen = Math.max(String(stem ?? '').length, 1);
   const hits = overlapping(tokens, stemPos, stemLen);
   if (!hits.length) return false;
@@ -125,6 +174,27 @@ export function isKiwiCautionHit(mode, analyzed, surface, stemPos, stem) {
     return hits.some(
       (token) => token.str === '밖에' && tagBase(token.tag) === 'JX',
     );
+  }
+  if (mode === 'kiwi-keonyeong') {
+    return hits.some((token) => {
+      const form = String(token.str ?? '');
+      return (
+        tagBase(token.tag) === 'JX' &&
+        (form === '커녕' || form === '은커녕' || form === '는커녕')
+      );
+    });
+  }
+  if (mode === 'kiwi-tuseongi') {
+    return hits.some(
+      (token) => token.str === '투성이' && tagBase(token.tag) === 'XSN',
+    );
+  }
+  if (mode === 'kiwi-garyang') {
+    const form = String(stem ?? '');
+    if (form === '가량' || form === '쯤') {
+      return hits.some((token) => token.str === form);
+    }
+    return false;
   }
   if (mode === 'kiwi-jungdo') {
     const noun = hits.find(
@@ -168,6 +238,20 @@ export function isKiwiCautionHit(mode, analyzed, surface, stemPos, stem) {
     if (prevTag === 'ETM' && !gap) return true;
     if (NOUN_TAGS.has(prevTag) && gap) return true;
     return false;
+  }
+  if (mode === 'kiwi-gatda') {
+    if (stdictPosIndexBareKeyCount() === 0) return false;
+    const gat = hits.find(
+      (token) => token.str === '같' && tagBase(token.tag) === 'VA',
+    );
+    if (!gat) return false;
+    const gatPos = Number(gat.position);
+    const prev = tokenImmediatelyBefore(tokens, gatPos);
+    if (!prev) return false;
+    const prevEnd =
+      Number(prev.position) + Math.max(Number(prev.length) || 0, 1);
+    if (gatPos - prevEnd > 0) return false;
+    return NOUN_TAGS.has(tagBase(prev.tag));
   }
   return false;
 }
@@ -222,7 +306,11 @@ export function pruneKiwiCautionMorph(groups, pages, opts = {}) {
       const { surface, stemPos } = kiwiCautionAnalyzeSurface(pageText, inst, stem);
       if (!surface || surface.indexOf(stem) < 0) return false;
       const analyzed = analyze(surface, opts);
-      return isKiwiCautionHit(mode, analyzed, surface, stemPos, stem);
+      if (!isKiwiCautionHit(mode, analyzed, surface, stemPos, stem)) return false;
+      if (mode === 'kiwi-gatda' && isRegisteredGatdaLemma(analyzed, stemPos, stem)) {
+        return false;
+      }
+      return true;
     });
     if (instances.length === 0) return [];
     return [{ ...group, instances }];
@@ -237,6 +325,13 @@ export function pruneKiwiCautionMorph(groups, pages, opts = {}) {
 export async function enrichCautionKiwiMorph(groups, pages, opts = {}) {
   const has = (groups ?? []).some(isKiwiCautionGroup);
   if (!has) return groups;
+  if ((groups ?? []).some((g) => String(g?.matchMode) === 'kiwi-gatda')) {
+    try {
+      await ensureStdictPosIndexLoaded(opts);
+    } catch {
+      /* 색인 없으면 kiwi-gatda는 내지 않는다 */
+    }
+  }
   if (typeof opts.analyze !== 'function') {
     try {
       await bootKiwiIfNeeded({

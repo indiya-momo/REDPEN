@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  ADNOMINAL_TTAE_LABEL,
+  ADNOMINAL_TTAE_TIP,
   decideAdnominalDependentSplit,
   findAdnominalDependentNounHits,
   looksLikeGluedAdnominalNnb,
@@ -81,6 +83,58 @@ describe('decideAdnominalDependentSplit (목 토큰)', () => {
           { str: '하', tag: 'XSV', position: 1, length: 1 },
           { str: 'ᆫ', tag: 'ETM', position: 1, length: 1 },
           { str: '바', tag: 'NNB', position: 2, length: 1 },
+        ],
+      }),
+    ).toBeNull();
+  });
+
+  it('ETM+NNB 뿐 → 띄어', () => {
+    expect(looksLikeGluedAdnominalNnb('갈뿐')).toBe(true);
+    expect(
+      decideAdnominalDependentSplit('갈뿐', {
+        tokens: [
+          { str: '가', tag: 'VV', position: 0, length: 1 },
+          { str: 'ᆯ', tag: 'ETM', position: 0, length: 1 },
+          { str: '뿐', tag: 'NNB', position: 1, length: 1 },
+        ],
+      }),
+    ).toEqual(
+      expect.objectContaining({
+        matchedText: '갈뿐',
+        suggestedText: '갈 뿐',
+        kind: '뿐',
+      }),
+    );
+  });
+
+  it('ETM+NNB 대로 → 띄어', () => {
+    expect(looksLikeGluedAdnominalNnb('생각한대로')).toBe(true);
+    expect(
+      decideAdnominalDependentSplit('생각한대로', {
+        tokens: [
+          { str: '생각', tag: 'NNG', position: 0, length: 2 },
+          { str: '하', tag: 'XSV', position: 2, length: 1 },
+          { str: 'ᆫ', tag: 'ETM', position: 2, length: 1 },
+          { str: '대로', tag: 'NNB', position: 3, length: 2 },
+        ],
+      }),
+    ).toEqual(
+      expect.objectContaining({
+        matchedText: '생각한대로',
+        suggestedText: '생각한 대로',
+        kind: '대로',
+      }),
+    );
+  });
+
+  it('뿐더러는 연결어미 → 없음', () => {
+    expect(
+      decideAdnominalDependentSplit('할뿐더러', {
+        tokens: [
+          { str: '하', tag: 'VV', position: 0, length: 1 },
+          { str: 'ᆯ', tag: 'ETM', position: 0, length: 1 },
+          { str: '뿐', tag: 'NNB', position: 1, length: 1 },
+          { str: '더러', tag: 'JKB', position: 2, length: 2 },
         ],
       }),
     ).toBeNull();
@@ -220,6 +274,54 @@ describe.skipIf(!kiwiReady)('golden FIX · 실제 Kiwi', () => {
       }),
     ]);
   });
+
+  it('한듯 · 할듯 · 한듯이 → 듯 띄어', () => {
+    expect(findAdnominalDependentNounHits('한듯', { kiwi })).toEqual([
+      expect.objectContaining({
+        matchedText: '한듯',
+        suggestedText: '한 듯',
+        kind: '듯',
+      }),
+    ]);
+    expect(findAdnominalDependentNounHits('할듯', { kiwi })).toEqual([
+      expect.objectContaining({
+        matchedText: '할듯',
+        suggestedText: '할 듯',
+        kind: '듯',
+      }),
+    ]);
+    expect(findAdnominalDependentNounHits('한듯이', { kiwi })).toEqual([
+      expect.objectContaining({
+        matchedText: '한듯이',
+        suggestedText: '한 듯이',
+        kind: '듯이',
+      }),
+    ]);
+  });
+
+  it('갈뿐 · 할뿐 · 할뿐만 → 뿐 띄어', () => {
+    expect(findAdnominalDependentNounHits('갈뿐', { kiwi })).toEqual([
+      expect.objectContaining({
+        matchedText: '갈뿐',
+        suggestedText: '갈 뿐',
+        kind: '뿐',
+      }),
+    ]);
+    expect(findAdnominalDependentNounHits('할뿐', { kiwi })).toEqual([
+      expect.objectContaining({
+        matchedText: '할뿐',
+        suggestedText: '할 뿐',
+        kind: '뿐',
+      }),
+    ]);
+    expect(findAdnominalDependentNounHits('할뿐만 아니라', { kiwi })).toEqual([
+      expect.objectContaining({
+        matchedText: '할뿐',
+        suggestedText: '할 뿐',
+        kind: '뿐',
+      }),
+    ]);
+  });
 });
 
 describe('때 · 목 토큰', () => {
@@ -288,6 +390,27 @@ describe.skipIf(!kiwiReady)('golden KEEP · 실제 Kiwi', () => {
     ['K-ttae-geu', '그때'],
     ['K-ttae-eottae', '어때'],
     ['K-ttae-spaced', '갈 때'],
+    ['K-ppun-jx', '이것뿐'],
+    ['K-ppun-mag', '사뿐'],
+    ['K-ppun-spaced', '갈 뿐'],
+    ['K-ppun-deoreo', '할뿐더러'],
+    ['K-ppun-deoreo2', '먹었을뿐더러'],
+    ['K-daero-mag', '그대로'],
+    ['K-daero-jx', '법대로'],
+    ['K-daero-spaced', '생각한 대로'],
+    ['K-deut-aux', '한듯하다'],
+    ['K-deut-geureol', '그럴듯한데'],
+    ['K-deut-spaced', '한 듯'],
+    ['K-deut-haess', '올듯했다'],
+    ['K-deut-haeseo', '올듯해서'],
+    ['K-deut-hamnida', '올듯합니다'],
+    ['K-deut-hal', '올듯할'],
+    ['K-deut-ham', '올듯함'],
+    ['K-deut-handeuthaess', '한듯했다'],
+    ['K-deut-eomi', '쓰듯'],
+    ['K-deut-eomi2', '먹듯이'],
+    ['K-deut-eomi3', '쉬듯'],
+    ['K-deut-eomi4', '물 쓰듯'],
     ['K-jul-mm', '한줄 요약'],
     ['K-jul-nng', '날줄과 씨줄'],
     ['K-jul-blood', '핏줄'],
@@ -456,7 +579,73 @@ describe('데 · 목 토큰 (kiwi-nlp@0.23.0 기록용 목)', () => {
     ).toBeNull();
   });
 
-  it('그럴듯한데도: 첫 쌍 듯/NNB는 힌트 밖, 데는 EC → 없음', () => {
+  it('ETM+NNB 듯 → 띄어', () => {
+    expect(looksLikeGluedAdnominalNnb('한듯')).toBe(true);
+    expect(
+      decideAdnominalDependentSplit('한듯', {
+        tokens: [
+          { str: '하', tag: 'VV', position: 0, length: 1 },
+          { str: 'ᆫ', tag: 'ETM', position: 0, length: 1 },
+          { str: '듯', tag: 'NNB', position: 1, length: 1 },
+        ],
+      }),
+    ).toEqual(
+      expect.objectContaining({
+        matchedText: '한듯',
+        suggestedText: '한 듯',
+        kind: '듯',
+      }),
+    );
+  });
+
+  it('한듯이: 듯이/NNB → 한 듯이', () => {
+    expect(
+      decideAdnominalDependentSplit('한듯이', {
+        tokens: [
+          { str: '하', tag: 'VV', position: 0, length: 1 },
+          { str: 'ᆫ', tag: 'ETM', position: 0, length: 1 },
+          { str: '듯이', tag: 'NNB', position: 1, length: 2 },
+        ],
+      }),
+    ).toEqual(
+      expect.objectContaining({
+        matchedText: '한듯이',
+        suggestedText: '한 듯이',
+        kind: '듯이',
+      }),
+    );
+  });
+
+  it('한듯하다: 듯+하는 제47항 → 없음', () => {
+    expect(
+      decideAdnominalDependentSplit('한듯하다', {
+        tokens: [
+          { str: '하', tag: 'VV', position: 0, length: 1 },
+          { str: 'ᆫ', tag: 'ETM', position: 0, length: 1 },
+          { str: '듯', tag: 'NNB', position: 1, length: 1 },
+          { str: '하', tag: 'XSA', position: 2, length: 1 },
+          { str: '다', tag: 'EF', position: 3, length: 1 },
+        ],
+      }),
+    ).toBeNull();
+  });
+
+  it('올듯했다: 듯+하/XSA → 없음', () => {
+    expect(
+      decideAdnominalDependentSplit('올듯했다', {
+        tokens: [
+          { str: '오', tag: 'VV', position: 0, length: 1 },
+          { str: 'ᆯ', tag: 'ETM', position: 0, length: 1 },
+          { str: '듯', tag: 'NNB', position: 1, length: 1 },
+          { str: '하', tag: 'XSA', position: 2, length: 1 },
+          { str: '었', tag: 'EP', position: 2, length: 1 },
+          { str: '다', tag: 'EF', position: 3, length: 1 },
+        ],
+      }),
+    ).toBeNull();
+  });
+
+  it('그럴듯한데도: 듯+하는 제47항, 데는 EC → 없음', () => {
     expect(
       decideAdnominalDependentSplit('그럴듯한데도', {
         tokens: [
@@ -478,7 +667,8 @@ describe('데 · 목 토큰 (kiwi-nlp@0.23.0 기록용 목)', () => {
           { str: '예쁘', tag: 'VA', position: 0, length: 2 },
           { str: 'ᆫ', tag: 'ETM', position: 1, length: 1 },
           { str: '듯', tag: 'NNB', position: 2, length: 1 },
-          { str: '한', tag: 'ETM', position: 3, length: 1 },
+          { str: '하', tag: 'XSA', position: 3, length: 1 },
+          { str: 'ᆫ', tag: 'ETM', position: 3, length: 1 },
           { str: '데', tag: 'NNB', position: 4, length: 1 },
         ],
       }),
@@ -760,6 +950,32 @@ describe('무렵·녘·때문·동안 실색인', () => {
       true,
     );
     expect(lookupStdictPosHits('갈때')).toEqual([]);
+    expect(lookupStdictPosHits('되는대로').length).toBeGreaterThan(0);
+    expect(lookupStdictPosHits('생각한대로')).toEqual([]);
+
+    const daeroKiwi = kiwiWith({
+      생각한대로: [
+        { str: '생각', tag: 'NNG', position: 0, length: 2 },
+        { str: '하', tag: 'XSV', position: 2, length: 1 },
+        { str: 'ᆫ', tag: 'ETM', position: 2, length: 1 },
+        { str: '대로', tag: 'NNB', position: 3, length: 2 },
+      ],
+      되는대로: [
+        { str: '되', tag: 'VV', position: 0, length: 1 },
+        { str: '는', tag: 'ETM', position: 1, length: 1 },
+        { str: '대로', tag: 'NNB', position: 2, length: 2 },
+      ],
+    });
+    expect(findAdnominalDependentNounHits('생각한대로', { kiwi: daeroKiwi })).toEqual([
+      expect.objectContaining({
+        matchedText: '생각한대로',
+        suggestedText: '생각한 대로',
+        kind: '대로',
+      }),
+    ]);
+    expect(findAdnominalDependentNounHits('되는대로', { kiwi: daeroKiwi })).toEqual(
+      [],
+    );
 
     const ttaeKiwi = kiwiWith({
       갈때: [
@@ -778,8 +994,11 @@ describe('무렵·녘·때문·동안 실색인', () => {
         matchedText: '갈때',
         suggestedText: '갈 때',
         kind: '때',
+        label: ADNOMINAL_TTAE_LABEL,
+        tip: ADNOMINAL_TTAE_TIP,
       }),
     ]);
+    expect(ADNOMINAL_TTAE_TIP).toContain('제2항');
     expect(findAdnominalDependentNounHits('줄때', { kiwi: ttaeKiwi })).toEqual(
       [],
     );
@@ -845,8 +1064,11 @@ describe.skipIf(!kiwiReady)('때 실색인 · 실제 Kiwi', () => {
         matchedText: '갈때',
         suggestedText: '갈 때',
         kind: '때',
+        label: ADNOMINAL_TTAE_LABEL,
+        tip: ADNOMINAL_TTAE_TIP,
       }),
     ]);
+    expect(ADNOMINAL_TTAE_TIP).toContain('제2항');
     expect(findAdnominalDependentNounHits('끝날때', { kiwi })).toEqual([
       expect.objectContaining({
         matchedText: '끝날때',
@@ -856,5 +1078,16 @@ describe.skipIf(!kiwiReady)('때 실색인 · 실제 Kiwi', () => {
     ]);
     expect(findAdnominalDependentNounHits('줄때', { kiwi })).toEqual([]);
     expect(findAdnominalDependentNounHits('저녁때', { kiwi })).toEqual([]);
+  });
+
+  it('생각한대로는 띄고, 되는대로는 침묵', () => {
+    expect(findAdnominalDependentNounHits('생각한대로', { kiwi })).toEqual([
+      expect.objectContaining({
+        matchedText: '생각한대로',
+        suggestedText: '생각한 대로',
+        kind: '대로',
+      }),
+    ]);
+    expect(findAdnominalDependentNounHits('되는대로', { kiwi })).toEqual([]);
   });
 });

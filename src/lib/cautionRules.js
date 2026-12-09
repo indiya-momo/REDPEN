@@ -13,7 +13,7 @@ export {
 };
 
 /**
- * @typedef {'any-before' | 'spaced-before' | 'attached-before' | 'stem-list' | 'fixed-phrase' | 'sentence-end' | 'numeral-det-before' | 'kiwi-doe-dwae' | 'kiwi-bakke' | 'kiwi-jungdo' | 'kiwi-depend' | 'kiwi-aniyo' | 'kiwi-verb' | 'kiwi-nnb'} CautionMatchMode
+ * @typedef {'any-before' | 'spaced-before' | 'attached-before' | 'stem-list' | 'fixed-phrase' | 'sentence-end' | 'numeral-det-before' | 'kiwi-doe-dwae' | 'kiwi-bakke' | 'kiwi-keonyeong' | 'kiwi-tuseongi' | 'kiwi-garyang' | 'kiwi-jungdo' | 'kiwi-depend' | 'kiwi-gatda' | 'kiwi-aniyo' | 'kiwi-verb' | 'kiwi-nnb'} CautionMatchMode
  * @typedef {{ id: string, label: string, stems?: string[], tip?: string, enabled?: boolean, matchMode?: CautionMatchMode, displayLabel?: string, groupLabel?: string, inventoryOnly?: boolean, except?: string[] }} CautionItem
  * @typedef {{ id: string, title?: string, tip?: string, hideGroupTitle?: boolean, tipInline?: boolean, items: CautionItem[] }} CautionGroup
  * @typedef {{ id: string, label: string, stems: string[], tip: string, groupId: string, enabled: boolean, matchMode: CautionMatchMode, displayLabel: string, inventoryOnly: boolean, except?: string[] }} CautionRule
@@ -164,8 +164,20 @@ export function normalizeMatchMode(mode) {
     return 'kiwi-doe-dwae';
   }
   if (v === 'kiwi-bakke' || v === 'kiwi-밖에') return 'kiwi-bakke';
+  if (v === 'kiwi-keonyeong' || v === 'kiwi-커녕') return 'kiwi-keonyeong';
+  if (v === 'kiwi-tuseongi' || v === 'kiwi-투성이') return 'kiwi-tuseongi';
+  if (
+    v === 'kiwi-garyang' ||
+    v === 'kiwi-가량' ||
+    v === 'kiwi-쯤'
+  ) {
+    return 'kiwi-garyang';
+  }
   if (v === 'kiwi-jungdo' || v === 'kiwi-정도') return 'kiwi-jungdo';
   if (v === 'kiwi-depend' || v === 'kiwi-만큼') return 'kiwi-depend';
+  if (v === 'kiwi-gatda' || v === 'kiwi-같다' || v === 'kiwi-같은') {
+    return 'kiwi-gatda';
+  }
   if (v === 'kiwi-aniyo' || v === 'kiwi-아니오') return 'kiwi-aniyo';
   if (v === 'kiwi-verb' || v === 'kiwi-용언') return 'kiwi-verb';
   if (v === 'kiwi-nnb' || v === 'kiwi-주기') return 'kiwi-nnb';
@@ -228,8 +240,12 @@ export function cautionDisplayLabel(item) {
     item.matchMode === 'kiwi-nnb' ||
     item.matchMode === 'kiwi-aniyo' ||
     item.matchMode === 'kiwi-bakke' ||
+    item.matchMode === 'kiwi-keonyeong' ||
+    item.matchMode === 'kiwi-tuseongi' ||
+    item.matchMode === 'kiwi-garyang' ||
     item.matchMode === 'kiwi-jungdo' ||
-    item.matchMode === 'kiwi-depend'
+    item.matchMode === 'kiwi-depend' ||
+    item.matchMode === 'kiwi-gatda'
   ) {
     return item.label;
   }
@@ -481,12 +497,22 @@ export function cautionFindPattern(label, matchMode) {
     return cautionStemListPattern(label);
   }
   const esc = escapeRegex(label);
-  if (matchMode === 'spaced-before' || matchMode === 'kiwi-bakke') {
+  if (
+    matchMode === 'spaced-before' ||
+    matchMode === 'kiwi-bakke' ||
+    matchMode === 'kiwi-keonyeong' ||
+    matchMode === 'kiwi-tuseongi' ||
+    matchMode === 'kiwi-garyang'
+  ) {
     // 붙여 써야 하는데 앞말+공백+label — 뒤에 조사·어미가 와도 잡음
     // 줄/문서 시작의 label+공백(다음 어절)도 포함 — 예: "이중 사람들에게"
     return String.raw`(?:^|(?<=\r?\n))${esc}[ \u00A0]+|([^\s]{1,})[ \u00A0]+${esc}`;
   }
-  if (matchMode === 'attached-before' || matchMode === 'kiwi-jungdo') {
+  if (
+    matchMode === 'attached-before' ||
+    matchMode === 'kiwi-jungdo' ||
+    matchMode === 'kiwi-gatda'
+  ) {
     // 앞말+label이 한 토큰이고 토큰 끝이 label(예: 여름가지 O, 물가지수 X)
     // 토큰 끝 뒤 문장부호·닫는 따옴표·괄호는 허용(예: 했데요. / 여름가지,)
     return String.raw`([^\s]{1,}${esc})(?![^\s.,!?…:;"'”’」』）)\]])`;

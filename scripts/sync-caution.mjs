@@ -8,7 +8,7 @@
  *   except: 쉼표 구분 — 매칭된 문구 전체가 목록과 같으면 검사 제외 (예: 여름가지,산가지)
  *   stems: 쉼표 구분 어간 (예: 주,준 → ^주다 한 칸에 주다·준다)
  *   inventory: TRUE = 시트 추적용 변이형(체크 없음). 비우면 stems 묶음에 포함된 어간 행은 자동 추적 처리
- *   match_mode: spaced-before = 앞말+공백+label. attached-before = 앞말+label 붙임. stem-list = stems 나열 형태 그대로. fixed-phrase = 문구+어미. sentence-end = 문장 끝(마침표·줄끝·문서 끝)만. numeral-det-before = 수관형사+label 붙임. kiwi-doe-dwae = 되·돼. kiwi-bakke = 밖에/JX만. kiwi-jungdo = 붙여 쓴 정도/NNG만. kiwi-depend = 만큼·뿐·대로 앞 토큰. kiwi-aniyo = 아니오/IC만. kiwi-verb = 용언 토큰만. kiwi-nnb = 주기·주년/NNB만. 비우면 any-before
+ *   match_mode: spaced-before = 앞말+공백+label. attached-before = 앞말+label 붙임. stem-list = stems 나열 형태 그대로. fixed-phrase = 문구+어미. sentence-end = 문장 끝(마침표·줄끝·문서 끝)만. numeral-det-before = 수관형사+label 붙임. kiwi-doe-dwae = 되·돼. kiwi-bakke = 밖에/JX만. kiwi-keonyeong = 커녕/JX만. kiwi-tuseongi = 투성이/XSN만. kiwi-garyang = 띄어 쓴 가량·쯤. kiwi-jungdo = 붙여 쓴 정도/NNG만. kiwi-depend = 만큼·뿐·대로 앞 토큰. kiwi-gatda = 체언+같/VA. kiwi-aniyo = 아니오/IC만. kiwi-verb = 용언 토큰만. kiwi-nnb = 주기·주년/NNB만. 비우면 any-before
  *
  * 표기 B — 한 행에 여러 label
  *   group_id | labels | tip | enabled
@@ -240,8 +240,20 @@ function parseMatchMode(value) {
     return 'kiwi-doe-dwae';
   }
   if (v === 'kiwi-bakke' || v === 'kiwi-밖에') return 'kiwi-bakke';
+  if (v === 'kiwi-keonyeong' || v === 'kiwi-커녕') return 'kiwi-keonyeong';
+  if (v === 'kiwi-tuseongi' || v === 'kiwi-투성이') return 'kiwi-tuseongi';
+  if (
+    v === 'kiwi-garyang' ||
+    v === 'kiwi-가량' ||
+    v === 'kiwi-쯤'
+  ) {
+    return 'kiwi-garyang';
+  }
   if (v === 'kiwi-jungdo' || v === 'kiwi-정도') return 'kiwi-jungdo';
   if (v === 'kiwi-depend' || v === 'kiwi-만큼') return 'kiwi-depend';
+  if (v === 'kiwi-gatda' || v === 'kiwi-같다' || v === 'kiwi-같은') {
+    return 'kiwi-gatda';
+  }
   if (v === 'kiwi-aniyo' || v === 'kiwi-아니오') return 'kiwi-aniyo';
   if (v === 'kiwi-verb' || v === 'kiwi-용언') return 'kiwi-verb';
   if (v === 'kiwi-nnb' || v === 'kiwi-주기') return 'kiwi-nnb';

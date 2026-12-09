@@ -1,9 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { cautionFindPattern, normalizeMatchMode } from './cautionRules.js';
 import {
   enrichCautionKiwiMorph,
   isKiwiCautionHit,
+  pruneKiwiCautionMorph,
 } from './cautionKiwiMorphFilter.js';
+import {
+  clearStdictPosIndexCache,
+  setStdictPosIndexForTests,
+} from './stdictPosIndex.js';
 
 function token(str, tag, position, length = str.length) {
   return { str, tag, position, length };
@@ -12,8 +17,16 @@ function token(str, tag, position, length = str.length) {
 describe('kiwi caution match mode', () => {
   it('시트 이름을 모드로 받는다', () => {
     expect(normalizeMatchMode('kiwi-bakke')).toBe('kiwi-bakke');
+    expect(normalizeMatchMode('kiwi-keonyeong')).toBe('kiwi-keonyeong');
+    expect(normalizeMatchMode('kiwi-커녕')).toBe('kiwi-keonyeong');
+    expect(normalizeMatchMode('kiwi-tuseongi')).toBe('kiwi-tuseongi');
+    expect(normalizeMatchMode('kiwi-투성이')).toBe('kiwi-tuseongi');
+    expect(normalizeMatchMode('kiwi-garyang')).toBe('kiwi-garyang');
+    expect(normalizeMatchMode('kiwi-가량')).toBe('kiwi-garyang');
     expect(normalizeMatchMode('kiwi-jungdo')).toBe('kiwi-jungdo');
     expect(normalizeMatchMode('kiwi-depend')).toBe('kiwi-depend');
+    expect(normalizeMatchMode('kiwi-gatda')).toBe('kiwi-gatda');
+    expect(normalizeMatchMode('kiwi-같다')).toBe('kiwi-gatda');
     expect(normalizeMatchMode('kiwi-aniyo')).toBe('kiwi-aniyo');
     expect(normalizeMatchMode('kiwi-verb')).toBe('kiwi-verb');
     expect(normalizeMatchMode('kiwi-nnb')).toBe('kiwi-nnb');
@@ -21,7 +34,16 @@ describe('kiwi caution match mode', () => {
 
   it('밖에는 앞 공백, 정도는 붙임, 용언·주기는 글자 그대로', () => {
     expect(new RegExp(cautionFindPattern('밖에', 'kiwi-bakke')).test('집 밖에')).toBe(true);
+    expect(new RegExp(cautionFindPattern('커녕', 'kiwi-keonyeong')).test('밥 커녕')).toBe(true);
+    expect(new RegExp(cautionFindPattern('커녕', 'kiwi-keonyeong')).test('밥커녕')).toBe(false);
+    expect(new RegExp(cautionFindPattern('투성이', 'kiwi-tuseongi')).test('흙 투성이')).toBe(true);
+    expect(new RegExp(cautionFindPattern('투성이', 'kiwi-tuseongi')).test('흙투성이')).toBe(false);
+    expect(new RegExp(cautionFindPattern('가량', 'kiwi-garyang')).test('삼 가량')).toBe(true);
+    expect(new RegExp(cautionFindPattern('가량', 'kiwi-garyang')).test('삼가량')).toBe(false);
+    expect(new RegExp(cautionFindPattern('쯤', 'kiwi-garyang')).test('년 쯤')).toBe(true);
     expect(new RegExp(cautionFindPattern('정도', 'kiwi-jungdo')).test('그정도')).toBe(true);
+    expect(new RegExp(cautionFindPattern('같다', 'kiwi-gatda')).test('물같다')).toBe(true);
+    expect(new RegExp(cautionFindPattern('같다', 'kiwi-gatda')).test('물 같다')).toBe(false);
     expect(new RegExp(cautionFindPattern('늘이', 'kiwi-verb')).test('하늘이')).toBe(true);
     expect(cautionFindPattern('주기', 'kiwi-nnb')).toBe('주기');
   });
@@ -45,6 +67,96 @@ describe('isKiwiCautionHit', () => {
         '집 밖에',
         2,
         '밖에',
+      ),
+    ).toBe(false);
+  });
+
+  it('커녕/JX만 남긴다', () => {
+    expect(
+      isKiwiCautionHit(
+        'kiwi-keonyeong',
+        { tokens: [token('밥', 'NNG', 0, 1), token('커녕', 'JX', 2, 2)] },
+        '밥 커녕',
+        2,
+        '커녕',
+      ),
+    ).toBe(true);
+    expect(
+      isKiwiCautionHit(
+        'kiwi-keonyeong',
+        {
+          tokens: [
+            token('돈', 'NNG', 0, 1),
+            token('은', 'JX', 1, 1),
+            token('커녕', 'JX', 3, 2),
+          ],
+        },
+        '돈은 커녕',
+        3,
+        '커녕',
+      ),
+    ).toBe(true);
+    expect(
+      isKiwiCautionHit(
+        'kiwi-keonyeong',
+        { tokens: [token('밥', 'NNG', 0, 1), token('커녕', 'NNG', 2, 2)] },
+        '밥 커녕',
+        2,
+        '커녕',
+      ),
+    ).toBe(false);
+  });
+
+  it('투성이/XSN만 남긴다', () => {
+    expect(
+      isKiwiCautionHit(
+        'kiwi-tuseongi',
+        { tokens: [token('흙', 'NNG', 0, 1), token('투성이', 'XSN', 2, 3)] },
+        '흙 투성이',
+        2,
+        '투성이',
+      ),
+    ).toBe(true);
+    expect(
+      isKiwiCautionHit(
+        'kiwi-tuseongi',
+        { tokens: [token('흙', 'NNG', 0, 1), token('투성이', 'NNG', 2, 3)] },
+        '흙 투성이',
+        2,
+        '투성이',
+      ),
+    ).toBe(false);
+  });
+
+  it('가량·쯤 토큰이 있으면 남기고, 빈 분석은 1차를 유지한다', () => {
+    expect(
+      isKiwiCautionHit(
+        'kiwi-garyang',
+        { tokens: [token('삼', 'NR', 0, 1), token('가량', 'NNG', 2, 2)] },
+        '삼 가량',
+        2,
+        '가량',
+      ),
+    ).toBe(true);
+    expect(
+      isKiwiCautionHit(
+        'kiwi-garyang',
+        { tokens: [token('년', 'NNB', 0, 1), token('쯤', 'NNG', 2, 1)] },
+        '년 쯤',
+        2,
+        '쯤',
+      ),
+    ).toBe(true);
+    expect(isKiwiCautionHit('kiwi-garyang', { tokens: [] }, '일 년 쯤', 4, '쯤')).toBe(
+      true,
+    );
+    expect(
+      isKiwiCautionHit(
+        'kiwi-garyang',
+        { tokens: [token('가', 'VV', 0, 1), token('량', 'NNG', 1, 1)] },
+        '삼 가량',
+        2,
+        '가량',
       ),
     ).toBe(false);
   });
@@ -179,6 +291,173 @@ describe('isKiwiCautionHit', () => {
         '주기',
       ),
     ).toBe(false);
+  });
+
+  it('체언 뒤 붙여 쓴 같/VA만 남긴다', () => {
+    setStdictPosIndexForTests({
+      index: { 자리: [{ word: '자리', pos: '명사' }] },
+    });
+    expect(
+      isKiwiCautionHit(
+        'kiwi-gatda',
+        {
+          tokens: [
+            token('천사', 'NNG', 0, 2),
+            token('같', 'VA', 2, 1),
+            token('은', 'ETM', 3, 1),
+          ],
+        },
+        '천사같은',
+        2,
+        '같은',
+      ),
+    ).toBe(true);
+    expect(
+      isKiwiCautionHit(
+        'kiwi-gatda',
+        {
+          tokens: [
+            token('물', 'NNG', 0, 1),
+            token('같', 'VA', 1, 1),
+            token('다', 'EF', 2, 1),
+          ],
+        },
+        '물같다',
+        1,
+        '같다',
+      ),
+    ).toBe(true);
+    expect(
+      isKiwiCautionHit(
+        'kiwi-gatda',
+        { tokens: [token('감쪽같', 'VA', 0, 3), token('다', 'EF', 3, 1)] },
+        '감쪽같다',
+        0,
+        '같다',
+      ),
+    ).toBe(false);
+    expect(
+      isKiwiCautionHit(
+        'kiwi-gatda',
+        { tokens: [token('같이', 'MAG', 0, 2)] },
+        '같이',
+        0,
+        '같이',
+      ),
+    ).toBe(false);
+    expect(
+      isKiwiCautionHit(
+        'kiwi-gatda',
+        {
+          tokens: [
+            token('사람', 'NNG', 0, 2),
+            token('같', 'VA', 3, 1),
+            token('은', 'ETM', 4, 1),
+          ],
+        },
+        '사람 같은',
+        3,
+        '같은',
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('pruneKiwiCautionMorph kiwi-gatda', () => {
+  afterAll(() => {
+    clearStdictPosIndexCache();
+  });
+
+  it('사전형 귀신같다는 빼고 물같다는 남긴다', () => {
+    setStdictPosIndexForTests({
+      index: {
+        귀신같다: [{ word: '귀신같다', pos: '형용사' }],
+      },
+    });
+    const groups = [
+      {
+        matchMode: 'kiwi-gatda',
+        cautionStems: ['같다'],
+        instances: [
+          {
+            pageNum: 1,
+            index: 0,
+            highlightIndex: 2,
+            highlightText: '같다',
+            matchedText: '귀신같다',
+          },
+          {
+            pageNum: 2,
+            index: 0,
+            highlightIndex: 1,
+            highlightText: '같다',
+            matchedText: '물같다',
+          },
+        ],
+      },
+    ];
+    const pages = [
+      { pageNum: 1, text: '귀신같다' },
+      { pageNum: 2, text: '물같다' },
+    ];
+    const analyze = (surface) => {
+      if (surface.includes('귀신같다')) {
+        return {
+          tokens: [
+            token('귀신', 'NNG', 0, 2),
+            token('같', 'VA', 2, 1),
+            token('다', 'EF', 3, 1),
+          ],
+        };
+      }
+      if (surface.includes('물같다')) {
+        return {
+          tokens: [
+            token('물', 'NNG', 0, 1),
+            token('같', 'VA', 1, 1),
+            token('다', 'EF', 2, 1),
+          ],
+        };
+      }
+      return null;
+    };
+    const pruned = pruneKiwiCautionMorph(groups, pages, { analyze });
+    expect(pruned[0].instances.map((inst) => inst.matchedText)).toEqual([
+      '물같다',
+    ]);
+  });
+
+  it('색인이 없으면 물같다도 내지 않는다', () => {
+    clearStdictPosIndexCache();
+    const groups = [
+      {
+        matchMode: 'kiwi-gatda',
+        cautionStems: ['같다'],
+        instances: [
+          {
+            pageNum: 1,
+            index: 0,
+            highlightIndex: 1,
+            highlightText: '같다',
+            matchedText: '물같다',
+          },
+        ],
+      },
+    ];
+    const pruned = pruneKiwiCautionMorph(
+      groups,
+      [{ pageNum: 1, text: '물같다' }],
+      {
+        analyze: () => ({
+          tokens: [
+            token('물', 'NNG', 0, 1),
+            token('같', 'VA', 1, 1),
+            token('다', 'EF', 2, 1),
+          ],
+        }),
+      },
+    );
+    expect(pruned).toEqual([]);
   });
 });
 

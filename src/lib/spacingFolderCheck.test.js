@@ -165,6 +165,56 @@ describe('spacingFolderCheck', () => {
     expect(next[0].instances).toHaveLength(1);
   });
 
+  it('drops adnominal 뿐 that overlaps caution josa-uinoun-ppun', () => {
+    const spacing = [
+      {
+        category: 'spacing:dependentRieulKka',
+        moduleId: 'adnominal-dep',
+        instances: [
+          {
+            pageNum: 1,
+            index: 0,
+            matchedText: '갈뿐',
+            suggestedText: '갈 뿐',
+          },
+        ],
+      },
+    ];
+    const sheet = [
+      {
+        category: 'caution',
+        cautionId: 'josa-uinoun-ppun',
+        instances: [{ pageNum: 1, index: 0, matchedText: '갈뿐' }],
+      },
+    ];
+    expect(filterSpacingAgainstSheetAndLoanword(spacing, sheet)).toEqual([]);
+  });
+
+  it('drops adnominal 대로 that overlaps caution josa-uinoun-daero', () => {
+    const spacing = [
+      {
+        category: 'spacing:dependentRieulKka',
+        moduleId: 'adnominal-dep',
+        instances: [
+          {
+            pageNum: 1,
+            index: 0,
+            matchedText: '생각한대로',
+            suggestedText: '생각한 대로',
+          },
+        ],
+      },
+    ];
+    const sheet = [
+      {
+        category: 'caution',
+        cautionId: 'josa-uinoun-daero',
+        instances: [{ pageNum: 1, index: 0, matchedText: '생각한대로' }],
+      },
+    ];
+    expect(filterSpacingAgainstSheetAndLoanword(spacing, sheet)).toEqual([]);
+  });
+
   it('drops adnominal 때 that overlaps caution noun-ttae', () => {
     const spacing = [
       {
