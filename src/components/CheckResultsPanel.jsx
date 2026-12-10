@@ -23,8 +23,11 @@ import { cautionResultChipLabel, meaningSplitChipParts } from '../lib/cautionRul
 import { getConsistencyResultCardParts } from '../lib/consistencyHighlightTip.js';
 import {
   AUXILIARY_VERB_BADGE_LABEL,
+  BON_BOJO_DIRECTION_TIP,
   bonBojoRequiredBadgeLabel,
 } from '../lib/bonBojoRules.js';
+
+const AUXILIARY_DIRECTION_TIPS = new Set(Object.values(BON_BOJO_DIRECTION_TIP));
 import {
   LITERAL_FIND_FEATURE_LABEL,
   UNIFY_FEATURE_LABEL,
@@ -536,8 +539,14 @@ export default function CheckResultsPanel({
           (source === 'spelling' && !isCaution && !isSearch
             ? getBuiltInTip(group.find, group.replace, group.spellingRuleId)
             : '');
+    const auxiliaryDirectionTip =
+      group.patternKind === 'auxiliary-verb' &&
+      AUXILIARY_DIRECTION_TIPS.has(tipText)
+        ? tipText
+        : '';
     const showCardTip =
       Boolean(tipText) &&
+      !auxiliaryDirectionTip &&
       (!isConsistency ||
         count === 0 ||
         group.patternKind === 'auxiliary-verb');
@@ -642,6 +651,11 @@ export default function CheckResultsPanel({
                           ))}
                         </span>
                       </CriteriaHoverTip>
+                    ) : null}
+                    {auxiliaryDirectionTip ? (
+                      <span className="result-card-tip-inline aux-direction-tip-inline">
+                        <OrthographyRefText text={auxiliaryDirectionTip} />
+                      </span>
                     ) : null}
                   </>
                 ) : isCaution ? (
