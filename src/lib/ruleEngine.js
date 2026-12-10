@@ -119,7 +119,6 @@ function ruleRequiresLeadingBoundary(rule) {
  * @param {string} matchedText
  */
 function shouldDropDictBundleOneCharTail(text, start, end, matchedText) {
-  if (!/[\n\r]/.test(String(text ?? '').slice(start, end))) return false;
   const surface = String(matchedText ?? '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -137,6 +136,20 @@ function shouldDropDictBundleOneCharTail(text, start, end, matchedText) {
     pieceStart -= 1;
   }
   if (pieceEnd - pieceStart !== 1) return false;
+
+  // 경제 전⏎systemic — 매치 끝과 라틴·숫자 사이에 줄바꿈이 있을 때만 버린다.
+  // 같은 줄 「경제 전 3년」은 공백만 있으므로 유지.
+  let after = end;
+  let sawNewline = false;
+  while (after < text.length && /[\n\r\s]/.test(text[after] ?? '')) {
+    if (/[\n\r]/.test(text[after] ?? '')) sawNewline = true;
+    after += 1;
+  }
+  const next = text[after] ?? '';
+  if (sawNewline && next && /[A-Za-z0-9]/.test(next)) return true;
+
+  // 매치 안 줄바꿈 꼬리(경제 전\n반)만 형태소 이음 판정.
+  if (!/[\n\r]/.test(String(text ?? '').slice(start, end))) return false;
 
   const ctx = dictAutoSearchMorphWindow(text, start, end, pieceEnd);
   const windowFrom = start - ctx.relStart;
@@ -400,13 +413,16 @@ function applyCompoundFindByLines(rule, page, byKey, globalExcludePhrases) {
       const globalIndex = lineStart + match.index;
       // 본조 필터(앞 어절·의존명사)가 윗줄을 보도록 페이지 좌표로 넘긴다.
       const matchEnd = globalIndex + match[0].length;
+      // 표시용 앞줄 이음은 형태소 2차(upgradeInstWithPrevLine)가 맡는다.
+      // 여기서 이으면 matchedText가 바뀌어 형태소 확인이 어긋날 수 있다.
       const resolved = resolveEojeolMatch(searchText, globalIndex, matchEnd);
       const joined = resolved
         ? resolved.joined
         : match[0].replace(/[\n\r]+/g, '');
       const instIndex = resolved ? resolved.start : globalIndex;
+      // skip 판정은 줄바꿈 앞 원위치(globalIndex). 이은 뒤면 soft-wrap 필터가 깨진다.
       const matchForSkip = Object.assign([match[0], match[1], match[2]], {
-        index: instIndex,
+        index: globalIndex,
         input: searchText,
         groups: match.groups,
       });
@@ -421,7 +437,9 @@ function applyCompoundFindByLines(rule, page, byKey, globalExcludePhrases) {
         if (searchRefs?.length) {
           const ctx = getLineContextAtTextIndex(searchPage, instIndex);
           if (ctx && instIndex <= ctx.lineStart + 2) {
-            atLineStart = true;
+            // 같은 줄 lineStart~match 사이 한글이면 줄머리 예외 금지(켄터키).
+            const between = searchText.slice(ctx.lineStart, instIndex);
+            if (!/[\uAC00-\uD7A3]/.test(between)) atLineStart = true;
           }
         }
         if (!atLineStart) {
@@ -494,7 +512,9 @@ function applyRuleToPages(rule, pages, byKey, globalExcludePhrases, errors) {
         if (page.itemRefs?.length) {
           const ctx = getLineContextAtTextIndex(page, instanceIndex);
           if (ctx && instanceIndex <= ctx.lineStart + 2) {
-            atLineStart = true;
+            // 같은 줄 lineStart~match 사이 한글이면 줄머리 예외 금지(켄터키).
+            const between = text.slice(ctx.lineStart, instanceIndex);
+            if (!/[\uAC00-\uD7A3]/.test(between)) atLineStart = true;
           }
         }
         if (!atLineStart) {

@@ -116,6 +116,21 @@ describe('맞춤법 띄어쓰기 규칙 — 앞 한글 경계', () => {
     expect(hits([head], '금융 시스')).toEqual(['시스']);
     // 리먼브라더스: Kiwi가 리먼=NNP로 나눌 때만 통과(단위 시험은 경계 복구만 확인)
     expect(hits([brother], '브라더스')).toEqual(['브라더']);
+
+    // 줄 머리「켄터키」— lineStart+2 예외여도 같은 줄 한글 접두면 뺀다
+    const text = '켄터키에서 공립';
+    const items = [
+      { str: text, transform: [10, 0, 0, 10, 0, 100], width: 80 },
+    ];
+    const itemRefs = [{ start: 0, end: text.length, itemIndex: 0 }];
+    const { results, errors } = runRuleCheck(
+      [{ pageNum: 1, text, items, itemRefs }],
+      [turkey],
+    );
+    expect(errors).toEqual([]);
+    expect(results.flatMap((g) => g.instances.map((i) => i.matchedText))).toEqual(
+      [],
+    );
   });
 
   it('붙여 쓴 오기 행(되요 등)은 경계를 켜지 않는다 — 안되요도 잡음', () => {

@@ -695,3 +695,38 @@ describe('enrichCautionKiwiMorph', () => {
     expect(pruned).toEqual([]);
   });
 });
+
+describe('pruneKiwiCautionMorph kiwi-keonyeong soft-wrap 처럼', () => {
+  function groupAt(text, stem = '처럼') {
+    const idx = text.indexOf(stem);
+    return [
+      {
+        matchMode: 'kiwi-keonyeong',
+        cautionStems: [stem],
+        label: '처럼(조사)',
+        instances: [
+          {
+            pageNum: 1,
+            index: idx,
+            highlightIndex: idx,
+            matchedText: stem,
+          },
+        ],
+      },
+    ];
+  }
+
+  it.each([
+    ['상황\\n처럼', '줄 수 없는 상황\n처럼 말이다'],
+    ['상황 공백\\n처럼', '줄 수 없는 상황 \n처럼 말이다'],
+    ['Secu-\\n처럼', 'ted Secu-\n처럼 인플레이션'],
+    ['와 공백\\n처럼', '정체와 \n처럼 너무'],
+  ])('%s 줄머리 soft-wrap은 뺀다', (_name, text) => {
+    const pruned = pruneKiwiCautionMorph(groupAt(text), [{ pageNum: 1, text }], {
+      analyze: () => ({
+        tokens: [token('처럼', 'JKB', text.replace(/[\n\r]/g, '').indexOf('처럼'), 2)],
+      }),
+    });
+    expect(pruned).toEqual([]);
+  });
+});

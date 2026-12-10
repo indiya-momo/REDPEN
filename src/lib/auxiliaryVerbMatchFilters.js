@@ -136,6 +136,25 @@ const INTERROGATIVE_GA_BEFORE_BODA = /(?:인|은|는|던|든)가$/u;
 /** 체언+조사 「와」(도와·와 주다 제외 — 「와」 앞 2음절 이상) */
 const NOUN_WA_JOSA_ON_HEAD = /[\uAC00-\uD7A3]{2,}와$/u;
 
+/**
+ * 사우디아라비⏎아와 — 줄바꿈 앞 한글을 head에 이어 조사 「와」 판정.
+ * @param {string} headCapture
+ * @param {RegExpExecArray} match
+ */
+function softWrapJoinedHeadForNounWa(headCapture, match) {
+  const head = String(headCapture ?? '');
+  const idx = Number(match?.index) || 0;
+  const input = String(match?.input ?? '');
+  if (!head || idx <= 0) return head;
+  let i = idx - 1;
+  while (i >= 0 && /[\n\r]/.test(input[i])) i -= 1;
+  if (!/^[\n\r]+$/.test(input.slice(i + 1, idx))) return head;
+  if (i < 0 || !/[\uAC00-\uD7A3]/.test(input[i] ?? '')) return head;
+  let j = i;
+  while (j >= 0 && /[\uAC00-\uD7A3]/.test(input[j] ?? '')) j -= 1;
+  return `${input.slice(j + 1, i + 1)}${head}`;
+}
+
 /** 보다 계열 onset (stem 뒤절) */
 const BODA_TAIL_ONSETS = new Set([
   '보',
@@ -318,7 +337,11 @@ export function shouldSkipLongCompoundSplit(rule, match) {
   if (head.endsWith('든') && /^가/.test(tail)) {
     return true;
   }
+  if (/^든가/.test(tail)) return true;
   if (NOUN_WA_JOSA_ON_HEAD.test(head)) return true;
+  if (NOUN_WA_JOSA_ON_HEAD.test(softWrapJoinedHeadForNounWa(head, match))) {
+    return true;
+  }
   if (bonVerbHeadSyllableCount(head) <= BON_VERB_HEAD_MAX_SYLLABLES) return true;
   if (isLexicalHaeCompoundHead(head)) return true;
   if (AUX_FALSE_HAE_HEAD_CAPTURES.has(head)) return true;
@@ -327,6 +350,72 @@ export function shouldSkipLongCompoundSplit(rule, match) {
   const allow = bonVerbAllowForItemId(rule?.bonBojoItemId);
   if (isBonVerbHeadOnAllowList(head, '', allow)) return true;
   return false;
+}
+
+/**
+ * 붙임 표면에서 head가 연결 1음절 「아/어」뿐이면(본용언 어간 없음) 이름·어절 조각 오탐.
+ * 「해보다」「봐주다」의 해·봐는 정상 head로 둔다.
+ * 줄바꿈 직후 「어났기」(앞줄 「일」)는 이음 대상이라 빼지 않는다.
+ * @param {string} stemHead
+ * @param {string} headCapture
+ * @param {boolean} glued
+ * @param {RegExpExecArray} [match]
+ */
+export function isBareAeoConnectiveHeadOnly(
+  stemHead,
+  headCapture,
+  glued,
+  match,
+) {
+  if (!glued) return false;
+  if (stemHead !== '아' && stemHead !== '어') return false;
+  if (headCapture !== stemHead) return false;
+  const idx = Number(match?.index) || 0;
+  const input = String(match?.input ?? '');
+  // 줄만 넘긴 exec(어났기…)는 index 0 — 앞줄 「일」이음 가능하므로 유지.
+  if (idx <= 0) return false;
+  const prev = input[idx - 1] ?? '';
+  if (/[\uAC00-\uD7A3]/.test(prev)) return false;
+  // 일\n어났기·일\r\n어났기 — 줄바꿈만 끼면 앞 음절을 본용언으로 본다.
+  if (/[\n\r]/.test(prev)) {
+    let i = idx - 1;
+    while (i >= 0 && /[\n\r]/.test(input[i] ?? '')) i -= 1;
+    if (i >= 0 && /[\uAC00-\uD7A3]/.test(input[i] ?? '')) return false;
+  }
+  // 앞이 공백·문장부호면 「아나냐」처럼 본용언 없는 조각.
+  return true;
+}
+
+/**
+ * 「있어나고」— 일어나 오기. 보조 나다 오분류.
+ * @param {string} stemHead
+ * @param {string} stemTail
+ * @param {string} headCapture
+ */
+export function isIssEoNadaTypoHead(stemHead, stemTail, headCapture) {
+  if (stemHead !== '어' && stemHead !== '아') return false;
+  if (!/^나/.test(String(stemTail ?? ''))) return false;
+  return headCapture === '있어';
+}
+
+/**
+ * 「들어 내 장바구니」「따라 주 정부」「따라 내재」— 대명사·명사 onset.
+ * @param {string} stemHead
+ * @param {string} stemTail
+ * @param {RegExpExecArray} match
+ */
+export function isBareNaeOrJuBeforeNoun(stemHead, stemTail, match) {
+  // 「따라 주 정부」(라 주)·「들어 내」(어 내) — 연결 음절은 stem마다 다름.
+  void stemHead;
+  void stemTail;
+  const tailCap = String(match[2] ?? '').trim();
+  if (tailCap !== '내' && tailCap !== '주') return false;
+  const matched = String(match[0] ?? '');
+  const input = String(match.input ?? '');
+  const end = (Number(match.index) || 0) + matched.length;
+  const after = input.slice(end);
+  if (tailCap === '내' && /^재/.test(after)) return true;
+  return /^\s+[\uAC00-\uD7A3]/.test(after);
 }
 
 export function shouldSkipAuxiliaryVerbMatch(rule, match) {
@@ -354,11 +443,30 @@ export function shouldSkipAuxiliaryVerbMatch(rule, match) {
     if (AUX_FALSE_HAE_HEAD_CAPTURES.has(headCapture)) return true;
   }
 
+  if (isBareAeoConnectiveHeadOnly(stemHead, headCapture, glued, match)) {
+    return true;
+  }
+  if (isIssEoNadaTypoHead(stemHead, stemTail, headCapture)) return true;
+  if (isBareNaeOrJuBeforeNoun(stemHead, stemTail, match)) return true;
+
   // 띄움·ZWSP 공통
   if (isNounJulWithJosa(stemHead, stemTail, match)) return true;
   if (isHaeJilMuryeop(stemHead, headCapture, match)) return true;
 
   if (NOUN_WA_JOSA_ON_HEAD.test(headCapture)) return true;
+  // 사우디아라비⏎아와 — head「아」+ tail「와」를 이어 조사로 본다.
+  {
+    const joinedHead = softWrapJoinedHeadForNounWa(headCapture, match);
+    const tailCap = String(match[2] ?? '').trim();
+    if (NOUN_WA_JOSA_ON_HEAD.test(joinedHead)) return true;
+    if (
+      tailCap === '와' &&
+      joinedHead !== headCapture &&
+      NOUN_WA_JOSA_ON_HEAD.test(`${joinedHead}와`)
+    ) {
+      return true;
+    }
+  }
 
   if (glued) {
     if (headEndsWithParticleBeforeAux(headCapture)) return true;

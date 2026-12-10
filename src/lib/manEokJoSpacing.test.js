@@ -49,6 +49,15 @@ describe('findManEokJoSpacingHits — S3-3 attach', () => {
     expect(findManEokJoSpacingHits('4만')).toEqual([]);
     expect(findManEokJoSpacingHits('90만')).toEqual([]);
   });
+
+  it('연도+만 해도는 보조사 「만」이라 붙이지 않는다', () => {
+    expect(findManEokJoSpacingHits('작년 2022만 해도 비쌌다')).toEqual([]);
+    expect(findManEokJoSpacingHits('작년\n2022\n만 해도 비쌌다')).toEqual([]);
+  });
+
+  it('연도+만은 보조사로 보고 붙이지 않는다', () => {
+    expect(findManEokJoSpacingHits('작년 2022 만 수준이었다')).toEqual([]);
+  });
 });
 
 describe('findManEokJoSpacingInPages', () => {

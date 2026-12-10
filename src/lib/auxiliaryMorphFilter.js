@@ -397,9 +397,15 @@ function lineWordContextForInst(pageText, inst) {
   let left = start;
   while (left > 0 && !SURFACE_GAP.test(text[left - 1])) left -= 1;
   const wordSurface = text.slice(left, end);
+  const prev =
+    left === start ? prevLineHangulWordBefore(text, left) : null;
+  // 붙임 조각은 기존처럼. 띄움·연결어미 조각(려 두라)은 앞줄 1~2음절 soft-wrap만.
   const prevInfo =
-    !/\s/.test(matched) && left === start
-      ? prevLineHangulWordBefore(text, left)
+    prev &&
+    (!/\s/.test(matched) ||
+      isAuxiliaryFragmentMatch(matched) ||
+      (prev.prev.length >= 1 && prev.prev.length <= 2))
+      ? prev
       : null;
   return { wordSurface, prevInfo };
 }
@@ -501,7 +507,7 @@ function hasNearbyAuxInstance(instances, inst) {
   });
 }
 
-function upgradeInstWithPrevLine(inst, prevInfo) {
+function upgradeInstWithPrevLine(inst, prevInfo, opts = {}) {
   const matched = String(inst?.matchedText ?? '');
   const suggested = String(inst?.suggestedText ?? '');
   const nextMatched = `${prevInfo.prev}${matched}`;
@@ -509,11 +515,21 @@ function upgradeInstWithPrevLine(inst, prevInfo) {
     suggested && !suggested.startsWith(prevInfo.prev)
       ? `${prevInfo.prev}${suggested}`
       : suggested || nextMatched;
+  const softWrapDisplay =
+    opts.displaySoftWrap === true ||
+    isAuxiliaryFragmentMatch(matched) ||
+    (/\s/.test(matched) &&
+      prevInfo.prev.length >= 1 &&
+      prevInfo.prev.length <= 2);
   return {
     ...inst,
     index: prevInfo.prevStart,
     matchedText: nextMatched,
     suggestedText: nextSuggested,
+    // 표시용 soft-wrap 이음 — dictSolid·합성어 head 가지치기는 원 조각 기준.
+    ...(softWrapDisplay
+      ? { auxSoftWrapDisplay: true, auxSoftWrapOrig: matched }
+      : {}),
   };
 }
 
@@ -539,7 +555,30 @@ export function pruneAuxiliaryFalseMorph(groups, opts = {}) {
       let analyzed = null;
 
       if (prevInfo) {
+        const origSurface = wordSurface || matched;
         const joinedSurface = `${prevInfo.prev}${wordSurface}`;
+        const displaySoftWrap =
+          isAuxiliaryFragmentMatch(matched) ||
+          (/\s/.test(matched) &&
+            prevInfo.prev.length >= 1 &&
+            prevInfo.prev.length <= 2);
+        // soft-wrap 표시 이음: 원 조각이 보조면 이은 표기로 유지(이은 표면 재확인 금지).
+        if (displaySoftWrap) {
+          const analyzedOrig = analyze(origSurface, opts);
+          if (
+            analyzedOrig &&
+            (analyzedOrig.tokens ?? []).length > 0 &&
+            isConfirmedAuxiliaryMorph(analyzedOrig, lemma, origSurface) ===
+              true
+          ) {
+            instances.push(
+              upgradeInstWithPrevLine(inst, prevInfo, {
+                displaySoftWrap: true,
+              }),
+            );
+            continue;
+          }
+        }
         const analyzedJoined = analyze(joinedSurface, opts);
         if (analyzedJoined && (analyzedJoined.tokens ?? []).length > 0) {
           if (shouldJoinPrevLineByMorph(prevInfo.prev, analyzedJoined)) {

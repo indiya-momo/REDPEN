@@ -157,6 +157,16 @@ describe('사전에 없는 명사+위치 명사', () => {
     expect(mergeSpacingFolderIntoSpellingResults(pages, [], enabled)).toEqual([]);
   });
 
+  it('줄바꿈만 이은 등재어(경제위\\n기)는 위치 명사 조각으로 내지 않는다', async () => {
+    const { ensureStdictPosIndexLoaded } = await import('./stdictPosIndex.js');
+    await ensureStdictPosIndexLoaded();
+    expect(
+      findUnlistedPosNounSpacingHits(
+        '복합적인 경제위\r\n기인 퍼펙트 스톰이 만들어진다.',
+      ),
+    ).toEqual([]);
+  });
+
   it('동안·숫자+동안은 조사 반복으로 넘기지 않는다', () => {
     expect(bySuggested('시간동안 쉬고 시간동안은 부족했다.')).toEqual({
       시간동안: '시간 동안',

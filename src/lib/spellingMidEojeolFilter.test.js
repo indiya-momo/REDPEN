@@ -36,6 +36,18 @@ describe('pruneSpellingHitsCutMidEojeol', () => {
     expect(pruneSpellingHitsCutMidEojeol(groups, [p])).toEqual([]);
   });
 
+  it('줄바꿈만 이은 어절 중간(경제 전\\n반)도 뺀다', () => {
+    const text = '산업 경제 전\r\n반의 불황\n';
+    const p = page(102, text);
+    const mid = {
+      pageNum: 102,
+      index: text.indexOf('경제 전'),
+      matchedText: '경제 전',
+    };
+    const groups = [group(NOUN, [mid])];
+    expect(pruneSpellingHitsCutMidEojeol(groups, [p])).toEqual([]);
+  });
+
   it('남은 글자가 조사뿐이면 남긴다', () => {
     const text = '벽의 시간 표를 보았다.\n';
     const p = page(1, text);

@@ -441,8 +441,8 @@ export const BON_BOJO_UI_GROUP = {
 /** @type {Readonly<Record<string, string>>} */
 export const BON_BOJO_UI_GROUP_TITLES = {
   [BON_BOJO_UI_GROUP.GLUE_OPTIONAL]:
-    '본용언(-아/-어) + 보조용언 : 붙여쓰기 가능, 합성어는 붙임 필수',
-  [BON_BOJO_UI_GROUP.GLUE_REQUIRED]: '본용언(-아/-어) + 지다· 하다 :붙여쓰기 필수',
+    '본용언(-아/-어) + 보조용언 붙임 가능(합성어는 필수)',
+  [BON_BOJO_UI_GROUP.GLUE_REQUIRED]: '본용언(-아/-어) + 지다·하다',
   [BON_BOJO_UI_GROUP.SPACE_REQUIRED_NON_AEO]: BON_BOJO_NON_AEO_SPACE_LABEL,
   [BON_BOJO_UI_GROUP.SPACE_REQUIRED]: BON_BOJO_LONG_COMPOUND_SPLIT_LABEL,
 };

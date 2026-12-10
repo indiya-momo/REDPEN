@@ -88,8 +88,20 @@ export function doeDwaeAnalyzeSurface(pageText, inst, stem) {
   while (to < text.length && /[^\s]/.test(text[to] ?? '')) to += 1;
   const afterGap = text.slice(to).match(/^[ \u00A0]+([^\s]+)/);
   if (afterGap) to += afterGap[0].length;
-  const surface = text.slice(from, to);
-  return { surface, stemPos: start - from };
+  // 줄바꿈 조각 「되⏎기」「되⏎었」— 다음 줄 한글을 이어 분석한다.
+  const softJoin = text.slice(to).match(/^[\n\r]+([\uAC00-\uD7A3]+)/);
+  if (softJoin) to += softJoin[0].length;
+  // 되⏎Robinhood · 되⏎130 — 다음 줄이 라틴·숫자면 이을 한글 없음(판단 불가).
+  const softLatin = !softJoin
+    ? text.slice(to).match(/^[\n\r]+[A-Za-z0-9]/)
+    : null;
+  if (softLatin) return { surface: '', stemPos: 0 };
+  const surface = text.slice(from, to).replace(/[\n\r]+/g, '');
+  const stemPos = Math.max(
+    0,
+    text.slice(from, start).replace(/[\n\r]+/g, '').length,
+  );
+  return { surface, stemPos };
 }
 
 /**

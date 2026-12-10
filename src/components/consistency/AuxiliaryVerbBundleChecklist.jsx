@@ -4,6 +4,7 @@ import {
   isAuxiliaryVerbBundlePartial,
   listAuxiliaryVerbBundles,
 } from '../../lib/auxiliaryVerbRegister.js';
+import { bonBojoRequiredBadgeLabelForUiGroup } from '../../lib/bonBojoRules.js';
 
 /**
  * 본조 마스터 체크 묶음 — 각 줄이 묶음 itemId 규칙 전체 on/off
@@ -49,6 +50,7 @@ function AuxiliaryBundleRow({ bundle, customRules, onToggle, disabled }) {
   const inputRef = useRef(/** @type {HTMLInputElement | null} */ (null));
   const checked = isAuxiliaryVerbBundleEnabled(customRules, bundle.bundleId);
   const partial = isAuxiliaryVerbBundlePartial(customRules, bundle.bundleId);
+  const requiredBadge = bonBojoRequiredBadgeLabelForUiGroup(bundle.bundleId);
 
   useEffect(() => {
     if (inputRef.current) {
@@ -66,7 +68,12 @@ function AuxiliaryBundleRow({ bundle, customRules, onToggle, disabled }) {
           disabled={disabled}
           onChange={(e) => onToggle(bundle.bundleId, e.target.checked)}
         />
-        <span className="find">{renderLabelPlain(bundle.label)}</span>
+        <span className="find">
+          {renderLabelPlain(bundle.label)}
+          {requiredBadge ? (
+            <span className="bon-bojo-required-badge">{requiredBadge}</span>
+          ) : null}
+        </span>
       </label>
     </li>
   );
@@ -75,12 +82,14 @@ function AuxiliaryBundleRow({ bundle, customRules, onToggle, disabled }) {
 /** @param {string} label */
 function renderLabelPlain(label) {
   const text = String(label ?? '');
-  const colon = text.indexOf(':');
-  if (colon >= 0) {
+  const desc = '붙임 가능(합성어는 필수)';
+  const at = text.indexOf(desc);
+  if (at >= 0) {
     return (
       <>
-        {text.slice(0, colon + 1)}
-        <span className="auxiliary-chip__desc">{text.slice(colon + 1)}</span>
+        {text.slice(0, at)}
+        <span className="auxiliary-chip__desc">{desc}</span>
+        {text.slice(at + desc.length)}
       </>
     );
   }

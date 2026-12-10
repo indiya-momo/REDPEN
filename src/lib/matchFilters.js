@@ -92,6 +92,32 @@ import { isKiwiReady } from './kiwiMorph/runtime.js';
  * @param {number} [matchIndex]
  * @param {string[] | undefined} [cautionStems]
  */
+/** 따옴표·대시 등 앞뒤 기호만 벗긴 비교용 */
+function stripEdgePunct(s) {
+  return String(s ?? '')
+    .replace(/^[\s"'‘’“”「」『』\[\((…·\-–—]+/u, '')
+    .replace(/[\s"'‘’“”「」『』\])\]…·\-–—]+$/u, '');
+}
+
+/**
+ * 사⏎이의 — 줄바꿈만 끼고 앞 한글을 이어 except(사 이의)와 맞는지.
+ * @param {string} sourceText
+ * @param {number} matchIndex
+ * @param {string} matchedRaw
+ */
+function softWrapJoinedExceptSurface(sourceText, matchIndex, matchedRaw) {
+  if (!sourceText || matchIndex == null || matchIndex <= 0) return '';
+  let i = matchIndex - 1;
+  while (i >= 0 && /[\n\r]/.test(sourceText[i])) i -= 1;
+  const gap = sourceText.slice(i + 1, matchIndex);
+  if (!/^[\n\r]+$/.test(gap)) return '';
+  if (i < 0 || !HANGUL_SYLLABLE.test(sourceText[i])) return '';
+  let j = i;
+  while (j >= 0 && HANGUL_SYLLABLE.test(sourceText[j])) j -= 1;
+  const prev = sourceText.slice(j + 1, i + 1);
+  return normalizeSpaces(`${prev} ${matchedRaw}`);
+}
+
 function isExcludedByPhrase(
   matchedRaw,
   matched,
@@ -104,23 +130,44 @@ function isExcludedByPhrase(
   if (!normPhrase) return false;
 
   if (matched === normPhrase) return true;
+  if (stripEdgePunct(matched) === normPhrase) return true;
   if (!sourceText || matchIndex == null) return false;
 
   const fromMatch = normalizeSpaces(
     sourceText.slice(matchIndex, matchIndex + phrase.length),
   );
   if (fromMatch === normPhrase) return true;
+  if (stripEdgePunct(fromMatch) === normPhrase) return true;
+
+  const softJoined = softWrapJoinedExceptSurface(
+    sourceText,
+    matchIndex,
+    matchedRaw,
+  );
+  if (softJoined && softJoined === normPhrase) return true;
 
   if (!cautionStems?.length) return false;
 
   const orderedStems = [...cautionStems].sort((a, b) => b.length - a.length);
   for (const stem of orderedStems) {
     const normStem = normalizeSpaces(stem);
-    if (!normStem || !matched.endsWith(normStem)) continue;
+    const matchedCore = stripEdgePunct(matched);
+    if (
+      !normStem ||
+      (!matched.endsWith(normStem) && !matchedCore.endsWith(normStem))
+    ) {
+      continue;
+    }
 
     const stemStart = matchIndex + matchedRaw.length - stem.length;
     const continuation = normalizeSpaces(sourceText.slice(stemStart));
     if (continuation === normPhrase || continuation.startsWith(normPhrase)) {
+      return true;
+    }
+    if (
+      stripEdgePunct(continuation) === normPhrase ||
+      stripEdgePunct(continuation).startsWith(normPhrase)
+    ) {
       return true;
     }
   }

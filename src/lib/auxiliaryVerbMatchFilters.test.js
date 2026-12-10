@@ -172,6 +172,92 @@ describe('auxiliaryVerbMatchFilters', () => {
     }
   });
 
+  it('아나냐 — 붙임 head가 아뿐이면 제외, 해보다·봐주다는 유지', () => {
+    const nada = {
+      patternKind: 'auxiliary-verb',
+      tailWord: '아 나',
+      bonBojoItemId: 'verb-nada',
+    };
+    const nameInput = '토데라스와 아나냐 카난';
+    const nameIdx = nameInput.indexOf('아나냐');
+    /** @type {RegExpExecArray} */
+    const name = Object.assign(['아나냐', '아', '나냐'], {
+      index: nameIdx,
+      input: nameInput,
+      groups: undefined,
+    });
+    expect(shouldSkipAuxiliaryVerbMatch(nada, name)).toBe(true);
+
+    const haeBo = buildAuxiliaryVerbFindRules('해 보')[0];
+    expect(ruleMatches(haeBo, '해 보았다')).toBe(true);
+    const bwaJu = buildAuxiliaryVerbFindRules('봐 주')[0];
+    expect(ruleMatches(bwaJu, '봐 주었다')).toBe(true);
+  });
+
+  it('있어나고 — 나다 오분류 제외', () => {
+    const rule = {
+      patternKind: 'auxiliary-verb',
+      tailWord: '어 나',
+      bonBojoItemId: 'verb-nada',
+    };
+    /** @type {RegExpExecArray} */
+    const match = Object.assign(['있어나고', '있어', '나고'], {
+      index: 0,
+      input: '무슨 일이 있어나고 있으며',
+      groups: undefined,
+    });
+    expect(shouldSkipAuxiliaryVerbMatch(rule, match)).toBe(true);
+  });
+
+  it('사우디아라비\\n아와 — 줄바꿈 이은 조사 와 제외', () => {
+    const rule = {
+      patternKind: 'auxiliary-verb',
+      tailWord: '아 오',
+      bonBojoItemId: 'verb-oda',
+    };
+    const input = '최근 사우디아라비\r\n아와 러시아의 관계가';
+    const idx = input.indexOf('아와');
+    /** @type {RegExpExecArray} */
+    const match = Object.assign(['아와', '아', '와'], {
+      index: idx,
+      input,
+      groups: undefined,
+    });
+    expect(shouldSkipAuxiliaryVerbMatch(rule, match)).toBe(true);
+  });
+
+  it('들어 내·따라 주 — 대명사·명사 앞 제외', () => {
+    const nae = {
+      patternKind: 'auxiliary-verb',
+      tailWord: '어 내',
+      bonBojoItemId: 'verb-naeda',
+    };
+    const naeInput = '예를 들어 내 장바구니는';
+    const naeIdx = naeInput.indexOf('들어 내');
+    /** @type {RegExpExecArray} */
+    const det = Object.assign(['들어 내', '들어', '내'], {
+      index: naeIdx,
+      input: naeInput,
+      groups: undefined,
+    });
+    expect(shouldSkipAuxiliaryVerbMatch(nae, det)).toBe(true);
+
+    const ju = {
+      patternKind: 'auxiliary-verb',
+      tailWord: '라 주',
+      bonBojoItemId: 'verb-juda',
+    };
+    const juInput = '그에 따라 주 정부는';
+    const juIdx = juInput.indexOf('따라 주');
+    /** @type {RegExpExecArray} */
+    const juGov = Object.assign(['따라 주', '따라', '주'], {
+      index: juIdx,
+      input: juInput,
+      groups: undefined,
+    });
+    expect(shouldSkipAuxiliaryVerbMatch(ju, juGov)).toBe(true);
+  });
+
   it('2 — 의존명사+조사 뒤 붙임(읽은체를하) 제외', () => {
     const rule = { patternKind: 'auxiliary-verb', tailWord: '어 하' };
     /** @type {RegExpExecArray} */

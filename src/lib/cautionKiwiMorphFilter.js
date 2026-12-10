@@ -317,6 +317,19 @@ export function pruneKiwiCautionMorph(groups, pages, opts = {}) {
       const stem = highlightStem(inst, group.cautionStems);
       if (!stem) return false;
       const pageText = byPage.get(Number(inst.pageNum)) ?? '';
+      // 줄 머리 조사(처럼) — soft-wrap으로 앞줄과 이어진 표기는 뺀다.
+      if (mode === 'kiwi-keonyeong') {
+        const idx = Number(inst?.highlightIndex ?? inst?.index);
+        if (Number.isFinite(idx) && idx > 0) {
+          const gap = pageText.slice(Math.max(0, idx - 12), idx);
+          // 상황⏎처럼 · 와 ␠⏎처럼 — 한글과 줄바꿈 사이·뒤 공백 허용
+          if (/[\uAC00-\uD7A3][ \t]*[\n\r]+[ \t]*$/.test(gap)) return false;
+          // Secu-⏎처럼 — 앞줄 라틴·숫자(끝 하이픈 포함) + 줄바꿈
+          if (/[A-Za-z0-9][A-Za-z0-9-]*[ \t]*[\n\r]+[ \t]*$/.test(gap)) {
+            return false;
+          }
+        }
+      }
       const { surface, stemPos } = kiwiCautionAnalyzeSurface(pageText, inst, stem);
       if (!surface || surface.indexOf(stem) < 0) return false;
       const analyzed = analyze(surface, opts);

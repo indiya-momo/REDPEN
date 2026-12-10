@@ -312,6 +312,19 @@ function makeHit(text, slice, dest) {
 }
 
 /**
+ * 굽은 따옴표 안 은유(‘흰색 금’)만 붙여 쓰기 후보에서 뺀다.
+ * 「」·“” 인용 안 등재 명사는 그대로 잡는다.
+ * @param {string} text
+ * @param {number} start
+ * @param {number} end
+ */
+function isInsideSingleQuoteMarks(text, start, end) {
+  const left = text.slice(Math.max(0, start - 1), start);
+  const right = text.slice(end, end + 1);
+  return left === '‘' && right === '’';
+}
+
+/**
  * 띄어 써도 다른 뜻이 없는 명사. 뜻 갈림으로 보내지 않고 명사 붙여 쓰기 카드로 보낸다.
  * 이·그·저·첫 판정은 그대로 두고, 이 붙인 말만 뺀다.
  * 요는 조사 동음이라, 이 목록에 있으면 조사·수사 동음 거르기도 건너뛴다.
@@ -355,6 +368,15 @@ export function findDictAutoSearchHits(text, kind) {
         if (numberJoinBlocked(tokenTexts)) continue;
         if (digitImmediatelyBefore(text, slice[0].index)) continue;
         if (notAtEojeolStart(text, slice[0].index)) continue;
+        if (
+          isInsideSingleQuoteMarks(
+            text,
+            slice[0].index,
+            slice[slice.length - 1].end,
+          )
+        ) {
+          continue;
+        }
         const forceNounJoin = kind === 'noun' && NOT_MEANING_SPLIT_JOINED.has(tokenTexts.join(''));
         if (kind === 'noun' && isTwoSingleHangulTokens(tokenTexts) && !forceNounJoin) {
           tryPushMeaningSplit(hits, text, slice, tokenTexts);

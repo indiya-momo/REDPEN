@@ -4,6 +4,7 @@ import {
   mergeAuxiliaryResultsByBonBojoItem,
   mergeAuxiliaryZeroFindByItem,
   mergeConsistencyZeroFindGroups,
+  pruneAuxiliaryOverlappingNonAeoSpacing,
   pruneAuxiliarySpaceRequiredCorrectInstances,
 } from './checkResultUtils.js';
 import { ruleDisplayLabel } from './regexFromFind.js';
@@ -210,6 +211,20 @@ describe('mergeConsistencyZeroFindGroups', () => {
       },
     ]);
     expect(merged[0].tip).toBe(BON_BOJO_DIRECTION_TIP.glue);
+  });
+
+  it('pruneAuxiliaryOverlappingNonAeoSpacing — pageTexts 없으면 그대로', () => {
+    const groups = [
+      {
+        patternKind: 'auxiliary-verb',
+        bonBojoItemId: 'verb-oda',
+        instances: [
+          { pageNum: 57, index: 0, matchedText: '치고들어와' },
+        ],
+      },
+    ];
+    expect(pruneAuxiliaryOverlappingNonAeoSpacing(groups)).toEqual(groups);
+    expect(pruneAuxiliaryOverlappingNonAeoSpacing(groups, [])).toEqual(groups);
   });
 
   it('pruneAuxiliarySpaceRequiredCorrectInstances — 이미 띄운 말다 건은 제거', () => {

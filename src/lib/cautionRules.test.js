@@ -412,6 +412,14 @@ describe.skipIf(!kiwiDoeDwaeReady)('kiwi-doe-dwae + Kiwi 통합', () => {
       expect(hits, text).toEqual([]);
     }
   });
+
+  it('줄바꿈 soft-wrap — 한글 이음은 통과, 라틴·숫자는 뺀다', async () => {
+    expect(await hitsFor('경제안정에 도움이 되\n기 때문이다')).toEqual([]);
+    expect(await hitsFor('교육은 사치가 되\n었고 주택')).toEqual([]);
+    expect(await hitsFor('준비가 되\n어 있지')).toEqual([]);
+    expect(await hitsFor('두 달도 되\nRobinhood')).toEqual([]);
+    expect(await hitsFor('만 달러가 되\n130')).toEqual([]);
+  });
 });
 
 describe('cautionItemTip', () => {

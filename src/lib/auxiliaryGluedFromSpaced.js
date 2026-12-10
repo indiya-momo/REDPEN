@@ -153,9 +153,18 @@ export async function enrichAuxiliaryGluedFromSpaced(
             : match[0].replace(/[\n\r]+/g, '');
           const instIndex = resolved ? resolved.start : index;
           if (/\s/.test(joined)) continue;
+          // skip은 페이지 좌표·원문(index). 줄만 넘기면 soft-wrap 「아와」 필터가 깨진다.
+          const matchForSkip = Object.assign(
+            [match[0], match[1], match[2]],
+            {
+              index,
+              input: text,
+              groups: match.groups,
+            },
+          );
           if (
             isGloballyExcluded(joined, phrases) ||
-            shouldSkipMatch(rule, match, line)
+            shouldSkipMatch(rule, matchForSkip, text)
           ) {
             continue;
           }

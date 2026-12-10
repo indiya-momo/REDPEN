@@ -35,6 +35,7 @@ import {
   isResultGroupVisible,
   finalizeConsistencyCheckResults,
   normalizeResultVisibilityState,
+  pruneAuxiliaryOverlappingNonAeoSpacing,
   pruneResultVisibility,
   setInstancesVisibilityState,
   toggleGroupVisibilityState,
@@ -571,6 +572,11 @@ export function useRuleCheck({
           ? consistencyCriteriaActiveRules.filter(isAuxiliaryVerbGroup)
           : consistencyCriteriaActiveRules;
         await bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS });
+        // ① 47항과 ④ 겹침 제거용 — 맞춤법을 안 돌린 경우에도 사전·형태소를 채운다.
+        await prepareNonAeoAuxSpacing(pageTexts, {
+          bootKiwi: () =>
+            bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS }),
+        });
         const { results: grouped, errors } = await runRuleCheckAsync(
           pageTexts,
           consistencyRules,
@@ -581,27 +587,30 @@ export function useRuleCheck({
         );
         allErrors.push(...errors);
         const withZeroRows = finalizeConsistencyCheckResults(
-          pruneSpellingHitsOnNonBodyLines(
-            await enrichAuxiliaryDictSolid(
-              await enrichAuxiliaryNonAeoSpace(
-                await enrichAuxiliaryGluedFromSpaced(
-                  finalizeConsistencyCheckResults(
-                    grouped,
-                    consistencyRules,
+          pruneAuxiliaryOverlappingNonAeoSpacing(
+            pruneSpellingHitsOnNonBodyLines(
+              await enrichAuxiliaryDictSolid(
+                await enrichAuxiliaryNonAeoSpace(
+                  await enrichAuxiliaryGluedFromSpaced(
+                    finalizeConsistencyCheckResults(
+                      grouped,
+                      consistencyRules,
+                    ),
+                    pageTexts,
+                    {
+                      rules: consistencyRules,
+                      globalExcludePhrases,
+                    },
                   ),
                   pageTexts,
                   {
-                    rules: consistencyRules,
+                    rules: resolvedCustomRules,
                     globalExcludePhrases,
                   },
                 ),
-                pageTexts,
-                {
-                  rules: resolvedCustomRules,
-                  globalExcludePhrases,
-                },
+                { pageTexts },
               ),
-              { pageTexts },
+              pageTexts,
             ),
             pageTexts,
           ),

@@ -402,6 +402,8 @@ export function pruneCompoundHeadsFromGlueOptional(groups) {
     }
     const allow = bonVerbAllowForItemId(group.bonBojoItemId);
     const instances = (group.instances ?? []).filter((inst) => {
+      // 내버⏎려 두라 표시 이음 — head「내버려」합성어 가지치기로 지우지 않는다.
+      if (inst?.auxSoftWrapDisplay) return true;
       const head = bonVerbHeadFromAuxInstance(inst, group.bonBojoItemId);
       if (!head) return true;
       if (isBonVerbHeadOnAllowList(head, '', allow)) return true;
@@ -422,15 +424,27 @@ export function pruneCompoundHeadsFromGlueOptional(groups) {
  * @param {string} matched
  * @param {import('./ruleEngine.js').GroupedResult} group
  */
-function passesAuxiliaryDictGate(analyze, matched, group) {
-  let analyzed = null;
-  try {
-    analyzed = analyze(String(matched ?? ''));
-  } catch {
-    analyzed = null;
+function passesAuxiliaryDictGate(analyze, matched, group, inst) {
+  const lemma = auxiliaryLemmaFromGroup(group);
+  const surfaces = [];
+  if (inst?.auxSoftWrapDisplay && inst?.auxSoftWrapOrig) {
+    surfaces.push(String(inst.auxSoftWrapOrig));
   }
-  if (!analyzed) return true;
-  return isConfirmedAuxiliaryMorph(analyzed, auxiliaryLemmaFromGroup(group)) === true;
+  surfaces.push(String(matched ?? ''));
+  for (const surface of surfaces) {
+    if (!surface) continue;
+    let analyzed = null;
+    try {
+      analyzed = analyze(surface);
+    } catch {
+      analyzed = null;
+    }
+    if (!analyzed) return true;
+    if (isConfirmedAuxiliaryMorph(analyzed, lemma, surface) === true) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export async function enrichAuxiliaryDictSolid(groups, opts = {}) {
@@ -471,7 +485,7 @@ export async function enrichAuxiliaryDictSolid(groups, opts = {}) {
     const displayLabel = group.groupDisplayLabel || group.label;
     (group.instances ?? []).forEach((inst, instIndex) => {
       const matched = String(inst?.matchedText ?? '');
-      if (!passesAuxiliaryDictGate(analyze, matched, group)) {
+      if (!passesAuxiliaryDictGate(analyze, matched, group, inst)) {
         blocked.add(blockKey(groupIndex, instIndex));
         return;
       }

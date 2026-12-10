@@ -146,6 +146,12 @@ async function runSpelling123(pages, outPath) {
   const { enrichCautionYaldaGaneMorph } = await import(
     '../src/lib/cautionYaldaGaneMorphFilter.js'
   )
+  const { enrichCautionDoeDwaeMorph } = await import(
+    '../src/lib/cautionDoeDwaeMorphFilter.js'
+  )
+  const { enrichCautionKiwiMorph } = await import(
+    '../src/lib/cautionKiwiMorphFilter.js'
+  )
   const { enrichSpellingDaboInsideCompoundKeep } = await import(
     '../src/lib/daboInsideCompoundKeep.js'
   )
@@ -247,6 +253,8 @@ async function runSpelling123(pages, outPath) {
   }
 
   merged = await enrichCautionYaldaGaneMorph(merged, pages)
+  merged = await enrichCautionDoeDwaeMorph(merged, pages)
+  merged = await enrichCautionKiwiMorph(merged, pages)
   merged = await enrichSpellingDaboInsideCompoundKeep(merged, pages)
   merged = pruneSpellingHitsOnNonBodyLines(merged, pages)
   merged = pruneSpellingHitsCutMidEojeol(merged, pages)
@@ -337,8 +345,12 @@ async function runBonBojo4(pages, outPath) {
     listAuxiliaryVerbBundles,
   } = await import('../src/lib/auxiliaryVerbRegister.js')
   const { isVerbBoidaItem } = await import('../src/lib/verbBoidaSpacingFolder.js')
-  const { finalizeConsistencyCheckResults } = await import(
-    '../src/lib/checkResultUtils.js'
+  const {
+    finalizeConsistencyCheckResults,
+    pruneAuxiliaryOverlappingNonAeoSpacing,
+  } = await import('../src/lib/checkResultUtils.js')
+  const { prepareNonAeoAuxSpacing } = await import(
+    '../src/lib/nonAeoAuxSpacing.js'
   )
   const { enrichAuxiliaryGluedFromSpaced } = await import(
     '../src/lib/auxiliaryGluedFromSpaced.js'
@@ -375,21 +387,25 @@ async function runBonBojo4(pages, outPath) {
 
   const t0 = performance.now()
   await prefetchUnifyKiwiSurfaces(pages)
+  await prepareNonAeoAuxSpacing(pages)
   const { results: grouped } = await runRuleCheckAsync(pages, auxiliaryRules, {
     globalExcludePhrases,
   })
   const withZeroRows = finalizeConsistencyCheckResults(
-    await enrichAuxiliaryDictSolid(
-      await enrichAuxiliaryNonAeoSpace(
-        await enrichAuxiliaryGluedFromSpaced(
-          finalizeConsistencyCheckResults(grouped, auxiliaryRules),
+    pruneAuxiliaryOverlappingNonAeoSpacing(
+      await enrichAuxiliaryDictSolid(
+        await enrichAuxiliaryNonAeoSpace(
+          await enrichAuxiliaryGluedFromSpaced(
+            finalizeConsistencyCheckResults(grouped, auxiliaryRules),
+            pages,
+            { rules: auxiliaryRules, globalExcludePhrases },
+          ),
           pages,
-          { rules: auxiliaryRules, globalExcludePhrases },
+          { rules: resolvedCustomRules, globalExcludePhrases },
         ),
-        pages,
-        { rules: resolvedCustomRules, globalExcludePhrases },
+        { pageTexts: pages },
       ),
-      { pageTexts: pages },
+      pages,
     ),
     auxiliaryRules,
   )

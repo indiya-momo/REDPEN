@@ -29,6 +29,7 @@ export function isAuxiliaryFragmentMatch(slice, headPart) {
 
 /**
  * 본조 매치 — 줄바꿈으로 나뉜 같은 어절이면 앞줄 어절 전체를 이어 붙인다.
+ * 연결 1음절 조각(려·어…)뿐 아니라 줄 머리 soft-wrap(토⏎큰화…)도 잇는다.
  * @param {string} text
  * @param {number} start
  * @param {number} end
@@ -36,8 +37,25 @@ export function isAuxiliaryFragmentMatch(slice, headPart) {
  */
 export function resolveAuxiliaryEojeolMatch(text, start, end, headPart) {
   const slice = text.slice(start, end);
+  // 토⏎큰화 — 앞줄 1~2음절 조각만 잇는다(오르기⏎부풀어 같은 어절 경계는 제외).
+  let softWrapStart = false;
+  if (start > 0 && /\s/.test(text[start - 1] ?? '')) {
+    let i = start - 1;
+    while (i >= 0 && /[\n\r]/.test(text[i] ?? '')) i -= 1;
+    if (
+      /^[\n\r]+$/.test(text.slice(i + 1, start)) &&
+      i >= 0 &&
+      /[\uAC00-\uD7A3]/.test(text[i] ?? '')
+    ) {
+      let j = i;
+      while (j >= 0 && /[\uAC00-\uD7A3]/.test(text[j] ?? '')) j -= 1;
+      const prevLen = i - j;
+      if (prevLen >= 1 && prevLen <= 2) softWrapStart = true;
+    }
+  }
   return resolveEojeolMatch(text, start, end, {
-    joinPrevLineWord: isAuxiliaryFragmentMatch(slice, headPart),
+    joinPrevLineWord:
+      isAuxiliaryFragmentMatch(slice, headPart) || softWrapStart,
   });
 }
 
@@ -49,7 +67,9 @@ const AUX_SPACE = AUXILIARY_FLEX_SPACE;
  */
 const AUX_TAIL_FORBIDDEN_AFTER = {
   하: '루|하|히|허|할|함|합|핫',
-  주: '택|민|식|문|장|의|재|권|년|일|번|소',
+  // 정 — 주 정부 / 재 — 내재
+  주: '택|민|식|문|장|의|재|권|년|일|번|소|정',
+  내: '재|장|가|용|편|일|년|달|집|손',
   // 붕 — 지붕을 등 명사(라 지 / 아 지 오탐)
   지: '급|역|금|구|도|원|적|시|명|점|체|속|식|연|출|붕',
   // 지 — 진지하게 등(아 진 오탐). 보조 「지다」onset「진」과 구분

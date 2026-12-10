@@ -266,6 +266,20 @@ export function suggestUnlistedCompoundSplit(eojeol, loc) {
  * @param {string} text
  * @returns {{ index: number, matchedText: string, suggestedText: string, stem: string, left: string, right: string }[]}
  */
+/**
+ * 줄 끝 조각에 다음 줄 한글을 이어 온전한 어절로 본다(경제위⏎기 → 경제위기).
+ * @param {string} text
+ * @param {number} index
+ * @param {string} word
+ */
+function softWrappedHangulContinuation(text, index, word) {
+  const end = index + word.length;
+  const m = String(text ?? '')
+    .slice(end)
+    .match(/^[\n\r]+([\uAC00-\uD7A3]+)/);
+  return m ? `${word}${m[1]}` : word;
+}
+
 export function findUnlistedCompoundNounCautionHits(text) {
   if (!text || stdictPosIndexBareKeyCount() === 0) return [];
   /** @type {{ index: number, matchedText: string, suggestedText: string, stem: string, left: string, right: string }[]} */
@@ -273,7 +287,14 @@ export function findUnlistedCompoundNounCautionHits(text) {
   const re = /[\uAC00-\uD7A3]+/g;
   let m;
   while ((m = re.exec(text)) !== null) {
-    const suggestion = suggestUnlistedCompoundSplit(m[0], { text, index: m.index });
+    const raw = m[0];
+    const joined = softWrappedHangulContinuation(text, m.index, raw);
+    // 줄바꿈만 이은 온전 표제어면 조각 후보를 내지 않는다.
+    if (joined !== raw && lookupStdictPosHits(joined).length > 0) continue;
+    const suggestion = suggestUnlistedCompoundSplit(raw, {
+      text,
+      index: m.index,
+    });
     if (!suggestion) continue;
     hits.push({
       index: m.index,

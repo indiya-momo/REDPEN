@@ -231,6 +231,15 @@ describe('분류 이름 display_label(→ 없음) — 결과 문구', () => {
     expect(g.label).toBe('경제^');
     expect(g.instances[0].suggestedText).toBe('경제관념');
   });
+
+  it('경제^ 한 글자 꼬리 — 줄바꿈 뒤 라틴만 빼고 같은 줄 숫자는 남긴다', () => {
+    const row = BUILT_IN_RULES.find((r) => r.displayLabel === '경제^');
+    expect(row).toBeDefined();
+    const rule = build({ ...row, enabled: true });
+    expect(run(rule, '은행 파산, 경제 전\nsystemic risk')).toEqual([]);
+    const keep = run(rule, '경제 전 3년을 돌아보면');
+    expect(keep[0]?.instances?.map((i) => i.matchedText)).toEqual(['경제 전']);
+  });
 });
 
 describe('데이터·지문·B1 전개', () => {

@@ -8,6 +8,7 @@ import {
   bonBojoListItem,
   bonBojoUiGroupForItemId,
 } from './bonBojoRules.js';
+import { findNonAeoAuxSpacingHits } from './nonAeoAuxSpacing.js';
 import { ruleDisplayLabel } from './regexFromFind.js';
 
 /** 일관성 결과 목록 — 발견 0건이어도 표시 */
@@ -649,6 +650,42 @@ export function mergeAuxiliaryResultsByBonBojoItem(results) {
   }
 
   return [...rest, ...merged.values()];
+}
+
+/**
+ * ① 제47항(비아/어+보조) 구간과 겹치는 ④ 인스턴스를 뺀다. ①은 그대로 둔다.
+ * @param {import('./ruleEngine.js').GroupedResult[]} results
+ * @param {readonly { pageNum?: number, text?: string }[]} [pageTexts]
+ */
+export function pruneAuxiliaryOverlappingNonAeoSpacing(results, pageTexts) {
+  if (!pageTexts?.length) return results ?? [];
+  /** @type {Map<number, { start: number, end: number }[]>} */
+  const byPage = new Map();
+  for (const page of pageTexts) {
+    const n = Number(page?.pageNum);
+    if (!Number.isFinite(n)) continue;
+    const hits = findNonAeoAuxSpacingHits(String(page?.text ?? ''));
+    byPage.set(
+      n,
+      hits.map((h) => ({
+        start: h.index,
+        end: h.index + String(h.matchedText ?? '').length,
+      })),
+    );
+  }
+  return (results ?? []).flatMap((g) => {
+    if (g?.patternKind !== 'auxiliary-verb') return [g];
+    const ranges = byPage.get(Number(g.instances?.[0]?.pageNum));
+    const instances = (g.instances ?? []).filter((inst) => {
+      const list = byPage.get(Number(inst.pageNum)) ?? ranges ?? [];
+      if (!list.length) return true;
+      const start = Number(inst.index) || 0;
+      const end = start + String(inst.matchedText ?? '').length;
+      return !list.some((r) => start < r.end && end > r.start);
+    });
+    if (!instances.length) return [];
+    return [{ ...g, instances }];
+  });
 }
 
 /**

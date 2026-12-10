@@ -54,6 +54,29 @@ describe('enrichAuxiliaryGluedFromSpaced', () => {
     expect(glued?.suggestedText).toBe('살아 가는');
   });
 
+  it('줄바꿈 아와(사우디아라비\\n아와)는 붙임 2차에서 제외', async () => {
+    const oda = {
+      ...buildAuxiliaryVerbFindRules('아 와')[0],
+      enabled: true,
+      bonBojoItemId: 'verb-oda',
+      label: '(아/어) + 오다',
+    };
+    const next = await enrichAuxiliaryGluedFromSpaced(
+      [],
+      [
+        {
+          pageNum: 61,
+          text: '최근 사우디아라비\r\n아와 러시아의 관계가 긴밀해졌다.',
+        },
+      ],
+      { rules: [oda], analyze: confirmAll },
+    );
+    const texts = next.flatMap((g) =>
+      (g.instances ?? []).map((i) => i.matchedText),
+    );
+    expect(texts.some((t) => String(t).includes('아와'))).toBe(false);
+  });
+
   it('띄움 매치가 없어도 붙임만 있으면 그룹을 만든다', async () => {
     const next = await enrichAuxiliaryGluedFromSpaced(
       [],

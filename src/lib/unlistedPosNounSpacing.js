@@ -278,6 +278,20 @@ function hasOtherParticleWitness(variety, stem, particle) {
  * @param {string} [manuscriptText] 같은 검사의 원고 전체. 없으면 text만 본다.
  * @returns {{ index: number, matchedText: string, suggestedText: string }[]}
  */
+/**
+ * 줄 끝 조각에 다음 줄 한글을 이어 온전한 어절로 본다(경제위⏎기 → 경제위기).
+ * @param {string} text
+ * @param {number} index
+ * @param {string} word
+ */
+function softWrappedHangulContinuation(text, index, word) {
+  const end = index + word.length;
+  const m = String(text ?? '')
+    .slice(end)
+    .match(/^[\n\r]+([\uAC00-\uD7A3]+)/);
+  return m ? `${word}${m[1]}` : word;
+}
+
 export function findUnlistedPosNounSpacingHits(text, manuscriptText) {
   if (!text || stdictPosIndexBareKeyCount() === 0) return [];
   const variety = stemParticleVariety(
@@ -289,8 +303,12 @@ export function findUnlistedPosNounSpacingHits(text, manuscriptText) {
   let match;
   while ((match = HANGUL_RUN.exec(text)) !== null) {
     const prevChar = match.index > 0 ? text[match.index - 1] : '';
-    const decided = suggestPosNounSplit(match[0], ASCII_DIGIT.test(prevChar));
+    const raw = match[0];
+    const word = softWrappedHangulContinuation(text, match.index, raw);
+    const decided = suggestPosNounSplit(word, ASCII_DIGIT.test(prevChar));
     if (!decided || decided === 'registered') continue;
+    // 줄바꿈만 이은 온전 표제어·다른 끝조각이면 잘린 위치 명사 후보를 내지 않는다.
+    if (word !== raw) continue;
     const skipAsOneWord =
       !decided.withDigits &&
       decided.posNoun !== '동안' &&

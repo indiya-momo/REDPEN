@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   dropTruncatedPrefixClusters,
+  dropTruncatedSuffixClusters,
   isNestedSpacingCluster,
   normalizeSpacingClusters,
 } from './unifyCandidateCollapse.js';
@@ -297,5 +298,43 @@ describe('normalizeSpacingClusters', () => {
       }),
     ]);
     expect(out.map((c) => c.key)).toEqual(['경제위기']);
+  });
+
+  it('dropTruncatedSuffixClusters — 방기금 금리는 연방기금 금리에 흡수된다', () => {
+    const out = dropTruncatedSuffixClusters([
+      cluster({
+        key: '방기금금리',
+        variants: ['방기금 금리'],
+        counts: { '방기금 금리': 3 },
+        totalCount: 3,
+      }),
+      cluster({
+        key: '연방기금금리',
+        variants: ['연방기금 금리'],
+        counts: { '연방기금 금리': 10 },
+        totalCount: 10,
+      }),
+    ]);
+    expect(out.map((c) => c.key)).toEqual(['연방기금금리']);
+    expect(out[0].totalCount).toBe(13);
+  });
+
+  it('normalizeSpacingClusters — 접미 잘림 방기금도 합친다', () => {
+    const out = normalizeSpacingClusters([
+      cluster({
+        key: '방기금금리',
+        variants: ['방기금 금리'],
+        counts: { '방기금 금리': 2 },
+        totalCount: 2,
+      }),
+      cluster({
+        key: '연방기금금리',
+        variants: ['연방기금 금리', '연방기금금리'],
+        counts: { '연방기금 금리': 5, 연방기금금리: 1 },
+        totalCount: 6,
+      }),
+    ]);
+    expect(out.find((c) => c.key === '방기금금리')).toBeUndefined();
+    expect(out.find((c) => c.key === '연방기금금리')?.totalCount).toBe(8);
   });
 });

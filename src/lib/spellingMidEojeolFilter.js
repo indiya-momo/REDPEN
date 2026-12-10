@@ -84,6 +84,16 @@ function leftoverHangul(text, start, matchedText) {
   const end = Number(start) + String(matchedText ?? '').length;
   if (!Number.isFinite(end) || end < 0) return '';
   let i = end;
+  // 경제 전\n반 — 줄바꿈만 끼고 같은 어절이 이어지면 남은 한글로 본다.
+  if (i < src.length && /[\n\r]/.test(src[i])) {
+    let j = i;
+    while (j < src.length && /[\n\r]/.test(src[j])) j += 1;
+    if (j > i && /[\uAC00-\uD7A3]/.test(src[j] ?? '')) {
+      i = j;
+      while (i < src.length && !/[\s\n\r]/u.test(src[i])) i += 1;
+      return hangulOnlyKey(src.slice(j, i));
+    }
+  }
   while (i < src.length && !/[\s\n\r]/u.test(src[i])) i += 1;
   return hangulOnlyKey(src.slice(end, i));
 }

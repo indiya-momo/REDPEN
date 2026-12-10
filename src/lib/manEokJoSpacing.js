@@ -66,7 +66,15 @@ export function findManEokJoSpacingHits(text) {
     let m;
     while ((m = re.exec(text)) !== null) {
       const matchedText = m[0];
-      const suggestedText = `${m[1]}${m[2]}`;
+      const unit = m[2];
+      // 「2022만」— 연도+보조사 「만」(萬 단위 아님). 「2022만 해도」포함.
+      if (unit === '만') {
+        const num = String(m[1]).replace(/,/g, '');
+        if (/^(?:19|20)\d{2}$/.test(num)) continue;
+        const after = text.slice(m.index + matchedText.length);
+        if (/^\s*해(?:도|서|요|라|진다|지)/u.test(after)) continue;
+      }
+      const suggestedText = `${m[1]}${unit}`;
       take(m.index, m.index + matchedText.length, matchedText, suggestedText, 'attach');
     }
   }

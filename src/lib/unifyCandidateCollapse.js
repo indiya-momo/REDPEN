@@ -397,6 +397,37 @@ export function dropTruncatedPrefixClusters(clusters) {
 }
 
 /**
+ * 긴 기준 키의 접미인 잘린 기준을 긴 쪽으로 흡수한다.
+ * 예: 연방기금금리와 겹치는 방기금금리(앞 글자 잘림).
+ * 유효한 2어절 띄움 단위는 유지한다.
+ * @param {UnifySpacingCluster[]} clusters
+ * @returns {UnifySpacingCluster[]}
+ */
+export function dropTruncatedSuffixClusters(clusters) {
+  if (clusters.length < 2) return clusters;
+  const list = clusters.map(cloneCluster);
+  const removed = new Set();
+  for (let i = 0; i < list.length; i++) {
+    if (removed.has(i)) continue;
+    const shorter = list[i];
+    let best = -1;
+    for (let j = 0; j < list.length; j++) {
+      if (i === j || removed.has(j)) continue;
+      const longer = list[j];
+      if (longer.key.length <= shorter.key.length) continue;
+      // 앞 글자만 잘린 접미(방기금 ⊂ 연방기금). 접두 공유는 prefix 쪽이 담당.
+      if (!longer.key.endsWith(shorter.key)) continue;
+      if (longer.key.startsWith(shorter.key)) continue;
+      if (best < 0 || longer.key.length > list[best].key.length) best = j;
+    }
+    if (best < 0) continue;
+    mergeClusterInto(list[best], shorter);
+    removed.add(i);
+  }
+  return list.filter((_, i) => !removed.has(i));
+}
+
+/**
  * @param {UnifySpacingCluster[]} clusters
  * @returns {UnifySpacingCluster[]}
  */
@@ -405,7 +436,10 @@ export function normalizeSpacingClusters(clusters) {
   const cleaned = clusters.map(cleanClusterPunctuation);
   const nested = collapseNestedSpacingClusters(mergeClustersByKey(cleaned));
   const shared = collapseSharedSecondPrefixClusters(nested);
-  return dropTruncatedPrefixClusters(collapseLongerIntoShorterUnits(shared));
+  const prefixDropped = dropTruncatedPrefixClusters(
+    collapseLongerIntoShorterUnits(shared),
+  );
+  return dropTruncatedSuffixClusters(prefixDropped);
 }
 
 /**
