@@ -58,7 +58,7 @@ describe('ensureDefaultAuxiliaryVerbs', () => {
     expect(tipOf('verb-jida')).toBe(BON_BOJO_DIRECTION_TIP.glue);
     expect(tipOf('verb-boida')).toBe(BON_BOJO_DIRECTION_TIP.space);
     expect(tipOf(BON_BOJO_LONG_COMPOUND_SPLIT_ID)).toBe(
-      '본용언 활용형이 3음절 이상인 복합어·파생어는 보조용언을 띄어 씁니다.',
+      '본용언 활용형이 3음절 이상인 복합어는 보조용언을 띄어 씁니다.',
     );
   });
 

@@ -134,7 +134,7 @@ export function buildLongCompoundSplitRules(stems) {
       tailWord: BON_BOJO_LONG_COMPOUND_SPLIT_LABEL,
       replace: '$1 $2',
       label: BON_BOJO_LONG_COMPOUND_SPLIT_LABEL,
-      tip: '본용언 활용형이 3음절 이상인 복합어·파생어는 보조용언을 띄어 씁니다.',
+      tip: '본용언 활용형이 3음절 이상인 복합어는 보조용언을 띄어 씁니다.',
       find,
     },
   ];

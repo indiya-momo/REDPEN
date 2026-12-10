@@ -299,7 +299,7 @@ function AuxiliarySpacingPageRows(props) {
   /** @type {[string, import('../lib/ruleEngine.js').MatchInstance[]][]} */
   const rows = [
     ...auxiliarySpacingBadgeRows(primary),
-    ...(gluedSolid.length > 0 ? [['합', gluedSolid]] : []),
+    ...(gluedSolid.length > 0 ? [['합성', gluedSolid]] : []),
   ];
   if (!rows.length) return null;
   return (
@@ -314,7 +314,6 @@ function AuxiliarySpacingPageRows(props) {
             : visibleCount < list.length
               ? 'partial'
               : 'visible';
-        const toggleLabel = mark === '합' ? '합성어' : mark;
         return (
           <div className="aux-spacing-pages__row" key={mark}>
             {onSetInstancesVisibility ? (
@@ -325,7 +324,7 @@ function AuxiliarySpacingPageRows(props) {
               >
                 <GroupVisibilityCheckbox
                   mode={mode}
-                  label={toggleLabel}
+                  label={mark}
                   onToggle={() =>
                     onSetInstancesVisibility(list, mode !== 'visible')
                   }

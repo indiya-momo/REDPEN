@@ -64,7 +64,7 @@ function spacingLinePart(key, label, count, sep = ' I ') {
 }
 
 /**
- * 검사로 남은 표면. 붙임과 합성어가 같으면 합성어만, 다르면 붙임만 둔다.
+ * 검사로 남은 표면. 붙임 옆에 합성어 건수가 있으면 `I 합성어 N`을 붙인다.
  * @param {{ spaced: number, glued: number, spacedSolid?: number, gluedSolid?: number } | null | undefined} match
  * @returns {{ key: string, label: string, count: number, sep: string }[]}
  */
@@ -80,8 +80,13 @@ export function listAuxiliarySpacingLineParts(match) {
       );
     }
   }
+  if (match.glued > 0) {
+    parts.push(
+      spacingLinePart('glued', '붙임', match.glued, parts.length ? ' I ' : ''),
+    );
+  }
   const gluedSolid = match.gluedSolid ?? 0;
-  if (gluedSolid > 0 && match.glued === gluedSolid) {
+  if (gluedSolid > 0) {
     parts.push(
       spacingLinePart(
         'glued-solid',
@@ -89,10 +94,6 @@ export function listAuxiliarySpacingLineParts(match) {
         gluedSolid,
         parts.length ? ' I ' : '',
       ),
-    );
-  } else if (match.glued > 0) {
-    parts.push(
-      spacingLinePart('glued', '붙임', match.glued, parts.length ? ' I ' : ''),
     );
   }
   return parts;

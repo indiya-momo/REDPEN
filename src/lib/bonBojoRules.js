@@ -56,7 +56,7 @@ const BON_BOJO_LOGIC_ONLY_GROUP = {
 export const BON_BOJO_NON_AEO_SPACE_ID = 'verb-non-aeo-space';
 
 export const BON_BOJO_NON_AEO_SPACE_LABEL =
-  '본용언이 (-아/-어) 가 아닌 경우 : 띄어쓰기 필수';
+  '본용언이 (-아/-어) 가 아닌 경우';
 
 /** 시트에 없음 — UI 체크만, 1차 찾기 규칙 없음 */
 const BON_BOJO_GATE_ONLY_GROUP = {
@@ -77,12 +77,12 @@ const BON_BOJO_GATE_ONLY_GROUP = {
 export const BON_BOJO_LONG_COMPOUND_SPLIT_ID = 'verb-long-compound-split';
 
 export const BON_BOJO_LONG_COMPOUND_SPLIT_LABEL =
-  '본용언이 3음절 이상 복합어 : 띄어쓰기 필수';
+  '본용언이 3음절 이상 복합어';
 
 /** 시트 sync에 안 지워지게 런타임만 주입 */
 const BON_BOJO_LONG_COMPOUND_GROUP = {
   id: 'split-bon',
-  tip: '본용언 활용형이 3음절 이상인 복합어·파생어는 보조용언을 띄어 씁니다.',
+  tip: '본용언 활용형이 3음절 이상인 복합어는 보조용언을 띄어 씁니다.',
   items: [
     {
       id: BON_BOJO_LONG_COMPOUND_SPLIT_ID,
