@@ -10,6 +10,7 @@ import {
 } from './bonBojoRules.js';
 import { findNonAeoAuxSpacingHits } from './nonAeoAuxSpacing.js';
 import { ruleDisplayLabel } from './regexFromFind.js';
+import { isAuxiliaryResultPatternKind } from './auxiliaryVerbPairUnify.js';
 
 /** 일관성 결과 목록 — 발견 0건이어도 표시 */
 const CONSISTENCY_LIST_PATTERN_KINDS = new Set([
@@ -550,7 +551,7 @@ function buildConsistencyResultOrder(activeRules) {
 function consistencyGroupSortRank(group, order) {
   const mapped = order.get(consistencyResultKey(group));
   if (mapped) return mapped;
-  if (group.patternKind === 'auxiliary-verb') {
+  if (isAuxiliaryResultPatternKind(group.patternKind)) {
     return { tier: 1, index: Number.POSITIVE_INFINITY };
   }
   return { tier: 0, index: Number.POSITIVE_INFINITY };
@@ -751,7 +752,8 @@ export function mergeAuxiliaryZeroFindByItem(results, activeRules) {
   return sortConsistencyGroupedResults(
     results.filter(
       (g) =>
-        g.patternKind !== 'auxiliary-verb' || g.instances.length > 0,
+        !isAuxiliaryResultPatternKind(g.patternKind) ||
+        g.instances.length > 0,
     ),
     activeRules,
   );

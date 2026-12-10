@@ -149,6 +149,7 @@ import {
   maxRulesExceededMessage,
 } from '../lib/activeRuleCount.js';
 import { partitionConsistencyResultEntries } from '../lib/checkResultsAccordion.js';
+import { isAuxiliaryResultGroup } from '../lib/auxiliaryVerbPairUnify.js';
 import { countConsistencyCheckActiveRules, countConsistencyFindingsByType, countConsistencyGroupsWithFindings } from '../lib/consistencyCheckConfirm.js';
 import { countSpellingFindingsByCategory, countSpellingGroupsWithFindings } from '../lib/spellingCheckConfirm.js';
 import { formatRuleSetSavedDate } from '../lib/ruleSetsStorage.js';
@@ -2370,8 +2371,8 @@ export default function MainScreen({
   const autoCheckEntries = useMemo(
     () => [
       ...spellingTabEntries,
-      ...consistencyTabEntries.filter(
-        (entry) => entry.group?.patternKind === 'auxiliary-verb',
+      ...consistencyTabEntries.filter((entry) =>
+        isAuxiliaryResultGroup(entry.group),
       ),
     ],
     [spellingTabEntries, consistencyTabEntries],

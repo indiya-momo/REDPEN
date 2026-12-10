@@ -1,3 +1,5 @@
+import { isAuxiliaryResultPatternKind } from './auxiliaryVerbPairUnify.js';
+
 /** @typedef {'literal-slot' | 'auxiliary' | 'unify'} ConsistencyCheckScope */
 
 export const LITERAL_SLOT_PATTERN_KINDS = [
@@ -38,7 +40,7 @@ export function filterCustomRulesByConsistencyScope(rules, scope) {
  * @returns {ConsistencyCheckScope | 'other'}
  */
 export function consistencyGroupScope(group) {
-  if (group.patternKind === 'auxiliary-verb') return 'auxiliary';
+  if (isAuxiliaryResultPatternKind(group.patternKind)) return 'auxiliary';
   if (LITERAL_SLOT_PATTERN_KINDS.includes(group.patternKind)) {
     return 'literal-slot';
   }

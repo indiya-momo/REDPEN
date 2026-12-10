@@ -27,6 +27,12 @@ import {
   BON_BOJO_DIRECTION_TIP,
   bonBojoRequiredBadgeLabel,
 } from '../lib/bonBojoRules.js';
+import {
+  AUX_VERB_PAIR_UNIFY_DIRECTION,
+  AUX_VERB_PAIR_UNIFY_GRADE,
+  AUX_VERB_PAIR_UNIFY_PATTERN_KIND,
+  isAuxiliaryResultGroup,
+} from '../lib/auxiliaryVerbPairUnify.js';
 
 const AUXILIARY_DIRECTION_TIPS = new Set(Object.values(BON_BOJO_DIRECTION_TIP));
 const AUXILIARY_ALLOW_TIP =
@@ -546,10 +552,19 @@ export default function CheckResultsPanel({
             : '');
     // 방향 안내는 카드 본문 tip으로 올리지 않는다. 붙임 필수 tip은 결과 칸에서 뺀다.
     const isAuxDirectionTip = AUXILIARY_DIRECTION_TIPS.has(tipText);
+    const isAuxResult = isAuxiliaryResultGroup(group);
+    const isAuxPairUnify =
+      group.patternKind === AUX_VERB_PAIR_UNIFY_PATTERN_KIND;
     const auxiliaryAllowTip =
       group.patternKind === 'auxiliary-verb' && tipText === AUXILIARY_ALLOW_TIP
         ? tipText
         : '';
+    const auxiliaryPairUnifyGrade = isAuxPairUnify
+      ? AUX_VERB_PAIR_UNIFY_GRADE
+      : '';
+    const auxiliaryPairUnifyDirection = isAuxPairUnify
+      ? String(group.auxPairUnifyDirection ?? AUX_VERB_PAIR_UNIFY_DIRECTION)
+      : '';
     const auxiliarySpaceDirectionTip =
       group.patternKind === 'auxiliary-verb' &&
       isAuxDirectionTip &&
@@ -560,26 +575,23 @@ export default function CheckResultsPanel({
     const showCardTip =
       Boolean(tipText) &&
       !isAuxDirectionTip &&
-      (!isConsistency ||
-        count === 0 ||
-        group.patternKind === 'auxiliary-verb');
+      !isAuxPairUnify &&
+      (!isConsistency || count === 0 || isAuxResult);
     const selected = isSameGroupAsSelected(group, source);
-    const auxiliarySpacing =
-      group.patternKind === 'auxiliary-verb'
-        ? countAuxiliaryMatchedSpacingSurfaces(
-            group.instances,
-            isAuxiliaryDictSolidInstance,
-          )
-        : null;
-    const auxiliarySpacingParts =
-      group.patternKind === 'auxiliary-verb'
-        ? listAuxiliarySpacingLineParts(
-            auxiliarySpacing &&
-              shouldShowAuxiliarySpacingBreakdown(auxiliarySpacing)
-              ? auxiliarySpacing
-              : null,
-          )
-        : [];
+    const auxiliarySpacing = isAuxResult
+      ? countAuxiliaryMatchedSpacingSurfaces(
+          group.instances,
+          isAuxiliaryDictSolidInstance,
+        )
+      : null;
+    const auxiliarySpacingParts = isAuxResult
+      ? listAuxiliarySpacingLineParts(
+          auxiliarySpacing &&
+            shouldShowAuxiliarySpacingBreakdown(auxiliarySpacing)
+            ? auxiliarySpacing
+            : null,
+        )
+      : [];
     const requiredBadge =
       group.patternKind === 'auxiliary-verb'
         ? bonBojoRequiredBadgeLabel(group.bonBojoItemId)
@@ -644,6 +656,16 @@ export default function CheckResultsPanel({
                     {auxiliaryAllowTip ? (
                       <span className="aux-direction-tip-inline aux-direction-tip-inline--allow-head">
                         <OrthographyRefText text={auxiliaryAllowTip} />
+                      </span>
+                    ) : null}
+                    {auxiliaryPairUnifyGrade ? (
+                      <span className="aux-direction-tip-inline aux-direction-tip-inline--allow-head">
+                        <OrthographyRefText text={auxiliaryPairUnifyGrade} />
+                      </span>
+                    ) : null}
+                    {auxiliaryPairUnifyDirection ? (
+                      <span className="aux-direction-tip-inline">
+                        <OrthographyRefText text={auxiliaryPairUnifyDirection} />
                       </span>
                     ) : null}
                     {auxiliarySpacingParts.length > 0 ? (
@@ -769,7 +791,7 @@ export default function CheckResultsPanel({
                       : undefined
                   }
                 />
-              ) : group.patternKind === 'auxiliary-verb' ? (
+              ) : isAuxResult ? (
                 <AuxiliarySpacingPageRows
                   pillClass={(inst) =>
                     isAuxiliaryDictSolidInstance(inst)

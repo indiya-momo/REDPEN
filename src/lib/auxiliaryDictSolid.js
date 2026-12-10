@@ -24,7 +24,9 @@ import {
   attachAuxiliaryVerbPairFields,
   auxiliaryLemmaFromGroup,
   isConfirmedAuxiliaryMorph,
+  warmAuxiliaryMorphCache,
 } from './auxiliaryMorphFilter.js';
+import { appendAuxiliaryVerbPairUnifyGroups } from './auxiliaryVerbPairUnify.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
 import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
 import {
@@ -637,8 +639,10 @@ export async function enrichAuxiliaryDictSolid(groups, opts = {}) {
     if (group.auxSplitLongCompound && instances.length === 0) return [];
     return [{ ...group, instances }];
   });
-  return attachAuxiliaryVerbPairFields(
-    pruneCompoundHeadsFromGlueOptional(next),
-    opts,
+  const pruned = pruneCompoundHeadsFromGlueOptional(next);
+  // 붙임 추가·사전 관문 뒤 원형 칸 — 캐시를 다시 데운 다음 attach.
+  await warmAuxiliaryMorphCache(pruned, opts).catch(() => 0);
+  return appendAuxiliaryVerbPairUnifyGroups(
+    attachAuxiliaryVerbPairFields(pruned, opts),
   );
 }

@@ -597,9 +597,9 @@ describe('auxiliaryDictSolid', () => {
       auxGroup('verb-boda1', '(아/어) + 보다', '걸려 보았다'),
     ];
     const next = await enrichAuxiliaryDictSolid(groups, { verbForms });
-    const kept = next.flatMap((g) =>
-      (g.instances ?? []).map((i) => i.matchedText),
-    );
+    const kept = next
+      .filter((g) => g.patternKind === 'auxiliary-verb')
+      .flatMap((g) => (g.instances ?? []).map((i) => i.matchedText));
     expect(kept).toEqual([
       '기다려 보았다',
       '기다려보았다',
@@ -649,7 +649,9 @@ describe('auxiliaryDictSolid', () => {
       ];
       const afterGlue = await enrichAuxiliaryDictSolid(glue, { verbForms });
       expect(
-        afterGlue.flatMap((g) => (g.instances ?? []).map((i) => i.matchedText)),
+        afterGlue
+          .filter((g) => g.patternKind === 'auxiliary-verb')
+          .flatMap((g) => (g.instances ?? []).map((i) => i.matchedText)),
       ).toEqual(['기다려 보았다', '기다려보았다', '깨뜨려 보았다']);
 
       const split = {

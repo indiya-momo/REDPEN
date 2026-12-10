@@ -51,7 +51,8 @@ export async function fillMorphRemoteCache(texts, opts = {}) {
 
   let missing = unique.filter((t) => !hasTokens(t));
   let stored = 0;
-  if (!localReady && missing.length) {
+  // 로컬 ready여도 토큰이 비는 어절은 서버 Kiwi로 채운다(붙임 표면 등).
+  if (missing.length) {
     stored += await prefetchKiwi(missing, prefetchOpts).catch(() => 0);
     missing = unique.filter((t) => !hasTokens(t));
   }

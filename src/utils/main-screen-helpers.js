@@ -6,6 +6,7 @@ import {
   buildPageByNum,
   compareInstancesReadingOrder,
 } from '../lib/matchReadingOrder.js';
+import { isAuxiliaryResultGroup } from '../lib/auxiliaryVerbPairUnify.js';
 
 /** @typedef {'spelling' | 'consistency'} WorkTab */
 /** @typedef {import('../lib/ruleEngine.js').GroupedResult} GroupedResult */
@@ -92,7 +93,7 @@ export function buildTabEntries(
     if (group.patternKind === 'toc-body') continue;
     // 본+보: 발견 있는 항목만 (문자열 찾기 0건 줄과 구분)
     if (
-      group.patternKind === 'auxiliary-verb' &&
+      isAuxiliaryResultGroup(group) &&
       group.instances.length === 0
     ) {
       continue;

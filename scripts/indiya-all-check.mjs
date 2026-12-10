@@ -413,9 +413,43 @@ async function runBonBojo4(pages, outPath) {
   const { formatAuxVerbPairCell } = await import(
     '../src/lib/auxiliaryMorphFilter.js'
   )
+  const { AUX_VERB_PAIR_UNIFY_PATTERN_KIND } = await import(
+    '../src/lib/auxiliaryVerbPairUnify.js'
+  )
+  const { countAuxiliaryMatchedSpacingSurfaces } = await import(
+    '../src/lib/auxiliaryVerbSpacingSummary.js'
+  )
   const lines = ['번호\t쪽\t입력\t용언 + 용언\t대치어\t도움말\t기준']
+  const unifyLines = [
+    '번호\t용언 + 용언\t등급\t방향\t붙임\t띄움\t총\t대치예',
+  ]
   let rows = 0
+  let unifyBundles = 0
   for (const group of withZeroRows) {
+    if (group.patternKind === AUX_VERB_PAIR_UNIFY_PATTERN_KIND) {
+      unifyBundles += 1
+      const spacing = countAuxiliaryMatchedSpacingSurfaces(group.instances)
+      const sample = (group.instances || []).find((inst) =>
+        /\s/.test(String(inst.matchedText ?? '')),
+      )
+      unifyLines.push(
+        [
+          '④쌍통일',
+          tsvEscape(group.label || ''),
+          tsvEscape(group.tip || ''),
+          tsvEscape(group.auxPairUnifyDirection || ''),
+          spacing.glued,
+          spacing.spaced,
+          (group.instances || []).length,
+          tsvEscape(
+            sample
+              ? `${sample.matchedText}→${sample.suggestedText}`
+              : '',
+          ),
+        ].join('\t'),
+      )
+      continue
+    }
     const tip = String(group.tip || group.label || group.find || '').trim()
     const label = String(
       group.label || group.find || group.patternKind || group.id || '',
@@ -439,9 +473,13 @@ async function runBonBojo4(pages, outPath) {
     }
   }
   writeTsv(outPath, lines)
+  const unifyPath = path.join(path.dirname(outPath), 'verbpair-unify.tsv')
+  writeTsv(unifyPath, unifyLines)
   console.log(
     '④ bonbojo.tsv',
     rows,
+    'verbpair-unify',
+    unifyBundles,
     `${((performance.now() - t0) / 1000).toFixed(1)}s`,
   )
   return rows

@@ -6,6 +6,10 @@ import {
 } from './consistencyUnifyRegister.js';
 import { AUXILIARY_VERB_BADGE_LABEL } from './bonBojoRules.js';
 import {
+  AUX_VERB_PAIR_UNIFY_GRADE,
+  AUX_VERB_PAIR_UNIFY_PATTERN_KIND,
+} from './auxiliaryVerbPairUnify.js';
+import {
   LITERAL_FIND_FEATURE_LABEL,
   UNIFY_FEATURE_LABEL,
 } from './consistencyRuleLimit.js';
@@ -57,6 +61,13 @@ export function getConsistencyResultCardParts(group, customRules = []) {
     return {
       badge: '공통 항목 찾기',
       label: consistencyFindDisplayLabel(group),
+    };
+  }
+
+  if (group.patternKind === AUX_VERB_PAIR_UNIFY_PATTERN_KIND) {
+    return {
+      badge: AUX_VERB_PAIR_UNIFY_GRADE,
+      label: auxiliaryItemTitle(group),
     };
   }
 

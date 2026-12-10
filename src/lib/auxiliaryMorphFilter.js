@@ -460,9 +460,24 @@ export function splitBonBojoMorph(analyzed, lemma, surface, opts = {}) {
   const analyze = opts.analyze ?? analyzeLine;
   const stem = String(lemma ?? '').trim();
   const pair = stem ? `${stem}다` : '';
-  if (!analyzed) return { main: '', pair: '', status: '분석 없음' };
   let working = analyzed;
   let splitSurface = surface;
+  // 붙임 표면 분석이 비면(캐시 미스) 보조 앞 띄움 재분석 — 띄움 쪽이 캐시에 있는 경우가 많다.
+  if ((!working || !(working.tokens ?? []).length) && stem) {
+    const spaced = spaceBeforeAuxStem(surface, stem);
+    if (spaced) {
+      try {
+        const re = analyze(spaced);
+        if (re?.tokens?.length) {
+          working = re;
+          splitSurface = spaced;
+        }
+      } catch {
+        /* 아래 분석 없음 */
+      }
+    }
+  }
+  if (!working) return { main: '', pair: '', status: '분석 없음' };
   if (stem && needsSpacedReanalyze(working)) {
     const spaced = spaceBeforeAuxStem(surface, stem);
     if (spaced) {
@@ -962,6 +977,8 @@ export function collectAuxiliaryMorphSurfaces(groups, pageTexts = []) {
         out.push(`${prevInfo.prev}${wordSurface}`);
       }
       out.push(wordSurface || matched);
+      // attach·원형 칸은 matchedText만 분석한다. 어절 확장이 달라도 원문을 넣는다.
+      if (matched && matched !== wordSurface) out.push(matched);
     }
   }
   return out;

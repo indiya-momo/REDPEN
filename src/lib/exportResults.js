@@ -17,6 +17,7 @@ import {
   isConsistencyUnifyResultGroup,
   resolveConsistencyGroupTailWord,
 } from './consistencyUnifyRegister.js';
+import { isAuxiliaryResultPatternKind } from './auxiliaryVerbPairUnify.js';
 import { formatAuxiliaryVerbResultLabel } from './patternDisplayLabels.js';
 import { groupPhraseSlotInstancesByFill } from './phraseSlotResultGroups.js';
 import { encodeSpacesVisible } from './spaceVisibleText.js';
@@ -1048,7 +1049,7 @@ export async function downloadSpellingExportModel(model, filename) {
  * @param {import('./ruleTypes.js').Rule[]} [customRules]
  */
 function consistencyCategoryOf(group, customRules = []) {
-  if (group.patternKind === 'auxiliary-verb') {
+  if (isAuxiliaryResultPatternKind(group.patternKind)) {
     return AUXILIARY_EXPORT_CATEGORY;
   }
   if (group.patternKind === 'phrase-slot-find') {
@@ -1116,7 +1117,7 @@ export function formatAuxiliaryExportExamples(
  * @param {import('./ruleEngine.js').GroupedResult} group
  */
 function consistencyEntryLabel(group) {
-  if (group.patternKind === 'auxiliary-verb') {
+  if (isAuxiliaryResultPatternKind(group.patternKind)) {
     return group.tailWord
       ? formatAuxiliaryVerbResultLabel(group.tailWord, group.groupDisplayLabel)
       : group.groupDisplayLabel?.trim() || group.label || '';
