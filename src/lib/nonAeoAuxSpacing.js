@@ -202,6 +202,9 @@ export function collectNonAeoAuxCandidates(text) {
       const seoHead = isSeoEndingHead(head);
       if (!seoHead && !hasExplicitNonAeoConnective(head, hit.itemId)) continue;
       if (head.endsWith('다') && DA_GA_CONNECTIVE_TAILS.has(tail)) continue;
+      // 「-서가」(체언+서가)·「-어지다」계는 제47항 비아/어 보조가 아님
+      if (seoHead && tail === '가') continue;
+      if (/(?:어|아)지$/.test(head)) continue;
       out.push({
         index: start,
         end,

@@ -343,9 +343,37 @@ function parseGroupLabel(row) {
 function itemFromRow(row, label, itemId, tip = '', groupLabel = '') {
   const rawMode = String(row.match_mode ?? row.matchmode ?? '').trim();
   const inventoryOnly = parseInventoryOnly(row, rawMode);
-  const matchMode = inventoryOnly ? 'any-before' : parseMatchMode(rawMode);
+  let matchMode = inventoryOnly ? 'any-before' : parseMatchMode(rawMode);
   const displayLabel = String(row.display_label ?? row.displaylabel ?? '').trim();
-  const stems = parseStems(row, label);
+  let stems = parseStems(row, label);
+  // verb-verb-chida: 시트에 치/친/쳤처럼 1음절만 오면 치명적 오탐.
+  // 치르·치루 계만 남기고 stem-list 고정(치료·친구·치솟다 차단).
+  if (itemId === 'verb-verb-chida') {
+    const CHIDA_STEMS = [
+      '치르',
+      '치른',
+      '치렀',
+      '치러',
+      '치루',
+      '치룬',
+      '치뤘',
+      '치룰',
+    ];
+    const raw = stems ?? [];
+    const kept = raw.filter(
+      (s) =>
+        String(s).length >= 2 &&
+        /치르|치루/.test(String(s)) &&
+        String(s) !== '치를',
+    );
+    if (kept.length !== raw.length || matchMode !== 'stem-list') {
+      console.warn(
+        `  ⚠ ${itemId}: stems/match_mode를 stem-list+치르/치루…로 고정 (시트 짧은 줄기 방지)`,
+      );
+    }
+    stems = kept.length ? kept : CHIDA_STEMS;
+    matchMode = 'stem-list';
+  }
   const except = parseExcept(row);
   const tipText = String(tip ?? '').trim();
   const bundleLabel = String(groupLabel ?? '').trim();

@@ -13,7 +13,10 @@ import {
   UNIFY_SPACED_PART_MIN_HANGUL,
   UNIFY_TRAILING_JOSA,
 } from './unifyHangulBasics.js';
-import { isSubjectParticleGaEojeol } from './unifySubjectJosaGa.js';
+import {
+  hangulSyllableHasBatchim,
+  isSubjectParticleGaEojeol,
+} from './unifySubjectJosaGa.js';
 import {
   isDigitCountUnitGluedPart,
   isDigitCountUnitKey,
@@ -61,6 +64,16 @@ export function stripTrailingJosaHeuristic(
     // 가: 앞 음절 받침 없고, 어절이 사전 명사가 아닐 때만 조사.
     // 을·는·를·은은 그대로 뗀다. 나이처럼 어간 1음절은 위에서 유지.
     if (josa === '가' && !countUnitStem && !isSubjectParticleGaEojeol(last)) {
+      continue;
+    }
+    // 으로: 받침 있는 어간 / 로: 받침 없는 어간
+    const stemEnd = stemLast[stemLast.length - 1] ?? '';
+    if (josa === '으로' && !hangulSyllableHasBatchim(stemEnd)) continue;
+    if (
+      josa === '로' &&
+      !last.endsWith('으로') &&
+      hangulSyllableHasBatchim(stemEnd)
+    ) {
       continue;
     }
     parts[parts.length - 1] = stemLast;
@@ -153,6 +166,8 @@ export function isValidSpacedUnifyVariant(variant) {
   if (!/\s/.test(v)) return false;
   const parts = v.split(/\s+/).filter(Boolean);
   if (parts.length < 2) return false;
+  // 공백 칸이 둘을 넘는 기준(어절 4개+)은 제외
+  if (parts.length > 3) return false;
   if (isUnifyArt46MonoSpacedAllow(v)) return true;
   return parts.every((part, i) => {
     // 18 가구 — 숫자 덩어리·셈 단위 덩어리 (단위는 1음절 가능)

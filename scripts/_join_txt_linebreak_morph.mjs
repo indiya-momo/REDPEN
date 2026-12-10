@@ -75,10 +75,19 @@ function hangulSyllableCount(s) {
 /** 다음 줄 머리가 조사·어미·접미사로 이어질 때 */
 const JOIN_RIGHT_EDGE_TAG_RE = /^(?:J|E|XSN|XSV|XSA|VCP|VCN)/u;
 
+/** 숫자·영문만 있는 줄 — 한글 줄바꿈 이음 대상이 아님 */
+function isDigitOrLatinOnlyLine(s) {
+  const t = String(s ?? '').trim();
+  if (!t) return false;
+  if (/[\uAC00-\uD7A3]/u.test(t)) return false;
+  return /[0-9A-Za-z]/u.test(t);
+}
+
 function shouldJoinByMorph(left, right, analyze) {
   const L = String(left ?? '').replace(/\s+$/u, '');
   const R = String(right ?? '').replace(/^\s+/u, '');
   if (!L || !R) return false;
+  if (isDigitOrLatinOnlyLine(L) || isDigitOrLatinOnlyLine(R)) return false;
   if (SENTENCE_END_RE.test(L)) return false;
   const last = L[L.length - 1];
   const first = R[0];

@@ -158,6 +158,8 @@ export function classifyConnectiveBeforeAux(head, auxItemId = '') {
   }
   if (h.endsWith('라') || h.endsWith('러')) {
     if (h.endsWith('으라') || h.endsWith('으러')) return 'non-aeo';
+    // 목적 -(으)러 뒤에는 지다가 오지 않는다(치러지다).
+    if (String(auxItemId ?? '').trim() === 'verb-jida') return 'aeo';
     return isAeoRaReoHead(h) ? 'aeo' : 'non-aeo';
   }
   for (const ending of NON_AEO_ENDINGS) {

@@ -33,7 +33,11 @@ export function resolveEojeolMatch(text, start, end, options = {}) {
   ) {
     let i = s - 1;
     while (i >= 0 && /\s/.test(text[i])) i -= 1;
-    if (i >= 0 && HANGUL_SYLLABLE.test(text[i])) {
+    // 숫자·영문 줄이 끼어 있으면 잇지 않는다(해\n12\n보자).
+    const gap = text.slice(i + 1, s);
+    if (/[0-9A-Za-z]/u.test(gap) && !/[\uAC00-\uD7A3]/u.test(gap)) {
+      // keep s
+    } else if (i >= 0 && HANGUL_SYLLABLE.test(text[i])) {
       const skipped = text.slice(i + 1, s);
       const matchSlice = text.slice(s, end);
       // 줄바꿈만 + 한 어절 조각이면 잇는다. 「줄\n물 속」처럼 띄어 쓴 다음 어절은 잇지 않음.

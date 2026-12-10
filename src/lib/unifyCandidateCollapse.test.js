@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  dropTruncatedPrefixClusters,
   isNestedSpacingCluster,
   normalizeSpacingClusters,
 } from './unifyCandidateCollapse.js';
@@ -261,7 +262,7 @@ describe('normalizeSpacingClusters', () => {
     expect(out[0].totalCount).toBe(7);
   });
 
-  it('가짜 짧은 키(가치평)로는 흡수하지 않는다', () => {
+  it('가짜 짧은 키(가치평)로는 흡수하지 않고, 긴 기준과 겹치면 잘린 기준만 뺀다', () => {
     const out = normalizeSpacingClusters([
       cluster({
         key: '가치평',
@@ -277,6 +278,24 @@ describe('normalizeSpacingClusters', () => {
       }),
     ]);
     expect(out.find((c) => c.key === '가치평가')).toBeTruthy();
-    expect(out.find((c) => c.key === '가치평')).toBeTruthy();
+    expect(out.find((c) => c.key === '가치평')).toBeUndefined();
+  });
+
+  it('dropTruncatedPrefixClusters — 경제위는 경제위기에 덮이면 빠진다', () => {
+    const out = dropTruncatedPrefixClusters([
+      cluster({
+        key: '경제위',
+        variants: ['경제위'],
+        counts: { 경제위: 1 },
+        totalCount: 1,
+      }),
+      cluster({
+        key: '경제위기',
+        variants: ['경제위기', '경제 위기'],
+        counts: { 경제위기: 1, '경제 위기': 1 },
+        totalCount: 2,
+      }),
+    ]);
+    expect(out.map((c) => c.key)).toEqual(['경제위기']);
   });
 });

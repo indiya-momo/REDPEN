@@ -371,6 +371,32 @@ export function collapseLongerIntoShorterUnits(clusters) {
 }
 
 /**
+ * 긴 기준 키의 접두인 잘린 기준(유효한 2어절 띄움 단위가 아님)을 뺀다.
+ * 예: 경제위기와 겹치는 경제위.
+ * @param {UnifySpacingCluster[]} clusters
+ * @returns {UnifySpacingCluster[]}
+ */
+export function dropTruncatedPrefixClusters(clusters) {
+  if (clusters.length < 2) return clusters;
+  const list = clusters.map(cloneCluster);
+  const removed = new Set();
+  for (let i = 0; i < list.length; i++) {
+    if (removed.has(i)) continue;
+    const shorter = list[i];
+    if (hasValidShortSpacedUnit(shorter)) continue;
+    for (let j = 0; j < list.length; j++) {
+      if (i === j || removed.has(j)) continue;
+      const longer = list[j];
+      if (longer.key.length <= shorter.key.length) continue;
+      if (!longer.key.startsWith(shorter.key)) continue;
+      removed.add(i);
+      break;
+    }
+  }
+  return list.filter((_, i) => !removed.has(i));
+}
+
+/**
  * @param {UnifySpacingCluster[]} clusters
  * @returns {UnifySpacingCluster[]}
  */
@@ -379,7 +405,7 @@ export function normalizeSpacingClusters(clusters) {
   const cleaned = clusters.map(cleanClusterPunctuation);
   const nested = collapseNestedSpacingClusters(mergeClustersByKey(cleaned));
   const shared = collapseSharedSecondPrefixClusters(nested);
-  return collapseLongerIntoShorterUnits(shared);
+  return dropTruncatedPrefixClusters(collapseLongerIntoShorterUnits(shared));
 }
 
 /**

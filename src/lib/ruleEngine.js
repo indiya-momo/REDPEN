@@ -29,6 +29,16 @@ import {
   resolveSpellingLabelPair,
   resolveSpellingVariant,
 } from './spellingFindReplaces.js';
+import {
+  isLoanwordProperNounPlusComponent,
+  isLoanwordSpellingRule,
+} from './loanwordCheckRules.js';
+import { analyzeLine } from './kiwiMorph/analyze.js';
+import {
+  dictAutoSearchMorphWindow,
+  judgeNounJoinByMorph,
+} from './dictAutoSearchMorph.js';
+import { hangulSyllableCount } from './unifyHangulBasics.js';
 
 /**
  * @typedef {Object} PageText
@@ -98,6 +108,47 @@ function ruleRequiresLeadingBoundary(rule) {
   }
   const tail = String(rule.tailWord ?? '').trim();
   return Boolean(tail) && !/\s/.test(tail);
+}
+
+/**
+ * 등재 묶음 띄움 find의 마지막 어절이 한글 1음절일 때, 형태소상 명사로
+ * 그 자리에서 끝나지 않으면 뺀다(경제 계\n속 → 계속 오접합 방지).
+ * @param {string} text
+ * @param {number} start
+ * @param {number} end
+ * @param {string} matchedText
+ */
+function shouldDropDictBundleOneCharTail(text, start, end, matchedText) {
+  if (!/[\n\r]/.test(String(text ?? '').slice(start, end))) return false;
+  const surface = String(matchedText ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!/\s/.test(surface)) return false;
+  const parts = surface.split(' ');
+  const last = parts[parts.length - 1] ?? '';
+  if (hangulSyllableCount(last) !== 1) return false;
+
+  let pieceEnd = end;
+  while (pieceEnd > start && !isHangulSyllable(text[pieceEnd - 1])) {
+    pieceEnd -= 1;
+  }
+  let pieceStart = pieceEnd;
+  while (pieceStart > start && isHangulSyllable(text[pieceStart - 1])) {
+    pieceStart -= 1;
+  }
+  if (pieceEnd - pieceStart !== 1) return false;
+
+  const ctx = dictAutoSearchMorphWindow(text, start, end, pieceEnd);
+  const windowFrom = start - ctx.relStart;
+  const analyzed = analyzeLine(ctx.window);
+  return (
+    judgeNounJoinByMorph(
+      ctx.window,
+      pieceStart - windowFrom,
+      pieceEnd - windowFrom,
+      analyzed,
+    ) !== 'join'
+  );
 }
 
 function yieldToMain() {
@@ -449,9 +500,39 @@ function applyRuleToPages(rule, pages, byKey, globalExcludePhrases, errors) {
         if (!atLineStart) {
           const prevChar = text[instanceIndex - 1] ?? '';
           if (prevChar && isLetterOrDigit(prevChar)) {
-            continue;
+            const loanwordOk =
+              isLoanwordSpellingRule(rule) &&
+              (() => {
+                let left = instanceIndex;
+                while (left > 0 && isHangulSyllable(text[left - 1])) left -= 1;
+                let right = matchEnd;
+                while (right < text.length && isHangulSyllable(text[right])) {
+                  right += 1;
+                }
+                const eojeol = text.slice(left, right);
+                const analyzed = analyzeLine(eojeol);
+                return isLoanwordProperNounPlusComponent(
+                  text,
+                  instanceIndex,
+                  match[0],
+                  analyzed,
+                );
+              })();
+            if (!loanwordOk) continue;
           }
         }
+      }
+      // 표준국어대사전 등재(명사) 묶음(경제^): 한 글자 꼬리는 형태소로 명사 끝인지 확인
+      if (
+        /등재\(명사\)/.test(String(rule.dividerLabel ?? '')) &&
+        shouldDropDictBundleOneCharTail(
+          text,
+          instanceIndex,
+          matchEnd,
+          instanceMatchedText,
+        )
+      ) {
+        continue;
       }
       const matchSlice = text.slice(match.index, matchEnd);
       const isAuxiliaryVerb = rule.patternKind === 'auxiliary-verb';

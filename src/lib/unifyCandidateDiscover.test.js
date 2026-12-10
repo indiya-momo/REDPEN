@@ -644,7 +644,7 @@ describe('discoverSpacingUnifyCandidates', () => {
     }
   });
 
-  it('5토큰 이상 합성어도 붙임·띄움 이형태를 잡는다', () => {
+  it('어절 4개 이상 띄움은 표기 통일 후보에서 뺀다', () => {
     const clusters = discoverSpacingUnifyCandidates([
       {
         pageNum: 1,
@@ -653,10 +653,7 @@ describe('discoverSpacingUnifyCandidates', () => {
       },
     ]);
     const hit = clusters.find((c) => c.key === '남북한경제협력사업');
-    expect(hit).toBeTruthy();
-    expect(hit.variants).toEqual(
-      expect.arrayContaining(['남북한경제협력사업', '남북한 경제 협력 사업']),
-    );
+    expect(hit).toBeFalsy();
   });
 
   it('짧은 단위가 있으면 조사 붙은 긴 키를 흡수한다', () => {

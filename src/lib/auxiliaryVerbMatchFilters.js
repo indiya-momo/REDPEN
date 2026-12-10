@@ -131,7 +131,10 @@ const DEP_NOUN_JOSA_ON_HEAD =
  * 종결 `-ㄴ가/-은가/-는가/-던가` + 보다(보·봐…) — 해설: 이미 띄어 쓰는 올바른 표기.
  * stem `가 봐` 등이 `사랑인가 봐`를 본조로 오인하지 않게.
  */
-const INTERROGATIVE_GA_BEFORE_BODA = /(?:인|은|는|던)가$/u;
+const INTERROGATIVE_GA_BEFORE_BODA = /(?:인|은|는|던|든)가$/u;
+
+/** 체언+조사 「와」(도와·와 주다 제외 — 「와」 앞 2음절 이상) */
+const NOUN_WA_JOSA_ON_HEAD = /[\uAC00-\uD7A3]{2,}와$/u;
 
 /** 보다 계열 onset (stem 뒤절) */
 const BODA_TAIL_ONSETS = new Set([
@@ -191,6 +194,21 @@ export function isNounBogiManAfterItda(stemHead, stemTail, headCapture, match) {
   if (!COMPLETE_ITDA_BEFORE_BOGI.test(headCapture.trim())) return false;
   const tailCapture = String(match[2] ?? '').trim();
   return /^보기만/.test(tailCapture);
+}
+
+/**
+ * 연도+「만 해도」— 본조 하다 오인 아님.
+ * @param {RegExpExecArray} match
+ */
+export function isYearManHaedo(match) {
+  const matched = String(match?.[0] ?? '');
+  if (!/만\s*해도|만해도/.test(matched.replace(/\s+/g, ' '))) {
+    if (!/만$/.test(String(match?.[1] ?? '').trim())) return false;
+  }
+  const idx = Number(match?.index) || 0;
+  const input = String(match?.input ?? '');
+  const ctx = input.slice(Math.max(0, idx - 16), idx + matched.length + 8);
+  return /\d{2,4}\s*년/.test(ctx) && /만\s*해도|만해도/.test(ctx.replace(/\s+/g, ''));
 }
 
 /** 명사 「줄」+조사 — 앞다투어 줄을 서다 (주다 「어 줄」 오인) */
@@ -296,6 +314,11 @@ export function shouldSkipLongCompoundSplit(rule, match) {
   if (head.endsWith('고') && /^들/.test(tail)) {
     return true;
   }
+  // `-든가` — 선택·의문 어미. 보조용언 가다 아님.
+  if (head.endsWith('든') && /^가/.test(tail)) {
+    return true;
+  }
+  if (NOUN_WA_JOSA_ON_HEAD.test(head)) return true;
   if (bonVerbHeadSyllableCount(head) <= BON_VERB_HEAD_MAX_SYLLABLES) return true;
   if (isLexicalHaeCompoundHead(head)) return true;
   if (AUX_FALSE_HAE_HEAD_CAPTURES.has(head)) return true;
@@ -335,6 +358,8 @@ export function shouldSkipAuxiliaryVerbMatch(rule, match) {
   if (isNounJulWithJosa(stemHead, stemTail, match)) return true;
   if (isHaeJilMuryeop(stemHead, headCapture, match)) return true;
 
+  if (NOUN_WA_JOSA_ON_HEAD.test(headCapture)) return true;
+
   if (glued) {
     if (headEndsWithParticleBeforeAux(headCapture)) return true;
     if (headEndsWithDepNounJosa(headCapture)) return true;
@@ -358,6 +383,8 @@ export function shouldSkipAuxiliaryVerbMatch(rule, match) {
       return true;
     }
   }
+
+  if (isYearManHaedo(match)) return true;
 
   return false;
 }

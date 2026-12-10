@@ -86,10 +86,18 @@ describe('맞춤법 띄어쓰기 규칙 — 앞 한글 경계', () => {
     ]);
   });
 
-  it('외래어 시트 규칙은 합성어 안의 표기(리먼브라더스)도 잡는다', () => {
+  it('외래어는 어절 중간 조각을 빼고, 어절 첫머리·고유명사+뒤 성분만 잡는다', () => {
     const brother = buildSpellingCheckRuleFromBuiltIn({
       find: '브라더',
       replace: '브러더',
+      enabled: true,
+      builtIn: true,
+      category: 'loanword',
+      dividerLabel: '외래어 표기법(영어)',
+    });
+    const turkey = buildSpellingCheckRuleFromBuiltIn({
+      find: '터키',
+      replace: '튀르키예',
       enabled: true,
       builtIn: true,
       category: 'loanword',
@@ -103,8 +111,11 @@ describe('맞춤법 띄어쓰기 규칙 — 앞 한글 경계', () => {
       category: 'loanword',
       dividerLabel: '외래어 표기법(영어)',
     });
-    expect(hits([brother], '리먼브라더스')).toEqual(['브라더']);
+    expect(brother.requireLeadingBoundary).toBe(true);
+    expect(hits([turkey], '켄터키 치킨')).toEqual([]);
     expect(hits([head], '금융 시스')).toEqual(['시스']);
+    // 리먼브라더스: Kiwi가 리먼=NNP로 나눌 때만 통과(단위 시험은 경계 복구만 확인)
+    expect(hits([brother], '브라더스')).toEqual(['브라더']);
   });
 
   it('붙여 쓴 오기 행(되요 등)은 경계를 켜지 않는다 — 안되요도 잡음', () => {
@@ -208,9 +219,13 @@ describe('맞춤법 띄어쓰기 규칙 — 앞 한글 경계', () => {
       ['루즈 색 립스틱', '루즈'],
       ['그녀는 루즈를 발랐다', '루즈'],
       ['루즈\n색', '루즈'],
-      ['립루즈를 고른다', '루즈'],
     ])('「%s」는 잡는다', (text, expected) => {
       expect(hits([luju], text)).toEqual([expected]);
+    });
+
+    it('어절 중간 「립루즈」「트럼프루즈」는 잡지 않는다', () => {
+      expect(hits([luju], '립루즈를 고른다')).toEqual([]);
+      expect(hits([luju], '트럼프루즈')).toEqual([]);
     });
   });
 

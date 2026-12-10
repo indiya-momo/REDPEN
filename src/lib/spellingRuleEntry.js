@@ -1,4 +1,5 @@
 import { compileSpellingFindsAlternation } from './regexFromFind.js';
+import { isLoanwordSpellingRule } from './loanwordCheckRules.js';
 
 /**
  * @param {{ ruleId?: string, find: string, finds?: string[] }} entry
@@ -141,6 +142,9 @@ export function buildSpellingCheckRuleFromBuiltIn(rule) {
   const boundary = spellingRuleNeedsLeadingHangulBoundary(rule)
     ? { spellingLeadingHangulBoundary: true }
     : {};
+  const loanwordBoundary = isLoanwordSpellingRule(rule)
+    ? { requireLeadingBoundary: true }
+    : {};
 
   if (finds.length < 2) {
     const surface = String(rule.find ?? '').trim();
@@ -154,7 +158,7 @@ export function buildSpellingCheckRuleFromBuiltIn(rule) {
         label,
       };
     }
-    return { ...rule, label, ...boundary };
+    return { ...rule, label, ...boundary, ...loanwordBoundary };
   }
 
   const alternation = compileSpellingFindsAlternation(finds);
@@ -168,5 +172,6 @@ export function buildSpellingCheckRuleFromBuiltIn(rule) {
     label,
     spellingFinds: finds,
     ...boundary,
+    ...loanwordBoundary,
   };
 }

@@ -184,7 +184,8 @@ export function resolveRegisteredVerbLemmaFromHost(host) {
 }
 
 /**
- * Long-compound silence: head itself is registered lemma (...da) only.
+ * 긴 합성어 칸 silence: head 자체가 …다 등재 기본형일 때만 (연결어미 오분할).
+ * 활용형 해소는 쓰지 않는다 — `들어와`→`들어오다`로 긴 칸을 비우지 않음.
  * @param {string} head
  */
 export function shouldSilenceLongCompoundHostAsRegisteredLemma(head) {
@@ -192,6 +193,20 @@ export function shouldSilenceLongCompoundHostAsRegisteredLemma(head) {
   const h = hangulOnly(head);
   if (!h || !h.endsWith('\uB2E4')) return false;
   return lemmaSet.has(h);
+}
+
+/**
+ * ④ 붙임 허용: head 기본형이 추출본 lemma에 있으면 뺀다.
+ * `일어나다`뿐 아니라 `일어나`→`일어나다`처럼 유일 기본형으로 해소되면 뺀다.
+ * @param {string} head
+ */
+export function shouldSilenceGlueOptionalRegisteredLemma(head) {
+  if (!lemmaSet) return false;
+  const h = hangulOnly(head);
+  if (!h) return false;
+  if (h.endsWith('\uB2E4') && lemmaSet.has(h)) return true;
+  const resolved = resolveRegisteredVerbLemmaFromHost(h);
+  return Boolean(resolved && lemmaSet.has(resolved));
 }
 
 /**

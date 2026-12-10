@@ -88,6 +88,18 @@ describe('3음절 이상 복합어 띄어쓰기', () => {
     expect(results).toEqual([]);
   });
 
+  it('선택 어미 -든가·체언+와는 보조로 보지 않는다', () => {
+    const rules = ensureDefaultAuxiliaryVerbs([]).map((r) =>
+      r.bonBojoItemId === BON_BOJO_LONG_COMPOUND_SPLIT_ID
+        ? { ...r, enabled: true }
+        : { ...r, enabled: false },
+    );
+    for (const text of ['좋든가 말든가', '친구와갔다', '회사와 보았다']) {
+      const { results } = runRuleCheck([{ pageNum: 1, text }], rules);
+      expect(results, text).toEqual([]);
+    }
+  });
+
   it('시트로 켠 규칙도 어루만져주세요를 찾는다', () => {
     const rules = ensureDefaultAuxiliaryVerbs([]).map((r) =>
       r.bonBojoItemId === BON_BOJO_LONG_COMPOUND_SPLIT_ID

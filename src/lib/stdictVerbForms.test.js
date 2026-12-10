@@ -9,6 +9,7 @@ import {
   resolveRegisteredVerbLemmaFromHost,
   resolveSpaceRequiredLemma,
   setStdictVerbFormsForTests,
+  shouldSilenceGlueOptionalRegisteredLemma,
   shouldSilenceLongCompoundHostAsRegisteredLemma,
   stdictHyphenOutsideKCount,
   stdictVerbFormsLemmaCount,
@@ -89,7 +90,7 @@ describe('stdict-verb-forms.json', () => {
       expect(resolveRegisteredVerbLemmaFromHost('찾아오면')).toBe('');
     });
 
-    it('침묵은 등재 기본형 head(…다)만 — 활용형 본+보조는 유지', () => {
+    it('긴 합성 칸 침묵은 …다 등재 head만', () => {
       expect(shouldSilenceLongCompoundHostAsRegisteredLemma('찾아오다')).toBe(
         true,
       );
@@ -99,18 +100,22 @@ describe('stdict-verb-forms.json', () => {
       expect(shouldSilenceLongCompoundHostAsRegisteredLemma('관람하다')).toBe(
         true,
       );
-      expect(shouldSilenceLongCompoundHostAsRegisteredLemma('어루만져')).toBe(
-        false,
-      );
-      expect(shouldSilenceLongCompoundHostAsRegisteredLemma('들어와')).toBe(
-        false,
-      );
       expect(shouldSilenceLongCompoundHostAsRegisteredLemma('생각해')).toBe(
         false,
       );
-      expect(shouldSilenceLongCompoundHostAsRegisteredLemma('찾아오')).toBe(
+      expect(shouldSilenceLongCompoundHostAsRegisteredLemma('어루만져')).toBe(
         false,
       );
+      expect(shouldSilenceLongCompoundHostAsRegisteredLemma('찾아오는')).toBe(
+        false,
+      );
+    });
+
+    it('붙임 허용 침묵은 유일 기본형으로 해소되는 head도', () => {
+      expect(shouldSilenceGlueOptionalRegisteredLemma('일어나다')).toBe(true);
+      expect(shouldSilenceGlueOptionalRegisteredLemma('일어나')).toBe(true);
+      expect(shouldSilenceGlueOptionalRegisteredLemma('생각해')).toBe(true);
+      expect(shouldSilenceGlueOptionalRegisteredLemma('찾아오는')).toBe(false);
     });
 
     it('추출본 미로드면 해소·침묵 모두 빈다', () => {
