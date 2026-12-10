@@ -24,10 +24,20 @@ describe('mergePageBoundaryJoinsIntoSpellingResults', () => {
 
   it('does not rewrite page.text', async () => {
     await mergePageBoundaryJoinsIntoSpellingResults(pages, [], rules, {
-      confirm: { ready: () => false },
+      confirm: { analyze: () => null },
     });
     expect(pages[0].text).toBe('그래서 내자\n');
     expect(pages[1].text).toBe('리는 것이\n');
+  });
+
+  it('does not attach joins when morph tokens are missing', async () => {
+    const grouped = await mergePageBoundaryJoinsIntoSpellingResults(
+      pages,
+      [],
+      rules,
+      { confirm: { analyze: () => null } },
+    );
+    expect(grouped.flatMap((g) => g.instances ?? [])).toHaveLength(0);
   });
 
   it('attaches head and tail instances with per-page highlight ranges', async () => {
@@ -37,7 +47,6 @@ describe('mergePageBoundaryJoinsIntoSpellingResults', () => {
       rules,
       {
         confirm: {
-          ready: () => true,
           analyze: () => ({
             surface1to1: true,
             tokens: [{ position: 0, length: 4 }],

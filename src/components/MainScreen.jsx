@@ -3160,6 +3160,13 @@ export default function MainScreen({
                 <AllCheckProgressReveal
                   steps={ruleCheck.allCheckTimeline.steps}
                   statuses={ruleCheck.allCheckTimeline.statuses}
+                  counts={{
+                    spelling: spellingFindingsByCategory.spelling,
+                    loanword: spellingFindingsByCategory.loanword,
+                    caution: spellingFindingsByCategory.editorReview,
+                    auxiliary: consistencyFindingsByType.bonBojo,
+                    unify: unifyFindStats.itemCount,
+                  }}
                 />
               ) : !tabCheckDone ? (
                 !isGuestBrowseActive() &&
@@ -3220,7 +3227,7 @@ export default function MainScreen({
               ) : null}
               {isUnifyCandidateFindEnabled() ? (
                 // 검수 뒤에는 이번 검수에 넣은 묶음만 보인다. ⑤를 빼고 돌렸으면 숨기되, 찾기 실행 함수가 등록돼 있어야 하므로 내리지 않는다.
-                // 검수 중에는 끝난 칸만 AllCheckProgressReveal에 올린다(기준 ⑤ 칸은 가림).
+                // 검수 중 ⑤는 AllCheckProgressReveal에 두고, 여기는 기준/결과 칸용으로만 둔다.
                 <div
                   hidden={
                     criteriaRunChecking ||

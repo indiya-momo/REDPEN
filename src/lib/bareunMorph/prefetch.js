@@ -35,11 +35,25 @@ function normalizeResults(body) {
 }
 
 /**
+ * @param {{
+ *   getIdToken?: (forceRefresh?: boolean) => Promise<string>,
+ * }} opts
+ * @param {boolean} forceRefresh
+ */
+async function resolveAuthHeaders(opts, forceRefresh) {
+  if (typeof opts.getIdToken === 'function') {
+    const token = await opts.getIdToken(forceRefresh);
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  }
+  return firebaseAuthHeaders(forceRefresh);
+}
+
+/**
  * @param {string[]} texts
  * @param {{
  *   endpoint?: string,
  *   fetchImpl?: typeof fetch,
- *   getIdToken?: () => Promise<string>,
+ *   getIdToken?: (forceRefresh?: boolean) => Promise<string>,
  *   timeoutMs?: number,
  *   maxMs?: number,
  * }} [opts]
@@ -59,12 +73,7 @@ export async function prefetchBareunAnalyze(texts, opts = {}) {
   if (!unique.length) return 0;
 
   const fetchImpl = opts.fetchImpl ?? fetch;
-  const authHeaders = opts.getIdToken
-    ? await (async () => {
-        const token = await opts.getIdToken();
-        return token ? { Authorization: `Bearer ${token}` } : {};
-      })()
-    : await firebaseAuthHeaders();
+  let authHeaders = await resolveAuthHeaders(opts, false);
   const timeoutMs = opts.timeoutMs ?? 8_000;
   const deadline = Number.isFinite(opts.maxMs)
     ? performance.now() + opts.maxMs
@@ -75,30 +84,45 @@ export async function prefetchBareunAnalyze(texts, opts = {}) {
   for (let i = 0; i < unique.length; i += BAREUN_ANALYZE_MAX_BATCH) {
     if (Number.isFinite(deadline) && deadline - performance.now() < 400) break;
     const batch = unique.slice(i, i + BAREUN_ANALYZE_MAX_BATCH);
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    const body = JSON.stringify(
+      batch.length === 1 ? { text: batch[0] } : { texts: batch },
+    );
+
+    /** @param {Record<string, string>} headers */
+    async function postOnce(headers) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        return await fetchImpl(endpoint.replace(/\/$/, ''), {
+          method: 'POST',
+          signal: ctrl.signal,
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            ...headers,
+          },
+          body,
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     let failed = false;
     try {
-      const res = await fetchImpl(endpoint.replace(/\/$/, ''), {
-        method: 'POST',
-        signal: ctrl.signal,
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          ...authHeaders,
-        },
-        body: JSON.stringify(
-          batch.length === 1 ? { text: batch[0] } : { texts: batch },
-        ),
-      });
+      let res = await postOnce(authHeaders);
+      if (res.status === 401) {
+        authHeaders = await resolveAuthHeaders(opts, true);
+        res = await postOnce(authHeaders);
+      }
       if (!res.ok) {
         failed = true;
       } else {
-        const body = await res.json();
-        if (body?.ok === false) {
+        const json = await res.json();
+        if (json?.ok === false) {
           failed = true;
         } else {
-          for (const item of normalizeResults(body)) {
+          for (const item of normalizeResults(json)) {
             if (!item.text) continue;
             putRemoteAnalyze(item.text, {
               tokens: /** @type {import('../kiwiMorph/tokens.js').KiwiToken[]} */ (
@@ -112,8 +136,6 @@ export async function prefetchBareunAnalyze(texts, opts = {}) {
       }
     } catch {
       failed = true;
-    } finally {
-      clearTimeout(timer);
     }
     if (!failed) {
       failStreak = 0;

@@ -7,42 +7,67 @@ import { mergeAuxiliaryResultsByBonBojoItem } from './checkResultUtils.js';
 import { loadKiwiNode, resolveKiwiNodePaths } from './kiwiMorph/loadNode.js';
 import { clearKiwiInstance } from './kiwiMorph/runtime.js';
 import { buildPageText } from './pdfService.js';
-import { runRuleCheck, runRuleCheckAsync } from './ruleEngine.js';
+import {
+  MORPH_CONNECTION_FAILED_MESSAGE,
+  runRuleCheck,
+  runRuleCheckAsync,
+} from './ruleEngine.js';
 
 describe('ruleEngine', () => {
-  it('runRuleCheckAsync는 동기 runRuleCheck와 같은 결과', async () => {
-    const pages = [
-      { pageNum: 1, text: '조선시대입니다.' },
-      { pageNum: 2, text: '고려 시대와 조선시대' },
-    ];
-    const rules = buildCompoundFindRules('조선시대');
-    const sync = runRuleCheck(pages, rules);
-    const asyncResult = await runRuleCheckAsync(pages, rules, {
-      pagesPerChunk: 1,
-    });
-    expect(asyncResult.errors).toEqual(sync.errors);
-    expect(asyncResult.results.length).toBe(sync.results.length);
-    const syncFindings = sync.results.reduce(
-      (n, g) => n + g.instances.length,
-      0,
-    );
-    const asyncFindings = asyncResult.results.reduce(
-      (n, g) => n + g.instances.length,
-      0,
-    );
-    expect(asyncFindings).toBe(syncFindings);
+  const kiwiReady = resolveKiwiNodePaths().ready;
+
+  beforeAll(async () => {
+    if (!kiwiReady) return;
+    await loadKiwiNode({ register: true });
+  }, 30_000);
+
+  afterAll(() => {
+    clearKiwiInstance();
   });
 
-  it('runRuleCheckAsync — 컴파일 실패 오류는 규칙당 한 번만', async () => {
-    const pages = Array.from({ length: 5 }, (_, i) => ({
-      pageNum: i + 1,
-      text: '본문',
-    }));
-    const rules = [{ find: '(?', replace: 'x', enabled: true, pattern: 'regex' }];
-    const { errors } = await runRuleCheckAsync(pages, rules, { pagesPerChunk: 1 });
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toMatch(/규칙 문법 오류/);
-  });
+  it.skipIf(!kiwiReady)(
+    'runRuleCheckAsync는 동기 runRuleCheck와 같은 결과',
+    async () => {
+      const pages = [
+        { pageNum: 1, text: '조선시대입니다.' },
+        { pageNum: 2, text: '고려 시대와 조선시대' },
+      ];
+      const rules = buildCompoundFindRules('조선시대');
+      const sync = runRuleCheck(pages, rules);
+      const asyncResult = await runRuleCheckAsync(pages, rules, {
+        pagesPerChunk: 1,
+      });
+      expect(asyncResult.errors).toEqual(sync.errors);
+      expect(asyncResult.results.length).toBe(sync.results.length);
+      const syncFindings = sync.results.reduce(
+        (n, g) => n + g.instances.length,
+        0,
+      );
+      const asyncFindings = asyncResult.results.reduce(
+        (n, g) => n + g.instances.length,
+        0,
+      );
+      expect(asyncFindings).toBe(syncFindings);
+    },
+  );
+
+  it.skipIf(!kiwiReady)(
+    'runRuleCheckAsync — 컴파일 실패 오류는 규칙당 한 번만',
+    async () => {
+      const pages = Array.from({ length: 5 }, (_, i) => ({
+        pageNum: i + 1,
+        text: '본문',
+      }));
+      const rules = [
+        { find: '(?', replace: 'x', enabled: true, pattern: 'regex' },
+      ];
+      const { errors } = await runRuleCheckAsync(pages, rules, {
+        pagesPerChunk: 1,
+      });
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toMatch(/규칙 문법 오류/);
+    },
+  );
 
   it('auxiliary-verb — 주택·지급은 어 주·어 지 오탐 없음', () => {
     const rules = [

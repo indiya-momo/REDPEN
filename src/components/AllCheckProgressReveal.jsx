@@ -1,19 +1,23 @@
-import ResultsCategoryFolder from './ResultsCategoryFolder.jsx';
+import ResultsCategoryFolder, {
+  ResultsCategoryMeta,
+} from './ResultsCategoryFolder.jsx';
+import { ResultFindingsCountCircle } from './CheckResultSummaryContent.jsx';
 
 /**
- * 자동 검수 중 — 끝난 칸만 번호·이름 순으로 왼쪽 탭에 올린다.
- * (진행 중·대기 칸은 올리지 않는다.)
+ * 자동 검수 중 — ①~⑤ 탭은 처음부터 모두 두고, 끝난 칸만 건수(숫자)를 붙인다.
  * @param {{
  *   steps?: Array<{ id: string, number: number, label: string, tone?: string }>,
  *   statuses?: Array<'pending' | 'running' | 'done' | 'deferred'>,
+ *   counts?: Partial<Record<string, number>>,
  * }} props
  */
 export default function AllCheckProgressReveal({
   steps = [],
   statuses = [],
+  counts = {},
 }) {
-  const doneSteps = (steps ?? []).filter((_, index) => statuses[index] === 'done');
-  if (doneSteps.length === 0) return null;
+  const list = steps ?? [];
+  if (list.length === 0) return null;
 
   return (
     <div
@@ -22,15 +26,38 @@ export default function AllCheckProgressReveal({
       aria-live="polite"
       aria-label="검수 진행"
     >
-      {doneSteps.map((step) => (
-        <ResultsCategoryFolder
-          key={step.id}
-          id={step.id}
-          number={step.number}
-          label={step.label}
-          className={`all-check-progress-reveal__step all-check-progress-reveal__step--${step.tone ?? step.id}`}
-        />
-      ))}
+      {list.map((step, index) => {
+        const status = statuses[index] ?? 'pending';
+        const done = status === 'done';
+        const count = counts?.[step.id];
+        const showCount = done && typeof count === 'number';
+        return (
+          <ResultsCategoryFolder
+            key={step.id}
+            id={step.id}
+            number={step.number}
+            label={step.label}
+            className={[
+              'all-check-progress-reveal__step',
+              `all-check-progress-reveal__step--${step.tone ?? step.id}`,
+              `all-check-progress-reveal__step--${status}`,
+            ].join(' ')}
+            meta={
+              showCount ? (
+                <ResultsCategoryMeta
+                  findings={
+                    <ResultFindingsCountCircle
+                      count={count}
+                      className="results-category__findings"
+                      ariaLabel={`${count}건`}
+                    />
+                  }
+                />
+              ) : null
+            }
+          />
+        );
+      })}
     </div>
   );
 }

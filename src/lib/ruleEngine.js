@@ -35,10 +35,16 @@ import {
 } from './loanwordCheckRules.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
 import {
+  isMorphConnectionFailed,
+  MORPH_CONNECTION_FAILED_MESSAGE,
+} from './kiwiMorph/morphConnectionGate.js';
+import {
   dictAutoSearchMorphWindow,
   judgeNounJoinByMorph,
 } from './dictAutoSearchMorph.js';
 import { hangulSyllableCount } from './unifyHangulBasics.js';
+
+export { MORPH_CONNECTION_FAILED_MESSAGE };
 
 /**
  * @typedef {Object} PageText
@@ -723,7 +729,13 @@ export async function runRuleCheckAsync(pages, rules, options = {}) {
   }
 
   // 시나리오 C: 맞춤법 Kiwi 경계 — 줄·페이지 텍스트 prefetch (매칭 로직 변경 없음)
-  await prefetchKiwiBoundaryForRuleCheck(pages);
+  const morphPrefetch = await prefetchKiwiBoundaryForRuleCheck(pages);
+  if (morphPrefetch?.ok === false) {
+    return {
+      results: [],
+      errors: [morphPrefetch.error || MORPH_CONNECTION_FAILED_MESSAGE],
+    };
+  }
 
   for (let start = 0; start < total; start += pagesPerChunk) {
     const chunk = pages.slice(start, start + pagesPerChunk);
@@ -742,22 +754,29 @@ export async function runRuleCheckAsync(pages, rules, options = {}) {
 
 /**
  * @param {{ text?: string }[]} pages
+ * @returns {Promise<{ ok: true } | { ok: false, error: string } | void>}
  */
 async function prefetchKiwiBoundaryForRuleCheck(pages) {
   try {
-    const { isSpellingKiwiBoundaryEnabled } = await import('./featureFlags.js');
-    if (!isSpellingKiwiBoundaryEnabled()) return;
-    const { isKiwiServerMode } = await import('./kiwiMorph/runtime.js');
-    if (!isKiwiServerMode()) return;
     const { collectRuleCheckKiwiPrefetchSurfaces } = await import(
       './kiwiMorph/prefetchSurfaces.js'
     );
-    const { prefetchKiwiAnalyze } = await import(
-      './kiwiMorph/serverRunner.js'
+    const surfaces = collectRuleCheckKiwiPrefetchSurfaces(pages);
+    if (!surfaces.length) return { ok: true };
+
+    // 서버 모드 여부와 무관 — 로컬 키위 비면 서버·바른(fillMorphRemoteCache)으로 채운다.
+    // fill이 일부만 채워도 남은 어절이 있으면 morphConnectionGate에 실패를 남긴다.
+    const { fillMorphRemoteCache } = await import(
+      './kiwiMorph/fillRemoteCache.js'
     );
-    await prefetchKiwiAnalyze(collectRuleCheckKiwiPrefetchSurfaces(pages));
+    await fillMorphRemoteCache(surfaces);
+    if (isMorphConnectionFailed()) {
+      return { ok: false, error: MORPH_CONNECTION_FAILED_MESSAGE };
+    }
+    return { ok: true };
   } catch {
-    /* heuristic 유지 */
+    /* 수집·prefetch 예외는 연결 실패로 본다(부분 결과 금지) */
+    return { ok: false, error: MORPH_CONNECTION_FAILED_MESSAGE };
   }
 }
 

@@ -185,19 +185,27 @@ describe('confirmPageBoundaryJoins', () => {
     status: 'candidate',
   };
 
-  it('keeps a candidate when Kiwi is not ready', () => {
+  it('drops when morph tokens are missing (kiwi·바른 둘 다 없음)', () => {
     const out = confirmPageBoundaryJoins([cand], {
       ready: () => false,
-      analyze: () => {
-        throw new Error('should not analyze');
-      },
+      analyze: () => null,
     });
-    expect(out).toEqual([{ ...cand, status: 'candidate' }]);
+    expect(out).toEqual([]);
+  });
+
+  it('confirms from bareun/remote tokens even when ready() is false', () => {
+    const out = confirmPageBoundaryJoins([cand], {
+      ready: () => false,
+      analyze: () => ({
+        surface1to1: true,
+        tokens: [{ position: 0, length: 4 }],
+      }),
+    });
+    expect(out).toEqual([{ ...cand, status: 'confirmed' }]);
   });
 
   it('confirms when a token spans the join', () => {
     const out = confirmPageBoundaryJoins([cand], {
-      ready: () => true,
       analyze: () => ({
         surface1to1: true,
         tokens: [{ position: 0, length: 4 }],
@@ -208,7 +216,6 @@ describe('confirmPageBoundaryJoins', () => {
 
   it('drops when the split is a morpheme boundary', () => {
     const out = confirmPageBoundaryJoins([cand], {
-      ready: () => true,
       analyze: () => ({
         surface1to1: true,
         tokens: [

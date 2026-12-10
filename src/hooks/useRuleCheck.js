@@ -54,7 +54,14 @@ import {
   isOverMaxRules,
   maxRulesExceededMessage,
 } from '../lib/activeRuleCount.js';
-import { runRuleCheckAsync } from '../lib/ruleEngine.js';
+import {
+  MORPH_CONNECTION_FAILED_MESSAGE,
+  runRuleCheckAsync,
+} from '../lib/ruleEngine.js';
+import {
+  clearMorphConnectionFailure,
+  takeMorphConnectionFailure,
+} from '../lib/kiwiMorph/morphConnectionGate.js';
 import {
   consistencyGroupScope,
   filterCustomRulesByConsistencyScope,
@@ -360,6 +367,7 @@ export function useRuleCheck({
         alert('먼저 PDF를 업로드하세요.');
         return;
       }
+      clearMorphConnectionFailure();
 
       const skipQuota =
         Boolean(options.skipQuota) ||
@@ -369,6 +377,14 @@ export function useRuleCheck({
       const manageProcessing = options.manageProcessing !== false;
       const skipPageJump = Boolean(options.skipPageJump);
       const skipAfterCheck = Boolean(options.skipAfterCheck);
+
+      /** @returns {boolean} true면 호출부가 return */
+      const abortIfMorphFailed = () => {
+        if (!takeMorphConnectionFailure()) return false;
+        if (manageProcessing) setIsProcessing(false);
+        alert(MORPH_CONNECTION_FAILED_MESSAGE);
+        return true;
+      };
 
       const runSpelling = scope === 'spelling';
       const runConsistency = scope === 'consistency';
@@ -461,6 +477,11 @@ export function useRuleCheck({
       let scopeResults = [];
 
       if (runSpelling) {
+        // 1차 찾기 전에 키위 부트 — 안 되면 runRuleCheckAsync prefetch가 바른으로 채운다.
+        await bootKiwiIfNeeded({
+          auxMorph: true,
+          maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS,
+        });
         const { results: grouped, errors } = await runRuleCheckAsync(
           pageTexts,
           spellingActiveRules,
@@ -470,6 +491,12 @@ export function useRuleCheck({
           },
         );
         allErrors.push(...errors);
+        if (errors.includes(MORPH_CONNECTION_FAILED_MESSAGE)) {
+          takeMorphConnectionFailure();
+          if (manageProcessing) setIsProcessing(false);
+          alert(MORPH_CONNECTION_FAILED_MESSAGE);
+          return;
+        }
         let merged = grouped;
         if (spacingModulesMayRun) {
           if (spacingEnabledMap.nonAeoAux) {
@@ -555,6 +582,8 @@ export function useRuleCheck({
           spellingActiveRules,
           { globalExcludePhrases },
         );
+        // ③·쪽 이음 등 개별 fill 뒤 — 일부만 채워진 실패를 여기서 막는다.
+        if (abortIfMorphFailed()) return;
         scopeResults = sortSpellingResultsForDisplay(merged, pageTexts).slice();
         flushSync(() => {
           setSpellingResults(scopeResults);
@@ -590,6 +619,12 @@ export function useRuleCheck({
           },
         );
         allErrors.push(...errors);
+        if (errors.includes(MORPH_CONNECTION_FAILED_MESSAGE)) {
+          takeMorphConnectionFailure();
+          if (manageProcessing) setIsProcessing(false);
+          alert(MORPH_CONNECTION_FAILED_MESSAGE);
+          return;
+        }
         const withZeroRows = finalizeConsistencyCheckResults(
           pruneAuxiliaryOverlappingNonAeoSpacing(
             pruneSpellingHitsOnNonBodyLines(
@@ -620,6 +655,7 @@ export function useRuleCheck({
           ),
           consistencyRules,
         );
+        if (abortIfMorphFailed()) return;
         scopeResults = withZeroRows.slice();
         flushSync(() => {
           setConsistencyResults((prev) =>
@@ -809,6 +845,7 @@ export function useRuleCheck({
     rememberAllCheckPaidKey(paidKey);
 
     const pages = pageTexts.length;
+    clearMorphConnectionFailure();
     const timelineSteps = selectedAllCheckSteps({
       spelling:
         countSpellingRuleActiveRules({ builtInEnabled }) > 0 ||
@@ -856,6 +893,7 @@ export function useRuleCheck({
     let spellingGroups = [];
     /** @type {import('../lib/ruleEngine.js').RuleResultGroup[]} */
     let consistencyGroups = [];
+    let morphAborted = false;
     try {
       const bumpDisplay = (index) => {
         if (!displayLive) return;
@@ -911,11 +949,20 @@ export function useRuleCheck({
         timelineSteps.findIndex((s) => ids.includes(s.id));
 
       const spellingStarted = performance.now();
+      let spellingMs = 0;
       if (spellingMayRun) {
         spellingOut = await runCheckScope('spelling', innerOptions);
-        spellingGroups = (spellingOut?.scopeResults ?? []).slice();
+        if (!spellingOut?.ok) {
+          morphAborted = true;
+          return;
+        }
+        spellingGroups = (spellingOut.scopeResults ?? []).slice();
+        // ①~③ 끝나자마자 건수가 왼쪽 탭에 붙도록 결과를 먼저 올린다(칸은 검수 중 Reveal 유지).
+        flushSync(() => {
+          setSpellingResults(spellingGroups);
+        });
+        spellingMs = performance.now() - spellingStarted;
       }
-      const spellingMs = performance.now() - spellingStarted;
       displayLive = false;
       for (const timer of timers) clearTimeout(timer);
 
@@ -942,14 +989,24 @@ export function useRuleCheck({
             ...innerOptions,
             auxiliaryOnly: true,
           });
-          consistencyGroups = (consistencyOut?.scopeResults ?? []).slice();
-          ranThisCheck.auxiliary = Boolean(consistencyOut?.ok);
+          if (!consistencyOut?.ok) {
+            morphAborted = true;
+            return;
+          }
+          consistencyGroups = (consistencyOut.scopeResults ?? []).slice();
+          ranThisCheck.auxiliary = true;
         } catch (err) {
           console.warn('[runAllCheck] ④ 본용언·보조용언', err);
           consistencyGroups = [];
           ranThisCheck.auxiliary = false;
         }
         consistencyMs = performance.now() - consistencyStarted;
+        flushSync(() => {
+          setConsistencyResults((prev) => [
+            ...prev.filter((g) => !isAuxiliaryVerbGroup(g)),
+            ...consistencyGroups,
+          ]);
+        });
         const unifyIndex = indexOfIds('unify');
         if (unifyIndex >= 0) {
           goToStep(
@@ -983,6 +1040,12 @@ export function useRuleCheck({
         ranThisCheck.unify = Boolean(unifyOut?.ok);
       }
 
+      if (takeMorphConnectionFailure()) {
+        morphAborted = true;
+        alert(MORPH_CONNECTION_FAILED_MESSAGE);
+        return;
+      }
+
       goToStep(
         Math.max(0, timelineSteps.length - 1),
         markUnifyComplete(timelineSteps),
@@ -1001,6 +1064,19 @@ export function useRuleCheck({
       setAllCheckTimeline(null);
       setIsProcessing(false);
       setProgress(null);
+    }
+
+    if (morphAborted) {
+      // 중간에 올린 ①~④ 부분 결과를 거둔다.
+      flushSync(() => {
+        setSpellingResults([]);
+        setSpellingSelected(null);
+        setSpellingCheckDone(false);
+        setConsistencyResults((prev) =>
+          prev.filter((g) => !isAuxiliaryVerbGroup(g)),
+        );
+      });
+      return;
     }
 
     flushSync(() => {
@@ -1135,6 +1211,11 @@ export function useRuleCheck({
           },
         },
       );
+      if (errors.includes(MORPH_CONNECTION_FAILED_MESSAGE)) {
+        setIsProcessing(false);
+        alert(MORPH_CONNECTION_FAILED_MESSAGE);
+        return;
+      }
 
       const withZeroRows = finalizeConsistencyCheckResults(grouped, rules);
       const prevResults = consistencyResultsRef.current;

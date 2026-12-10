@@ -8576,7 +8576,7 @@
   font-size: calc(0.72rem * var(--panel-ui-scale));
 }
 
-/* 자동 검수 중 — 끝난 칸만 왼쪽 탭에 순서대로 */
+/* 자동 검수 중 — ①~⑤ 탭은 처음부터, 끝난 칸만 건수 */
 .all-check-progress-reveal {
   display: flex;
   flex-direction: column;
@@ -8590,4 +8590,13 @@
 
 .all-check-progress-reveal .results-category > :not(summary) {
   display: none;
+}
+
+.all-check-progress-reveal__step--pending .results-category__summary,
+.all-check-progress-reveal__step--running .results-category__summary {
+  opacity: 0.72;
+}
+
+.all-check-progress-reveal__step--done .results-category__summary {
+  opacity: 1;
 }

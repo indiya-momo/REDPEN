@@ -1,9 +1,11 @@
 /**
  * 형태소 캐시 채우기 — 로컬 Kiwi → Kiwi 서버 → 바른 순.
  * 로컬이 ready여도 토큰이 비면 바른으로 채운다.
+ * 로컬 Kiwi 없이 채운 뒤에도 비는 어절이 있으면 전역 실패 표시.
  */
 import { prefetchBareunAnalyze } from '../bareunMorph/prefetch.js';
 import { analyzeLine } from './analyze.js';
+import { markMorphConnectionFailure } from './morphConnectionGate.js';
 import { getKiwiInstance } from './runtime.js';
 import { prefetchKiwiAnalyze } from './serverRunner.js';
 
@@ -55,6 +57,11 @@ export async function fillMorphRemoteCache(texts, opts = {}) {
   }
   if (missing.length) {
     stored += await prefetchBareun(missing, prefetchOpts).catch(() => 0);
+    missing = unique.filter((t) => !hasTokens(t));
+  }
+  // 로컬 Kiwi 없는데 채운 뒤에도 비면 — 일부만 채워진 경우 포함.
+  if (!localReady && missing.length > 0) {
+    markMorphConnectionFailure();
   }
   return stored;
 }

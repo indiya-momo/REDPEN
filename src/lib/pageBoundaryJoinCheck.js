@@ -3,7 +3,7 @@
  * 합친 말 짧은 문자열만 규칙에 넣는다.
  */
 import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
-import { runRuleCheckAsync } from './ruleEngine.js';
+import { runRuleCheck } from './ruleEngine.js';
 import {
   collectPageBoundaryJoinCandidates,
   confirmPageBoundaryJoins,
@@ -64,7 +64,9 @@ export async function mergePageBoundaryJoinsIntoSpellingResults(
       () => 0,
     );
   }
-  const joins = confirmPageBoundaryJoins(candidates, opts.confirm);
+  const joins = confirmPageBoundaryJoins(candidates, opts.confirm).filter(
+    (j) => j?.status === 'confirmed',
+  );
   if (!joins.length || !Array.isArray(rules) || !rules.length) {
     return grouped ?? [];
   }
@@ -78,7 +80,8 @@ export async function mergePageBoundaryJoinsIntoSpellingResults(
   });
 
   for (const join of joins) {
-    const { results } = await runRuleCheckAsync(
+    // 이은 짧은 말만 본다. runRuleCheckAsync morph 게이트(원고 전체 prefetch)는 타지 않는다.
+    const { results } = runRuleCheck(
       [{ pageNum: join.leftPageNum, text: join.joinedText }],
       rules,
       { globalExcludePhrases: opts.globalExcludePhrases },

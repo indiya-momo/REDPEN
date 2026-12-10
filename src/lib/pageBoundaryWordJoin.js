@@ -419,20 +419,19 @@ export function collectPageBoundaryJoinCandidates(pages) {
 }
 
 /**
- * Kiwi가 없으면 후보로 남긴다. 경계가 있으면 버린다.
+ * 형태소로 이음을 확정한다. Kiwi → remoteCache(바른) 순으로 analyze.
+ * 토큰이 없으면(키위·바른 둘 다 없음) 버리지, 후보로 남기지 않는다.
  * @param {PageBoundaryJoin[]} candidates
  * @param {{ analyze?: typeof analyzeLine, ready?: () => boolean }} [opts]
  * @returns {PageBoundaryJoin[]}
  */
 export function confirmPageBoundaryJoins(candidates, opts = {}) {
   const analyze = opts.analyze ?? analyzeLine;
-  const ready = opts.ready;
+  // opts.ready는 예전 호출부 호환으로만 남긴다. 키위 미ready여도 analyze(바른 캐시)를 본다.
+  void opts.ready;
   return (candidates ?? []).flatMap((c) => {
-    if (typeof ready === 'function' && !ready()) {
-      return [{ ...c, status: 'candidate' }];
-    }
     const analyzed = analyze(c.joinedText);
-    if (!analyzed?.tokens?.length) return [{ ...c, status: 'candidate' }];
+    if (!analyzed?.tokens?.length) return [];
     if (joinHasMorphemeBoundary(c.joinedText, c.leftFrag.length, analyzed)) {
       return [];
     }
