@@ -136,6 +136,20 @@ describe('nonAeoAuxSpacing 후보', () => {
       index: 0,
     });
   });
+
+  it('줄머리 soft-wrap — 사이 영문 차트 줄을 건너 생⏎존하려들기를 잇는다', () => {
+    const text =
+      '기업이 생\nValue of a\u0017ets managed by hedge funds\nValue of a\u0017ets\n존하려들기 때문에';
+    const c = collectNonAeoAuxCandidates(text).find(
+      (row) =>
+        row.morphSurface === '존하려들기' || row.matchedText === '생존하려들기',
+    );
+    expect(c).toMatchObject({
+      matchedText: '생존하려들기',
+      suggestedText: '생존하려 들기',
+      morphSurface: '존하려들기',
+    });
+  });
 });
 
 describe('nonAeoAuxSpacing 형태소 확인', () => {

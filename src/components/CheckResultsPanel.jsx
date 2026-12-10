@@ -641,6 +641,11 @@ export default function CheckResultsPanel({
                         {requiredBadge}
                       </span>
                     ) : null}
+                    {auxiliaryAllowTip ? (
+                      <span className="aux-direction-tip-inline aux-direction-tip-inline--allow-head">
+                        <OrthographyRefText text={auxiliaryAllowTip} />
+                      </span>
+                    ) : null}
                     {auxiliarySpacingParts.length > 0 ? (
                       <CriteriaHoverTip tip={AUXILIARY_SPACING_BREAKDOWN_TIP}>
                         <span className="aux-spacing-breakdown">
@@ -666,7 +671,7 @@ export default function CheckResultsPanel({
                       </CriteriaHoverTip>
                     ) : null}
                     {auxiliarySpaceDirectionTip ? (
-                      <span className="result-card-tip-inline aux-direction-tip-inline">
+                      <span className="aux-direction-tip-inline">
                         <OrthographyRefText text={auxiliarySpaceDirectionTip} />
                       </span>
                     ) : null}
@@ -701,11 +706,6 @@ export default function CheckResultsPanel({
                 )}
               </span>
             </div>
-            {auxiliaryAllowTip ? (
-              <span className="result-card-tip-inline aux-direction-tip-inline aux-direction-tip-inline--allow-head">
-                <OrthographyRefText text={auxiliaryAllowTip} />
-              </span>
-            ) : null}
             <ResultFindingsCountCircle
               count={count}
               shownCount={shownCount}

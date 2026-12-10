@@ -346,6 +346,55 @@ describe('exportResults compose', () => {
     expect(model.rows[0].tip).toBe('붙임 허용(제47항)');
   });
 
+  it('④ 행에 용언 + 용언 칸을 넣고 ⑤는 비운다', () => {
+    const auxGroup = {
+      patternKind: 'auxiliary-verb',
+      bonBojoItemId: 'verb-gada',
+      groupDisplayLabel: '(아/어) + 가다',
+      label: '(아/어) + 가다',
+      tip: '',
+      instances: [
+        {
+          pageNum: 1,
+          matchedText: '살아가다',
+          start: 0,
+          end: 4,
+          auxPairStatus: '확인',
+          auxMainLemma: '살다',
+          auxPairLemma: '가다',
+        },
+      ],
+    };
+    const unifyGroup = {
+      patternKind: 'compound-find',
+      label: '시장경제',
+      find: '시장경제',
+      tip: '',
+      instances: [{ pageNum: 2, matchedText: '시장경제', start: 0, end: 4 }],
+    };
+    const model = buildConsistencyExportModel({
+      entries: [
+        { group: auxGroup, source: 'consistency' },
+        { group: unifyGroup, source: 'consistency' },
+      ],
+      formatPageLabel,
+      isInstanceVisible: alwaysVisible,
+      groupVisibilityMode: allVisibleMode,
+      visibleInstanceCount: visibleCount,
+      literalCriteriaCount: 1,
+      literalFindingsCount: 1,
+      commonStringCriteriaCount: 0,
+      commonStringFindingsCount: 0,
+      auxiliaryCriteriaCount: 1,
+      auxiliaryFindingsCount: 1,
+      totalFindings: 2,
+    });
+    const auxRow = model.rows.find((r) => r.isAuxiliary);
+    const unifyRow = model.rows.find((r) => !r.isAuxiliary);
+    expect(auxRow?.verbPairText).toBe('살다 + 가다');
+    expect(unifyRow?.verbPairText).toBeUndefined();
+  });
+
   it('buildConsistencyExportModel: 통일형 구분·설명을 채운다', () => {
     const pinned = {
       patternKind: 'compound-find',

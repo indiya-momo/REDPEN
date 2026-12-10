@@ -245,17 +245,17 @@ describe('맞춤법·표기 통일 합본 xlsx', () => {
     expect(spelling.getRow(4).height).toBeUndefined();
 
     const aux = wb.getWorksheet('④ 본용언·보조용언');
-    expect(aux.model.merges ?? []).toEqual(['A1:G1', 'A2:G2']);
-    expect(aux.columns.slice(0, 7).map((c) => c.width)).toEqual([
-      14, 30, 46, 22, 22, 10, 32,
+    expect(aux.model.merges ?? []).toEqual(['A1:H1', 'A2:H2']);
+    expect(aux.columns.slice(0, 8).map((c) => c.width)).toEqual([
+      14, 30, 46, 22, 18, 22, 10, 32,
     ]);
-    expect(aux.getColumn(5).width).toBe(22);
+    expect(aux.getColumn(6).width).toBe(22);
     const unify = wb.getWorksheet('⑤ 표기 통일');
     expect(unify.model.merges ?? []).toEqual(['A1:G1', 'A2:G2']);
     expect(unify.getColumn(5).width).toBe(22);
     expect(aux.getCell('A4').alignment.wrapText).toBe(true);
-    expect(aux.getCell('G4').alignment.wrapText).toBe(true);
-    expect(aux.getCell('H4').alignment.wrapText).not.toBe(true);
+    expect(aux.getCell('H4').alignment.wrapText).toBe(true);
+    expect(aux.getCell('I4').alignment.wrapText).not.toBe(true);
   });
 
   it('ran.unify가 아니면 ⑤ 시트를 만들지 않는다', async () => {

@@ -21,6 +21,7 @@ import {
 } from './bonBojoRules.js';
 import { isBonVerbHeadOnAllowList } from './auxiliaryVerbMatchFilters.js';
 import {
+  attachAuxiliaryVerbPairFields,
   auxiliaryLemmaFromGroup,
   isConfirmedAuxiliaryMorph,
 } from './auxiliaryMorphFilter.js';
@@ -235,9 +236,13 @@ function softWrapNextHangulSuffix(matchedText, inst, pageTexts) {
   if (!Number.isFinite(at) || !text || text.slice(at, at + matched.length) !== matched) {
     return matched;
   }
-  const soft = text
-    .slice(at + matched.length)
-    .match(/^[\n\r]+([는은이가을를도만과와다가고며면])/u);
+  const rest = text.slice(at + matched.length);
+  // 만들어낸다.⏎이 — 마침표 등 문장부호 너머는 잇지 않음
+  if (/^[.。!?！？…‥]/.test(rest)) return matched;
+  // 끌어내⏎는 — 다음 줄 어미 1음절만. 알아볼⏎다양한 은 제외
+  const soft = rest.match(
+    /^[\n\r]+([는은이가을를도만과와다가고며면])(?![\uAC00-\uD7A3])/u,
+  );
   if (!soft) return matched;
   return `${matched.replace(/[^\uAC00-\uD7A3]/g, '')}${soft[1]}`;
 }
@@ -632,5 +637,8 @@ export async function enrichAuxiliaryDictSolid(groups, opts = {}) {
     if (group.auxSplitLongCompound && instances.length === 0) return [];
     return [{ ...group, instances }];
   });
-  return pruneCompoundHeadsFromGlueOptional(next);
+  return attachAuxiliaryVerbPairFields(
+    pruneCompoundHeadsFromGlueOptional(next),
+    opts,
+  );
 }

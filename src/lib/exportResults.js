@@ -95,11 +95,24 @@ const CONSISTENCY_HUMAN_HEADERS = [
   '페이지',
   '앞뒤 문맥',
 ];
+/** ④만 — 발견 문구 다음 */
+const AUXILIARY_HUMAN_HEADERS = [
+  '구분',
+  '기준',
+  '설명',
+  '발견 문구',
+  '용언 + 용언',
+  '수정안',
+  '페이지',
+  '앞뒤 문맥',
+];
 
 /** ①②③ 구분·묶음·기준·설명·발견 문구·수정안·페이지·앞뒤 문맥 */
 const SPELLING_HUMAN_COL_WIDTHS = [14, 26, 30, 46, 22, 22, 10, 32];
 /** ④⑤ 묶음 열 없이 같은 비율 */
 const CONSISTENCY_HUMAN_COL_WIDTHS = [14, 30, 46, 22, 22, 10, 32];
+/** ④ — 용언 + 용언 열 포함 */
+const AUXILIARY_HUMAN_COL_WIDTHS = [14, 30, 46, 22, 18, 22, 10, 32];
 const MACHINE_COL_WIDTHS = [22, 10, 10, 10, 18, 10, 12];
 
 /** ①~⑤ 엑셀 시트. 옛 이름(맞춤법 확인·표기 통일 추천·표기 통일 확인)은 스냅숏 읽기용. */
@@ -874,6 +887,7 @@ function normalizeConsistencyExportRow(row) {
       ...emptyMachineFields(),
       ...row,
       suggestedText: String(row.suggestedText ?? ''),
+      verbPairText: String(row.verbPairText ?? ''),
       rowId: String(row.rowId ?? ''),
       pageNum: row.pageNum ?? '',
       start: row.start ?? '',
@@ -890,6 +904,7 @@ function normalizeConsistencyExportRow(row) {
     tip: String(row?.tip ?? ''),
     matchedText: String(row?.label ?? ''),
     suggestedText: '',
+    verbPairText: '',
     pageText: pageRunsToPlainText(pageRuns),
     pageStrike: false,
     isAuxiliary: Boolean(row?.isAuxiliary),
@@ -1120,6 +1135,7 @@ function consistencyEntryLabel(group) {
  *   pageStrike: boolean,
  *   isAuxiliary: boolean,
  *   pagesHidden: boolean,
+ *   verbPairText?: string,
  *   rowId?: string,
  *   pageNum?: number | '',
  *   start?: number | '',
@@ -1129,6 +1145,17 @@ function consistencyEntryLabel(group) {
  *   pageFp?: string,
  * }} ConsistencyExportRow
  */
+
+/**
+ * @param {object} inst
+ */
+function auxVerbPairTextForExport(inst) {
+  if (String(inst?.auxPairStatus ?? '') !== '확인') return '';
+  const main = String(inst?.auxMainLemma ?? '').trim();
+  const pair = String(inst?.auxPairLemma ?? '').trim();
+  if (!main || !pair) return '';
+  return `${main} + ${pair}`;
+}
 
 /**
  * 표기 통일 수정안 — 📌통일형만 채움. 나머지는 빈 칸.
@@ -1356,6 +1383,9 @@ export function buildConsistencyExportModel(options) {
             pageStrike: false,
             isAuxiliary,
             pagesHidden: false,
+            ...(isAuxiliary
+              ? { verbPairText: auxVerbPairTextForExport(inst) }
+              : {}),
           },
           machine,
         ),
@@ -1443,23 +1473,27 @@ export function buildConsistencyExportModel(options) {
  *   sheetName: string,
  *   summaryLine: string,
  *   rows: ConsistencyExportRow[],
+ *   verbPairColumn?: boolean,
  * }} sheet
  */
 function addConsistencyWorksheet(wb, sheet) {
+  const verbPair = sheet.verbPairColumn === true;
+  const humanHeaders = verbPair
+    ? AUXILIARY_HUMAN_HEADERS
+    : CONSISTENCY_HUMAN_HEADERS;
+  const humanWidths = verbPair
+    ? AUXILIARY_HUMAN_COL_WIDTHS
+    : CONSISTENCY_HUMAN_COL_WIDTHS;
+  const humanCount = humanHeaders.length;
   const ws = wb.addWorksheet(sheet.sheetName || '표기 통일 확인');
-  const colCount = CONSISTENCY_HUMAN_HEADERS.length + MACHINE_COL_HEADERS.length;
+  const colCount = humanCount + MACHINE_COL_HEADERS.length;
 
-  ws.columns = [...CONSISTENCY_HUMAN_COL_WIDTHS, ...MACHINE_COL_WIDTHS].map(
-    (width) => ({ width }),
-  );
+  ws.columns = [...humanWidths, ...MACHINE_COL_WIDTHS].map((width) => ({
+    width,
+  }));
 
-  writeExportGuideRows(
-    ws,
-    colCount,
-    sheet.summaryLine || '',
-    CONSISTENCY_HUMAN_HEADERS.length,
-  );
-  writeExportHeaderRow(ws.getRow(3), CONSISTENCY_HUMAN_HEADERS);
+  writeExportGuideRows(ws, colCount, sheet.summaryLine || '', humanCount);
+  writeExportHeaderRow(ws.getRow(3), humanHeaders);
 
   const rows = (sheet.rows ?? []).map(normalizeConsistencyExportRow);
 
@@ -1485,33 +1519,43 @@ function addConsistencyWorksheet(wb, sheet) {
     setExcelTextCell(matchCell, rowData.matchedText);
     applyStyle(matchCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true, border: null });
 
-    const suggestCell = row.getCell(5);
+    let col = 5;
+    if (verbPair) {
+      const pairCell = row.getCell(col);
+      setExcelTextCell(pairCell, rowData.verbPairText || '');
+      applyStyle(pairCell, {
+        bg,
+        hAlign: 'left',
+        vAlign: 'top',
+        wrap: true,
+        border: null,
+      });
+      col += 1;
+    }
+
+    const suggestCell = row.getCell(col);
     setExcelTextCell(suggestCell, rowData.suggestedText);
     applyStyle(suggestCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true, border: null });
+    col += 1;
 
-    const pagesCell = row.getCell(6);
+    const pagesCell = row.getCell(col);
     pagesCell.value = rowData.pageText || '';
     applyStyle(pagesCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true, border: null });
+    col += 1;
 
-    const contextCell = row.getCell(7);
+    const contextCell = row.getCell(col);
     setExcelTextCell(contextCell, rowData.contextText || '');
     applyStyle(contextCell, { bg, hAlign: 'left', vAlign: 'top', wrap: true, border: null });
 
-    writeMachineExportCells(row, CONSISTENCY_HUMAN_HEADERS.length + 1, rowData, bg);
+    writeMachineExportCells(row, humanCount + 1, rowData, bg);
   }
 
   let lastDataRow = 3 + rows.length;
   if (rows.length === 0) {
-    writeEmptyFindingRow(
-      ws,
-      colCount,
-      4,
-      BUILTIN_BG,
-      CONSISTENCY_HUMAN_HEADERS.length,
-    );
+    writeEmptyFindingRow(ws, colCount, 4, BUILTIN_BG, humanCount);
     lastDataRow = 4;
   }
-  applyHumanAutoFilter(ws, CONSISTENCY_HUMAN_HEADERS.length, lastDataRow);
+  applyHumanAutoFilter(ws, humanCount, lastDataRow);
   const hideColor =
     rows.length > 0 && rows.every((r) => r.isAuxiliary) ? CAUTION_BG : BUILTIN_BG;
   applySameAsAboveHideFont(
@@ -1521,17 +1565,15 @@ function addConsistencyWorksheet(wb, sheet) {
     lastDataRow,
     hideColor,
   );
+  const findingCols = verbPair ? [4, 5, 6, 7] : [4, 5, 6];
   applyCriterionGroupBorders(ws, {
     startRow: 4,
     endRow: lastDataRow,
     criterionCol: 2,
     hideCols: [1, 2, 3],
-    findingCols: [4, 5, 6],
+    findingCols,
   });
-  applyExportColumnWidths(ws, [
-    ...CONSISTENCY_HUMAN_COL_WIDTHS,
-    ...MACHINE_COL_WIDTHS,
-  ]);
+  applyExportColumnWidths(ws, [...humanWidths, ...MACHINE_COL_WIDTHS]);
 }
 
 /**
@@ -1625,6 +1667,7 @@ export async function writeCombinedWorkbook({
           sheetName: def.name,
           summaryLine,
           rows,
+          verbPairColumn: def.id === 'auxiliary',
         });
       }
     }

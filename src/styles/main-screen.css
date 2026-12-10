@@ -510,18 +510,36 @@
   line-height: 1.2;
 }
 
+.panel-left .results-panel--consistency .result-card-head {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+
+.panel-left .results-panel--consistency .result-card-head-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
 .panel-left .results-panel--consistency .result-rule:has(.bon-bojo-required-badge),
 .panel-left .results-panel--consistency .result-rule:has(.aux-direction-tip-inline),
 .panel-left .results-panel--consistency .result-rule:has(.aux-spacing-breakdown) {
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 4px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 
-.panel-left .results-panel--consistency .result-rule .bon-bojo-required-badge {
+.panel-left .results-panel--consistency .result-rule .consistency-result-chip,
+.panel-left .results-panel--consistency .result-rule .bon-bojo-required-badge,
+.panel-left .results-panel--consistency .result-rule .aux-direction-tip-inline,
+.panel-left .results-panel--consistency .result-rule .aux-spacing-breakdown,
+.panel-left .results-panel--consistency .result-rule .criteria-hover-tip:has(.aux-spacing-breakdown) {
   flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .panel-left .aux-direction-tip-inline {
@@ -530,14 +548,20 @@
   color: var(--color-text-faint, #6b7280);
 }
 
-/* 붙임 허용 — 제목 줄 오른쪽(건수 원 앞) */
+/* 붙임 허용 — 제목 바로 다음, 띄움|붙임|합성어와 같은 한 줄.
+   result-card-tip-inline 클래스를 쓰지 않는다(본문 tip의 display:block;width:100% 회피). */
 .panel-left .aux-direction-tip-inline--allow-head {
-  flex-shrink: 0;
-  margin-left: auto;
-  margin-right: 0.25rem;
+  display: inline;
+  width: auto;
+  flex: 0 0 auto;
+  margin-left: 0.15rem;
+  margin-right: 0;
   align-self: center;
+  line-height: 1.2;
   font-size: calc(0.72rem * var(--panel-ui-scale, 1));
   font-weight: 400;
+  white-space: nowrap;
+  color: var(--color-text-faint, #6b7280);
 }
 
 .panel-left .results-panel--consistency .result-card--consistency .result-aux-group-tag {

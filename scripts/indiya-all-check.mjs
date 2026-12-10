@@ -410,7 +410,10 @@ async function runBonBojo4(pages, outPath) {
     auxiliaryRules,
   )
 
-  const lines = ['번호\t쪽\t입력\t대치어\t도움말\t기준']
+  const { formatAuxVerbPairCell } = await import(
+    '../src/lib/auxiliaryMorphFilter.js'
+  )
+  const lines = ['번호\t쪽\t입력\t용언 + 용언\t대치어\t도움말\t기준']
   let rows = 0
   for (const group of withZeroRows) {
     const tip = String(group.tip || group.label || group.find || '').trim()
@@ -426,6 +429,7 @@ async function runBonBojo4(pages, outPath) {
           '④',
           inst.pageNum ?? '',
           tsvEscape(matched),
+          tsvEscape(formatAuxVerbPairCell(inst)),
           tsvEscape(String(inst.suggestedText ?? fallbackReplace).trim()),
           tsvEscape(tip),
           tsvEscape(label),
@@ -490,6 +494,137 @@ async function runUnify5(pages, outPath) {
   return { clusters: result.clusters.length, rows }
 }
 
+function readTsvRows(filePath) {
+  const raw = readFileSync(filePath, 'utf8')
+  const lines = raw.split(/\r?\n/).filter(Boolean)
+  if (!lines.length) return { header: [], rows: [] }
+  const header = lines[0].split('\t')
+  const rows = lines.slice(1).map((line) => {
+    const cols = line.split('\t')
+    /** @type {Record<string, string>} */
+    const row = {}
+    header.forEach((h, i) => {
+      row[h] = cols[i] ?? ''
+    })
+    return row
+  })
+  return { header, rows }
+}
+
+/** TSV → 검수 엑셀(④에 용언 + 용언 포함) */
+async function writeIndiyaExportXlsx(dir) {
+  const ExcelJS = (await import('exceljs')).default
+  const { ALL_CHECK_EXPORT_SHEET_NAMES } = await import(
+    '../src/lib/allCheckEstimate.js'
+  )
+  const wb = new ExcelJS.Workbook()
+  wb.creator = '인디야'
+
+  const spelling = readTsvRows(path.join(dir, 'spelling.tsv'))
+  const byCat = {
+    '① 맞춤법 규칙': [],
+    '② 외래어': [],
+    '③ 편집자 검토 필요': [],
+    띄어쓰기: [],
+  }
+  for (const row of spelling.rows) {
+    const cat = row['분류'] || ''
+    if (byCat[cat]) byCat[cat].push(row)
+    else byCat['① 맞춤법 규칙'].push(row)
+  }
+
+  function addSpellingSheet(name, rows) {
+    const ws = wb.addWorksheet(name)
+    const headers = ['구분', '기준', '설명', '발견 문구', '수정안', '페이지']
+    ws.getRow(3).values = [null, ...headers]
+    let r = 4
+    for (const row of rows) {
+      ws.getRow(r).values = [
+        null,
+        row['분류'] || '',
+        row['도움말'] || '',
+        '',
+        row['입력'] || '',
+        row['대치어'] || '',
+        row['쪽'] ? `${row['쪽']}P` : '',
+      ]
+      r += 1
+    }
+  }
+
+  addSpellingSheet(
+    ALL_CHECK_EXPORT_SHEET_NAMES.spelling,
+    byCat['① 맞춤법 규칙'],
+  )
+  addSpellingSheet(ALL_CHECK_EXPORT_SHEET_NAMES.loanword, byCat['② 외래어'])
+  addSpellingSheet(
+    ALL_CHECK_EXPORT_SHEET_NAMES.caution,
+    [...byCat['③ 편집자 검토 필요'], ...byCat['띄어쓰기']],
+  )
+
+  const bon = readTsvRows(path.join(dir, 'bonbojo.tsv'))
+  {
+    const ws = wb.addWorksheet(ALL_CHECK_EXPORT_SHEET_NAMES.auxiliary)
+    const headers = [
+      '구분',
+      '기준',
+      '설명',
+      '발견 문구',
+      '용언 + 용언',
+      '수정안',
+      '페이지',
+    ]
+    ws.getRow(3).values = [null, ...headers]
+    let r = 4
+    for (const row of bon.rows) {
+      ws.getRow(r).values = [
+        null,
+        '본용언·보조용언',
+        row['기준'] || '',
+        row['도움말'] || '',
+        row['입력'] || '',
+        row['용언 + 용언'] || '',
+        row['대치어'] || '',
+        row['쪽'] ? `${row['쪽']}P` : '',
+      ]
+      r += 1
+    }
+  }
+
+  const unify = readTsvRows(path.join(dir, 'unify.tsv'))
+  {
+    const ws = wb.addWorksheet(ALL_CHECK_EXPORT_SHEET_NAMES.unify)
+    const headers = ['구분', '기준', '설명', '발견 문구', '수정안', '페이지']
+    ws.getRow(3).values = [null, ...headers]
+    let r = 4
+    for (const row of unify.rows) {
+      ws.getRow(r).values = [
+        null,
+        '표기 통일',
+        row['추천'] || '',
+        '',
+        row['변형'] || '',
+        row['추천'] || '',
+        row['쪽'] || '',
+      ]
+      r += 1
+    }
+  }
+
+  const xlsxPath = path.join(dir, 'indiya-export.xlsx')
+  await wb.xlsx.writeFile(xlsxPath)
+  const deskName = `261210_스트리트이코노미-4교_인디야.xlsx`
+  const deskPath = path.join(
+    process.env.USERPROFILE || '',
+    'Desktop',
+    deskName,
+  )
+  await wb.xlsx.writeFile(deskPath)
+  console.log('xlsx', xlsxPath)
+  console.log('desktop', deskPath)
+  return { xlsxPath, deskPath }
+}
+
 async function main() {
   const absTxt = path.resolve(txtPath)
   let pages = parseMarkedTxt(readFileSync(absTxt, 'utf8'))
@@ -511,6 +646,7 @@ async function main() {
   await runSpelling123(pages, spellingPath)
   await runBonBojo4(pages, bonbojoPath)
   await runUnify5(pages, unifyPath)
+  await writeIndiyaExportXlsx(outDir)
 
   console.log('\n=== done ①~⑤ ===')
   console.log(spellingPath)

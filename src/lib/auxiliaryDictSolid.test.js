@@ -384,8 +384,14 @@ describe('auxiliaryDictSolid', () => {
     });
     expect(next).toHaveLength(1);
     expect(next[0].instances).toEqual([
-      { matchedText: '어루만져주세요', suggestedText: '어루만져 주세요' },
-      { matchedText: '생각해주세요', suggestedText: '생각해 주세요' },
+      expect.objectContaining({
+        matchedText: '어루만져주세요',
+        suggestedText: '어루만져 주세요',
+      }),
+      expect.objectContaining({
+        matchedText: '생각해주세요',
+        suggestedText: '생각해 주세요',
+      }),
     ]);
     expect(next[0].tip).toBe('띄어 씀');
   });

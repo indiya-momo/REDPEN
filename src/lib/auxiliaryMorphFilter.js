@@ -95,6 +95,39 @@ function laterVerbInSameEojeol(tokens, headIdx) {
 
 const AEO_ENDING = new Set(['아', '어', '여']);
 const SURFACE_GAP = /[\s\u00A0\u200B\uFEFF]/u;
+/** 줄바꿈 뒤 1음절 어미만 이음 — 끌어내⏎는 · 일어나⏎고 */
+const NEXT_SOFT_ENDING = /^[는은이가을를도만과와다가고며면]$/u;
+/** 문장 끝 부호 — 이 뒤로는 다음 줄 첫 글자를 잇지 않음 */
+const SENTENCE_END_PUNCT = /[.。!?！？…‥]/u;
+const TRAILING_CLOSER = /["'“”‘’」』）\]〉》]/u;
+
+/**
+ * `breakAt` 직전(닫는 따옴표·괄호 무시)이 마침표 등 문장부호이면 true.
+ * @param {string} text
+ * @param {number} breakAt
+ */
+function lineEndsWithSentencePunct(text, breakAt) {
+  let i = breakAt - 1;
+  while (i >= 0 && TRAILING_CLOSER.test(text[i] ?? '')) i -= 1;
+  return i >= 0 && SENTENCE_END_PUNCT.test(text[i] ?? '');
+}
+
+/**
+ * 줄바꿈 뒤 한글 어절이 어미 1음절뿐이면 그 끝 index, 아니면 -1.
+ * 알아볼⏎다양한 처럼 다음 어절이 온전하면 잇지 않는다.
+ * @param {string} text
+ * @param {number} afterBreak
+ */
+function nextSoftEndingEnd(text, afterBreak) {
+  let j = afterBreak;
+  while (j < text.length && /[\n\r]/.test(text[j] ?? '')) j += 1;
+  const nextCh = text[j] ?? '';
+  if (!NEXT_SOFT_ENDING.test(nextCh)) return -1;
+  let k = j + 1;
+  while (k < text.length && HANGUL_SYLLABLE.test(text[k] ?? '')) k += 1;
+  if (k !== j + 1) return -1;
+  return k;
+}
 
 /**
  * 아·어·여 연결어미 바로 다음 토큰이 그 기본형(VV·VX·XSV)인가.
@@ -272,6 +305,454 @@ export function isConfirmedAuxiliaryMorph(analyzed, lemma, surface) {
 }
 
 /**
+ * 연결어미 앞 본용언 토큰.
+ * @param {{ str?: string, tag?: string }[]} tokens
+ * @param {number} ecIndex
+ */
+function mainPredicateBeforeEc(tokens, ecIndex) {
+  for (let i = ecIndex - 1; i >= 0; i -= 1) {
+    const base = tagBase(tokens[i]?.tag);
+    if (
+      base === 'VV' ||
+      base === 'VA' ||
+      base === 'VX' ||
+      base === 'XSV' ||
+      base === 'XSA'
+    ) {
+      return tokens[i];
+    }
+  }
+  return null;
+}
+
+/**
+ * 동음 활용 닫힌 목록 — (앞조각, 보조기본형) → 본용언 어간.
+ * 들어+가/오 → 들 (듣 아님). 들어+보/주 → 듣 유지.
+ * 자아+내 → 잣. 불어+나 → 붇. 나아+가 → 나.
+ * @type {ReadonlyArray<{ head: string, aux: string, stem: string }>}
+ */
+const HOMONYM_MAIN_STEMS = Object.freeze([
+  { head: '들어', aux: '가', stem: '들' },
+  { head: '들어', aux: '오', stem: '들' },
+  { head: '나아', aux: '가', stem: '나' },
+  { head: '자아', aux: '내', stem: '잣' },
+  { head: '불어', aux: '나', stem: '붇' },
+  // 쌓 — Kiwi가 단독 어간을 싸로 바꿔 싸다로 나감
+  { head: '쌓아', aux: '', stem: '쌓' },
+]);
+
+/**
+ * @param {string} head
+ * @param {string} stem
+ * @param {string} auxLemma
+ */
+function refineMainStemForAux(head, stem, auxLemma) {
+  const h = String(head ?? '');
+  const s = String(stem ?? '');
+  const aux = String(auxLemma ?? '');
+  for (const row of HOMONYM_MAIN_STEMS) {
+    if (row.head !== h) continue;
+    if (row.aux && row.aux !== aux) continue;
+    return row.stem;
+  }
+  return s;
+}
+
+
+/**
+ * 어간 조각 → 원형(…다).
+ * 살펴·빌려처럼 연결이 음절에 녹은 말은 다시 분석해 살피다·빌리다를 얻는다.
+ * @param {string} head
+ * @param {typeof analyzeLine} [analyze]
+ * @param {string} [auxLemma]
+ */
+function headToMainLemma(head, analyze = analyzeLine, auxLemma = '') {
+  const h = String(head ?? '').trim();
+  if (!h) return '';
+  try {
+    const tokens = analyze(h)?.tokens ?? [];
+    for (let i = 0; i < tokens.length; i += 1) {
+      const base = tagBase(tokens[i]?.tag);
+      if (
+        base !== 'VV' &&
+        base !== 'VA' &&
+        base !== 'VX' &&
+        base !== 'XSV' &&
+        base !== 'XSA'
+      ) {
+        continue;
+      }
+      let stem = String(tokens[i]?.str ?? '').trim();
+      if (!stem) continue;
+      stem = refineMainStemForAux(h, stem, auxLemma);
+      const next = tokens[i + 1];
+      if (
+        next &&
+        tagBase(next.tag) === 'EC' &&
+        AEO_ENDING.has(String(next.str ?? ''))
+      ) {
+        return `${stem}다`;
+      }
+      // 토큰이 head 전체면 융합 표기 — 아래 연결음절 fallback
+      if (stem === h || String(tokens[i]?.str ?? '') === h) break;
+      return `${stem}다`;
+    }
+  } catch {
+    /* analyze 실패 시 fallback */
+  }
+  if (h.length >= 2 && AEO_ENDING.has(h.slice(-1))) {
+    return `${h.slice(0, -1)}다`;
+  }
+  return `${h}다`;
+}
+
+/**
+ * 명사·어근·접미사 + 하/되 등 → 생각하다·토큰화되다.
+ * @param {{ str?: string, tag?: string }[]} tokens
+ * @param {number} predIdx
+ */
+function composeNounVerbalMain(tokens, predIdx) {
+  const pred = tokens[predIdx];
+  const predStr = String(pred?.str ?? '').trim();
+  const predBase = tagBase(pred?.tag);
+  if (predStr !== '하' && predStr !== '되' && predBase !== 'XSV' && predBase !== 'XSA') {
+    return '';
+  }
+  let start = predIdx;
+  for (let i = predIdx - 1; i >= 0; i -= 1) {
+    const base = tagBase(tokens[i]?.tag);
+    if (base === 'NNG' || base === 'NNP' || base === 'XR' || base === 'XSN') {
+      start = i;
+      continue;
+    }
+    break;
+  }
+  if (start >= predIdx) return '';
+  let main = '';
+  for (let i = start; i <= predIdx; i += 1) {
+    main += String(tokens[i]?.str ?? '');
+  }
+  if (!main) return '';
+  return main.endsWith('다') ? main : `${main}다`;
+}
+
+/**
+ * …져 있다 → …지다 (능숙해지다·숨겨지다).
+ * @param {string} surface
+ */
+function mainJiBeforeItda(surface) {
+  const hangul = String(surface ?? '').replace(/[^\uAC00-\uD7A3]/g, '');
+  const at = hangul.indexOf('있');
+  if (at <= 0) return '';
+  const before = hangul.slice(0, at);
+  if (before.endsWith('져')) return `${before.slice(0, -1)}지다`;
+  return '';
+}
+
+/**
+ * @param {{ tokens?: { str?: string, tag?: string, position?: number, length?: number }[] } | null | undefined} analyzed
+ * @param {string} [lemma]
+ * @param {string} [surface]
+ * @param {{ analyze?: typeof analyzeLine }} [opts]
+ * @returns {{ main: string, pair: string, status: '확인' | '본용언 없음' | '분석 없음' }}
+ */
+export function splitBonBojoMorph(analyzed, lemma, surface, opts = {}) {
+  const analyze = opts.analyze ?? analyzeLine;
+  const stem = String(lemma ?? '').trim();
+  const pair = stem ? `${stem}다` : '';
+  if (!analyzed) return { main: '', pair: '', status: '분석 없음' };
+  let working = analyzed;
+  let splitSurface = surface;
+  if (stem && needsSpacedReanalyze(working)) {
+    const spaced = spaceBeforeAuxStem(surface, stem);
+    if (spaced) {
+      try {
+        const re = analyze(spaced);
+        if (re?.tokens?.length) {
+          working = re;
+          splitSurface = spaced;
+        }
+      } catch {
+        /* 원 분석 유지 */
+      }
+    }
+  }
+  const tokens = working.tokens ?? [];
+  if (!tokens.length) return { main: '', pair: '', status: '분석 없음' };
+
+  const confirmed = isConfirmedAuxiliaryMorph(working, lemma, splitSurface);
+  if (confirmed === null) return { main: '', pair: '', status: '분석 없음' };
+
+  // 동음 닫힌 목록 — 표면이 head로 시작하고 보조가 맞으면 형태소보다 우선.
+  // (들어오다의 「온」처럼 보조 음절이 활용에 녹아도 startsWith(들어)로 잡음)
+  // aux '' 행(쌓아)은 보조 종류와 무관하게 본용언만 고친다.
+  if (stem) {
+    const hangul = String(splitSurface ?? '').replace(/[^\uAC00-\uD7A3]/g, '');
+    for (const row of HOMONYM_MAIN_STEMS) {
+      if (!hangul.startsWith(row.head)) continue;
+      if (row.aux && row.aux !== stem) continue;
+      return { main: `${row.stem}다`, pair, status: '확인' };
+    }
+  }
+
+  if (confirmed !== true) {
+    return { main: '', pair, status: stem ? '본용언 없음' : '분석 없음' };
+  }
+  if (!stem) return { main: '', pair: '', status: '본용언 없음' };
+
+  for (let i = 0; i < tokens.length - 1; i += 1) {
+    if (tagBase(tokens[i]?.tag) !== 'EC') continue;
+    if (!AEO_ENDING.has(String(tokens[i]?.str ?? ''))) continue;
+    const next = tokens[i + 1];
+    if (!isAuxiliaryPredicateTag(next?.tag)) continue;
+    if (String(next?.str ?? '') !== stem) continue;
+    if (laterVerbInSameEojeol(tokens, i + 1)) continue;
+
+    // …져 있다 → 능숙해지다·숨겨지다 + 있다
+    if (stem === '있') {
+      const jiMain = mainJiBeforeItda(splitSurface);
+      if (jiMain) return { main: jiMain, pair, status: '확인' };
+    }
+
+    const mainTok = mainPredicateBeforeEc(tokens, i);
+    const mainIdx = mainTok
+      ? tokens.findIndex((t) => t === mainTok)
+      : -1;
+    const mainStr = String(mainTok?.str ?? '').trim();
+    if (!mainStr) return { main: '', pair, status: '본용언 없음' };
+
+    if (mainIdx >= 0) {
+      const nounVerbal = composeNounVerbalMain(tokens, mainIdx);
+      if (nounVerbal) return { main: nounVerbal, pair, status: '확인' };
+    }
+
+    return {
+      main: headToMainLemma(mainStr, analyze, stem),
+      pair,
+      status: '확인',
+    };
+  }
+
+  if (!surfaceHasSpace(splitSurface, tokens)) {
+    for (let i = 0; i < tokens.length; i += 1) {
+      if (!tokenEndsWithLemma(tokens, stem, i)) continue;
+      if (linkedAuxIndexAfter(tokens, i) >= 0) continue;
+      const str = String(tokens[i]?.str ?? '');
+      const head = str.slice(0, Math.max(0, str.length - stem.length));
+      const main = headToMainLemma(head, analyze, stem);
+      if (!main || main === '다') {
+        return { main: '', pair, status: '본용언 없음' };
+      }
+      return { main, pair, status: '확인' };
+    }
+  }
+
+  return { main: '', pair, status: '본용언 없음' };
+}
+
+/**
+ * 수정안 뒷절(본·준다·왔다) → 보조 어간. 한 음절 활용(본≠보)도 닫힌 목록으로.
+ * @param {string} hangul
+ */
+function auxStemFromSuggestedTail(hangul) {
+  const h = String(hangul ?? '');
+  if (!h) return '';
+  /** @type {ReadonlyArray<[string, string]>} */
+  const rows = [
+    ['버리', '버리'],
+    ['나가', '나가'],
+    ['보', '보'],
+    ['본', '보'],
+    ['봐', '보'],
+    ['주', '주'],
+    ['준', '주'],
+    ['줘', '주'],
+    ['가', '가'],
+    ['간', '가'],
+    ['오', '오'],
+    ['온', '오'],
+    ['왔', '오'],
+    ['와', '오'],
+    ['내', '내'],
+    ['낸', '내'],
+    ['두', '두'],
+    ['둔', '두'],
+    ['놓', '놓'],
+    ['있', '있'],
+    ['나', '나'],
+    ['난', '나'],
+  ];
+  for (const [onset, stem] of rows) {
+    if (h.startsWith(onset)) return stem;
+  }
+  return '';
+}
+
+/**
+ * 표면·수정안 분석에서 EC 다음 보조 어간.
+ * @param {string} text
+ * @param {typeof analyzeLine} analyze
+ */
+function auxStemFromAnalyzedText(text, analyze) {
+  const surface = String(text ?? '').trim();
+  if (!surface) return '';
+  try {
+    const tokens = analyze(surface)?.tokens ?? [];
+    for (let i = 0; i < tokens.length - 1; i += 1) {
+      if (tagBase(tokens[i]?.tag) !== 'EC') continue;
+      if (!AEO_ENDING.has(String(tokens[i]?.str ?? ''))) continue;
+      const next = tokens[i + 1];
+      if (isAuxiliaryPredicateTag(next?.tag)) {
+        return String(next?.str ?? '').trim();
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return '';
+}
+
+/**
+ * 3음절 복합어 칸 — 수정안 「생각해 본」에서 보조 어간.
+ * 본·준다처럼 활용 한 음절은 startsWith('보')가 안 되므로 형태소·닫힌 목록을 쓴다.
+ * @param {{ suggestedText?: string, matchedText?: string }} inst
+ * @param {typeof analyzeLine} analyze
+ */
+function lemmaFromLongCompoundInst(inst, analyze) {
+  const sug = String(inst?.suggestedText ?? '').trim();
+  const matched = String(inst?.matchedText ?? '').trim();
+  const fromMorph =
+    auxStemFromAnalyzedText(matched, analyze) ||
+    auxStemFromAnalyzedText(sug, analyze);
+  if (fromMorph) return fromMorph;
+  const parts = sug.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    const hangul = parts[parts.length - 1].replace(/[^\uAC00-\uD7A3]/g, '');
+    const stem = auxStemFromSuggestedTail(hangul);
+    if (stem) return stem;
+  }
+  return '';
+}
+
+/**
+ * Kiwi가 「생각해보면」을 NNP 한 토큰으로 묶을 때, 아·어·여·해 뒤에 공백을 넣어 다시 본다.
+ * @param {string} surface
+ * @param {string} lemma
+ */
+function spaceBeforeAuxStem(surface, lemma) {
+  const hangul = String(surface ?? '').replace(/[^\uAC00-\uD7A3]/g, '');
+  const stem = String(lemma ?? '').trim();
+  if (!hangul || !stem || SURFACE_GAP.test(String(surface ?? ''))) return '';
+  const stem0 = stem[0];
+  for (let i = 0; i < hangul.length - 1; i += 1) {
+    if (!'아어여해'.includes(hangul[i])) continue;
+    if (!hangul.slice(i + 1).startsWith(stem0)) continue;
+    return `${hangul.slice(0, i + 1)} ${hangul.slice(i + 1)}`;
+  }
+  return '';
+}
+
+/**
+ * 분석이 체언 한 토큰(또는 체언+가)으로만 나오면 보조 앞 공백 재분석이 필요한지.
+ * @param {{ tokens?: { str?: string, tag?: string }[] } | null} analyzed
+ */
+function needsSpacedReanalyze(analyzed) {
+  const tokens = analyzed?.tokens ?? [];
+  if (!tokens.length) return true;
+  if (tokens.length === 1) {
+    const base = tagBase(tokens[0]?.tag);
+    return base === 'NNP' || base === 'NNG' || base === 'MAG';
+  }
+  if (tokens.length === 2) {
+    const b0 = tagBase(tokens[0]?.tag);
+    return (b0 === 'NNP' || b0 === 'NNG') && String(tokens[1]?.str ?? '') === '가';
+  }
+  return false;
+}
+
+/**
+ * 원형 비고 + 체언(NNP/NNG)+가 오탐만 ④에서 뺀다.
+ * 원형만 비는 정상 지적은 빈칸으로 남긴다. 3음절 복합어 칸은 건드리지 않는다.
+ * @param {object} inst
+ * @param {{ auxSplitLongCompound?: boolean } | null | undefined} group
+ * @param {{ tokens?: { str?: string, tag?: string }[] } | null} analyzed
+ * @param {string} lemma
+ */
+function shouldDropEmptyPairFalsePositive(inst, group, analyzed, lemma) {
+  if (group?.auxSplitLongCompound) return false;
+  if (String(inst?.auxMainLemma ?? '').trim()) return false;
+  if (String(inst?.auxPairStatus ?? '') !== '본용언 없음') return false;
+  const aux = String(lemma ?? '').trim();
+  if (aux !== '가' && aux !== '이') return false;
+  const tokens = analyzed?.tokens ?? [];
+  if (!tokens.length) return false;
+  const base = tagBase(tokens[0]?.tag);
+  if (base !== 'NNP' && base !== 'NNG') return false;
+  return String(tokens[1]?.str ?? '') === aux;
+}
+
+/**
+ * ④ 인스턴스에 auxMainLemma·auxPairLemma·auxPairStatus를 붙인다.
+ * 체언+가 오탐만 목록에서 뺀다.
+ * @param {import('./ruleEngine.js').GroupedResult[]} groups
+ * @param {{ analyze?: typeof analyzeLine }} [opts]
+ */
+export function attachAuxiliaryVerbPairFields(groups, opts = {}) {
+  const analyze = opts.analyze ?? analyzeLine;
+  return (groups ?? []).map((group) => {
+    if (group?.patternKind !== 'auxiliary-verb') return group;
+    let lemma = auxiliaryLemmaFromGroup(group);
+    const instances = [];
+    for (const inst of group.instances ?? []) {
+      const surface = String(inst?.matchedText ?? '').trim();
+      if (!surface) {
+        instances.push({
+          ...inst,
+          auxMainLemma: '',
+          auxPairLemma: '',
+          auxPairStatus: '분석 없음',
+        });
+        continue;
+      }
+      let rowLemma = lemma;
+      if (!rowLemma && group?.auxSplitLongCompound) {
+        rowLemma = lemmaFromLongCompoundInst(inst, analyze);
+      }
+      let analyzed = null;
+      try {
+        analyzed = analyze(surface, opts);
+      } catch {
+        analyzed = null;
+      }
+      const split = splitBonBojoMorph(analyzed, rowLemma, surface, { analyze });
+      const nextInst = {
+        ...inst,
+        auxMainLemma: split.main,
+        auxPairLemma: split.pair,
+        auxPairStatus: split.status,
+      };
+      if (shouldDropEmptyPairFalsePositive(nextInst, group, analyzed, rowLemma)) {
+        continue;
+      }
+      instances.push(nextInst);
+    }
+    return { ...group, instances };
+  });
+}
+
+/**
+ * 엑셀 「용언 + 용언」칸 문자열.
+ * @param {{ auxPairStatus?: string, auxMainLemma?: string, auxPairLemma?: string } | null | undefined} inst
+ */
+export function formatAuxVerbPairCell(inst) {
+  if (String(inst?.auxPairStatus ?? '') !== '확인') return '';
+  const main = String(inst?.auxMainLemma ?? '').trim();
+  const pair = String(inst?.auxPairLemma ?? '').trim();
+  if (!main || !pair) return '';
+  return `${main} + ${pair}`;
+}
+
+/**
  * `start` 바로 앞이 줄바꿈이고 그 앞이 한글 어절이면 `{ prevStart, prev }` 반환.
  * 공백이 끼어 있거나 앞 어절 끝이 한글이 아니면 null.
  * @param {string} text
@@ -394,18 +875,18 @@ function lineWordContextForInst(pageText, inst) {
   }
   let end = end0;
   while (end < text.length && !SURFACE_GAP.test(text[end])) end += 1;
-  // 끌어내⏎는 · 빌려주⏎는 — 다음 줄 어미 1음절만 이음(부풀어오르는⏎돌아 오접합 방지)
+  // 끌어내⏎는 · 일어나⏎고 — 다음 줄 어미 1음절만 이음.
+  // 만들어낸다.⏎이 · 알아볼⏎다양한 은 잇지 않음(문장부호 너머·온전 다음 어절).
   let nextSoftJoin = false;
-  if (end < text.length && /[\n\r]/.test(text[end])) {
-    let j = end;
-    while (j < text.length && /[\n\r]/.test(text[j])) j += 1;
-    if (HANGUL_SYLLABLE.test(text[j] ?? '')) {
-      const nextCh = text[j];
-      // 관형·종결 등 짧은 어미. 돌아·해서 같은 다음 어절은 제외.
-      if (/^[는은이가을를도만과와다가고며면]$/u.test(nextCh)) {
-        end = j + 1;
-        nextSoftJoin = true;
-      }
+  if (
+    end < text.length &&
+    /[\n\r]/.test(text[end]) &&
+    !lineEndsWithSentencePunct(text, end)
+  ) {
+    const softEnd = nextSoftEndingEnd(text, end);
+    if (softEnd >= 0) {
+      end = softEnd;
+      nextSoftJoin = true;
     }
   }
   let left = start;

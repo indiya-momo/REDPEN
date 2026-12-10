@@ -11,12 +11,378 @@ import {
   isConfirmedAuxiliaryMorph,
   isDeuldaAuxiliaryGroup,
   isFalseDeuldaAuxiliaryMorph,
+  auxiliaryAnalysisSurface,
   collectAuxiliaryMorphSurfaces,
+  attachAuxiliaryVerbPairFields,
+  formatAuxVerbPairCell,
   pruneAuxiliaryFalseMorph,
+  splitBonBojoMorph,
   warmAuxiliaryMorphCache,
 } from './auxiliaryMorphFilter.js';
 
 const { ready: HAS_KIWI_MODEL } = resolveKiwiNodePaths();
+
+describe('splitBonBojoMorph', () => {
+  it('살아가다 → 살다 + 가다', () => {
+    const analyze = (text) => {
+      if (text === '살아') {
+        return {
+          tokens: [
+            { str: '살', tag: 'VV' },
+            { str: '어', tag: 'EF' },
+          ],
+        };
+      }
+      return { tokens: [] };
+    };
+    expect(
+      splitBonBojoMorph(
+        {
+          tokens: [
+            { str: '살아가', tag: 'VV', position: 0, length: 3 },
+            { str: '다', tag: 'EC', position: 3, length: 1 },
+          ],
+        },
+        '가',
+        '살아가다',
+        { analyze },
+      ),
+    ).toEqual({ main: '살다', pair: '가다', status: '확인' });
+    expect(
+      formatAuxVerbPairCell({
+        auxPairStatus: '확인',
+        auxMainLemma: '살다',
+        auxPairLemma: '가다',
+      }),
+    ).toBe('살다 + 가다');
+  });
+
+  it('살펴보 융합 → 살피다 + 보다', () => {
+    const analyze = (text) => {
+      if (text === '살펴') {
+        return {
+          tokens: [
+            { str: '살피', tag: 'VV' },
+            { str: '어', tag: 'EC' },
+          ],
+        };
+      }
+      return { tokens: [] };
+    };
+    expect(
+      splitBonBojoMorph(
+        {
+          tokens: [
+            { str: '살펴보', tag: 'VV', position: 0, length: 3 },
+            { str: '자', tag: 'EF', position: 3, length: 1 },
+          ],
+        },
+        '보',
+        '살펴보자',
+        { analyze },
+      ),
+    ).toEqual({ main: '살피다', pair: '보다', status: '확인' });
+  });
+
+  it('동음 닫힌 목록 — 들어오다·자아내다·불어나다', () => {
+    expect(
+      splitBonBojoMorph(
+        { tokens: [{ str: '들어오', tag: 'VV' }, { str: 'ᆫ다', tag: 'EF' }] },
+        '오',
+        '들어온다',
+      ),
+    ).toEqual({ main: '들다', pair: '오다', status: '확인' });
+    expect(
+      splitBonBojoMorph(
+        { tokens: [{ str: '자아내', tag: 'VV' }, { str: 'ᆫ다', tag: 'EF' }] },
+        '내',
+        '자아낸다',
+      ),
+    ).toEqual({ main: '잣다', pair: '내다', status: '확인' });
+    expect(
+      splitBonBojoMorph(
+        { tokens: [{ str: '자아', tag: 'NNG' }, { str: '내', tag: 'VV' }] },
+        '내',
+        '자아내었다',
+      ),
+    ).toEqual({ main: '잣다', pair: '내다', status: '확인' });
+    expect(
+      splitBonBojoMorph(
+        { tokens: [{ str: '불어나', tag: 'VV' }] },
+        '나',
+        '불어나도록',
+      ),
+    ).toEqual({ main: '붇다', pair: '나다', status: '확인' });
+    expect(
+      splitBonBojoMorph(
+        {
+          tokens: [
+            { str: '듣', tag: 'VV-I' },
+            { str: '어', tag: 'EC' },
+            { str: '보', tag: 'VX' },
+            { str: '자', tag: 'EF' },
+          ],
+        },
+        '보',
+        '들어보자',
+      ),
+    ).toEqual({ main: '듣다', pair: '보다', status: '확인' });
+  });
+
+  it('생각하다·져 있다·토큰화되다', () => {
+    expect(
+      splitBonBojoMorph(
+        {
+          tokens: [
+            { str: '생각', tag: 'NNG' },
+            { str: '하', tag: 'XSV' },
+            { str: '어', tag: 'EC' },
+            { str: '보', tag: 'VX' },
+            { str: '면', tag: 'EC' },
+          ],
+        },
+        '보',
+        '생각해 보면',
+      ),
+    ).toEqual({ main: '생각하다', pair: '보다', status: '확인' });
+    expect(
+      splitBonBojoMorph(
+        {
+          tokens: [{ str: '생각해보면', tag: 'NNP' }],
+        },
+        '보',
+        '생각해보면',
+        {
+          analyze: (text) => {
+            if (text === '생각해 보면') {
+              return {
+                tokens: [
+                  { str: '생각', tag: 'NNG' },
+                  { str: '하', tag: 'XSV' },
+                  { str: '어', tag: 'EC' },
+                  { str: '보', tag: 'VX' },
+                  { str: '면', tag: 'EC' },
+                ],
+              };
+            }
+            return { tokens: [] };
+          },
+        },
+      ),
+    ).toEqual({ main: '생각하다', pair: '보다', status: '확인' });
+    expect(
+      splitBonBojoMorph(
+        {
+          tokens: [
+            { str: '능숙', tag: 'XR' },
+            { str: '하', tag: 'XSA' },
+            { str: '어', tag: 'EC' },
+            { str: '지', tag: 'VX' },
+            { str: '어', tag: 'EC' },
+            { str: '있', tag: 'VX' },
+            { str: '다', tag: 'EF' },
+          ],
+        },
+        '있',
+        '능숙해져 있다',
+      ),
+    ).toEqual({ main: '능숙해지다', pair: '있다', status: '확인' });
+    expect(
+      splitBonBojoMorph(
+        {
+          tokens: [
+            { str: '토큰', tag: 'NNG' },
+            { str: '화', tag: 'XSN' },
+            { str: '되', tag: 'XSV' },
+            { str: '어', tag: 'EC' },
+            { str: '있', tag: 'VX' },
+            { str: '다', tag: 'EF' },
+          ],
+        },
+        '있',
+        '토큰화되어 있다',
+      ),
+    ).toEqual({ main: '토큰화되다', pair: '있다', status: '확인' });
+  });
+
+  it('원형 빈 행은 빼고 자아내었다는 남긴다', () => {
+    const analyze = (text) => {
+      if (text === '노스탤지어가') {
+        return {
+          tokens: [
+            { str: '노스탤지어', tag: 'NNP' },
+            { str: '가', tag: 'VV' },
+            { str: '어', tag: 'EF' },
+          ],
+        };
+      }
+      if (text === '자아내었다') {
+        return {
+          tokens: [
+            { str: '자아', tag: 'NNG' },
+            { str: '내', tag: 'VV' },
+            { str: '었', tag: 'EP' },
+            { str: '다', tag: 'EF' },
+          ],
+        };
+      }
+      return { tokens: [] };
+    };
+    const next = attachAuxiliaryVerbPairFields(
+      [
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-gada',
+          instances: [
+            { matchedText: '노스탤지어가', suggestedText: '노스탤지어 가' },
+          ],
+        },
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-naeda',
+          instances: [
+            { matchedText: '자아내었다', suggestedText: '자아 내었다' },
+          ],
+        },
+      ],
+      { analyze },
+    );
+    expect(next[0].instances).toEqual([]);
+    expect(next[1].instances.map((i) => i.matchedText)).toEqual([
+      '자아내었다',
+    ]);
+    expect(next[1].instances[0].auxMainLemma).toBe('잣다');
+    expect(next[1].instances[0].auxPairLemma).toBe('내다');
+  });
+
+  it('3음절 복합어는 본·준다 활용에서도 원형을 채우고 빈칸이어도 남긴다', () => {
+    const analyze = (text) => {
+      if (text === '생각해본' || text === '생각해 본') {
+        return {
+          tokens: [
+            { str: '생각', tag: 'NNG' },
+            { str: '하', tag: 'XSV' },
+            { str: '어', tag: 'EC' },
+            { str: '보', tag: 'VX' },
+            { str: 'ᆫ', tag: 'ETM' },
+          ],
+        };
+      }
+      if (text === '일깨워준다' || text === '일깨워 준다') {
+        return {
+          tokens: [
+            { str: '일깨우', tag: 'VV' },
+            { str: '어', tag: 'EC' },
+            { str: '주', tag: 'VX' },
+            { str: 'ᆫ다', tag: 'EF' },
+          ],
+        };
+      }
+      if (text === '사라져간다') {
+        return {
+          tokens: [
+            { str: '사라지', tag: 'VV' },
+            { str: '어', tag: 'EC' },
+            { str: '가', tag: 'VX' },
+            { str: 'ᆫ다', tag: 'EF' },
+          ],
+        };
+      }
+      return { tokens: [{ str: '?', tag: 'NNP' }] };
+    };
+    const next = attachAuxiliaryVerbPairFields(
+      [
+        {
+          patternKind: 'auxiliary-verb',
+          auxSplitLongCompound: true,
+          instances: [
+            { matchedText: '생각해본', suggestedText: '생각해 본' },
+            { matchedText: '일깨워준다', suggestedText: '일깨워 준다' },
+            { matchedText: '사라져간다', suggestedText: '사라져 간다' },
+            {
+              matchedText: '미해석복합어줌',
+              suggestedText: '미해석복합어 줌',
+            },
+          ],
+        },
+      ],
+      { analyze },
+    );
+    const rows = next[0].instances;
+    expect(rows.map((i) => i.matchedText)).toEqual([
+      '생각해본',
+      '일깨워준다',
+      '사라져간다',
+      '미해석복합어줌',
+    ]);
+    expect(rows[0]).toMatchObject({
+      auxMainLemma: '생각하다',
+      auxPairLemma: '보다',
+    });
+    expect(rows[1]).toMatchObject({
+      auxMainLemma: '일깨우다',
+      auxPairLemma: '주다',
+    });
+    expect(rows[2]).toMatchObject({
+      auxMainLemma: '사라지다',
+      auxPairLemma: '가다',
+    });
+  });
+
+  it('쌓아 → 쌓다 (싸다 아님)', () => {
+    expect(
+      splitBonBojoMorph(
+        {
+          tokens: [
+            { str: '쌓', tag: 'VV' },
+            { str: '어', tag: 'EC' },
+            { str: '놓', tag: 'VX' },
+            { str: '는', tag: 'ETM' },
+          ],
+        },
+        '놓',
+        '쌓아 놓는',
+      ),
+    ).toEqual({ main: '쌓다', pair: '놓다', status: '확인' });
+  });
+
+  it('아·어 연결 살펴 줄 → 살피다 + 주다', () => {
+    expect(
+      splitBonBojoMorph(
+        {
+          tokens: [
+            { str: '살피', tag: 'VV', position: 0, length: 2 },
+            { str: '어', tag: 'EC', position: 1, length: 1 },
+            { str: '주', tag: 'VX', position: 3, length: 1 },
+            { str: 'ᆯ', tag: 'ETM', position: 3, length: 1 },
+          ],
+        },
+        '주',
+        '살펴 줄',
+      ),
+    ).toEqual({ main: '살피다', pair: '주다', status: '확인' });
+  });
+
+  it('분석 없음·본용언 없음은 빈칸용 status', () => {
+    expect(splitBonBojoMorph(null, '가', '가다')).toEqual({
+      main: '',
+      pair: '',
+      status: '분석 없음',
+    });
+    expect(
+      splitBonBojoMorph(
+        {
+          tokens: [
+            { str: '가', tag: 'VX', position: 0, length: 1 },
+            { str: '다', tag: 'EF', position: 1, length: 1 },
+          ],
+        },
+        '가',
+        '가다',
+      ).status,
+    ).toBe('본용언 없음');
+  });
+});
 
 describe('isConfirmedAuxiliaryMorph', () => {
   it('분석 없거나 토큰 없으면 판단 불가(null)', () => {
@@ -513,6 +879,47 @@ describe('collectAuxiliaryMorphSurfaces', () => {
       [{ pageNum: 1, text: '참여\n하는 일' }],
     );
     expect(texts).toEqual(['참여하는', '하는']);
+  });
+});
+
+describe('줄바꿈 뒤 어미 이음 범위', () => {
+  it('끌어내⏎는 · 일어나⏎고 는 잇고, 마침표 너머·온전 다음 어절은 잇지 않는다', () => {
+    expect(
+      auxiliaryAnalysisSurface('끌어내\n는 것', {
+        matchedText: '끌어내',
+        index: 0,
+      }),
+    ).toBe('끌어내는');
+    expect(
+      auxiliaryAnalysisSurface('일어나\n고 있다', {
+        matchedText: '일어나',
+        index: 0,
+      }),
+    ).toBe('일어나고');
+    expect(
+      auxiliaryAnalysisSurface('만들어낸다.\n이 책은', {
+        matchedText: '만들어낸다',
+        index: 0,
+      }),
+    ).toBe('만들어낸다.');
+    expect(
+      auxiliaryAnalysisSurface('줄어든다.\n만 남겨', {
+        matchedText: '줄어든다',
+        index: 0,
+      }),
+    ).toBe('줄어든다.');
+    expect(
+      auxiliaryAnalysisSurface('해보자.\n이 부분', {
+        matchedText: '해보자',
+        index: 0,
+      }),
+    ).toBe('해보자.');
+    expect(
+      auxiliaryAnalysisSurface('알아볼\n다양한 방법', {
+        matchedText: '알아볼',
+        index: 0,
+      }),
+    ).toBe('알아볼');
   });
 });
 

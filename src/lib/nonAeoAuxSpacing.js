@@ -169,8 +169,13 @@ export function isConfirmedNonAeoAuxMorph(analyzed, headLength, opts = {}) {
   return false;
 }
 
+/** 차트 영문·숫자 줄(PDF 제어문자 포함) — 한글 soft-wrap 사이에 끼면 건너뛴다. */
+const LATIN_ONLY_LINE =
+  /^[\s\x00-\x1F0-9A-Za-z.,;:'"“”‘’`´\-–—_/\\()[\]%&@#+*=<>|!?·…°]*$/u;
+const MAX_LATIN_SKIP_LINES = 6;
+
 /**
- * 줄머리 soft-wrap 앞 1음절(의⏎존하려들기 → 의).
+ * 줄머리 soft-wrap 앞 1음절(의⏎존하려들기 → 의, 생⏎영문⏎존하려들기 → 생).
  * 형태소 확인은 줄 아래 조각만 쓰고, 표시·index만 잇는다.
  * @param {string} text
  * @param {number} start
@@ -178,14 +183,36 @@ export function isConfirmedNonAeoAuxMorph(analyzed, headLength, opts = {}) {
  */
 function softWrapPrevHangulChar(text, start) {
   if (!Number.isFinite(start) || start <= 0) return null;
-  let i = start - 1;
-  while (i >= 0 && /[\n\r]/.test(text[i] ?? '')) i -= 1;
-  if (i < 0 || !/^[\n\r]+$/.test(text.slice(i + 1, start))) return null;
-  if (!/[\uAC00-\uD7A3]/.test(text[i] ?? '')) return null;
-  let j = i;
-  while (j >= 0 && /[\uAC00-\uD7A3]/.test(text[j] ?? '')) j -= 1;
-  if (i - j !== 1) return null;
-  return { prevStart: j + 1, prev: text[i] };
+  if (!/[\n\r]/.test(text[start - 1] ?? '')) return null;
+
+  let cursor = start - 1;
+  let skippedLatin = 0;
+  while (cursor >= 0) {
+    while (cursor >= 0 && /[\n\r]/.test(text[cursor] ?? '')) cursor -= 1;
+    if (cursor < 0) return null;
+
+    const lineEnd = cursor;
+    while (cursor >= 0 && !/[\n\r]/.test(text[cursor] ?? '')) cursor -= 1;
+    const line = text.slice(cursor + 1, lineEnd + 1);
+
+    if (/[\uAC00-\uD7A3]/u.test(line)) {
+      let i = lineEnd;
+      while (i > cursor && !/[\uAC00-\uD7A3]/u.test(text[i] ?? '')) i -= 1;
+      if (!/[\uAC00-\uD7A3]/u.test(text[i] ?? '')) return null;
+      const after = text.slice(i + 1, lineEnd + 1);
+      if (after && !/^\s*$/u.test(after)) return null;
+      let j = i;
+      while (j > cursor && /[\uAC00-\uD7A3]/u.test(text[j] ?? '')) j -= 1;
+      if (i - j !== 1) return null;
+      return { prevStart: i, prev: text[i] };
+    }
+
+    if (!LATIN_ONLY_LINE.test(line) || skippedLatin >= MAX_LATIN_SKIP_LINES) {
+      return null;
+    }
+    skippedLatin += 1;
+  }
+  return null;
 }
 
 /**
