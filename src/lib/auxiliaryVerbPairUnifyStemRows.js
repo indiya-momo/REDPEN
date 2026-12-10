@@ -1,6 +1,7 @@
 /**
  * ④ 세트 카드 아래 — 본용언(어간) 이형태 트리 줄.
- * 통일 묶음 데이터는 그대로 두고, 화면용 행만 만든다.
+ * 엑셀 ④ 「용언 + 용언」과 같이 확인된 어간을 모두 두고,
+ * 섞인 어간만 「섞임」·고칠 쪽 노란 칩을 붙인다.
  */
 
 import {
@@ -13,6 +14,10 @@ import {
   auxVerbPairUnifiesToSpace,
 } from './auxiliaryVerbPairUnify.js';
 import { isAuxiliaryGluedDictSolidInstance } from './auxiliaryDictSolid.js';
+import {
+  BON_BOJO_DIRECTION,
+  bonBojoDirectionForItemId,
+} from './bonBojoRules.js';
 
 /** 뱃지 — 방향 글자 없음 */
 export const AUX_VERB_PAIR_STEM_MIXED_BADGE = '섞임';
@@ -81,7 +86,9 @@ export function mergeUnifyGroupsByLabel(groups) {
       continue;
     }
     const seen = new Set(
-      (existing.instances ?? []).map((inst) => auxVerbPairUnifyInstanceKey(inst)),
+      (existing.instances ?? []).map((inst) =>
+        auxVerbPairUnifyInstanceKey(inst),
+      ),
     );
     for (const inst of group.instances ?? []) {
       const key = auxVerbPairUnifyInstanceKey(inst);
@@ -94,25 +101,75 @@ export function mergeUnifyGroupsByLabel(groups) {
 }
 
 /**
+ * 세트 안 확인된 「용언 + 용언」 → 인스턴스 목록.
+ * @param {{ instances?: object[], auxSplitLongCompound?: boolean } | null | undefined} setGroup
+ * @returns {Map<string, object[]>}
+ */
+export function confirmedPairInstancesInSetGroup(setGroup) {
+  /** @type {Map<string, object[]>} */
+  const byPair = new Map();
+  if (setGroup?.auxSplitLongCompound) return byPair;
+  for (const inst of setGroup?.instances ?? []) {
+    const label = formatAuxVerbPairCell(inst);
+    if (!label) continue;
+    const list = byPair.get(label);
+    if (list) list.push(inst);
+    else byPair.set(label, [inst]);
+  }
+  return byPair;
+}
+
+/**
  * 세트 안 확인된 본용언 원형 집합.
  * @param {{ instances?: object[], auxSplitLongCompound?: boolean } | null | undefined} setGroup
  */
 export function confirmedMainLemmasInSetGroup(setGroup) {
   /** @type {Set<string>} */
   const mains = new Set();
-  if (setGroup?.auxSplitLongCompound) return mains;
-  for (const inst of setGroup?.instances ?? []) {
-    const cell = formatAuxVerbPairCell(inst);
-    if (!cell) continue;
-    const main = cell.split(' + ')[0]?.trim();
+  for (const label of confirmedPairInstancesInSetGroup(setGroup).keys()) {
+    const main = label.split(' + ')[0]?.trim();
     if (main) mains.add(main);
   }
   return mains;
 }
 
 /**
+ * 세트 건에 통일 묶음 대치를 쪽:위치:원문으로 덮어쓴다.
+ * @param {object[]} setInstances
+ * @param {object | null | undefined} unifyGroup
+ */
+function instancesWithUnifySuggestions(setInstances, unifyGroup) {
+  /** @type {Map<string, object>} */
+  const unifyByKey = new Map();
+  for (const inst of unifyGroup?.instances ?? []) {
+    unifyByKey.set(auxVerbPairUnifyInstanceKey(inst), inst);
+  }
+  /** @type {object[]} */
+  const out = [];
+  /** @type {Set<string>} */
+  const seen = new Set();
+  for (const inst of setInstances) {
+    const key = auxVerbPairUnifyInstanceKey(inst);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const unifyInst = unifyByKey.get(key);
+    if (!unifyInst) {
+      out.push(inst);
+      continue;
+    }
+    const suggested = String(unifyInst.suggestedText ?? '').trim();
+    out.push(
+      suggested && suggested !== String(inst.suggestedText ?? '').trim()
+        ? { ...inst, suggestedText: suggested }
+        : inst,
+    );
+  }
+  return out;
+}
+
+/**
  * @typedef {{
- *   mark: '띄움' | '붙임',
+ *   mark: '띄움' | '붙임' | '합성',
  *   fix: boolean,
  *   instances: object[],
  * }} AuxVerbPairUnifyStemMarkRow
@@ -122,7 +179,8 @@ export function confirmedMainLemmasInSetGroup(setGroup) {
  *   badge: string,
  *   unifyToSpace: boolean,
  *   rows: AuxVerbPairUnifyStemMarkRow[],
- *   unifyGroup: object,
+ *   unifyGroup: object | null,
+ *   hasSolid: boolean,
  * }} AuxVerbPairUnifyStemRow
  *
  * @typedef {{
@@ -132,8 +190,42 @@ export function confirmedMainLemmasInSetGroup(setGroup) {
  */
 
 /**
- * 한 세트 카드용 어간 트리.
- * 합성어 인스턴스는 붙임 줄로 합친다. 고칠 쪽(fix)은 방향에 따라 노란 칩.
+ * 노란 칩(fix) — 띄움 필수·붙임 필수 세트만. 붙임 허용은 노란 칩 없음.
+ * @param {string | undefined} itemId
+ * @param {'띄움' | '붙임' | '합성'} mark
+ */
+export function auxVerbPairStemMarkNeedsFix(itemId, mark) {
+  const direction = bonBojoDirectionForItemId(itemId);
+  if (direction === BON_BOJO_DIRECTION.GLUE) return mark === '띄움';
+  if (direction === BON_BOJO_DIRECTION.SPACE) return mark === '붙임';
+  return false;
+}
+
+/**
+ * 섞이지 않은 어간 한 줄 요약 — 「붙임 2」, 합성이면 「합성 3」.
+ * @param {readonly AuxVerbPairUnifyStemMarkRow[] | null | undefined} rows
+ */
+export function formatAuxVerbPairStemMarkSummary(rows) {
+  const list = rows ?? [];
+  if (!list.length) return '';
+  const solid = list.find((r) => r.mark === '합성');
+  if (solid && list.length === 1) {
+    return `합성 ${solid.instances?.length ?? 0}`;
+  }
+  // 한 가지 표기만 — 그 줄 요약(합성 단독이 아니면 합성보다 띄움·붙임 우선은 없음: 단일행)
+  if (list.length === 1) {
+    const only = list[0];
+    return `${only.mark} ${only.instances?.length ?? 0}`;
+  }
+  // 섞임이 아닌데 여러 줄이면(이론상 없음) 합성을 우선 표기
+  if (solid) return `합성 ${solid.instances?.length ?? 0}`;
+  const first = list[0];
+  return `${first.mark} ${first.instances?.length ?? 0}`;
+}
+
+/**
+ * 한 세트 카드용 어간 트리 — 엑셀 ④처럼 확인된 어간을 모두 둔다.
+ * 띄움·붙임·합성을 나누고, 섞인 어간만 「섞임」. 노란 칩은 필수 방향만.
  * @param {{
  *   setGroup: { instances?: object[], auxSplitLongCompound?: boolean, bonBojoItemId?: string } | null | undefined,
  *   unifyGroups?: readonly object[] | null,
@@ -144,76 +236,84 @@ export function buildAuxVerbPairUnifyStemRows({ setGroup, unifyGroups }) {
   if (setGroup?.auxSplitLongCompound) {
     return { stems: [], collapsedStemCount: 0 };
   }
-  const matched = mergeUnifyGroupsByLabel(
-    unifyGroupsForSetGroup(setGroup, unifyGroups),
+  const byPair = confirmedPairInstancesInSetGroup(setGroup);
+  /** @type {Map<string, object>} */
+  const unifyByLabel = new Map(
+    mergeUnifyGroupsByLabel(unifyGroupsForSetGroup(setGroup, unifyGroups)).map(
+      (g) => [String(g.label ?? '').trim(), g],
+    ),
   );
+  const itemId = setGroup?.bonBojoItemId;
+
   /** @type {AuxVerbPairUnifyStemRow[]} */
   const stems = [];
-  /** @type {Set<string>} */
-  const mixedMains = new Set();
-
-  for (const unifyGroup of matched) {
-    const label = String(unifyGroup.label ?? '').trim();
-    if (!label) continue;
-    const main = label.split(' + ')[0]?.trim() ?? '';
-    if (main) mixedMains.add(main);
-    const unifyToSpace =
-      unifyGroup.auxPairUnifyDirection === AUX_VERB_PAIR_UNIFY_DIRECTION_SPACE ||
-      auxVerbPairUnifiesToSpace(label);
-
+  for (const [label, setInstances] of byPair) {
+    const unifyGroup = unifyByLabel.get(label) ?? null;
+    const instances = instancesWithUnifySuggestions(setInstances, unifyGroup);
     /** @type {object[]} */
     const spaced = [];
     /** @type {object[]} */
     const glued = [];
-    /** @type {Set<string>} */
-    const seen = new Set();
-    for (const inst of unifyGroup.instances ?? []) {
+    /** @type {object[]} */
+    const solid = [];
+    for (const inst of instances) {
       const text = String(inst?.matchedText ?? '').trim();
       if (!text) continue;
-      const key = auxVerbPairUnifyInstanceKey(inst);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      // 합성(등재 붙임)도 붙임 쪽으로 셈 — auxDictSolid만(띄움→붙임 제안은 띄움)
-      if (isGluedSurface(text) || isAuxiliaryGluedDictSolidInstance(inst)) {
+      if (isAuxiliaryGluedDictSolidInstance(inst)) {
+        solid.push(inst);
+      } else if (isGluedSurface(text)) {
         glued.push(inst);
       } else {
         spaced.push(inst);
       }
     }
+    const mixed =
+      spaced.length > 0 && (glued.length > 0 || solid.length > 0);
+    const unifyToSpace =
+      unifyGroup?.auxPairUnifyDirection ===
+        AUX_VERB_PAIR_UNIFY_DIRECTION_SPACE ||
+      auxVerbPairUnifiesToSpace(label);
 
     /** @type {AuxVerbPairUnifyStemMarkRow[]} */
     const rows = [];
     if (spaced.length) {
       rows.push({
         mark: '띄움',
-        fix: !unifyToSpace,
+        fix: auxVerbPairStemMarkNeedsFix(itemId, '띄움'),
         instances: spaced,
       });
     }
     if (glued.length) {
       rows.push({
         mark: '붙임',
-        fix: unifyToSpace,
+        fix: auxVerbPairStemMarkNeedsFix(itemId, '붙임'),
         instances: glued,
+      });
+    }
+    if (solid.length) {
+      rows.push({
+        mark: '합성',
+        fix: auxVerbPairStemMarkNeedsFix(itemId, '합성'),
+        instances: solid,
       });
     }
     if (!rows.length) continue;
     stems.push({
       label,
-      badge: AUX_VERB_PAIR_STEM_MIXED_BADGE,
+      badge: mixed ? AUX_VERB_PAIR_STEM_MIXED_BADGE : '',
       unifyToSpace,
       rows,
       unifyGroup,
+      hasSolid: solid.length > 0,
     });
   }
 
-  stems.sort((a, b) => a.label.localeCompare(b.label, 'ko'));
-
-  const allMains = confirmedMainLemmasInSetGroup(setGroup);
-  let collapsedStemCount = 0;
-  for (const main of allMains) {
-    if (!mixedMains.has(main)) collapsedStemCount += 1;
-  }
-
-  return { stems, collapsedStemCount };
+  // 가나다 순 · 합성이 있는 어간은 맨 뒤에 다시 가나다
+  stems.sort((a, b) => {
+    const aSolid = a.hasSolid ? 1 : 0;
+    const bSolid = b.hasSolid ? 1 : 0;
+    if (aSolid !== bSolid) return aSolid - bSolid;
+    return a.label.localeCompare(b.label, 'ko');
+  });
+  return { stems, collapsedStemCount: 0 };
 }

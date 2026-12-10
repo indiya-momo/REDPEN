@@ -8,6 +8,7 @@ import {
   AUX_VERB_PAIR_STEM_MIXED_BADGE,
   auxPairSuffixForSetGroup,
   buildAuxVerbPairUnifyStemRows,
+  formatAuxVerbPairStemMarkSummary,
   unifyGroupsForSetGroup,
 } from './auxiliaryVerbPairUnifyStemRows.js';
 
@@ -45,6 +46,21 @@ function unifyGroup(label, direction, instances) {
   };
 }
 
+describe('formatAuxVerbPairStemMarkSummary', () => {
+  it('한 가지 표기면 「붙임 N」·합성이면 「합성 N」', () => {
+    expect(
+      formatAuxVerbPairStemMarkSummary([
+        { mark: '붙임', fix: false, instances: [{}, {}] },
+      ]),
+    ).toBe('붙임 2');
+    expect(
+      formatAuxVerbPairStemMarkSummary([
+        { mark: '합성', fix: false, instances: [{}, {}, {}] },
+      ]),
+    ).toBe('합성 3');
+  });
+});
+
 describe('auxPairSuffixForSetGroup / unifyGroupsForSetGroup', () => {
   it('세트 보조용언 접미로 통일 묶음을 고른다', () => {
     const set = setGroup('verb-gada', '(아/어) + 가다', []);
@@ -60,7 +76,7 @@ describe('auxPairSuffixForSetGroup / unifyGroupsForSetGroup', () => {
 });
 
 describe('buildAuxVerbPairUnifyStemRows', () => {
-  it('섞인 어간만 펼치고 뱃지는 섞임이며 붙임 통일 때 띄움이 고칠 쪽이다', () => {
+  it('엑셀처럼 확인된 어간을 모두 두고, 섞인 어간만 섞임·고칠 쪽이다', () => {
     const set = setGroup('verb-gada', '(아/어) + 가다', [
       confirmed('만들어 가시길', '만들다', '가다', { pageNum: 9, index: 1 }),
       confirmed('만들어가는', '만들다', '가다', { pageNum: 9, index: 2 }),
@@ -81,25 +97,64 @@ describe('buildAuxVerbPairUnifyStemRows', () => {
         },
       ]),
     ];
-    const tree = buildAuxVerbPairUnifyStemRows({ setGroup: set, unifyGroups: unify });
-    expect(tree.stems).toHaveLength(1);
-    expect(tree.stems[0]).toMatchObject({
-      label: '만들다 + 가다',
-      badge: AUX_VERB_PAIR_STEM_MIXED_BADGE,
-      unifyToSpace: false,
+    const tree = buildAuxVerbPairUnifyStemRows({
+      setGroup: set,
+      unifyGroups: unify,
     });
-    expect(tree.stems[0].rows.map((r) => [r.mark, r.fix, r.instances.length])).toEqual([
-      ['띄움', true, 1],
+    expect(tree.stems.map((s) => [s.label, s.badge, s.rows.reduce((n, r) => n + r.instances.length, 0)])).toEqual([
+      ['되다 + 가다', '', 1],
+      ['만들다 + 가다', AUX_VERB_PAIR_STEM_MIXED_BADGE, 2],
+    ]);
+    const mixed = tree.stems.find((s) => s.label === '만들다 + 가다');
+    expect(mixed?.unifyToSpace).toBe(false);
+    // 붙임 허용(가다) — 섞임이어도 노란 칩(fix) 없음
+    expect(mixed?.rows.map((r) => [r.mark, r.fix, r.instances.length])).toEqual([
+      ['띄움', false, 1],
       ['붙임', false, 1],
     ]);
-    // 붙임 통일 — 고칠(띄움) 칩 대치는 붙임형
-    expect(tree.stems[0].rows[0].instances[0].suggestedText).toBe('만들어가시길');
-    expect(tree.collapsedStemCount).toBe(1);
+    expect(mixed?.rows[0].instances[0].suggestedText).toBe('만들어가시길');
+    expect(tree.collapsedStemCount).toBe(0);
   });
 
-  it('있다 쌍은 띄움 통일이라 붙임·합성이 고칠 쪽이다', () => {
+  it('붙임 필수 세트는 띄움 칩만 노랗다', () => {
+    const set = setGroup('verb-jida', '(아/어) + 지다', [
+      confirmed('되어 지', '되다', '지다', { pageNum: 1, index: 1 }),
+      confirmed('되어지', '되다', '지다', { pageNum: 2, index: 1 }),
+    ]);
+    const tree = buildAuxVerbPairUnifyStemRows({ setGroup: set, unifyGroups: [] });
+    expect(tree.stems[0].rows.map((r) => [r.mark, r.fix])).toEqual([
+      ['띄움', true],
+      ['붙임', false],
+    ]);
+  });
+
+  it('띄움 필수 세트는 붙임 칩만 노랗고 합성은 따로 둔다', () => {
+    const set = setGroup('verb-boida', '(아/어) + 보이다', [
+      confirmed('예뻐 보이', '예쁘다', '보이다', { pageNum: 1, index: 1 }),
+      confirmed('예뻐보이', '예쁘다', '보이다', { pageNum: 2, index: 1 }),
+      {
+        ...confirmed('굽어보이다', '굽다', '보이다', { pageNum: 3, index: 1 }),
+        auxDictSolid: true,
+      },
+    ]);
+    const tree = buildAuxVerbPairUnifyStemRows({ setGroup: set, unifyGroups: [] });
+    const pretty = tree.stems.find((s) => s.label === '예쁘다 + 보이다');
+    const bent = tree.stems.find((s) => s.label === '굽다 + 보이다');
+    expect(pretty?.rows.map((r) => [r.mark, r.fix])).toEqual([
+      ['띄움', false],
+      ['붙임', true],
+    ]);
+    expect(bent?.rows.map((r) => [r.mark, r.fix, r.instances.length])).toEqual([
+      ['합성', false, 1],
+    ]);
+  });
+
+  it('있다(허용) 쌍은 합성을 나누고 노란 칩은 없다', () => {
     const set = setGroup('verb-itta', '(아/어) + 있다', [
-      confirmed('살아있는', '살다', '있다'),
+      {
+        ...confirmed('살아있는', '살다', '있다'),
+        auxDictSolid: true,
+      },
       confirmed('살아 있을까', '살다', '있다'),
     ]);
     const unify = [
@@ -115,11 +170,15 @@ describe('buildAuxVerbPairUnifyStemRows', () => {
         },
       ]),
     ];
-    const tree = buildAuxVerbPairUnifyStemRows({ setGroup: set, unifyGroups: unify });
+    const tree = buildAuxVerbPairUnifyStemRows({
+      setGroup: set,
+      unifyGroups: unify,
+    });
     expect(tree.stems[0].unifyToSpace).toBe(true);
+    expect(tree.stems[0].badge).toBe(AUX_VERB_PAIR_STEM_MIXED_BADGE);
     expect(tree.stems[0].rows.map((r) => [r.mark, r.fix])).toEqual([
       ['띄움', false],
-      ['붙임', true],
+      ['합성', false],
     ]);
   });
 
@@ -137,27 +196,67 @@ describe('buildAuxVerbPairUnifyStemRows', () => {
         confirmed('생각해 본', '생각하다', '보다'),
       ]),
     ];
-    expect(buildAuxVerbPairUnifyStemRows({ setGroup: set, unifyGroups: unify })).toEqual({
+    expect(
+      buildAuxVerbPairUnifyStemRows({ setGroup: set, unifyGroups: unify }),
+    ).toEqual({
       stems: [],
       collapsedStemCount: 0,
     });
   });
 
-  it('합성어 인스턴스는 붙임 줄로 합친다', () => {
-    const set = setGroup('verb-juda1', '(아/어) + 주다', []);
-    const unify = [
-      unifyGroup('보이다 + 주다', AUX_VERB_PAIR_UNIFY_DIRECTION, [
-        confirmed('보여 준다', '보이다', '주다', { pageNum: 1, index: 1 }),
-        confirmed('보여준다', '보이다', '주다', { pageNum: 2, index: 1 }),
-        {
-          ...confirmed('보여준바', '보이다', '주다', { pageNum: 3, index: 1 }),
-          auxDictSolid: true,
-        },
-      ]),
-    ];
-    const tree = buildAuxVerbPairUnifyStemRows({ setGroup: set, unifyGroups: unify });
-    const glued = tree.stems[0].rows.find((r) => r.mark === '붙임');
-    expect(glued?.instances).toHaveLength(2);
+  it('어간은 가나다 순이고 합성이 있는 어간은 맨 뒤에 둔다', () => {
+    const set = setGroup('verb-naeda', '(아/어) + 내다', [
+      confirmed('그려 낸', '그리다', '내다', { pageNum: 1, index: 1 }),
+      {
+        ...confirmed('끌어낸', '끌다', '내다', { pageNum: 2, index: 1 }),
+        auxDictSolid: true,
+      },
+      confirmed('덜어 낸', '덜다', '내다', { pageNum: 3, index: 1 }),
+      {
+        ...confirmed('담아낸', '담다', '내다', { pageNum: 4, index: 1 }),
+        auxDictSolid: true,
+      },
+      confirmed('만들어 낸', '만들다', '내다', { pageNum: 5, index: 1 }),
+      confirmed('만들어낸', '만들다', '내다', { pageNum: 6, index: 1 }),
+    ]);
+    const tree = buildAuxVerbPairUnifyStemRows({
+      setGroup: set,
+      unifyGroups: [],
+    });
+    expect(tree.stems.map((s) => s.label)).toEqual([
+      '그리다 + 내다',
+      '덜다 + 내다',
+      '만들다 + 내다',
+      '끌다 + 내다',
+      '담다 + 내다',
+    ]);
+    expect(tree.stems.map((s) => s.hasSolid)).toEqual([
+      false,
+      false,
+      false,
+      true,
+      true,
+    ]);
+  });
+
+  it('합성어 인스턴스는 합성 줄로 따로 둔다', () => {
+    const set = setGroup('verb-juda1', '(아/어) + 주다', [
+      confirmed('보여 준다', '보이다', '주다', { pageNum: 1, index: 1 }),
+      confirmed('보여준다', '보이다', '주다', { pageNum: 2, index: 1 }),
+      {
+        ...confirmed('보여준바', '보이다', '주다', { pageNum: 3, index: 1 }),
+        auxDictSolid: true,
+      },
+    ]);
+    const tree = buildAuxVerbPairUnifyStemRows({
+      setGroup: set,
+      unifyGroups: [],
+    });
+    expect(tree.stems[0].rows.map((r) => [r.mark, r.instances.length])).toEqual([
+      ['띄움', 1],
+      ['붙임', 1],
+      ['합성', 1],
+    ]);
   });
 
   it('같은 label 통일 묶음이 여러 개여도 어간 트리 1개로 합치고 쪽:위치:원문 중복을 뺀다', () => {

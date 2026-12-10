@@ -16,7 +16,7 @@ import ResultsCategoryFolder, {
 } from './ResultsCategoryFolder.jsx';
 import CriteriaHoverTip from './CriteriaHoverTip.jsx';
 import OrthographyRefText from './OrthographyRefText.jsx';
-import { Fragment, useEffect, useMemo, useRef } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { getBuiltInTip } from '../lib/builtInRules.js';
 import { formatSystemPageLabel } from '../lib/printedPageDisplay.js';
 import { cautionResultChipLabel, meaningSplitChipParts } from '../lib/cautionRules.js';
@@ -32,6 +32,104 @@ import {
   buildAuxVerbPairUnifyStemRows,
   isAuxVerbPairUnifyGroup,
 } from '../lib/auxiliaryVerbPairUnifyStemRows.js';
+
+/**
+ * @param {readonly { mark: string, instances?: readonly unknown[] }[] | null | undefined} rows
+ * @returns {{ spaced: number, glued: number, solid: number }}
+ */
+function metricCountsFromStemRows(rows) {
+  let spaced = 0;
+  let glued = 0;
+  let solid = 0;
+  for (const row of rows ?? []) {
+    const n = row.instances?.length ?? 0;
+    if (row.mark === '띄움') spaced = n;
+    else if (row.mark === '붙임') glued = n;
+    else if (row.mark === '합성') solid = n;
+  }
+  return { spaced, glued, solid };
+}
+
+/**
+ * @param {{
+ *   spaced?: number,
+ *   glued?: number,
+ *   spacedSolid?: number,
+ *   gluedSolid?: number,
+ * } | null | undefined} match
+ * @returns {{ spaced: number, glued: number, solid: number }}
+ */
+function metricCountsFromAuxMatch(match) {
+  if (!match) return { spaced: 0, glued: 0, solid: 0 };
+  return {
+    spaced: match.spaced ?? 0,
+    glued: match.glued ?? 0,
+    solid: (match.spacedSolid ?? 0) + (match.gluedSolid ?? 0),
+  };
+}
+
+/**
+ * [이름(체크·펼침 포함)] [띄움] [붙임] [합성어] [건수]
+ * 체크를 이름 칸에 넣어, 머리줄·어간 메트릭 열이 같은 오른쪽 모서리에서 시작하게 한다.
+ */
+/**
+ * 띄움·붙임·합성어·건수 칸. display:contents 로 부모 5열 grid의 직접 자식이 된다.
+ * @param {{
+ *   spaced?: number,
+ *   glued?: number,
+ *   solid?: number,
+ *   showCounts?: boolean,
+ *   countSlot?: import('react').ReactNode,
+ * }} props
+ */
+function AuxMetricRail({
+  spaced = 0,
+  glued = 0,
+  solid = 0,
+  showCounts = true,
+  countSlot = null,
+}) {
+  const cells = [
+    { key: 'space', label: '띄움', count: spaced },
+    { key: 'glue', label: '붙임', count: glued },
+    { key: 'solid', label: '합성어', count: solid },
+  ];
+  return (
+    <div className="aux-metric-rail" aria-hidden={showCounts ? undefined : true}>
+      {cells.map((cell) => {
+        const has = cell.count > 0;
+        return (
+          <span
+            key={cell.key}
+            className={`aux-metric-cell aux-metric-cell--${cell.key}${
+              has ? '' : ' aux-metric-cell--empty'
+            }`}
+            aria-hidden={has ? undefined : true}
+          >
+            {has ? (
+              <span className="aux-spacing-solid">
+                {cell.label}
+                <span
+                  className="result-findings-count-plain"
+                  aria-label={
+                    showCounts ? `${cell.label} ${cell.count}` : cell.label
+                  }
+                >
+                  {showCounts ? cell.count : null}
+                </span>
+              </span>
+            ) : (
+              '\u00a0'
+            )}
+          </span>
+        );
+      })}
+      <span className="aux-metric-rail__count">
+        {countSlot ?? '\u00a0'}
+      </span>
+    </div>
+  );
+}
 
 const AUXILIARY_DIRECTION_TIPS = new Set(Object.values(BON_BOJO_DIRECTION_TIP));
 const AUXILIARY_ALLOW_TIP =
@@ -394,6 +492,7 @@ function resolveSetInstance(setGroup, unifyInst) {
  *   onSetInstancesVisibility?: (source: string, group: object, instances: object[], visible: boolean) => void,
  *   onSelectInstance?: (inst: object, source: string) => void,
  *   onSelectPageInGroup: (pageNum: number, instances: object[], source: string) => void,
+ *   showCounts?: boolean,
  * }} props
  */
 function AuxVerbPairUnifyStemTree({
@@ -408,92 +507,217 @@ function AuxVerbPairUnifyStemTree({
   onSetInstancesVisibility,
   onSelectInstance,
   onSelectPageInGroup,
+  showCounts = true,
 }) {
+  const [expandedLabels, setExpandedLabels] = useState(() =>
+    /** @type {ReadonlySet<string>} */ (
+      new Set(
+        tree.stems.filter((s) => Boolean(s.badge)).map((s) => s.label),
+      )
+    ),
+  );
   if (!tree.stems.length) return null;
+
+  const toggleStemExpand = (label) => {
+    setExpandedLabels((prev) => {
+      const next = new Set(prev);
+      if (next.has(label)) next.delete(label);
+      else next.add(label);
+      return next;
+    });
+  };
+
+  const stemCount = tree.stems.length;
   return (
-    <div className="aux-pair-unify-tree">
-      {tree.stems.map((stem) => (
-        <div className="aux-pair-unify-tree__stem" key={stem.label}>
-          <div className="aux-pair-unify-tree__stem-head">
-            <span className="aux-pair-unify-tree__stem-label">{stem.label}</span>
-            <span className="aux-pair-unify-tree__mixed-badge">{stem.badge}</span>
-          </div>
-          <div className="aux-pair-unify-tree__marks">
-            {stem.rows.map((row) => {
-              const list = row.instances.map((inst) =>
-                resolveSetInstance(setGroup, inst),
-              );
-              const visibleCount = list.filter((inst) =>
-                isInstanceVisible
-                  ? isInstanceVisible(source, setGroup, inst)
-                  : true,
-              ).length;
-              const mode =
-                visibleCount === 0
-                  ? 'hidden'
-                  : visibleCount < list.length
-                    ? 'partial'
-                    : 'visible';
-              return (
-                <div
-                  className="aux-pair-unify-tree__mark-row"
-                  key={`${stem.label}-${row.mark}`}
-                >
+    <div className="aux-pair-unify-tree" role="tree">
+      {tree.stems.map((stem, stemIdx) => {
+        const stemList = stem.rows.flatMap((row) =>
+          row.instances.map((inst) => resolveSetInstance(setGroup, inst)),
+        );
+        const stemShown = stemList.filter((inst) =>
+          isInstanceVisible
+            ? isInstanceVisible(source, setGroup, inst)
+            : true,
+        ).length;
+        const stemMode =
+          stemShown === 0
+            ? 'hidden'
+            : stemShown < stemList.length
+              ? 'partial'
+              : 'visible';
+        const mixed = Boolean(stem.badge);
+        const expanded = expandedLabels.has(stem.label);
+        const metrics = metricCountsFromStemRows(stem.rows);
+        const lastStem = stemIdx === stemCount - 1;
+        const markCount = stem.rows.length;
+        return (
+          <div
+            className={[
+              'aux-pair-unify-tree__stem',
+              expanded ? 'aux-pair-unify-tree__stem--expanded' : '',
+              mixed ? 'aux-pair-unify-tree__stem--mixed' : '',
+              lastStem ? 'aux-pair-unify-tree__stem--last' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            key={stem.label}
+            role="treeitem"
+            aria-expanded={expanded}
+          >
+            <div className="aux-metric-row aux-pair-unify-tree__stem-row">
+              <div className="aux-pair-unify-tree__stem-name">
+                <div className="aux-pair-unify-tree__stem-label-row">
+                  <span
+                    className="aux-pair-unify-tree__stem-guide"
+                    aria-hidden
+                  />
                   {onSetInstancesVisibility ? (
                     <label
-                      className="result-visibility-toggle aux-spacing-pages__toggle"
+                      className="result-visibility-toggle aux-pair-unify-tree__stem-toggle"
                       onClick={(e) => e.stopPropagation()}
                       onKeyDown={(e) => e.stopPropagation()}
                     >
                       <GroupVisibilityCheckbox
-                        mode={mode}
-                        label={row.mark}
+                        mode={stemMode}
+                        label={stem.label}
                         onToggle={() =>
                           onSetInstancesVisibility(
                             source,
                             setGroup,
-                            list,
-                            mode !== 'visible',
+                            stemList,
+                            stemMode !== 'visible',
                           )
                         }
                       />
                     </label>
-                  ) : null}
-                  <span className="aux-spacing-pages__mark">{row.mark}</span>
-                  <ResultPageSummary
-                    pillClass={() =>
-                      row.fix ? 'page-chip--aux-unify-fix' : ''
+                  ) : (
+                    <span
+                      className="aux-pair-unify-tree__stem-toggle-spacer"
+                      aria-hidden
+                    />
+                  )}
+                  <button
+                    type="button"
+                    className="aux-pair-unify-tree__stem-expand"
+                    aria-expanded={expanded}
+                    aria-label={
+                      expanded ? `${stem.label} 접기` : `${stem.label} 펼치기`
                     }
-                    instances={list}
-                    currentPage={currentPage}
-                    selectedInstance={selectedInstance}
-                    formatPageLabel={formatPageLabel}
-                    onSelectPage={(pageNum) =>
-                      onSelectPageInGroup(pageNum, list, source)
-                    }
-                    onSelectInstance={
-                      onSelectInstance
-                        ? (inst) => onSelectInstance(inst, source)
-                        : undefined
-                    }
-                    isInstanceVisible={
-                      isInstanceVisible
-                        ? (inst) => isInstanceVisible(source, setGroup, inst)
-                        : undefined
-                    }
-                    onToggleInstanceVisibility={
-                      onToggleInstanceVisibility
-                        ? (inst) =>
-                            onToggleInstanceVisibility(source, setGroup, inst)
-                        : undefined
-                    }
-                  />
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleStemExpand(stem.label);
+                    }}
+                  >
+                    {expanded ? '▼' : '▶'}
+                  </button>
+                  <button
+                    type="button"
+                    className="aux-pair-unify-tree__stem-label-btn"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleStemExpand(stem.label);
+                    }}
+                  >
+                    <span className="aux-pair-unify-tree__stem-label">
+                      {stem.label}
+                    </span>
+                    {mixed ? (
+                      <span className="aux-pair-unify-tree__mixed-badge">
+                        {stem.badge}
+                      </span>
+                    ) : null}
+                  </button>
                 </div>
-              );
-            })}
+              </div>
+              <AuxMetricRail
+                spaced={metrics.spaced}
+                glued={metrics.glued}
+                solid={metrics.solid}
+                showCounts={showCounts}
+              />
+            </div>
+            {expanded ? (
+              <div className="aux-pair-unify-tree__marks">
+                {stem.rows.map((row, rowIdx) => {
+                  const list = row.instances.map((inst) =>
+                    resolveSetInstance(setGroup, inst),
+                  );
+                  const lastMark = rowIdx === markCount - 1;
+                  return (
+                    <div
+                      className={[
+                        'aux-metric-row',
+                        'aux-pair-unify-tree__mark-row',
+                        lastMark
+                          ? 'aux-pair-unify-tree__mark-row--last'
+                          : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      key={`${stem.label}-${row.mark}`}
+                    >
+                      <div className="aux-pair-unify-tree__mark-name">
+                        <span
+                          className="aux-pair-unify-tree__mark-guide"
+                          aria-hidden
+                        />
+                        <div className="aux-pair-unify-tree__mark-main">
+                          <span className="aux-spacing-pages__mark">
+                            {row.mark}
+                          </span>
+                          <ResultPageSummary
+                            pillClass={() => {
+                              if (row.fix)
+                                return 'page-chip--aux-unify-fix';
+                              if (row.mark === '합성')
+                                return 'page-chip--aux-solid';
+                              return '';
+                            }}
+                            instances={list}
+                            currentPage={currentPage}
+                            selectedInstance={selectedInstance}
+                            formatPageLabel={formatPageLabel}
+                            onSelectPage={(pageNum) =>
+                              onSelectPageInGroup(pageNum, list, source)
+                            }
+                            onSelectInstance={
+                              onSelectInstance
+                                ? (inst) => onSelectInstance(inst, source)
+                                : undefined
+                            }
+                            isInstanceVisible={
+                              isInstanceVisible
+                                ? (inst) =>
+                                    isInstanceVisible(source, setGroup, inst)
+                                : undefined
+                            }
+                            onToggleInstanceVisibility={
+                              onToggleInstanceVisibility
+                                ? (inst) =>
+                                    onToggleInstanceVisibility(
+                                      source,
+                                      setGroup,
+                                      inst,
+                                    )
+                                : undefined
+                            }
+                          />
+                        </div>
+                      </div>
+                      <AuxMetricRail
+                        spaced={0}
+                        glued={0}
+                        solid={0}
+                        showCounts={false}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -748,14 +972,21 @@ export default function CheckResultsPanel({
           isAuxiliaryDictSolidInstance,
         )
       : null;
-    const auxiliarySpacingParts = isAuxSet
-      ? listAuxiliarySpacingLineParts(
-          auxiliarySpacing &&
-            shouldShowAuxiliarySpacingBreakdown(auxiliarySpacing)
-            ? auxiliarySpacing
-            : null,
-        )
-      : [];
+    const useAuxMetricGrid = Boolean(
+      isAuxSet && showStemTree && stemTree,
+    );
+    const auxiliarySpacingParts =
+      isAuxSet && !useAuxMetricGrid
+        ? listAuxiliarySpacingLineParts(
+            auxiliarySpacing &&
+              shouldShowAuxiliarySpacingBreakdown(auxiliarySpacing)
+              ? auxiliarySpacing
+              : null,
+          )
+        : [];
+    const auxMetricCounts = useAuxMetricGrid
+      ? metricCountsFromAuxMatch(auxiliarySpacing)
+      : null;
     const requiredBadge = isAuxSet
       ? bonBojoRequiredBadgeLabel(group.bonBojoItemId)
       : '';
@@ -777,7 +1008,7 @@ export default function CheckResultsPanel({
                 : isLoanword
                   ? 'result-card--loanword'
                   : 'result-card--builtin'
-          }`}
+          }${useAuxMetricGrid ? ' result-card--aux-metric-grid' : ''}`}
           role="button"
           tabIndex={0}
           onClick={() => onSelectGroup(group, source)}
@@ -788,21 +1019,42 @@ export default function CheckResultsPanel({
             }
           }}
         >
-          <div className="result-card-head">
-            <CriteriaHoverTip tip="PDF에 표시">
-              <label
-                className="result-visibility-toggle"
-                onClick={(e) => e.stopPropagation()}
-                onKeyDown={(e) => e.stopPropagation()}
-              >
-                <GroupVisibilityCheckbox
-                  mode={visMode}
-                  label={group.label}
-                  onToggle={() => onToggleVisibility(source, group)}
-                />
-              </label>
-            </CriteriaHoverTip>
+          <div
+            className={`result-card-head${
+              useAuxMetricGrid ? ' result-card-head--aux-metric-grid' : ''
+            }`}
+          >
+            {useAuxMetricGrid ? null : (
+              <CriteriaHoverTip tip="PDF에 표시">
+                <label
+                  className="result-visibility-toggle"
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => e.stopPropagation()}
+                >
+                  <GroupVisibilityCheckbox
+                    mode={visMode}
+                    label={group.label}
+                    onToggle={() => onToggleVisibility(source, group)}
+                  />
+                </label>
+              </CriteriaHoverTip>
+            )}
             <div className="result-card-head-main">
+              {useAuxMetricGrid ? (
+                <CriteriaHoverTip tip="PDF에 표시">
+                  <label
+                    className="result-visibility-toggle"
+                    onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => e.stopPropagation()}
+                  >
+                    <GroupVisibilityCheckbox
+                      mode={visMode}
+                      label={group.label}
+                      onToggle={() => onToggleVisibility(source, group)}
+                    />
+                  </label>
+                </CriteriaHoverTip>
+              ) : null}
               <span className="result-rule">
                 {isConsistency ? (
                   <>
@@ -881,12 +1133,29 @@ export default function CheckResultsPanel({
                 )}
               </span>
             </div>
-            <ResultFindingsCountCircle
-              count={count}
-              shownCount={shownCount}
-              className="result-card-head__findings-count"
-              showCounts={showCounts}
-            />
+            {useAuxMetricGrid && auxMetricCounts ? (
+              <AuxMetricRail
+                spaced={auxMetricCounts.spaced}
+                glued={auxMetricCounts.glued}
+                solid={auxMetricCounts.solid}
+                showCounts={showCounts}
+                countSlot={
+                  <ResultFindingsCountCircle
+                    count={count}
+                    shownCount={shownCount}
+                    className="result-card-head__findings-count"
+                    showCounts={showCounts}
+                  />
+                }
+              />
+            ) : (
+              <ResultFindingsCountCircle
+                count={count}
+                shownCount={shownCount}
+                className="result-card-head__findings-count"
+                showCounts={showCounts}
+              />
+            )}
             {group.category === 'manual' && onRemoveManualInstance ? (
               <button
                 type="button"
@@ -903,7 +1172,13 @@ export default function CheckResultsPanel({
             ) : null}
           </div>
           {showCardTip || group.instances.length > 0 ? (
-            <div className="result-card-detail">
+            <div
+              className={`result-card-detail${
+                isAuxSet && showStemTree && stemTree
+                  ? ' result-card-detail--aux-stem-tree'
+                  : ''
+              }`}
+            >
               {showCardTip ? (
                 <span className="result-card-tip-inline">
                   {isCaution ? (
@@ -944,65 +1219,63 @@ export default function CheckResultsPanel({
                       : undefined
                   }
                 />
+              ) : isAuxSet && showStemTree && stemTree ? (
+                <AuxVerbPairUnifyStemTree
+                  tree={stemTree}
+                  setGroup={group}
+                  source={source}
+                  currentPage={currentPage}
+                  selectedInstance={selectedInstance}
+                  formatPageLabel={pageLabel}
+                  isInstanceVisible={isInstanceVisible}
+                  onToggleInstanceVisibility={onToggleInstanceVisibility}
+                  onSetInstancesVisibility={onSetInstancesVisibility}
+                  onSelectInstance={onSelectInstance}
+                  onSelectPageInGroup={onSelectPageInGroup}
+                  showCounts={showCounts}
+                />
               ) : isAuxSet ? (
-                <>
-                  <AuxiliarySpacingPageRows
-                    pillClass={(inst) =>
-                      isAuxiliaryDictSolidInstance(inst)
-                        ? 'page-chip--aux-solid'
-                        : ''
-                    }
-                    instances={group.instances}
-                    currentPage={currentPage}
-                    selectedInstance={selectedInstance}
-                    formatPageLabel={pageLabel}
-                    onSelectPage={(pageNum) =>
-                      onSelectPageInGroup(pageNum, group.instances, source)
-                    }
-                    onSelectInstance={
-                      onSelectInstance
-                        ? (inst) => onSelectInstance(inst, source)
-                        : undefined
-                    }
-                    isInstanceVisible={
-                      isInstanceVisible
-                        ? (inst) => isInstanceVisible(source, group, inst)
-                        : undefined
-                    }
-                    onToggleInstanceVisibility={
-                      onToggleInstanceVisibility
-                        ? (inst) =>
-                            onToggleInstanceVisibility(source, group, inst)
-                        : undefined
-                    }
-                    onSetInstancesVisibility={
-                      onSetInstancesVisibility
-                        ? (instances, visible) =>
-                            onSetInstancesVisibility(
-                              source,
-                              group,
-                              instances,
-                              visible,
-                            )
-                        : undefined
-                    }
-                  />
-                  {showStemTree && stemTree ? (
-                    <AuxVerbPairUnifyStemTree
-                      tree={stemTree}
-                      setGroup={group}
-                      source={source}
-                      currentPage={currentPage}
-                      selectedInstance={selectedInstance}
-                      formatPageLabel={pageLabel}
-                      isInstanceVisible={isInstanceVisible}
-                      onToggleInstanceVisibility={onToggleInstanceVisibility}
-                      onSetInstancesVisibility={onSetInstancesVisibility}
-                      onSelectInstance={onSelectInstance}
-                      onSelectPageInGroup={onSelectPageInGroup}
-                    />
-                  ) : null}
-                </>
+                <AuxiliarySpacingPageRows
+                  pillClass={(inst) =>
+                    isAuxiliaryDictSolidInstance(inst)
+                      ? 'page-chip--aux-solid'
+                      : ''
+                  }
+                  instances={group.instances}
+                  currentPage={currentPage}
+                  selectedInstance={selectedInstance}
+                  formatPageLabel={pageLabel}
+                  onSelectPage={(pageNum) =>
+                    onSelectPageInGroup(pageNum, group.instances, source)
+                  }
+                  onSelectInstance={
+                    onSelectInstance
+                      ? (inst) => onSelectInstance(inst, source)
+                      : undefined
+                  }
+                  isInstanceVisible={
+                    isInstanceVisible
+                      ? (inst) => isInstanceVisible(source, group, inst)
+                      : undefined
+                  }
+                  onToggleInstanceVisibility={
+                    onToggleInstanceVisibility
+                      ? (inst) =>
+                          onToggleInstanceVisibility(source, group, inst)
+                      : undefined
+                  }
+                  onSetInstancesVisibility={
+                    onSetInstancesVisibility
+                      ? (instances, visible) =>
+                          onSetInstancesVisibility(
+                            source,
+                            group,
+                            instances,
+                            visible,
+                          )
+                      : undefined
+                  }
+                />
               ) : (
                 <ResultPageSummary
                   instances={group.instances}
@@ -1327,7 +1600,7 @@ export default function CheckResultsPanel({
                 {section.id === 'auxiliary' && auxiliaryHasUnifyTree ? (
                   <p className="aux-pair-unify-tree__guide">
                     세트(보조용언) → 어간(본용언) → 띄움·붙임 순서의 트리입니다.
-                    섞인 어간만 펼치고, 노란 칩이 고칠 쪽입니다.
+                    노란 칩이 고칠 쪽입니다.
                   </p>
                 ) : null}
                 <ul className="results-list results-list--nested">
