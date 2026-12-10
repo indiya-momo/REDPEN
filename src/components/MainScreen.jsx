@@ -156,6 +156,7 @@ import {
   buildTabEntries,
   clampPageNumber,
   countTabTotalFindings,
+  CHECK_BUSY_ELLIPSIS,
   getCenterRunLabel,
   getSpellingTabLayoutClassName,
   isSpellingResultsSlotOpen,
@@ -2607,6 +2608,7 @@ export default function MainScreen({
             checkSessionBlocked
           }
           isProcessing={pdf.isProcessing}
+          processingLabel={CHECK_BUSY_ELLIPSIS}
         />
       </div>
       {spellingExportEnabled ? (
@@ -2706,6 +2708,7 @@ export default function MainScreen({
                   onClick={handleCriteriaSpellingCheck}
                   disabled={criteriaRunBlocked}
                   isProcessing={criteriaRunChecking}
+                  processingLabel={CHECK_BUSY_ELLIPSIS}
                   title={criteriaRunDisabledReason || undefined}
                 />
               </span>
@@ -2717,6 +2720,7 @@ export default function MainScreen({
               onClick={handleCriteriaSpellingCheck}
               disabled={criteriaRunBlocked}
               isProcessing={criteriaRunChecking}
+              processingLabel={CHECK_BUSY_ELLIPSIS}
               title={criteriaRunDisabledReason || undefined}
             />
           )}

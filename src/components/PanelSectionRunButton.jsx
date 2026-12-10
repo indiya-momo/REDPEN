@@ -16,7 +16,7 @@ export default function PanelSectionRunButton({
   disabled = false,
   isProcessing = false,
   label = '시작',
-  processingLabel = '....',
+  processingLabel = '검수 중…',
   className = '',
   title,
 }) {

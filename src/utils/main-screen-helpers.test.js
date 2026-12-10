@@ -286,8 +286,8 @@ describe('lastAllCheckRanAny', () => {
 });
 
 describe('getCenterRunLabel', () => {
-  it('검수 중이면 ....', () => {
-    expect(getCenterRunLabel(true, { phase: 'check' })).toBe('....');
+  it('검수 중이면 검수 중…', () => {
+    expect(getCenterRunLabel(true, { phase: 'check' })).toBe('검수 중…');
     expect(getCenterRunLabel(true, { phase: 'load' })).toBe('검수 실행');
   });
 });

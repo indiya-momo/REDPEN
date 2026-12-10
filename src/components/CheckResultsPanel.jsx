@@ -23,11 +23,16 @@ import { cautionResultChipLabel, meaningSplitChipParts } from '../lib/cautionRul
 import { getConsistencyResultCardParts } from '../lib/consistencyHighlightTip.js';
 import {
   AUXILIARY_VERB_BADGE_LABEL,
+  BON_BOJO_DIRECTION,
   BON_BOJO_DIRECTION_TIP,
   bonBojoRequiredBadgeLabel,
 } from '../lib/bonBojoRules.js';
 
 const AUXILIARY_DIRECTION_TIPS = new Set(Object.values(BON_BOJO_DIRECTION_TIP));
+const AUXILIARY_ALLOW_TIP =
+  BON_BOJO_DIRECTION_TIP[BON_BOJO_DIRECTION.ALLOW];
+const AUXILIARY_GLUE_TIP =
+  BON_BOJO_DIRECTION_TIP[BON_BOJO_DIRECTION.GLUE];
 import {
   LITERAL_FIND_FEATURE_LABEL,
   UNIFY_FEATURE_LABEL,
@@ -539,14 +544,22 @@ export default function CheckResultsPanel({
           (source === 'spelling' && !isCaution && !isSearch
             ? getBuiltInTip(group.find, group.replace, group.spellingRuleId)
             : '');
-    const auxiliaryDirectionTip =
+    // 방향 안내는 카드 본문 tip으로 올리지 않는다. 붙임 필수 tip은 결과 칸에서 뺀다.
+    const isAuxDirectionTip = AUXILIARY_DIRECTION_TIPS.has(tipText);
+    const auxiliaryAllowTip =
+      group.patternKind === 'auxiliary-verb' && tipText === AUXILIARY_ALLOW_TIP
+        ? tipText
+        : '';
+    const auxiliarySpaceDirectionTip =
       group.patternKind === 'auxiliary-verb' &&
-      AUXILIARY_DIRECTION_TIPS.has(tipText)
+      isAuxDirectionTip &&
+      tipText !== AUXILIARY_ALLOW_TIP &&
+      tipText !== AUXILIARY_GLUE_TIP
         ? tipText
         : '';
     const showCardTip =
       Boolean(tipText) &&
-      !auxiliaryDirectionTip &&
+      !isAuxDirectionTip &&
       (!isConsistency ||
         count === 0 ||
         group.patternKind === 'auxiliary-verb');
@@ -652,9 +665,9 @@ export default function CheckResultsPanel({
                         </span>
                       </CriteriaHoverTip>
                     ) : null}
-                    {auxiliaryDirectionTip ? (
+                    {auxiliarySpaceDirectionTip ? (
                       <span className="result-card-tip-inline aux-direction-tip-inline">
-                        <OrthographyRefText text={auxiliaryDirectionTip} />
+                        <OrthographyRefText text={auxiliarySpaceDirectionTip} />
                       </span>
                     ) : null}
                   </>
@@ -688,6 +701,11 @@ export default function CheckResultsPanel({
                 )}
               </span>
             </div>
+            {auxiliaryAllowTip ? (
+              <span className="result-card-tip-inline aux-direction-tip-inline aux-direction-tip-inline--allow-head">
+                <OrthographyRefText text={auxiliaryAllowTip} />
+              </span>
+            ) : null}
             <ResultFindingsCountCircle
               count={count}
               shownCount={shownCount}

@@ -530,6 +530,16 @@
   color: var(--color-text-faint, #6b7280);
 }
 
+/* ë¶™ìž„ í—ˆìš© â€” ì œëª© ì¤„ ì˜¤ë¥¸ìª½(ê±´ìˆ˜ ì› ì•ž) */
+.panel-left .aux-direction-tip-inline--allow-head {
+  flex-shrink: 0;
+  margin-left: auto;
+  margin-right: 0.25rem;
+  align-self: center;
+  font-size: calc(0.72rem * var(--panel-ui-scale, 1));
+  font-weight: 400;
+}
+
 .panel-left .results-panel--consistency .result-card--consistency .result-aux-group-tag {
   background: var(--panel-result-pill-muted);
   color: var(--c-ink);
@@ -1179,6 +1189,8 @@
 }
 
 .panel-left .result-card-head-main {
+  flex: 1 1 auto;
+  min-width: 0;
   flex-direction: row;
   align-items: center;
   gap: var(--space-xs-tight) var(--space-md-tight);
@@ -8564,7 +8576,7 @@
   font-size: calc(0.72rem * var(--panel-ui-scale));
 }
 
-/* ÀÚµ¿ °Ë¼ö Áß ? ³¡³­ Ä­¸¸ ¿ÞÂÊ ÅÇ¿¡ ¼ø¼­´ë·Î */
+/* ìžë™ ê²€ìˆ˜ ì¤‘ â€” ëë‚œ ì¹¸ë§Œ ì™¼ìª½ íƒ­ì— ìˆœì„œëŒ€ë¡œ */
 .all-check-progress-reveal {
   display: flex;
   flex-direction: column;
@@ -8572,14 +8584,10 @@
   padding-block: 0.25rem;
 }
 
-.all-check-progress-reveal__empty,
-.all-check-progress-reveal__tease {
-  margin: 0;
-  padding: 0.35rem 0.5rem;
-  letter-spacing: 0.12em;
-  color: var(--c-muted, #8a7f72);
-}
-
 .all-check-progress-reveal .results-category {
   pointer-events: none;
+}
+
+.all-check-progress-reveal .results-category > :not(summary) {
+  display: none;
 }

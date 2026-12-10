@@ -173,7 +173,7 @@ export function lastAllCheckRanAny(ran) {
   return Object.values(ran).some(Boolean);
 }
 
-/** 검수 진행 중 버튼·짧은 상태 표시 */
+/** 왼쪽 검수 버튼 2개(다시 검수·기준 검수) 진행 중 표시 */
 export const CHECK_BUSY_ELLIPSIS = '....';
 
 /**
@@ -183,9 +183,7 @@ export const CHECK_BUSY_ELLIPSIS = '....';
  * @returns {string}
  */
 export function getCenterRunLabel(isProcessing, progress) {
-  return isProcessing && progress?.phase === 'check'
-    ? CHECK_BUSY_ELLIPSIS
-    : '검수 실행';
+  return isProcessing && progress?.phase === 'check' ? '검수 중…' : '검수 실행';
 }
 
 /**
