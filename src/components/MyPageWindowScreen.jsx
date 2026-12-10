@@ -261,50 +261,52 @@ function MemberOverviewCard({ quota, authUid = '', loginAtMs = null, onOpen }) {
         ) : null}
       </div>
 
-      {quota.loading ? (
-        <p className="mypage__benefits-note">회원 등급과 검수 한도를 불러오는 중…</p>
-      ) : quota.quotaMode === 'dev' ? (
-        <p className="mypage__benefits-note">
-          개발 환경 — 검수 한도가 적용되지 않습니다.
-        </p>
-      ) : !quota.enforced ? (
-        <p className="mypage__benefits-note">
-          {isTrialUnlimitedNowLocal(authUid)
-            ? '등록한 사용권이 적용 중입니다. 맞춤법·표기 통일 검수를 횟수 제한 없이 쓸 수 있습니다. 1월부터는 유료입니다.'
-            : '검수 한도가 적용되지 않습니다.'}
-        </p>
-      ) : (
-        <dl className="mypage__quota-stats" aria-label="오늘 검수 한도">
-          <div
-            className={`mypage__quota-stat${quota.spellingRemaining <= 0 ? ' mypage__quota-stat--depleted' : ''}`}
-          >
-            <dt>맞춤법</dt>
-            <dd className="mypage__quota-usage">
-              {formatQuotaUsageLabel(
-                quota.spellingRemaining,
-                quota.spellingTabLimit ?? quota.tabLimit,
-              )}
-            </dd>
-          </div>
-          <div
-            className={`mypage__quota-stat${quota.consistencyRemaining <= 0 ? ' mypage__quota-stat--depleted' : ''}`}
-          >
-            <dt>표기 통일</dt>
-            <dd className="mypage__quota-usage">
-              {formatQuotaUsageLabel(
-                quota.consistencyRemaining,
-                quota.consistencyTabLimit ?? quota.tabLimit,
-              )}
-            </dd>
-          </div>
-        </dl>
-      )}
+      <div inert={onOpen ? true : undefined}>
+        {quota.loading ? (
+          <p className="mypage__benefits-note">회원 등급과 검수 한도를 불러오는 중…</p>
+        ) : quota.quotaMode === 'dev' ? (
+          <p className="mypage__benefits-note">
+            개발 환경 — 검수 한도가 적용되지 않습니다.
+          </p>
+        ) : !quota.enforced ? (
+          <p className="mypage__benefits-note">
+            {isTrialUnlimitedNowLocal(authUid)
+              ? '등록한 사용권이 적용 중입니다. 맞춤법·표기 통일 검수를 횟수 제한 없이 쓸 수 있습니다. 1월부터는 유료입니다.'
+              : '검수 한도가 적용되지 않습니다.'}
+          </p>
+        ) : (
+          <dl className="mypage__quota-stats" aria-label="오늘 검수 한도">
+            <div
+              className={`mypage__quota-stat${quota.spellingRemaining <= 0 ? ' mypage__quota-stat--depleted' : ''}`}
+            >
+              <dt>맞춤법</dt>
+              <dd className="mypage__quota-usage">
+                {formatQuotaUsageLabel(
+                  quota.spellingRemaining,
+                  quota.spellingTabLimit ?? quota.tabLimit,
+                )}
+              </dd>
+            </div>
+            <div
+              className={`mypage__quota-stat${quota.consistencyRemaining <= 0 ? ' mypage__quota-stat--depleted' : ''}`}
+            >
+              <dt>표기 통일</dt>
+              <dd className="mypage__quota-usage">
+                {formatQuotaUsageLabel(
+                  quota.consistencyRemaining,
+                  quota.consistencyTabLimit ?? quota.tabLimit,
+                )}
+              </dd>
+            </div>
+          </dl>
+        )}
 
-      {!quota.loading ? (
-        <p className="mypage__benefits-recent mypage__benefits-recent--sub">
-          {recentLine}
-        </p>
-      ) : null}
+        {!quota.loading ? (
+          <p className="mypage__benefits-recent mypage__benefits-recent--sub">
+            {recentLine}
+          </p>
+        ) : null}
+      </div>
     </section>
   );
 }
@@ -355,18 +357,20 @@ function OverviewBadgePanel({ badges, earnedCount, totalLabel, onOpen }) {
         onClick={onOpen}
         onKeyDown={onOpen ? handleOverviewNavKeyDown(onOpen) : undefined}
       >
-        <div className="mypage__badge-head">
-          <BadgeCollectionTitleRow
-            titleId="mypage-badge-overview-title"
-            titleClassName="mypage__card-title"
-            earnedCount={earnedCount}
-            totalLabel={totalLabel}
-          />
-          <p className="mypage__badge-lead">
-            이벤트·활동으로 모은 배지를 확인할 수 있습니다.
-          </p>
+        <div inert={onOpen ? true : undefined}>
+          <div className="mypage__badge-head">
+            <BadgeCollectionTitleRow
+              titleId="mypage-badge-overview-title"
+              titleClassName="mypage__card-title"
+              earnedCount={earnedCount}
+              totalLabel={totalLabel}
+            />
+            <p className="mypage__badge-lead">
+              이벤트·활동으로 모은 배지를 확인할 수 있습니다.
+            </p>
+          </div>
+          <BadgeCollectionGrid badges={badges} />
         </div>
-        <BadgeCollectionGrid badges={badges} />
       </section>
     </div>
   );

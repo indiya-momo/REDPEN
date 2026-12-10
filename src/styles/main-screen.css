@@ -773,21 +773,19 @@
   border-radius: 0;
 }
 .panel-left .builtin-spelling-caution-scroll .caution-inline-tip-trigger:hover,
-.panel-left .builtin-spelling-caution-scroll .caution-inline-tip-trigger:focus,
-.panel-left .builtin-spelling-caution-scroll .caution-inline-tip-trigger:focus-visible,
 .panel-left .builtin-spelling-rules-scroll .caution-inline-tip-trigger:hover,
 .panel-left .builtin-spelling-loanword-scroll .caution-inline-tip-trigger:hover,
-.panel-left .builtin-spelling-spacing-folder-scroll .caution-inline-tip-trigger:hover,
-.panel-left .builtin-spelling-rules-scroll .caution-inline-tip-trigger:focus,
-.panel-left .builtin-spelling-loanword-scroll .caution-inline-tip-trigger:focus,
-.panel-left .builtin-spelling-spacing-folder-scroll .caution-inline-tip-trigger:focus,
-.panel-left .builtin-spelling-rules-scroll .caution-inline-tip-trigger:focus-visible,
-.panel-left .builtin-spelling-loanword-scroll .caution-inline-tip-trigger:focus-visible,
-.panel-left .builtin-spelling-spacing-folder-scroll .caution-inline-tip-trigger:focus-visible {
+.panel-left .builtin-spelling-spacing-folder-scroll .caution-inline-tip-trigger:hover {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
-  outline: none;
+}
+.panel-left .builtin-spelling-caution-scroll .caution-inline-tip-trigger:focus-visible,
+.panel-left .builtin-spelling-rules-scroll .caution-inline-tip-trigger:focus-visible,
+.panel-left .builtin-spelling-loanword-scroll .caution-inline-tip-trigger:focus-visible,
+.panel-left .builtin-spelling-spacing-folder-scroll .caution-inline-tip-trigger:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }
 /* 설명 뱃지 — 기준 항목 라벨 우측 하단 (criteria-hover-tip 과 동일 위치) */
 
@@ -4517,6 +4515,12 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .work-guide-spotlight {
+    animation: none;
+  }
+}
+
 /* 둘러보기 1번 — 기준 검수 클릭 안내 손 */
 .guide-auto-click-wrap {
   position: relative;
@@ -7230,6 +7234,11 @@
   overflow: hidden;
 }
 
+.consistency-register-field:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
 /* SpaceVisibleInput·한도 툴팁 래퍼가 flex 칸을 깨지 않게 */
 .consistency-register-field > .criteria-hover-tip,
 .consistency-register-field > .criteria-hover-tip--wrap,
@@ -8133,6 +8142,12 @@
   border-radius: var(--radius-search);
   background: var(--color-surface-overlay);
   overflow: hidden;
+}
+
+.loanword-converter__field:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+  border-color: var(--focus-border, var(--color-border-strong));
 }
 
 .loanword-converter__input {

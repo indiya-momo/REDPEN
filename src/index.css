@@ -5156,9 +5156,13 @@ html[data-build='prod'] .unify-candidate-find__list {
   white-space: nowrap;
 }
 
-.pdf-highlight-tip__box:hover,
-.pdf-highlight-tip__box:focus-visible {
+.pdf-highlight-tip__box:hover {
   outline: none;
+}
+
+.pdf-highlight-tip__box:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }
 
 .pdf-highlight-tip__body {
@@ -7739,7 +7743,9 @@ html[data-build='prod'] .unify-candidate-find__list {
 }
 
 .momo-room__book-hotspot:focus-visible {
-  outline: none;
+  opacity: 1;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .momo-room__book-fallback {
@@ -7835,10 +7841,14 @@ html[data-build='prod'] .unify-candidate-find__list {
   transition: color 0.2s ease;
 }
 
-.momo-room__book-next:hover,
+.momo-room__book-next:hover {
+  color: var(--momo-room-accent);
+}
+
 .momo-room__book-next:focus-visible {
   color: var(--momo-room-accent);
-  outline: none;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 /* 622/1071, 814/1071 — keyframes % (measure-momo-room-window.mjs) */

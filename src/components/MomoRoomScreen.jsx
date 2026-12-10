@@ -318,6 +318,7 @@ export default function MomoRoomScreen({
                 type="text"
                 className="momo-room__guestbook-name"
                 placeholder="방문자 이름"
+                aria-label="방문자 이름"
                 value={guestName}
                 maxLength={20}
                 onChange={(e) => setGuestName(e.target.value)}
@@ -325,6 +326,7 @@ export default function MomoRoomScreen({
               <textarea
                 className="momo-room__guestbook-input"
                 placeholder="짧은 흔적을 남겨주세요"
+                aria-label="짧은 흔적을 남겨주세요"
                 value={guestMessage}
                 maxLength={GUESTBOOK_MAX_CHARS}
                 onChange={(e) => setGuestMessage(e.target.value)}

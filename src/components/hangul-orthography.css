@@ -270,10 +270,14 @@
   font-size: 0.86rem;
 }
 
-.hangul-ortho__toc a:hover,
+.hangul-ortho__toc a:hover {
+  color: var(--ortho-accent);
+}
+
 .hangul-ortho__toc a:focus-visible {
   color: var(--ortho-accent);
-  outline: none;
+  outline: 2px solid var(--focus-ring, var(--ortho-accent));
+  outline-offset: 1px;
 }
 
 .hangul-ortho__toc-appendix {
