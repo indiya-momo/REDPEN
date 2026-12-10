@@ -8,6 +8,7 @@ import { flushSync } from 'react-dom';
 import { enrichAuxiliaryDictSolid } from '../lib/auxiliaryDictSolid.js';
 import { enrichAuxiliaryGluedFromSpaced } from '../lib/auxiliaryGluedFromSpaced.js';
 import { enrichAuxiliaryNonAeoSpace } from '../lib/auxiliaryNonAeoSpace.js';
+import { isAuxiliaryResultPatternKind } from '../lib/auxiliaryVerbPairUnify.js';
 import {
   buildCautionCheckRules,
   isCautionToggleOn,
@@ -144,9 +145,9 @@ import {
   buildUnlistedCompoundNounCautionGroups,
 } from '../lib/unlistedCompoundNounCaution.js';
 
-/** 본보조(④) 규칙·결과 묶음인지 — 자동 검수 ④는 이것만 돌리고 바꾼다. */
+/** 본보조(④) 규칙·결과 묶음인지 — 통일 권고(pair-unify)도 포함해 재검수 때 안 쌓이게 한다. */
 function isAuxiliaryVerbGroup(item) {
-  return item?.patternKind === 'auxiliary-verb';
+  return isAuxiliaryResultPatternKind(item?.patternKind);
 }
 
 /** @param {{

@@ -27,12 +27,11 @@ import {
   BON_BOJO_DIRECTION_TIP,
   bonBojoRequiredBadgeLabel,
 } from '../lib/bonBojoRules.js';
+import { isAuxiliaryResultGroup } from '../lib/auxiliaryVerbPairUnify.js';
 import {
-  AUX_VERB_PAIR_UNIFY_DIRECTION,
-  AUX_VERB_PAIR_UNIFY_GRADE,
-  AUX_VERB_PAIR_UNIFY_PATTERN_KIND,
-  isAuxiliaryResultGroup,
-} from '../lib/auxiliaryVerbPairUnify.js';
+  buildAuxVerbPairUnifyStemRows,
+  isAuxVerbPairUnifyGroup,
+} from '../lib/auxiliaryVerbPairUnifyStemRows.js';
 
 const AUXILIARY_DIRECTION_TIPS = new Set(Object.values(BON_BOJO_DIRECTION_TIP));
 const AUXILIARY_ALLOW_TIP =
@@ -359,6 +358,147 @@ function AuxiliarySpacingPageRows(props) {
 }
 
 /**
+ * 통일 묶음 인스턴스 → 세트 카드 인스턴스(표시·숨김·하이라이트 키 맞춤).
+ * @param {import('../lib/ruleEngine.js').GroupedResult} setGroup
+ * @param {import('../lib/ruleEngine.js').MatchInstance} unifyInst
+ */
+function resolveSetInstance(setGroup, unifyInst) {
+  const page = unifyInst?.pageNum;
+  const index = unifyInst?.index;
+  const text = String(unifyInst?.matchedText ?? '');
+  const hit = (setGroup.instances ?? []).find(
+    (inst) =>
+      inst.pageNum === page &&
+      inst.index === index &&
+      String(inst.matchedText ?? '') === text,
+  );
+  if (!hit) return unifyInst;
+  // 대치는 통일 묶음 방향 유지(세트 카드 대치로 덮지 않음)
+  const suggested = String(unifyInst?.suggestedText ?? '').trim();
+  if (!suggested || suggested === String(hit.suggestedText ?? '').trim()) {
+    return hit;
+  }
+  return { ...hit, suggestedText: suggested };
+}
+
+/**
+ * @param {{
+ *   tree: import('../lib/auxiliaryVerbPairUnifyStemRows.js').AuxVerbPairUnifyStemTree,
+ *   setGroup: import('../lib/ruleEngine.js').GroupedResult,
+ *   source: 'spelling' | 'consistency',
+ *   currentPage: number,
+ *   selectedInstance?: import('../lib/ruleEngine.js').MatchInstance | null,
+ *   formatPageLabel: (systemPage: number) => string,
+ *   isInstanceVisible?: (source: string, group: object, inst: object) => boolean,
+ *   onToggleInstanceVisibility?: (source: string, group: object, inst: object) => void,
+ *   onSetInstancesVisibility?: (source: string, group: object, instances: object[], visible: boolean) => void,
+ *   onSelectInstance?: (inst: object, source: string) => void,
+ *   onSelectPageInGroup: (pageNum: number, instances: object[], source: string) => void,
+ * }} props
+ */
+function AuxVerbPairUnifyStemTree({
+  tree,
+  setGroup,
+  source,
+  currentPage,
+  selectedInstance,
+  formatPageLabel,
+  isInstanceVisible,
+  onToggleInstanceVisibility,
+  onSetInstancesVisibility,
+  onSelectInstance,
+  onSelectPageInGroup,
+}) {
+  if (!tree.stems.length) return null;
+  return (
+    <div className="aux-pair-unify-tree">
+      {tree.stems.map((stem) => (
+        <div className="aux-pair-unify-tree__stem" key={stem.label}>
+          <div className="aux-pair-unify-tree__stem-head">
+            <span className="aux-pair-unify-tree__stem-label">{stem.label}</span>
+            <span className="aux-pair-unify-tree__mixed-badge">{stem.badge}</span>
+          </div>
+          <div className="aux-pair-unify-tree__marks">
+            {stem.rows.map((row) => {
+              const list = row.instances.map((inst) =>
+                resolveSetInstance(setGroup, inst),
+              );
+              const visibleCount = list.filter((inst) =>
+                isInstanceVisible
+                  ? isInstanceVisible(source, setGroup, inst)
+                  : true,
+              ).length;
+              const mode =
+                visibleCount === 0
+                  ? 'hidden'
+                  : visibleCount < list.length
+                    ? 'partial'
+                    : 'visible';
+              return (
+                <div
+                  className="aux-pair-unify-tree__mark-row"
+                  key={`${stem.label}-${row.mark}`}
+                >
+                  {onSetInstancesVisibility ? (
+                    <label
+                      className="result-visibility-toggle aux-spacing-pages__toggle"
+                      onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => e.stopPropagation()}
+                    >
+                      <GroupVisibilityCheckbox
+                        mode={mode}
+                        label={row.mark}
+                        onToggle={() =>
+                          onSetInstancesVisibility(
+                            source,
+                            setGroup,
+                            list,
+                            mode !== 'visible',
+                          )
+                        }
+                      />
+                    </label>
+                  ) : null}
+                  <span className="aux-spacing-pages__mark">{row.mark}</span>
+                  <ResultPageSummary
+                    pillClass={() =>
+                      row.fix ? 'page-chip--aux-unify-fix' : ''
+                    }
+                    instances={list}
+                    currentPage={currentPage}
+                    selectedInstance={selectedInstance}
+                    formatPageLabel={formatPageLabel}
+                    onSelectPage={(pageNum) =>
+                      onSelectPageInGroup(pageNum, list, source)
+                    }
+                    onSelectInstance={
+                      onSelectInstance
+                        ? (inst) => onSelectInstance(inst, source)
+                        : undefined
+                    }
+                    isInstanceVisible={
+                      isInstanceVisible
+                        ? (inst) => isInstanceVisible(source, setGroup, inst)
+                        : undefined
+                    }
+                    onToggleInstanceVisibility={
+                      onToggleInstanceVisibility
+                        ? (inst) =>
+                            onToggleInstanceVisibility(source, setGroup, inst)
+                        : undefined
+                    }
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
  * @param {{
  *   entries: ResultEntry[],
  *   currentPage: number,
@@ -520,8 +660,35 @@ export default function CheckResultsPanel({
     [displayEntries, customRules],
   );
 
+  const auxiliarySetEntries = useMemo(
+    () =>
+      consistencyParts.auxiliary.filter(
+        (entry) => entry.group?.patternKind === 'auxiliary-verb',
+      ),
+    [consistencyParts.auxiliary],
+  );
+  const auxiliaryUnifyGroups = useMemo(
+    () =>
+      consistencyParts.auxiliary
+        .filter((entry) => isAuxVerbPairUnifyGroup(entry.group))
+        .map((entry) => entry.group),
+    [consistencyParts.auxiliary],
+  );
+  const auxiliaryHasUnifyTree = useMemo(
+    () =>
+      auxiliarySetEntries.some((entry) => {
+        const tree = buildAuxVerbPairUnifyStemRows({
+          setGroup: entry.group,
+          unifyGroups: auxiliaryUnifyGroups,
+        });
+        return tree.stems.length > 0;
+      }),
+    [auxiliarySetEntries, auxiliaryUnifyGroups],
+  );
+
   /** @param {ResultEntry} entry */
   const renderResultEntry = ({ group, source }) => {
+    if (isAuxVerbPairUnifyGroup(group)) return null;
     const first = group.instances[0];
     const count = group.instances.length;
     const hasOnCurrentPage = group.instances.some(
@@ -552,21 +719,19 @@ export default function CheckResultsPanel({
             : '');
     // 방향 안내는 카드 본문 tip으로 올리지 않는다. 붙임 필수 tip은 결과 칸에서 뺀다.
     const isAuxDirectionTip = AUXILIARY_DIRECTION_TIPS.has(tipText);
-    const isAuxResult = isAuxiliaryResultGroup(group);
-    const isAuxPairUnify =
-      group.patternKind === AUX_VERB_PAIR_UNIFY_PATTERN_KIND;
+    const isAuxSet = group.patternKind === 'auxiliary-verb';
+    const isAuxResult = isAuxiliaryResultGroup(group) && !isAuxVerbPairUnifyGroup(group);
+    const stemTree = isAuxSet
+      ? buildAuxVerbPairUnifyStemRows({
+          setGroup: group,
+          unifyGroups: auxiliaryUnifyGroups,
+        })
+      : null;
+    const showStemTree = Boolean(stemTree && stemTree.stems.length > 0);
     const auxiliaryAllowTip =
-      group.patternKind === 'auxiliary-verb' && tipText === AUXILIARY_ALLOW_TIP
-        ? tipText
-        : '';
-    const auxiliaryPairUnifyGrade = isAuxPairUnify
-      ? AUX_VERB_PAIR_UNIFY_GRADE
-      : '';
-    const auxiliaryPairUnifyDirection = isAuxPairUnify
-      ? String(group.auxPairUnifyDirection ?? AUX_VERB_PAIR_UNIFY_DIRECTION)
-      : '';
+      isAuxSet && tipText === AUXILIARY_ALLOW_TIP ? tipText : '';
     const auxiliarySpaceDirectionTip =
-      group.patternKind === 'auxiliary-verb' &&
+      isAuxSet &&
       isAuxDirectionTip &&
       tipText !== AUXILIARY_ALLOW_TIP &&
       tipText !== AUXILIARY_GLUE_TIP
@@ -575,16 +740,15 @@ export default function CheckResultsPanel({
     const showCardTip =
       Boolean(tipText) &&
       !isAuxDirectionTip &&
-      !isAuxPairUnify &&
       (!isConsistency || count === 0 || isAuxResult);
     const selected = isSameGroupAsSelected(group, source);
-    const auxiliarySpacing = isAuxResult
+    const auxiliarySpacing = isAuxSet
       ? countAuxiliaryMatchedSpacingSurfaces(
           group.instances,
           isAuxiliaryDictSolidInstance,
         )
       : null;
-    const auxiliarySpacingParts = isAuxResult
+    const auxiliarySpacingParts = isAuxSet
       ? listAuxiliarySpacingLineParts(
           auxiliarySpacing &&
             shouldShowAuxiliarySpacingBreakdown(auxiliarySpacing)
@@ -592,10 +756,9 @@ export default function CheckResultsPanel({
             : null,
         )
       : [];
-    const requiredBadge =
-      group.patternKind === 'auxiliary-verb'
-        ? bonBojoRequiredBadgeLabel(group.bonBojoItemId)
-        : '';
+    const requiredBadge = isAuxSet
+      ? bonBojoRequiredBadgeLabel(group.bonBojoItemId)
+      : '';
     const cardLabel =
       consistencyPartsForCard?.label || group.label || '';
 
@@ -656,16 +819,6 @@ export default function CheckResultsPanel({
                     {auxiliaryAllowTip ? (
                       <span className="aux-direction-tip-inline aux-direction-tip-inline--allow-head">
                         <OrthographyRefText text={auxiliaryAllowTip} />
-                      </span>
-                    ) : null}
-                    {auxiliaryPairUnifyGrade ? (
-                      <span className="aux-direction-tip-inline aux-direction-tip-inline--allow-head">
-                        <OrthographyRefText text={auxiliaryPairUnifyGrade} />
-                      </span>
-                    ) : null}
-                    {auxiliaryPairUnifyDirection ? (
-                      <span className="aux-direction-tip-inline">
-                        <OrthographyRefText text={auxiliaryPairUnifyDirection} />
                       </span>
                     ) : null}
                     {auxiliarySpacingParts.length > 0 ? (
@@ -791,48 +944,65 @@ export default function CheckResultsPanel({
                       : undefined
                   }
                 />
-              ) : isAuxResult ? (
-                <AuxiliarySpacingPageRows
-                  pillClass={(inst) =>
-                    isAuxiliaryDictSolidInstance(inst)
-                      ? 'page-chip--aux-solid'
-                      : ''
-                  }
-                  instances={group.instances}
-                  currentPage={currentPage}
-                  selectedInstance={selectedInstance}
-                  formatPageLabel={pageLabel}
-                  onSelectPage={(pageNum) =>
-                    onSelectPageInGroup(pageNum, group.instances, source)
-                  }
-                  onSelectInstance={
-                    onSelectInstance
-                      ? (inst) => onSelectInstance(inst, source)
-                      : undefined
-                  }
-                  isInstanceVisible={
-                    isInstanceVisible
-                      ? (inst) => isInstanceVisible(source, group, inst)
-                      : undefined
-                  }
-                  onToggleInstanceVisibility={
-                    onToggleInstanceVisibility
-                      ? (inst) =>
-                          onToggleInstanceVisibility(source, group, inst)
-                      : undefined
-                  }
-                  onSetInstancesVisibility={
-                    onSetInstancesVisibility
-                      ? (instances, visible) =>
-                          onSetInstancesVisibility(
-                            source,
-                            group,
-                            instances,
-                            visible,
-                          )
-                      : undefined
-                  }
-                />
+              ) : isAuxSet ? (
+                <>
+                  <AuxiliarySpacingPageRows
+                    pillClass={(inst) =>
+                      isAuxiliaryDictSolidInstance(inst)
+                        ? 'page-chip--aux-solid'
+                        : ''
+                    }
+                    instances={group.instances}
+                    currentPage={currentPage}
+                    selectedInstance={selectedInstance}
+                    formatPageLabel={pageLabel}
+                    onSelectPage={(pageNum) =>
+                      onSelectPageInGroup(pageNum, group.instances, source)
+                    }
+                    onSelectInstance={
+                      onSelectInstance
+                        ? (inst) => onSelectInstance(inst, source)
+                        : undefined
+                    }
+                    isInstanceVisible={
+                      isInstanceVisible
+                        ? (inst) => isInstanceVisible(source, group, inst)
+                        : undefined
+                    }
+                    onToggleInstanceVisibility={
+                      onToggleInstanceVisibility
+                        ? (inst) =>
+                            onToggleInstanceVisibility(source, group, inst)
+                        : undefined
+                    }
+                    onSetInstancesVisibility={
+                      onSetInstancesVisibility
+                        ? (instances, visible) =>
+                            onSetInstancesVisibility(
+                              source,
+                              group,
+                              instances,
+                              visible,
+                            )
+                        : undefined
+                    }
+                  />
+                  {showStemTree && stemTree ? (
+                    <AuxVerbPairUnifyStemTree
+                      tree={stemTree}
+                      setGroup={group}
+                      source={source}
+                      currentPage={currentPage}
+                      selectedInstance={selectedInstance}
+                      formatPageLabel={pageLabel}
+                      isInstanceVisible={isInstanceVisible}
+                      onToggleInstanceVisibility={onToggleInstanceVisibility}
+                      onSetInstancesVisibility={onSetInstancesVisibility}
+                      onSelectInstance={onSelectInstance}
+                      onSelectPageInGroup={onSelectPageInGroup}
+                    />
+                  ) : null}
+                </>
               ) : (
                 <ResultPageSummary
                   instances={group.instances}
@@ -959,15 +1129,15 @@ export default function CheckResultsPanel({
       number: 4,
       label: AUXILIARY_VERB_BADGE_LABEL,
       criteriaCount: countGroupsWithVisibleFindings(
-        consistencyParts.auxiliary,
+        auxiliarySetEntries,
         visibleInstanceCount,
       ),
       findingsCount: sumVisibleFindings(
-        consistencyParts.auxiliary,
+        auxiliarySetEntries,
         visibleInstanceCount,
       ),
-      findingsTotal: sumVisibleFindings(consistencyParts.auxiliary),
-      entries: consistencyParts.auxiliary,
+      findingsTotal: sumVisibleFindings(auxiliarySetEntries),
+      entries: auxiliarySetEntries,
     },
   ], ran);
 
@@ -1019,15 +1189,15 @@ export default function CheckResultsPanel({
       id: 'auxiliary',
       label: AUXILIARY_VERB_BADGE_LABEL,
       criteriaCount: countGroupsWithVisibleFindings(
-        consistencyParts.auxiliary,
+        auxiliarySetEntries,
         visibleInstanceCount,
       ),
       findingsCount: sumVisibleFindings(
-        consistencyParts.auxiliary,
+        auxiliarySetEntries,
         visibleInstanceCount,
       ),
-      findingsTotal: sumVisibleFindings(consistencyParts.auxiliary),
-      entries: consistencyParts.auxiliary,
+      findingsTotal: sumVisibleFindings(auxiliarySetEntries),
+      entries: auxiliarySetEntries,
     },
   ].filter((section) => section.entries.length > 0);
 
@@ -1037,13 +1207,13 @@ export default function CheckResultsPanel({
     ...builtinFolderAll,
     ...spellingParts.loanword,
     ...spellingParts.caution,
-    ...consistencyParts.auxiliary,
+    ...auxiliarySetEntries,
   ];
   const consistencyEntriesAll = [
     ...consistencyParts.unify,
     ...consistencyParts.literal,
     ...consistencyParts.common,
-    ...consistencyParts.auxiliary,
+    ...auxiliarySetEntries,
   ];
   const accordionSections =
     viewSource === 'spelling' ? spellingSections : consistencySections;
@@ -1154,6 +1324,12 @@ export default function CheckResultsPanel({
                 }
                 defaultOpen={false}
               >
+                {section.id === 'auxiliary' && auxiliaryHasUnifyTree ? (
+                  <p className="aux-pair-unify-tree__guide">
+                    세트(보조용언) → 어간(본용언) → 띄움·붙임 순서의 트리입니다.
+                    섞인 어간만 펼치고, 노란 칩이 고칠 쪽입니다.
+                  </p>
+                ) : null}
                 <ul className="results-list results-list--nested">
                   {section.id === 'common'
                     ? interleavePhraseSlotStemStyleSignals(section.entries).map(
