@@ -240,6 +240,29 @@ describe('분류 이름 display_label(→ 없음) — 결과 문구', () => {
     const keep = run(rule, '경제 전 3년을 돌아보면');
     expect(keep[0]?.instances?.map((i) => i.matchedText)).toEqual(['경제 전']);
   });
+
+  it('경제^ 한 글자 꼬리 — 같은 줄 뒤 한글(경제 성과)은 뺀다', () => {
+    const row = BUILT_IN_RULES.find((r) => r.displayLabel === '경제^');
+    expect(row).toBeDefined();
+    const rule = build({ ...row, enabled: true });
+    expect(run(rule, '경제 성과보다 낮다')).toEqual([]);
+  });
+
+  it('등재(명사) 「한 몫」— 다음 줄 숫자여도 남긴다(^ 묶음 라틴·숫자 드롭 제외)', () => {
+    const row = BUILT_IN_RULES.find(
+      (r) => r.find === '한 몫' || (r.finds ?? []).includes('한 몫'),
+    );
+    expect(row).toBeDefined();
+    expect(row.dividerLabel).toMatch(/등재\(명사\)/);
+    expect(row.displayLabel ?? '').not.toMatch(/\^$/);
+    const rule = build({ ...row, enabled: true });
+    expect(run(rule, '한 몫\n19\n을 했다')[0]?.instances?.map((i) => i.matchedText)).toEqual([
+      '한 몫',
+    ]);
+    expect(run(rule, '한 몫을 했다')[0]?.instances?.map((i) => i.matchedText)).toEqual([
+      '한 몫',
+    ]);
+  });
 });
 
 describe('데이터·지문·B1 전개', () => {

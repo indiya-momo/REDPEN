@@ -386,17 +386,31 @@ function lineWordContextForInst(pageText, inst) {
   const text = String(pageText ?? '');
   const start = Number(inst?.index);
   if (!text || !matched || !Number.isFinite(start) || start < 0) {
-    return { wordSurface: matched, prevInfo: null };
+    return { wordSurface: matched, prevInfo: null, nextSoftJoin: false };
   }
   const end0 = start + matched.length;
   if (text.slice(start, end0) !== matched) {
-    return { wordSurface: matched, prevInfo: null };
+    return { wordSurface: matched, prevInfo: null, nextSoftJoin: false };
   }
   let end = end0;
   while (end < text.length && !SURFACE_GAP.test(text[end])) end += 1;
+  // 끌어내⏎는 · 빌려주⏎는 — 다음 줄 어미 1음절만 이음(부풀어오르는⏎돌아 오접합 방지)
+  let nextSoftJoin = false;
+  if (end < text.length && /[\n\r]/.test(text[end])) {
+    let j = end;
+    while (j < text.length && /[\n\r]/.test(text[j])) j += 1;
+    if (HANGUL_SYLLABLE.test(text[j] ?? '')) {
+      const nextCh = text[j];
+      // 관형·종결 등 짧은 어미. 돌아·해서 같은 다음 어절은 제외.
+      if (/^[는은이가을를도만과와다가고며면]$/u.test(nextCh)) {
+        end = j + 1;
+        nextSoftJoin = true;
+      }
+    }
+  }
   let left = start;
   while (left > 0 && !SURFACE_GAP.test(text[left - 1])) left -= 1;
-  const wordSurface = text.slice(left, end);
+  const wordSurface = text.slice(left, end).replace(/[\n\r]+/g, '');
   const prev =
     left === start ? prevLineHangulWordBefore(text, left) : null;
   // 붙임 조각은 기존처럼. 띄움·연결어미 조각(려 두라)은 앞줄 1~2음절 soft-wrap만.
@@ -407,7 +421,7 @@ function lineWordContextForInst(pageText, inst) {
       (prev.prev.length >= 1 && prev.prev.length <= 2))
       ? prev
       : null;
-  return { wordSurface, prevInfo };
+  return { wordSurface, prevInfo, nextSoftJoin };
 }
 
 /**
@@ -548,11 +562,29 @@ export function pruneAuxiliaryFalseMorph(groups, opts = {}) {
       const matched = String(inst?.matchedText ?? '');
       if (!matched) continue;
       const pageText = pageByNum.get(inst?.pageNum) ?? '';
-      const { wordSurface, prevInfo } = lineWordContextForInst(pageText, inst);
+      const { wordSurface, prevInfo, nextSoftJoin } = lineWordContextForInst(
+        pageText,
+        inst,
+      );
 
       let resolvedInst = inst;
       let surface = wordSurface || matched;
       let analyzed = null;
+      if (
+        nextSoftJoin &&
+        wordSurface &&
+        wordSurface !== matched &&
+        !/\s/.test(matched)
+      ) {
+        resolvedInst = {
+          ...inst,
+          matchedText: wordSurface,
+          suggestedText: wordSurface,
+          auxSoftWrapDisplay: true,
+          auxSoftWrapOrig: matched,
+        };
+        surface = wordSurface;
+      }
 
       if (prevInfo) {
         const origSurface = wordSurface || matched;

@@ -1341,12 +1341,25 @@ export default function UnifyCandidateFindPanel({
 
   useEffect(() => {
     if (finding) return;
+    // 결과 칸에 붙인 뒤 마운트·초기 searched=false로 부모(자동 검수) 건수를 0으로 덮지 않는다.
+    if (!searched) {
+      if (inResultsSlot) return;
+      onListStats?.({ searched: false, itemCount: 0, findings: 0 });
+      return;
+    }
     onListStats?.({
-      searched,
-      itemCount: searched ? listItemCount : 0,
-      findings: searched ? visibleFindings : 0,
+      searched: true,
+      itemCount: listItemCount,
+      findings: visibleFindings,
     });
-  }, [searched, listItemCount, visibleFindings, onListStats, finding]);
+  }, [
+    searched,
+    listItemCount,
+    visibleFindings,
+    onListStats,
+    finding,
+    inResultsSlot,
+  ]);
 
   useEffect(
     () => () => {

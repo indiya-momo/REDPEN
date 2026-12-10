@@ -143,6 +143,11 @@ describe('unifyNoiseList (1차 정적 리스트)', () => {
     expect(isSpacedLeftJosaNoiseEojeol('아시아의')).toBe(true);
     expect(isSpacedLeftJosaNoiseEojeol('경제라도')).toBe(true);
     expect(isSpacedLeftJosaNoiseEojeol('규제와')).toBe(true);
+    // 1음절+의/과/와 앞말(후의·일과·민과·돈의). 합의·회의·사과는 명사 KEEP.
+    expect(shouldRejectByNoiseList('후의 시장')).toBe(true);
+    expect(shouldRejectByNoiseList('일과 기업')).toBe(true);
+    expect(shouldRejectByNoiseList('민과 기업')).toBe(true);
+    expect(shouldRejectByNoiseList('돈의 흐름')).toBe(true);
     // 의 어간≥2 — 거의·집의·국의는 예외 등재. 합의·회의는 어휘 명사.
     expect(isSpacedLeftJosaNoiseEojeol('거의')).toBe(false);
     expect(isSpacedLeftJosaNoiseEojeol('합의')).toBe(false);

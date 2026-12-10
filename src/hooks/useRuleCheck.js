@@ -279,6 +279,7 @@ export function useRuleCheck({
      *   spellingCheckDone?: boolean,
      *   consistencyCheckDone?: boolean,
      *   activeSource?: 'spelling' | 'consistency',
+     *   lastAllCheckRan?: Partial<Record<'spelling' | 'loanword' | 'caution' | 'auxiliary' | 'unify', boolean>> | null,
      * }} payload
      */
     (payload) => {
@@ -298,6 +299,9 @@ export function useRuleCheck({
           consistency,
         ),
       );
+      if (payload.lastAllCheckRan && typeof payload.lastAllCheckRan === 'object') {
+        setLastAllCheckRan(payload.lastAllCheckRan);
+      }
     },
     [],
   );
@@ -933,11 +937,18 @@ export function useRuleCheck({
       let consistencyMs = 0;
       if (auxiliaryMayRun) {
         const consistencyStarted = performance.now();
-        consistencyOut = await runCheckScope('consistency', {
-          ...innerOptions,
-          auxiliaryOnly: true,
-        });
-        consistencyGroups = (consistencyOut?.scopeResults ?? []).slice();
+        try {
+          consistencyOut = await runCheckScope('consistency', {
+            ...innerOptions,
+            auxiliaryOnly: true,
+          });
+          consistencyGroups = (consistencyOut?.scopeResults ?? []).slice();
+          ranThisCheck.auxiliary = Boolean(consistencyOut?.ok);
+        } catch (err) {
+          console.warn('[runAllCheck] ④ 본용언·보조용언', err);
+          consistencyGroups = [];
+          ranThisCheck.auxiliary = false;
+        }
         consistencyMs = performance.now() - consistencyStarted;
         const unifyIndex = indexOfIds('unify');
         if (unifyIndex >= 0) {
@@ -968,6 +979,8 @@ export function useRuleCheck({
           console.warn('[runAllCheck] ⑤ 명사 표기 통일', err);
         }
         unifyMs = performance.now() - unifyStarted;
+        // 예정만 있고 찾기 패널 미등록·실패면 ran.unify를 끄고 빈 ⑤ 0칸을 만들지 않는다.
+        ranThisCheck.unify = Boolean(unifyOut?.ok);
       }
 
       goToStep(

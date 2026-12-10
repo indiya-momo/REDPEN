@@ -118,7 +118,23 @@ function ruleRequiresLeadingBoundary(rule) {
  * @param {number} end
  * @param {string} matchedText
  */
-function shouldDropDictBundleOneCharTail(text, start, end, matchedText) {
+/**
+ * 등재(명사) 한 글자 꼬리 드롭.
+ * display_label이 `경제^`처럼 ^로 끝나는 묶음만: 같은 줄 뒤 한글·줄바꿈 뒤 라틴/숫자.
+ * 「한 몫」처럼 낱말 확정 행에는 라틴/숫자·같은 줄 한글 드롭을 쓰지 않는다.
+ * @param {string} text
+ * @param {number} start
+ * @param {number} end
+ * @param {string} matchedText
+ * @param {string} [displayLabel]
+ */
+function shouldDropDictBundleOneCharTail(
+  text,
+  start,
+  end,
+  matchedText,
+  displayLabel,
+) {
   const surface = String(matchedText ?? '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -137,16 +153,20 @@ function shouldDropDictBundleOneCharTail(text, start, end, matchedText) {
   }
   if (pieceEnd - pieceStart !== 1) return false;
 
-  // 경제 전⏎systemic — 매치 끝과 라틴·숫자 사이에 줄바꿈이 있을 때만 버린다.
-  // 같은 줄 「경제 전 3년」은 공백만 있으므로 유지.
-  let after = end;
-  let sawNewline = false;
-  while (after < text.length && /[\n\r\s]/.test(text[after] ?? '')) {
-    if (/[\n\r]/.test(text[after] ?? '')) sawNewline = true;
-    after += 1;
+  const isCaretBundle = /\^$/.test(String(displayLabel ?? '').trim());
+  if (isCaretBundle) {
+    // 경제 성+과… — 한 글자 꼬리 바로 뒤 한글이면 어절 중간 끊김.
+    if (isHangulSyllable(text[end] ?? '')) return true;
+    // 경제 전⏎systemic — 매치 끝과 라틴·숫자 사이에 줄바꿈이 있을 때만.
+    let after = end;
+    let sawNewline = false;
+    while (after < text.length && /[\n\r\s]/.test(text[after] ?? '')) {
+      if (/[\n\r]/.test(text[after] ?? '')) sawNewline = true;
+      after += 1;
+    }
+    const next = text[after] ?? '';
+    if (sawNewline && next && /[A-Za-z0-9]/.test(next)) return true;
   }
-  const next = text[after] ?? '';
-  if (sawNewline && next && /[A-Za-z0-9]/.test(next)) return true;
 
   // 매치 안 줄바꿈 꼬리(경제 전\n반)만 형태소 이음 판정.
   if (!/[\n\r]/.test(String(text ?? '').slice(start, end))) return false;
@@ -550,6 +570,7 @@ function applyRuleToPages(rule, pages, byKey, globalExcludePhrases, errors) {
           instanceIndex,
           matchEnd,
           instanceMatchedText,
+          rule.displayLabel,
         )
       ) {
         continue;

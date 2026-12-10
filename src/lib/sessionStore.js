@@ -306,6 +306,9 @@ async function ensureFileReadPermission(handle) {
  *   activeCheckSource?: 'spelling' | 'consistency',
  *   resultVisibility?: import('./checkResultUtils.js').ResultVisibilityState | null,
  *   tocBodyResultVisibility?: import('./checkResultUtils.js').ResultVisibilityState | null,
+ *   lastAllCheckRan?: Partial<Record<'spelling' | 'loanword' | 'caution' | 'auxiliary' | 'unify', boolean>> | null,
+ *   lastRunIncludesUnify?: boolean,
+ *   unifyFindStats?: { searched?: boolean, itemCount?: number, findings?: number } | null,
  * }} data
  */
 export async function saveWorkSession(data) {
@@ -341,6 +344,9 @@ export async function saveWorkSession(data) {
         activeCheckSource: data.activeCheckSource ?? null,
         resultVisibility: data.resultVisibility ?? null,
         tocBodyResultVisibility: data.tocBodyResultVisibility ?? null,
+        lastAllCheckRan: data.lastAllCheckRan ?? null,
+        lastRunIncludesUnify: Boolean(data.lastRunIncludesUnify),
+        unifyFindStats: data.unifyFindStats ?? null,
         savedAt: Date.now(),
       };
       const tx = db.transaction(STORE, 'readwrite');
@@ -403,6 +409,9 @@ export async function saveWorkSession(data) {
       activeCheckSource: data.activeCheckSource ?? null,
       resultVisibility: data.resultVisibility ?? null,
       tocBodyResultVisibility: data.tocBodyResultVisibility ?? null,
+      lastAllCheckRan: data.lastAllCheckRan ?? null,
+      lastRunIncludesUnify: Boolean(data.lastRunIncludesUnify),
+      unifyFindStats: data.unifyFindStats ?? null,
       savedAt: Date.now(),
     };
 
@@ -464,6 +473,9 @@ export async function loadWorkSession() {
       activeCheckSource: raw.activeCheckSource ?? null,
       resultVisibility: raw.resultVisibility ?? null,
       tocBodyResultVisibility: raw.tocBodyResultVisibility ?? null,
+      lastAllCheckRan: raw.lastAllCheckRan ?? null,
+      lastRunIncludesUnify: Boolean(raw.lastRunIncludesUnify),
+      unifyFindStats: raw.unifyFindStats ?? null,
       savedAt: raw.savedAt,
       pageTexts: [],
     };

@@ -37,6 +37,7 @@ import CheckResultsPanel from './CheckResultsPanel.jsx';
 import TooltipGuide from './TooltipGuide.jsx';
 import PdfCenterStage from './PdfCenterStage.jsx';
 import CheckAllTimeline from './CheckAllTimeline.jsx';
+import AllCheckProgressReveal from './AllCheckProgressReveal.jsx';
 import CriteriaSaveModal from './CriteriaSaveModal.jsx';
 import { showAppAlert, showAppConfirm } from '../lib/appDialog.js';
 import { formatProjectDialogLabel } from '../lib/projectDialogLabel.js';
@@ -863,9 +864,39 @@ export default function MainScreen({
     /** @type {null | (() => void)} */ (null),
   );
   const confirmManualsLeaveRef = useRef(async () => true);
+  const unifySessionSliceRef = useRef({
+    lastRunIncludesUnify: false,
+    unifyFindStats: { searched: false, itemCount: 0, findings: 0 },
+  });
   const session = useWorkSession(pdf, ruleCheck, tocCheck, {
     onClearedForNewPdf: () => resetUiForNewPdfRef.current?.(),
     confirmBeforeReconnect: () => confirmManualsLeaveRef.current(),
+    getUnifySessionSlice: () => unifySessionSliceRef.current,
+    onRestoreUnifySessionSlice: (slice) => {
+      const includes = Boolean(slice?.lastRunIncludesUnify);
+      setLastRunIncludesUnify(includes);
+      const stats = slice?.unifyFindStats;
+      setUnifyFindStats(
+        stats && typeof stats === 'object'
+          ? {
+              searched: Boolean(stats.searched),
+              itemCount: Number(stats.itemCount) || 0,
+              findings: Number(stats.findings) || 0,
+            }
+          : { searched: false, itemCount: 0, findings: 0 },
+      );
+      unifySessionSliceRef.current = {
+        lastRunIncludesUnify: includes,
+        unifyFindStats:
+          stats && typeof stats === 'object'
+            ? {
+                searched: Boolean(stats.searched),
+                itemCount: Number(stats.itemCount) || 0,
+                findings: Number(stats.findings) || 0,
+              }
+            : { searched: false, itemCount: 0, findings: 0 },
+      };
+    },
   });
   afterCheckRef.current = session.persistSession;
 
@@ -879,6 +910,8 @@ export default function MainScreen({
 
   const clearSpellingTabWork = useCallback(() => {
     ruleCheck.clearSpellingCheckState();
+    setLastRunIncludesUnify(false);
+    setUnifyFindStats({ searched: false, itemCount: 0, findings: 0 });
   }, [ruleCheck]);
 
   /** 새 PDF 업로드 — 발견 리스트·표기통일 미리보기만 비우고 현재 작업 탭은 유지 */
@@ -907,8 +940,8 @@ export default function MainScreen({
   const [unifyListClusters, setUnifyListClusters] = useState(
     /** @type {Array<{ variants?: string[] }>} */ ([]),
   );
-  /** 마지막 자동 검수에 ⑤를 넣었는지 — 빼고 돌렸으면 이전 ⑤ 결과를 칩·건수에 쓰지 않는다. */
-  const [lastRunIncludesUnify, setLastRunIncludesUnify] = useState(true);
+  /** 마지막 자동 검수에 ⑤를 넣었는지 — 빼고 돌렸으면 이전 ⑤ 결과를 칩·건수에 쓰지 않는다. 기본 false(복원·HMR 때 빈 ⑤ 0이 끼지 않게). */
+  const [lastRunIncludesUnify, setLastRunIncludesUnify] = useState(false);
   /** 자동 검수가 도는 중인지 — ⑤가 자동 검수 안에서 돌면 이력을 따로 남기지 않고 자동 검수 한 줄에 합친다. */
   const allCheckRunningRef = useRef(false);
   /** 이번 자동 검수에서 ⑤가 찾은 건수(이력 한 줄에 넣음) */
@@ -918,6 +951,10 @@ export default function MainScreen({
     itemCount: 0,
     findings: 0,
   });
+  unifySessionSliceRef.current = {
+    lastRunIncludesUnify,
+    unifyFindStats,
+  };
   const spellingResultsWithManual = useMemo(
     () => [...(ruleCheck.spellingResults ?? []), ...manuscript.manualGroups],
     [ruleCheck.spellingResults, manuscript.manualGroups],
@@ -1687,11 +1724,16 @@ export default function MainScreen({
         includeUnify,
         manualGroups: manuscript.manualGroups,
         onCompleted: (info) => {
-          setLastRunIncludesUnify(includeUnify);
-          if (!includeUnify) return;
           const unify = info?.unify;
+          // 실제 찾기까지 끝난 경우만 ⑤ 칸을 연다(미등록·건너뜀이면 빈 0칸을 두지 않음).
+          const unifyOk = Boolean(includeUnify && unify?.ok);
+          setLastRunIncludesUnify(unifyOk);
+          if (!unifyOk) {
+            setUnifyFindStats({ searched: false, itemCount: 0, findings: 0 });
+            return;
+          }
           setUnifyFindStats({
-            searched: Boolean(unify?.ok),
+            searched: true,
             itemCount: unify?.itemCount ?? 0,
             findings: unify?.findings ?? 0,
           });
@@ -3110,6 +3152,11 @@ export default function MainScreen({
                 <div className="spelling-tab-scroll__results">
                   {spellingResultsPanel}
                 </div>
+              ) : criteriaRunChecking && ruleCheck.allCheckTimeline ? (
+                <AllCheckProgressReveal
+                  steps={ruleCheck.allCheckTimeline.steps}
+                  statuses={ruleCheck.allCheckTimeline.statuses}
+                />
               ) : !tabCheckDone ? (
                 !isGuestBrowseActive() &&
                 guestWorkGuide.showLeftCriteriaGuide ? (
@@ -3169,7 +3216,13 @@ export default function MainScreen({
               ) : null}
               {isUnifyCandidateFindEnabled() ? (
                 // 검수 뒤에는 이번 검수에 넣은 묶음만 보인다. ⑤를 빼고 돌렸으면 숨기되, 찾기 실행 함수가 등록돼 있어야 하므로 내리지 않는다.
-                <div hidden={tabCheckDone && !lastRunIncludesUnify}>
+                // 검수 중에는 끝난 칸만 AllCheckProgressReveal에 올린다(기준 ⑤ 칸은 가림).
+                <div
+                  hidden={
+                    criteriaRunChecking ||
+                    (tabCheckDone && !lastRunIncludesUnify)
+                  }
+                >
                 <ResultsCategoryFolder
                   id="unifyFind"
                   detailsId="all-check-unify-find"

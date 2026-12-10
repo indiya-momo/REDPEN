@@ -173,6 +173,9 @@ export function lastAllCheckRanAny(ran) {
   return Object.values(ran).some(Boolean);
 }
 
+/** 검수 진행 중 버튼·짧은 상태 표시 */
+export const CHECK_BUSY_ELLIPSIS = '....';
+
 /**
  * PDF 중앙 스테이지 실행 버튼 라벨(검수 중 / 검수 실행).
  * @param {boolean} isProcessing
@@ -180,7 +183,9 @@ export function lastAllCheckRanAny(ran) {
  * @returns {string}
  */
 export function getCenterRunLabel(isProcessing, progress) {
-  return isProcessing && progress?.phase === 'check' ? '검수 중…' : '검수 실행';
+  return isProcessing && progress?.phase === 'check'
+    ? CHECK_BUSY_ELLIPSIS
+    : '검수 실행';
 }
 
 /**

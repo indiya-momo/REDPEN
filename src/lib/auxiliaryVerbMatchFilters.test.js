@@ -258,6 +258,38 @@ describe('auxiliaryVerbMatchFilters', () => {
     expect(shouldSkipAuxiliaryVerbMatch(ju, juGov)).toBe(true);
   });
 
+  it('끌어내⏎는 · 빌려주⏎는 — 줄바꿈 soft-wrap은 명사 앞 제외 아님', () => {
+    const nae = {
+      patternKind: 'auxiliary-verb',
+      tailWord: '어 내',
+      bonBojoItemId: 'verb-naeda',
+    };
+    const naeInput = '돈을 끌어내\n는 방식';
+    const naeIdx = naeInput.indexOf('끌어내');
+    /** @type {RegExpExecArray} */
+    const softNae = Object.assign(['끌어내', '끌어', '내'], {
+      index: naeIdx,
+      input: naeInput,
+      groups: undefined,
+    });
+    expect(shouldSkipAuxiliaryVerbMatch(nae, softNae)).toBe(false);
+
+    const ju = {
+      patternKind: 'auxiliary-verb',
+      tailWord: '어 주',
+      bonBojoItemId: 'verb-juda1',
+    };
+    const juInput = '돈을 빌려주\n는 은행';
+    const juIdx = juInput.indexOf('빌려주');
+    /** @type {RegExpExecArray} */
+    const softJu = Object.assign(['빌려주', '빌려', '주'], {
+      index: juIdx,
+      input: juInput,
+      groups: undefined,
+    });
+    expect(shouldSkipAuxiliaryVerbMatch(ju, softJu)).toBe(false);
+  });
+
   it('2 — 의존명사+조사 뒤 붙임(읽은체를하) 제외', () => {
     const rule = { patternKind: 'auxiliary-verb', tailWord: '어 하' };
     /** @type {RegExpExecArray} */

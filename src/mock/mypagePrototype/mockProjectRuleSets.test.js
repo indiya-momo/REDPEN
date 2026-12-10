@@ -20,7 +20,7 @@ describe('MOCK_PROJECT_RULE_SETS', () => {
     const card = buildProjectCardViewModelFromRuleSet(set, { isActive: true });
     const bundleActive = countAuxiliaryVerbBundlesActive(set.customRules);
     expect(card.counts.auxiliary).toBe(bundleActive);
-    expect(card.counts.editorReview + card.counts.spelling + card.counts.loanword).toBe(17);
+    expect(card.counts.editorReview + card.counts.spelling + card.counts.loanword).toBe(18);
     expect(card.counts.find).toBe(4);
     expect(card.counts.commonString).toBe(1);
     expect(listPhraseSlotEntries(set.customRules)).toHaveLength(1);

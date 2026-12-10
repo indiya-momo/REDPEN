@@ -226,14 +226,31 @@ function prevHangulSyllable(pageText, index) {
  * @param {import('./ruleEngine.js').MatchInstance | null | undefined} inst
  * @param {readonly { pageNum?: number, text?: string }[] | undefined} pageTexts
  */
+function softWrapNextHangulSuffix(matchedText, inst, pageTexts) {
+  const pageNum = inst?.pageNum;
+  const at = Number.isFinite(inst?.index) ? inst.index : inst?.start;
+  const page = (pageTexts ?? []).find((p) => p?.pageNum === pageNum);
+  const text = page?.text ?? '';
+  const matched = String(matchedText ?? '');
+  if (!Number.isFinite(at) || !text || text.slice(at, at + matched.length) !== matched) {
+    return matched;
+  }
+  const soft = text
+    .slice(at + matched.length)
+    .match(/^[\n\r]+([는은이가을를도만과와다가고며면])/u);
+  if (!soft) return matched;
+  return `${matched.replace(/[^\uAC00-\uD7A3]/g, '')}${soft[1]}`;
+}
+
 function linebreakJoinedGluedSurface(matchedText, inst, pageTexts) {
-  if (!startsWithAeoConnective(matchedText)) return matchedText;
+  const withNext = softWrapNextHangulSuffix(matchedText, inst, pageTexts);
+  if (!startsWithAeoConnective(matchedText)) return withNext;
   const pageNum = inst?.pageNum;
   const at = Number.isFinite(inst?.index) ? inst.index : inst?.start;
   const page = (pageTexts ?? []).find((p) => p?.pageNum === pageNum);
   const prev = prevHangulSyllable(page?.text ?? '', at);
-  if (!prev) return matchedText;
-  return `${prev}${String(matchedText ?? '').replace(/[^\uAC00-\uD7A3]/g, '')}`;
+  if (!prev) return withNext;
+  return `${prev}${withNext.replace(/[^\uAC00-\uD7A3]/g, '')}`;
 }
 
 /** @type {[string, string][] | null} */
@@ -503,10 +520,9 @@ export async function enrichAuxiliaryDictSolid(groups, opts = {}) {
         });
         return;
       }
-      const gluedSurface =
-        bonBojoDictCompoundExceptForItemId(itemId)
-          ? linebreakJoinedGluedSurface(matched, inst, opts.pageTexts)
-          : matched;
+      const gluedSurface = bonBojoDictCompoundExceptForItemId(itemId)
+        ? linebreakJoinedGluedSurface(matched, inst, opts.pageTexts)
+        : softWrapNextHangulSuffix(matched, inst, opts.pageTexts);
       const surface = gluedSurface.replace(/[^\uAC00-\uD7A3]/g, '');
       const lemma = gluedCompoundLemma(gluedSurface, itemId, displayLabel);
       if (!lemma && !surface) return;

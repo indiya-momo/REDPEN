@@ -1,3 +1,5 @@
+import { isTypoSuspectRule } from './typoSuspectRule.js';
+
 /** 시트 divider_group F = 「교육부 개정 용어」 */
 const EDUCATION_MINISTRY_DIVIDER_GROUP = 'F';
 
@@ -111,9 +113,12 @@ export function sortRulesByTipThenFind(rules) {
  */
 export function buildSpellingRuleBundles(rules) {
   return groupRulesByDivider(rules).map((group) => {
-    const groupRules = TIP_SORTED_GROUPS.has(group.key)
-      ? sortRulesByTipThenFind(group.rules)
-      : group.rules;
+    const pinnedEnd = group.rules.filter((r) => isTypoSuspectRule(r));
+    const body = group.rules.filter((r) => !isTypoSuspectRule(r));
+    const sortedBody = TIP_SORTED_GROUPS.has(group.key)
+      ? sortRulesByTipThenFind(body)
+      : body;
+    const groupRules = [...sortedBody, ...pinnedEnd];
     return {
       id: group.key,
       label: spellingBundleDisplayLabel(group.rules[0]),

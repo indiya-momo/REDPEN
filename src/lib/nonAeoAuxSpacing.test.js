@@ -124,6 +124,18 @@ describe('nonAeoAuxSpacing 후보', () => {
     expect(collectNonAeoAuxCandidates('A먹지마')).toEqual([]);
     expect(collectNonAeoAuxCandidates('먹지마)')).toEqual([]);
   });
+
+  it('줄머리 soft-wrap(의⏎존하려들기) — 앞 1음절을 표시에 잇는다', () => {
+    const c = collectNonAeoAuxCandidates('의\n존하려들기').find(
+      (row) => row.morphSurface === '존하려들기' || row.matchedText === '의존하려들기',
+    );
+    expect(c).toMatchObject({
+      matchedText: '의존하려들기',
+      suggestedText: '의존하려 들기',
+      morphSurface: '존하려들기',
+      index: 0,
+    });
+  });
 });
 
 describe('nonAeoAuxSpacing 형태소 확인', () => {

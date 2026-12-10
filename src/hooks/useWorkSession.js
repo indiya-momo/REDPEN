@@ -31,14 +31,31 @@ import {
  * @param {{
  *   onClearedForNewPdf?: () => void,
  *   confirmBeforeReconnect?: () => boolean | Promise<boolean>,
+ *   getUnifySessionSlice?: () => {
+ *     lastRunIncludesUnify?: boolean,
+ *     unifyFindStats?: { searched?: boolean, itemCount?: number, findings?: number } | null,
+ *   },
+ *   onRestoreUnifySessionSlice?: (slice: {
+ *     lastRunIncludesUnify?: boolean,
+ *     unifyFindStats?: { searched?: boolean, itemCount?: number, findings?: number } | null,
+ *   }) => void,
  * }} [options]
  */
 export function useWorkSession(pdf, ruleCheck, tocCheck, options = {}) {
-  const { onClearedForNewPdf, confirmBeforeReconnect } = options;
+  const {
+    onClearedForNewPdf,
+    confirmBeforeReconnect,
+    getUnifySessionSlice,
+    onRestoreUnifySessionSlice,
+  } = options;
   const onClearedForNewPdfRef = useRef(onClearedForNewPdf);
   onClearedForNewPdfRef.current = onClearedForNewPdf;
   const confirmBeforeReconnectRef = useRef(confirmBeforeReconnect);
   confirmBeforeReconnectRef.current = confirmBeforeReconnect;
+  const getUnifySessionSliceRef = useRef(getUnifySessionSlice);
+  getUnifySessionSliceRef.current = getUnifySessionSlice;
+  const onRestoreUnifySessionSliceRef = useRef(onRestoreUnifySessionSlice);
+  onRestoreUnifySessionSliceRef.current = onRestoreUnifySessionSlice;
   const [sessionHint, setSessionHint] = useState(null);
   const [isRestoring, setIsRestoring] = useState(true);
   const restoreGenerationRef = useRef(0);
@@ -84,6 +101,7 @@ export function useWorkSession(pdf, ruleCheck, tocCheck, options = {}) {
     spellingCheckDone,
     consistencyCheckDone,
     activeSource,
+    lastAllCheckRan,
     restoreFromSession: restoreRuleCheckFromSession,
     clearAllCheckState: clearRuleCheckState,
   } = ruleCheck;
@@ -137,6 +155,7 @@ export function useWorkSession(pdf, ruleCheck, tocCheck, options = {}) {
     }
     if (!name || !(handle || bufferOk)) return false;
 
+    const unifySlice = getUnifySessionSliceRef.current?.() ?? {};
     const result = await saveWorkSession({
       fileName: name,
       fileHandle: handle,
@@ -158,6 +177,9 @@ export function useWorkSession(pdf, ruleCheck, tocCheck, options = {}) {
       activeCheckSource: activeSource,
       resultVisibility: serializeResultVisibility(resultVisibility),
       tocBodyResultVisibility: serializeResultVisibility(tocBodyResultVisibility),
+      lastAllCheckRan: lastAllCheckRan ?? null,
+      lastRunIncludesUnify: Boolean(unifySlice.lastRunIncludesUnify),
+      unifyFindStats: unifySlice.unifyFindStats ?? null,
     });
 
     if (result.ok) {
@@ -201,6 +223,7 @@ export function useWorkSession(pdf, ruleCheck, tocCheck, options = {}) {
     activeSource,
     resultVisibility,
     tocBodyResultVisibility,
+    lastAllCheckRan,
   ]);
 
   useEffect(() => {
@@ -307,6 +330,13 @@ export function useWorkSession(pdf, ruleCheck, tocCheck, options = {}) {
               saved.activeCheckSource === 'consistency'
                 ? 'consistency'
                 : 'spelling',
+            lastAllCheckRan: saved.lastAllCheckRan ?? null,
+          });
+          onRestoreUnifySessionSliceRef.current?.({
+            lastRunIncludesUnify: Boolean(
+              saved.lastRunIncludesUnify ?? saved.lastAllCheckRan?.unify,
+            ),
+            unifyFindStats: saved.unifyFindStats ?? null,
           });
           if (restoredChecks.tocBody.length > 0 || saved.tocBodyCheckDone) {
             restoreTocCheckFromSession({

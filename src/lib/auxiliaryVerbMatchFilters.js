@@ -415,6 +415,8 @@ export function isBareNaeOrJuBeforeNoun(stemHead, stemTail, match) {
   const end = (Number(match.index) || 0) + matched.length;
   const after = input.slice(end);
   if (tailCap === '내' && /^재/.test(after)) return true;
+  // 끌어내⏎는 · 빌려주⏎는 — 줄바꿈 soft-wrap은 명사 앞 공백이 아님.
+  if (/^[\n\r]+[\uAC00-\uD7A3]/.test(after)) return false;
   return /^\s+[\uAC00-\uD7A3]/.test(after);
 }
 

@@ -16,6 +16,11 @@ import {
   applyDictAutoSearchEnabled,
   insertDictAutoSearchRules,
 } from './dictAutoSearch.js';
+import {
+  TYPO_SUSPECT_RULE,
+  applyTypoSuspectEnabled,
+  insertTypoSuspectRule,
+} from './typoSuspectRule.js';
 
 /** @param {typeof spellingRulesJson} rows */
 export function spellingRulesFingerprint(rows = spellingRulesJson) {
@@ -111,27 +116,38 @@ export const LOANWORD_QUOTA_RULES_UI = LOANWORD_QUOTA_RULES.filter(
   isBuiltInRuleVisible,
 );
 
-export const SPELLING_QUOTA_RULES_UI = insertDictAutoSearchRules(
-  SPELLING_QUOTA_RULES.filter(isBuiltInRuleVisible),
+export const SPELLING_QUOTA_RULES_UI = insertTypoSuspectRule(
+  insertDictAutoSearchRules(SPELLING_QUOTA_RULES.filter(isBuiltInRuleVisible)),
 );
 
 /**
- * 맞춤법 탭 기준 전부(시트 맞춤법 + 사전 자동 검색).
+ * 맞춤법 탭 기준 전부(시트 맞춤법 + 사전 자동 검색 + 오탈자 의심).
  * 활성 수·검수 확인창이 같이 쓴다. 검사 엔진 입력(spellingActiveRules)에는 넣지 않는다.
  */
-export const SPELLING_CRITERIA_RULES = [...SPELLING_QUOTA_RULES, ...DICT_AUTO_SEARCH_RULES];
+export const SPELLING_CRITERIA_RULES = [
+  ...SPELLING_QUOTA_RULES,
+  ...DICT_AUTO_SEARCH_RULES,
+  TYPO_SUSPECT_RULE,
+];
 
-/** 내장 기준 전부(맞춤법 + 외래어 + 사전 자동 검색). 활성 수·프로젝트 표시·마이페이지 목록이 같이 쓴다. */
-export const BUILT_IN_CRITERIA_RULES = [...BUILT_IN_QUOTA_RULES, ...DICT_AUTO_SEARCH_RULES];
+/** 내장 기준 전부(맞춤법 + 외래어 + 사전 자동 검색 + 오탈자 의심). 활성 수·프로젝트 표시·마이페이지 목록이 같이 쓴다. */
+export const BUILT_IN_CRITERIA_RULES = [
+  ...BUILT_IN_QUOTA_RULES,
+  ...DICT_AUTO_SEARCH_RULES,
+  TYPO_SUSPECT_RULE,
+];
 
 export const SPELLING_RULES_FP = spellingRulesFingerprint();
 
 export { builtInEnabledKey, buildSpellingCheckRuleFromBuiltIn, hasSpellingFindVariants };
 
 export function builtInEnabledFromSheet() {
-  return applyDictAutoSearchEnabled(
-    Object.fromEntries(
-      BUILT_IN_RULES.map((r) => [builtInEnabledKey(r), r.enabled === true]),
+  return applyTypoSuspectEnabled(
+    applyDictAutoSearchEnabled(
+      Object.fromEntries(
+        BUILT_IN_RULES.map((r) => [builtInEnabledKey(r), r.enabled === true]),
+      ),
+      null,
     ),
     null,
   );
@@ -144,7 +160,10 @@ export function builtInEnabledFromSheet() {
 export function migrateBuiltInEnabled(saved = {}, savedFingerprint = null) {
   const defaults = builtInEnabledFromSheet();
   if (savedFingerprint !== SPELLING_RULES_FP) {
-    return applyDictAutoSearchEnabled(defaults, saved);
+    return applyTypoSuspectEnabled(
+      applyDictAutoSearchEnabled(defaults, saved),
+      saved,
+    );
   }
   const merged = { ...defaults };
   for (const r of BUILT_IN_RULES) {
@@ -169,7 +188,10 @@ export function migrateBuiltInEnabled(saved = {}, savedFingerprint = null) {
       merged[r.find] = saved[r.find] === true;
     }
   }
-  return applyDictAutoSearchEnabled(merged, saved);
+  return applyTypoSuspectEnabled(
+    applyDictAutoSearchEnabled(merged, saved),
+    saved,
+  );
 }
 
 /**

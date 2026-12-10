@@ -72,12 +72,35 @@ const SPACED_LEFT_UNLIMITED_STEM_JOSA = new Set([
   '만',
 ]);
 /**
- * …의 형태지만 관형격이 아닌 닫힌 명사 (합+의 오탐 방지).
- * 의는 어간≥2라 합의(1음절+의)는 원래 안 걸리지만, 명시 제외로 고정.
+ * …의·과·와 형태지만 조사가 아닌 닫힌 명사 (합+의·사+과 오탐 방지).
+ * 1음절+의/과/와 드롭을 켠 뒤에도 KEEP 회귀(합의·회의·사과·강의…)를 지킨다.
  * @type {ReadonlySet<string>}
  */
 const SPACED_LEFT_UI_LEXICAL_NOUNS = Object.freeze(
-  new Set(['합의', '동의', '항의', '정의', '유의', '주의', '사의', '이의', '회의']),
+  new Set([
+    '합의',
+    '동의',
+    '항의',
+    '정의',
+    '유의',
+    '주의',
+    '사의',
+    '이의',
+    '회의',
+    '강의',
+    '명의',
+    '논의',
+    '사과',
+    '거의',
+  ]),
+);
+/**
+ * 1음절+의/과/와 가운데 조사 조각으로 확정 드롭(엑셀 FP).
+ * 일과처럼 명사 등재와 겹쳐도 앞말 조사로 본다.
+ * @type {ReadonlySet<string>}
+ */
+const SPACED_LEFT_SHORT_JOSA_FORCE_DROP = Object.freeze(
+  new Set(['후의', '일과', '돈의', '민과']),
 );
 /** 관형격(의)·접속·선택(나)·조건(라면)·로·든 — 어간 2음절 이상 */
 const SPACED_LEFT_MIN2_STEM_JOSA = new Set([
@@ -126,6 +149,14 @@ export function isSpacedLeftJosaNoiseEojeol(eojeol) {
     }
     // 의·와·과·로·든 — 2음절 이상 (회의·사과·경로 1음절 어간 오탐 방지)
     if (SPACED_LEFT_MIN2_STEM_JOSA.has(josa) && n >= 2) return true;
+    // 1음절+의/과/와 — 엑셀 FP만 강제(후의·일과·돈의·민과). 그 외 명사(안과·합의)는 유지.
+    if (
+      (josa === '의' || josa === '과' || josa === '와') &&
+      n === 1 &&
+      SPACED_LEFT_SHORT_JOSA_FORCE_DROP.has(h)
+    ) {
+      return true;
+    }
     if (n > 2) continue;
     if (
       SPACED_LEFT_TOPIC_JOSA.has(josa) &&

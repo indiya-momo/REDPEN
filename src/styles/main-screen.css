@@ -8563,3 +8563,23 @@
 .panel-left .hint {
   font-size: calc(0.72rem * var(--panel-ui-scale));
 }
+
+/* 자동 검수 중 ? 끝난 칸만 왼쪽 탭에 순서대로 */
+.all-check-progress-reveal {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-block: 0.25rem;
+}
+
+.all-check-progress-reveal__empty,
+.all-check-progress-reveal__tease {
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+  letter-spacing: 0.12em;
+  color: var(--c-muted, #8a7f72);
+}
+
+.all-check-progress-reveal .results-category {
+  pointer-events: none;
+}

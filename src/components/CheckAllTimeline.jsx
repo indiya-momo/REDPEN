@@ -90,7 +90,7 @@ export default function CheckAllTimeline({
             status === 'done'
               ? '완료'
               : status === 'running'
-                ? '검수 중…'
+                ? '....'
                 : status === 'deferred'
                   ? '따로 실행'
                   : '대기';

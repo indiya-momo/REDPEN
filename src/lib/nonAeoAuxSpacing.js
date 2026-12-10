@@ -170,14 +170,33 @@ export function isConfirmedNonAeoAuxMorph(analyzed, headLength, opts = {}) {
 }
 
 /**
+ * 줄머리 soft-wrap 앞 1음절(의⏎존하려들기 → 의).
+ * 형태소 확인은 줄 아래 조각만 쓰고, 표시·index만 잇는다.
+ * @param {string} text
+ * @param {number} start
+ * @returns {{ prevStart: number, prev: string } | null}
+ */
+function softWrapPrevHangulChar(text, start) {
+  if (!Number.isFinite(start) || start <= 0) return null;
+  let i = start - 1;
+  while (i >= 0 && /[\n\r]/.test(text[i] ?? '')) i -= 1;
+  if (i < 0 || !/^[\n\r]+$/.test(text.slice(i + 1, start))) return null;
+  if (!/[\uAC00-\uD7A3]/.test(text[i] ?? '')) return null;
+  let j = i;
+  while (j >= 0 && /[\uAC00-\uD7A3]/.test(text[j] ?? '')) j -= 1;
+  if (i - j !== 1) return null;
+  return { prevStart: j + 1, prev: text[i] };
+}
+
+/**
  * 붙여 쓴 비아/어 + 보조용언 후보(형태소·사전 확인 전).
  * 한 어절에서 여러 자리가 걸리면 긴 본용언부터 둔다(먹다가보니 → 먹다가|보니 먼저).
  * @param {string} text
- * @returns {{ index: number, end: number, matchedText: string, suggestedText: string, head: string, itemId: string, requireSeoEnding?: boolean }[]}
+ * @returns {{ index: number, end: number, matchedText: string, suggestedText: string, head: string, itemId: string, requireSeoEnding?: boolean, morphSurface?: string, morphHeadLength?: number }[]}
  */
 export function collectNonAeoAuxCandidates(text) {
   const t = String(text ?? '');
-  /** @type {{ index: number, end: number, matchedText: string, suggestedText: string, head: string, itemId: string, requireSeoEnding?: boolean }[]} */
+  /** @type {{ index: number, end: number, matchedText: string, suggestedText: string, head: string, itemId: string, requireSeoEnding?: boolean, morphSurface?: string, morphHeadLength?: number }[]} */
   const out = [];
   if (!t) return out;
   const onsets = listNonAeoAuxOnsets();
@@ -193,6 +212,7 @@ export function collectNonAeoAuxCandidates(text) {
     if (start > 0 && LATIN_DIGIT.test(t[start - 1])) continue;
     if (!isTailBoundary(t, end)) continue;
     if (isAllowGlueSurface(word)) continue;
+    const softPrev = softWrapPrevHangulChar(t, start);
 
     for (let cut = word.length - 1; cut >= 2; cut -= 1) {
       const head = word.slice(0, cut);
@@ -205,14 +225,19 @@ export function collectNonAeoAuxCandidates(text) {
       // 「-서가」(체언+서가)·「-어지다」계는 제47항 비아/어 보조가 아님
       if (seoHead && tail === '가') continue;
       if (/(?:어|아)지$/.test(head)) continue;
+      const displayHead = softPrev ? `${softPrev.prev}${head}` : head;
+      const displayWord = softPrev ? `${softPrev.prev}${word}` : word;
       out.push({
-        index: start,
+        index: softPrev ? softPrev.prevStart : start,
         end,
-        matchedText: word,
-        suggestedText: `${head} ${tail}`,
+        matchedText: displayWord,
+        suggestedText: `${displayHead} ${tail}`,
         head,
         itemId: hit.itemId,
         ...(seoHead ? { requireSeoEnding: true } : {}),
+        ...(softPrev
+          ? { morphSurface: word, morphHeadLength: head.length }
+          : {}),
       });
     }
   }
@@ -251,19 +276,27 @@ export function findNonAeoAuxSpacingHits(text, opts = {}) {
   const doneWords = new Set();
   for (const c of collectNonAeoAuxCandidates(text)) {
     if (doneWords.has(c.index)) continue;
-    if (isNonAeoAuxDictionaryWord(c.head, c.itemId, c.matchedText)) {
+    if (
+      isNonAeoAuxDictionaryWord(
+        c.head,
+        c.itemId,
+        c.morphSurface ?? c.matchedText,
+      )
+    ) {
       // 사전 한 단어면 어절 전체를 건너뛴다(본조 탭 solid 처리가 맡음).
       doneWords.add(c.index);
       continue;
     }
+    const morphSurface = c.morphSurface ?? c.matchedText;
+    const morphHeadLength = c.morphHeadLength ?? c.head.length;
     let analyzed = null;
     try {
-      analyzed = analyze(c.matchedText);
+      analyzed = analyze(morphSurface);
     } catch {
       analyzed = null;
     }
     if (
-      !isConfirmedNonAeoAuxMorph(analyzed, c.head.length, {
+      !isConfirmedNonAeoAuxMorph(analyzed, morphHeadLength, {
         requireSeoEnding: Boolean(c.requireSeoEnding),
       })
     ) {

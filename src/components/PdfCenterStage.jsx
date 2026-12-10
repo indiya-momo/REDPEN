@@ -426,7 +426,7 @@ export default function PdfCenterStage({
                 disabled={runDisabled}
               >
                 <Play size={16} />
-                {checkBusy ? '검수 중…' : runLabel}
+                {checkBusy ? '....' : runLabel}
               </button>
             ) : null}
 
