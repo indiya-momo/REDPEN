@@ -564,11 +564,16 @@ function AuxVerbPairUnifyStemTree({
             role="treeitem"
             aria-expanded={expanded}
           >
+            <span
+              className="aux-pair-unify-tree__stem-guide"
+              aria-hidden
+            />
             <div className="aux-metric-row aux-pair-unify-tree__stem-row">
               <div className="aux-pair-unify-tree__stem-name">
                 <div className="aux-pair-unify-tree__stem-label-row">
+                  {/* 세트 체크 아래 한 칸 들여 — 옛 삼각형 자리에 어간 체크 */}
                   <span
-                    className="aux-pair-unify-tree__stem-guide"
+                    className="aux-pair-unify-tree__stem-indent"
                     aria-hidden
                   />
                   {onSetInstancesVisibility ? (
@@ -598,21 +603,13 @@ function AuxVerbPairUnifyStemTree({
                   )}
                   <button
                     type="button"
-                    className="aux-pair-unify-tree__stem-expand"
+                    className="aux-pair-unify-tree__stem-label-btn"
                     aria-expanded={expanded}
                     aria-label={
-                      expanded ? `${stem.label} 접기` : `${stem.label} 펼치기`
+                      expanded
+                        ? `${stem.label} 접기`
+                        : `${stem.label} 펼치기`
                     }
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleStemExpand(stem.label);
-                    }}
-                  >
-                    {expanded ? '▼' : '▶'}
-                  </button>
-                  <button
-                    type="button"
-                    className="aux-pair-unify-tree__stem-label-btn"
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleStemExpand(stem.label);
@@ -1139,14 +1136,20 @@ export default function CheckResultsPanel({
                 glued={auxMetricCounts.glued}
                 solid={auxMetricCounts.solid}
                 showCounts={showCounts}
-                countSlot={
-                  <ResultFindingsCountCircle
-                    count={count}
-                    shownCount={shownCount}
-                    className="result-card-head__findings-count"
-                    showCounts={showCounts}
-                  />
-                }
+                countSlot={(() => {
+                  const spacingTotal =
+                    (auxMetricCounts.spaced ?? 0) +
+                    (auxMetricCounts.glued ?? 0);
+                  return (
+                    <ResultFindingsCountCircle
+                      count={spacingTotal}
+                      shownCount={spacingTotal}
+                      className="result-card-head__findings-count"
+                      ariaLabel={`띄움·붙임 ${spacingTotal}`}
+                      showCounts={showCounts}
+                    />
+                  );
+                })()}
               />
             ) : (
               <ResultFindingsCountCircle
@@ -1544,34 +1547,6 @@ export default function CheckResultsPanel({
                 id={section.id}
                 number={section.number}
                 label={section.label}
-                extraLabel={
-                  section.id === 'auxiliary'
-                    ? (() => {
-                        const solidTotal = section.entries.reduce(
-                          (n, entry) =>
-                            n +
-                            (entry.group.instances ?? []).filter(
-                              isAuxiliaryDictSolidInstance,
-                            ).length,
-                          0,
-                        );
-                        if (solidTotal <= 0) return null;
-                        return (
-                          <span className="aux-solid-count">
-                            <span className="results-category__criteria-unit">
-                              합성어
-                            </span>
-                            <ResultFindingsCountCircle
-                              count={solidTotal}
-                              ariaLabel={`합성어 ${solidTotal}`}
-                              className="results-category__findings"
-                              showCounts={showCounts}
-                            />
-                          </span>
-                        );
-                      })()
-                    : null
-                }
                 selectAll={
                   <ResultsCategorySelectAll
                     label={section.label}
@@ -1585,6 +1560,34 @@ export default function CheckResultsPanel({
                 }
                 meta={
                   <ResultsCategoryMeta
+                    label={
+                      section.id === 'auxiliary'
+                        ? (() => {
+                            const solidTotal = section.entries.reduce(
+                              (n, entry) =>
+                                n +
+                                (entry.group.instances ?? []).filter(
+                                  isAuxiliaryDictSolidInstance,
+                                ).length,
+                              0,
+                            );
+                            if (solidTotal <= 0) return null;
+                            return (
+                              <span className="aux-solid-count">
+                                <span className="results-category__criteria-unit">
+                                  합성어
+                                </span>
+                                <ResultFindingsCountCircle
+                                  count={solidTotal}
+                                  ariaLabel={`합성어 ${solidTotal}`}
+                                  className="results-category__findings"
+                                  showCounts={showCounts}
+                                />
+                              </span>
+                            );
+                          })()
+                        : null
+                    }
                     findings={
                       <ResultFindingsCountCircle
                         count={section.findingsTotal}

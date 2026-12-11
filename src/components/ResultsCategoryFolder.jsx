@@ -64,15 +64,22 @@ export default function ResultsCategoryFolder({
 /**
  * 결과창 헤더 오른쪽 — 발견 원.
  * 라벨 칸은 비워 전체 발견 원과 오른쪽 끝선을 맞춘다.
+ * (본조는 label에 「합성어 N」을 넣어 카드 합성어 열 쪽에 붙인다.)
  *
  * @param {{
  *   findings?: import('react').ReactNode,
+ *   label?: import('react').ReactNode,
  * }} props
  */
-export function ResultsCategoryMeta({ findings = null }) {
+export function ResultsCategoryMeta({ findings = null, label = null }) {
   return (
     <span className="results-category__meta results-findings-meta">
-      <span className="results-findings-meta__label" aria-hidden="true" />
+      <span
+        className="results-findings-meta__label"
+        aria-hidden={label ? undefined : true}
+      >
+        {label}
+      </span>
       {findings}
     </span>
   );
