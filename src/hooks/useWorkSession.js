@@ -34,10 +34,12 @@ import {
  *   getUnifySessionSlice?: () => {
  *     lastRunIncludesUnify?: boolean,
  *     unifyFindStats?: { searched?: boolean, itemCount?: number, findings?: number } | null,
+ *     unifyResultSnapshot?: unknown,
  *   },
  *   onRestoreUnifySessionSlice?: (slice: {
  *     lastRunIncludesUnify?: boolean,
  *     unifyFindStats?: { searched?: boolean, itemCount?: number, findings?: number } | null,
+ *     unifyResultSnapshot?: unknown,
  *   }) => void,
  * }} [options]
  */
@@ -180,6 +182,7 @@ export function useWorkSession(pdf, ruleCheck, tocCheck, options = {}) {
       lastAllCheckRan: lastAllCheckRan ?? null,
       lastRunIncludesUnify: Boolean(unifySlice.lastRunIncludesUnify),
       unifyFindStats: unifySlice.unifyFindStats ?? null,
+      unifyResultSnapshot: unifySlice.unifyResultSnapshot ?? null,
     });
 
     if (result.ok) {
@@ -337,6 +340,7 @@ export function useWorkSession(pdf, ruleCheck, tocCheck, options = {}) {
               saved.lastRunIncludesUnify ?? saved.lastAllCheckRan?.unify,
             ),
             unifyFindStats: saved.unifyFindStats ?? null,
+            unifyResultSnapshot: saved.unifyResultSnapshot ?? null,
           });
           if (restoredChecks.tocBody.length > 0 || saved.tocBodyCheckDone) {
             restoreTocCheckFromSession({

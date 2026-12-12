@@ -16,7 +16,8 @@ import ResultsCategoryFolder, {
 } from './ResultsCategoryFolder.jsx';
 import CriteriaHoverTip from './CriteriaHoverTip.jsx';
 import OrthographyRefText from './OrthographyRefText.jsx';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import DetailsChevron, { detailsOpenOnceRef } from './DetailsChevron.jsx';
+import { Fragment, useEffect, useMemo, useRef } from 'react';
 import { getBuiltInTip } from '../lib/builtInRules.js';
 import { formatSystemPageLabel } from '../lib/printedPageDisplay.js';
 import { cautionResultChipLabel, meaningSplitChipParts } from '../lib/cautionRules.js';
@@ -48,6 +49,43 @@ function metricCountsFromStemRows(rows) {
     else if (row.mark === '합성') solid = n;
   }
   return { spaced, glued, solid };
+}
+
+/**
+ * 어간 안 matchedText별 표기 줄 — ⑤ 변형 줄과 같은 단위.
+ * @param {{ rows?: readonly { mark: string, fix?: boolean, instances?: readonly object[] }[] } | null | undefined} stem
+ * @returns {{ text: string, mark: '띄움' | '붙임' | '합성', fix: boolean, instances: object[] }[]}
+ */
+function surfaceVariantsFromStem(stem) {
+  /** @type {Map<string, { text: string, mark: '띄움' | '붙임' | '합성', fix: boolean, instances: object[] }>} */
+  const byText = new Map();
+  for (const row of stem?.rows ?? []) {
+    const mark =
+      row.mark === '합성' || row.mark === '붙임' || row.mark === '띄움'
+        ? row.mark
+        : '띄움';
+    for (const inst of row.instances ?? []) {
+      const text = String(inst?.matchedText ?? '').trim();
+      if (!text) continue;
+      const existing = byText.get(text);
+      if (existing) {
+        existing.instances.push(inst);
+        continue;
+      }
+      byText.set(text, {
+        text,
+        mark,
+        fix: Boolean(row.fix),
+        instances: [inst],
+      });
+    }
+  }
+  const markOrder = { 띄움: 0, 붙임: 1, 합성: 2 };
+  return [...byText.values()].sort((a, b) => {
+    const byMark = (markOrder[a.mark] ?? 9) - (markOrder[b.mark] ?? 9);
+    if (byMark !== 0) return byMark;
+    return a.text.localeCompare(b.text, 'ko');
+  });
 }
 
 /**
@@ -509,28 +547,11 @@ function AuxVerbPairUnifyStemTree({
   onSelectPageInGroup,
   showCounts = true,
 }) {
-  const [expandedLabels, setExpandedLabels] = useState(() =>
-    /** @type {ReadonlySet<string>} */ (
-      new Set(
-        tree.stems.filter((s) => Boolean(s.badge)).map((s) => s.label),
-      )
-    ),
-  );
   if (!tree.stems.length) return null;
 
-  const toggleStemExpand = (label) => {
-    setExpandedLabels((prev) => {
-      const next = new Set(prev);
-      if (next.has(label)) next.delete(label);
-      else next.add(label);
-      return next;
-    });
-  };
-
-  const stemCount = tree.stems.length;
   return (
-    <div className="aux-pair-unify-tree" role="tree">
-      {tree.stems.map((stem, stemIdx) => {
+    <div className="aux-pair-unify-tree">
+      {tree.stems.map((stem) => {
         const stemList = stem.rows.flatMap((row) =>
           row.instances.map((inst) => resolveSetInstance(setGroup, inst)),
         );
@@ -546,85 +567,51 @@ function AuxVerbPairUnifyStemTree({
               ? 'partial'
               : 'visible';
         const mixed = Boolean(stem.badge);
-        const expanded = expandedLabels.has(stem.label);
         const metrics = metricCountsFromStemRows(stem.rows);
-        const lastStem = stemIdx === stemCount - 1;
-        const markCount = stem.rows.length;
+        const surfaces = surfaceVariantsFromStem(stem);
         return (
-          <div
+          <details
             className={[
               'aux-pair-unify-tree__stem',
-              expanded ? 'aux-pair-unify-tree__stem--expanded' : '',
               mixed ? 'aux-pair-unify-tree__stem--mixed' : '',
-              lastStem ? 'aux-pair-unify-tree__stem--last' : '',
             ]
               .filter(Boolean)
               .join(' ')}
             key={stem.label}
-            role="treeitem"
-            aria-expanded={expanded}
+            ref={detailsOpenOnceRef(mixed)}
+            onClick={(e) => e.stopPropagation()}
           >
-            <span
-              className="aux-pair-unify-tree__stem-guide"
-              aria-hidden
-            />
-            <div className="aux-metric-row aux-pair-unify-tree__stem-row">
+            <summary className="aux-metric-row aux-pair-unify-tree__stem-summary">
               <div className="aux-pair-unify-tree__stem-name">
-                <div className="aux-pair-unify-tree__stem-label-row">
-                  {/* 세트 체크 아래 한 칸 들여 — 옛 삼각형 자리에 어간 체크 */}
+                {onSetInstancesVisibility ? (
+                  <label
+                    className="result-visibility-toggle aux-pair-unify-tree__stem-toggle"
+                    onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => e.stopPropagation()}
+                  >
+                    <GroupVisibilityCheckbox
+                      mode={stemMode}
+                      label={stem.label}
+                      onToggle={() =>
+                        onSetInstancesVisibility(
+                          source,
+                          setGroup,
+                          stemList,
+                          stemMode !== 'visible',
+                        )
+                      }
+                    />
+                  </label>
+                ) : (
                   <span
-                    className="aux-pair-unify-tree__stem-indent"
+                    className="aux-pair-unify-tree__stem-toggle-spacer"
                     aria-hidden
                   />
-                  {onSetInstancesVisibility ? (
-                    <label
-                      className="result-visibility-toggle aux-pair-unify-tree__stem-toggle"
-                      onClick={(e) => e.stopPropagation()}
-                      onKeyDown={(e) => e.stopPropagation()}
-                    >
-                      <GroupVisibilityCheckbox
-                        mode={stemMode}
-                        label={stem.label}
-                        onToggle={() =>
-                          onSetInstancesVisibility(
-                            source,
-                            setGroup,
-                            stemList,
-                            stemMode !== 'visible',
-                          )
-                        }
-                      />
-                    </label>
-                  ) : (
-                    <span
-                      className="aux-pair-unify-tree__stem-toggle-spacer"
-                      aria-hidden
-                    />
-                  )}
-                  <button
-                    type="button"
-                    className="aux-pair-unify-tree__stem-label-btn"
-                    aria-expanded={expanded}
-                    aria-label={
-                      expanded
-                        ? `${stem.label} 접기`
-                        : `${stem.label} 펼치기`
-                    }
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleStemExpand(stem.label);
-                    }}
-                  >
-                    <span className="aux-pair-unify-tree__stem-label">
-                      {stem.label}
-                    </span>
-                    {mixed ? (
-                      <span className="aux-pair-unify-tree__mixed-badge">
-                        {stem.badge}
-                      </span>
-                    ) : null}
-                  </button>
-                </div>
+                )}
+                <DetailsChevron />
+                <span className="aux-pair-unify-tree__stem-label">
+                  {stem.label}
+                </span>
               </div>
               <AuxMetricRail
                 spaced={metrics.spaced}
@@ -632,87 +619,76 @@ function AuxVerbPairUnifyStemTree({
                 solid={metrics.solid}
                 showCounts={showCounts}
               />
-            </div>
-            {expanded ? (
-              <div className="aux-pair-unify-tree__marks">
-                {stem.rows.map((row, rowIdx) => {
-                  const list = row.instances.map((inst) =>
-                    resolveSetInstance(setGroup, inst),
-                  );
-                  const lastMark = rowIdx === markCount - 1;
-                  return (
-                    <div
-                      className={[
-                        'aux-metric-row',
-                        'aux-pair-unify-tree__mark-row',
-                        lastMark
-                          ? 'aux-pair-unify-tree__mark-row--last'
-                          : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                      key={`${stem.label}-${row.mark}`}
-                    >
-                      <div className="aux-pair-unify-tree__mark-name">
-                        <span
-                          className="aux-pair-unify-tree__mark-guide"
-                          aria-hidden
-                        />
-                        <div className="aux-pair-unify-tree__mark-main">
-                          <span className="aux-spacing-pages__mark">
-                            {row.mark}
-                          </span>
-                          <ResultPageSummary
-                            pillClass={() => {
-                              if (row.fix)
-                                return 'page-chip--aux-unify-fix';
-                              if (row.mark === '합성')
-                                return 'page-chip--aux-solid';
-                              return '';
-                            }}
-                            instances={list}
-                            currentPage={currentPage}
-                            selectedInstance={selectedInstance}
-                            formatPageLabel={formatPageLabel}
-                            onSelectPage={(pageNum) =>
-                              onSelectPageInGroup(pageNum, list, source)
-                            }
-                            onSelectInstance={
-                              onSelectInstance
-                                ? (inst) => onSelectInstance(inst, source)
-                                : undefined
-                            }
-                            isInstanceVisible={
-                              isInstanceVisible
-                                ? (inst) =>
-                                    isInstanceVisible(source, setGroup, inst)
-                                : undefined
-                            }
-                            onToggleInstanceVisibility={
-                              onToggleInstanceVisibility
-                                ? (inst) =>
-                                    onToggleInstanceVisibility(
-                                      source,
-                                      setGroup,
-                                      inst,
-                                    )
-                                : undefined
-                            }
-                          />
-                        </div>
-                      </div>
-                      <AuxMetricRail
-                        spaced={0}
-                        glued={0}
-                        solid={0}
-                        showCounts={false}
+            </summary>
+            <ul className="aux-pair-unify-tree__surfaces">
+              {surfaces.map((surface) => {
+                const list = surface.instances.map((inst) =>
+                  resolveSetInstance(setGroup, inst),
+                );
+                const markLabel =
+                  surface.mark === '합성'
+                    ? '합성'
+                    : surface.mark === '붙임'
+                      ? '붙임'
+                      : '띄움';
+                return (
+                  <li
+                    className="aux-pair-unify-tree__surface"
+                    key={`${stem.label}:${surface.text}:${markLabel}`}
+                  >
+                    <div className="aux-pair-unify-tree__surface-row">
+                      <span
+                        className="aux-pair-unify-tree__surface-spacer"
+                        aria-hidden
                       />
+                      <span className="aux-pair-unify-tree__surface-text">
+                        {surface.text}
+                      </span>
+                      <span className="aux-pair-unify-tree__surface-count">
+                        ({markLabel}) {list.length}회
+                      </span>
                     </div>
-                  );
-                })}
-              </div>
-            ) : null}
-          </div>
+                    <ResultPageSummary
+                      pillClass={() => {
+                        if (surface.fix) return 'page-chip--aux-unify-fix';
+                        if (surface.mark === '합성')
+                          return 'page-chip--aux-solid';
+                        return '';
+                      }}
+                      instances={list}
+                      currentPage={currentPage}
+                      selectedInstance={selectedInstance}
+                      formatPageLabel={formatPageLabel}
+                      onSelectPage={(pageNum) =>
+                        onSelectPageInGroup(pageNum, list, source)
+                      }
+                      onSelectInstance={
+                        onSelectInstance
+                          ? (inst) => onSelectInstance(inst, source)
+                          : undefined
+                      }
+                      isInstanceVisible={
+                        isInstanceVisible
+                          ? (inst) =>
+                              isInstanceVisible(source, setGroup, inst)
+                          : undefined
+                      }
+                      onToggleInstanceVisibility={
+                        onToggleInstanceVisibility
+                          ? (inst) =>
+                              onToggleInstanceVisibility(
+                                source,
+                                setGroup,
+                                inst,
+                              )
+                          : undefined
+                      }
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
         );
       })}
     </div>
@@ -1036,11 +1012,15 @@ export default function CheckResultsPanel({
                 </label>
               </CriteriaHoverTip>
             )}
-            <div className="result-card-head-main">
+            <div
+              className={`result-card-head-main${
+                useAuxMetricGrid ? ' aux-set-head-name' : ''
+              }`}
+            >
               {useAuxMetricGrid ? (
                 <CriteriaHoverTip tip="PDF에 표시">
                   <label
-                    className="result-visibility-toggle"
+                    className="result-visibility-toggle aux-set-head-toggle"
                     onClick={(e) => e.stopPropagation()}
                     onKeyDown={(e) => e.stopPropagation()}
                   >

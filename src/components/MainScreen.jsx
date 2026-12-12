@@ -869,6 +869,7 @@ export default function MainScreen({
   const unifySessionSliceRef = useRef({
     lastRunIncludesUnify: false,
     unifyFindStats: { searched: false, itemCount: 0, findings: 0 },
+    unifyResultSnapshot: null,
   });
   const session = useWorkSession(pdf, ruleCheck, tocCheck, {
     onClearedForNewPdf: () => resetUiForNewPdfRef.current?.(),
@@ -878,25 +879,24 @@ export default function MainScreen({
       const includes = Boolean(slice?.lastRunIncludesUnify);
       setLastRunIncludesUnify(includes);
       const stats = slice?.unifyFindStats;
-      setUnifyFindStats(
+      const nextStats =
         stats && typeof stats === 'object'
           ? {
               searched: Boolean(stats.searched),
               itemCount: Number(stats.itemCount) || 0,
               findings: Number(stats.findings) || 0,
             }
-          : { searched: false, itemCount: 0, findings: 0 },
-      );
+          : { searched: false, itemCount: 0, findings: 0 };
+      setUnifyFindStats(nextStats);
+      const snap = slice?.unifyResultSnapshot ?? null;
+      setUnifyResultSnapshot(snap);
+      if (Array.isArray(snap?.clusters)) {
+        setUnifyListClusters(snap.clusters);
+      }
       unifySessionSliceRef.current = {
         lastRunIncludesUnify: includes,
-        unifyFindStats:
-          stats && typeof stats === 'object'
-            ? {
-                searched: Boolean(stats.searched),
-                itemCount: Number(stats.itemCount) || 0,
-                findings: Number(stats.findings) || 0,
-              }
-            : { searched: false, itemCount: 0, findings: 0 },
+        unifyFindStats: nextStats,
+        unifyResultSnapshot: snap,
       };
     },
   });
@@ -914,12 +914,14 @@ export default function MainScreen({
     ruleCheck.clearSpellingCheckState();
     setLastRunIncludesUnify(false);
     setUnifyFindStats({ searched: false, itemCount: 0, findings: 0 });
+    setUnifyResultSnapshot(null);
   }, [ruleCheck]);
 
   /** 새 PDF 업로드 — 발견 리스트·표기통일 미리보기만 비우고 현재 작업 탭은 유지 */
   const resetUiForNewPdf = useCallback(() => {
     unifyPreviewClear();
     setUnifyListClusters([]);
+    setUnifyResultSnapshot(null);
     setConsistencyFocus('rules');
     setLastConsistencyPane('rules');
     if (workTab === 'spelling' || workTab === 'consistency') {
@@ -953,9 +955,24 @@ export default function MainScreen({
     itemCount: 0,
     findings: 0,
   });
+  /** ⑤ 목록 본문 — F5·탭 폐기 후에도 건수만이 아니라 카드가 남게 */
+  const [unifyResultSnapshot, setUnifyResultSnapshot] = useState(
+    /** @type {import('../lib/unifyFindSessionSnapshot.js').UnifyFindSessionSnapshot | null} */ (
+      null
+    ),
+  );
+  /** persistSession이 setState 전에 돌아가도 목록이 저장되게 ref를 먼저 갱신 */
+  const handleUnifyResultSnapshot = useCallback((snap) => {
+    setUnifyResultSnapshot(snap);
+    unifySessionSliceRef.current = {
+      ...unifySessionSliceRef.current,
+      unifyResultSnapshot: snap,
+    };
+  }, []);
   unifySessionSliceRef.current = {
     lastRunIncludesUnify,
     unifyFindStats,
+    unifyResultSnapshot,
   };
   const spellingResultsWithManual = useMemo(
     () => [...(ruleCheck.spellingResults ?? []), ...manuscript.manualGroups],
@@ -1732,6 +1749,7 @@ export default function MainScreen({
           setLastRunIncludesUnify(unifyOk);
           if (!unifyOk) {
             setUnifyFindStats({ searched: false, itemCount: 0, findings: 0 });
+            setUnifyResultSnapshot(null);
             return;
           }
           setUnifyFindStats({
@@ -3296,6 +3314,8 @@ export default function MainScreen({
                     headerSelectAllToggleRef={unifyHeaderToggleRef}
                     inResultsSlot={unifyAllCheckResultOpen}
                     onListStats={setUnifyFindStats}
+                    restoredResult={unifyResultSnapshot}
+                    onResultSnapshot={handleUnifyResultSnapshot}
                     hasPdf={pdf.pageTexts.length > 0}
                     pageTexts={pdf.pageTexts}
                     isProcessing={pdf.isProcessing}

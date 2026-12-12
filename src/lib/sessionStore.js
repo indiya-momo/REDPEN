@@ -274,6 +274,18 @@ function trimResults(groupedResults) {
   }
 }
 
+/** @param {unknown} snap */
+function trimUnifySnapshot(snap) {
+  try {
+    if (snap == null) return null;
+    const json = JSON.stringify(snap);
+    if (json.length < 2_500_000) return snap;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * @param {FileSystemFileHandle} handle
  */
@@ -309,6 +321,7 @@ async function ensureFileReadPermission(handle) {
  *   lastAllCheckRan?: Partial<Record<'spelling' | 'loanword' | 'caution' | 'auxiliary' | 'unify', boolean>> | null,
  *   lastRunIncludesUnify?: boolean,
  *   unifyFindStats?: { searched?: boolean, itemCount?: number, findings?: number } | null,
+ *   unifyResultSnapshot?: unknown,
  * }} data
  */
 export async function saveWorkSession(data) {
@@ -347,6 +360,7 @@ export async function saveWorkSession(data) {
         lastAllCheckRan: data.lastAllCheckRan ?? null,
         lastRunIncludesUnify: Boolean(data.lastRunIncludesUnify),
         unifyFindStats: data.unifyFindStats ?? null,
+        unifyResultSnapshot: trimUnifySnapshot(data.unifyResultSnapshot),
         savedAt: Date.now(),
       };
       const tx = db.transaction(STORE, 'readwrite');
@@ -412,6 +426,7 @@ export async function saveWorkSession(data) {
       lastAllCheckRan: data.lastAllCheckRan ?? null,
       lastRunIncludesUnify: Boolean(data.lastRunIncludesUnify),
       unifyFindStats: data.unifyFindStats ?? null,
+      unifyResultSnapshot: trimUnifySnapshot(data.unifyResultSnapshot),
       savedAt: Date.now(),
     };
 
@@ -476,6 +491,7 @@ export async function loadWorkSession() {
       lastAllCheckRan: raw.lastAllCheckRan ?? null,
       lastRunIncludesUnify: Boolean(raw.lastRunIncludesUnify),
       unifyFindStats: raw.unifyFindStats ?? null,
+      unifyResultSnapshot: raw.unifyResultSnapshot ?? null,
       savedAt: raw.savedAt,
       pageTexts: [],
     };

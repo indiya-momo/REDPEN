@@ -56,6 +56,10 @@ import {
 import { confirmUnifyCandidateFindBeforeRun, alertUnifyCandidateFindAfterRun, alertUnifyCandidatePhase2AfterComplete } from '../../lib/consistencyCheckConfirm.js';
 import { filterGroupsByDocSuffixOrphan } from '../../lib/unifyNoiseDocSuffixOrphan.js';
 import { collectUnifyChosenManualFindings } from '../../lib/unifyChosenToManualFindings.js';
+import {
+  buildUnifyFindSessionSnapshot,
+  normalizeUnifyFindSessionSnapshot,
+} from '../../lib/unifyFindSessionSnapshot.js';
 import ConsistencyHintExample from './ConsistencyHintExample.jsx';
 import OrthoSpikeDevPanel from './OrthoSpikeDevPanel.jsx';
 import ResultPageSummary from '../ResultPageSummary.jsx';
@@ -856,6 +860,10 @@ function Phase2ConditionSummary({
  *   directUnifySlot?: import('react').ReactNode,
  *   headerSelectAllToggleRef?: import('react').MutableRefObject<((nextVisible: boolean) => void) | null>,
  *   inResultsSlot?: boolean,
+ *   restoredResult?: import('../../lib/unifyFindSessionSnapshot.js').UnifyFindSessionSnapshot | null,
+ *   onResultSnapshot?: (
+ *     snap: import('../../lib/unifyFindSessionSnapshot.js').UnifyFindSessionSnapshot | null,
+ *   ) => void,
  * }} props
  */
 export default function UnifyCandidateFindPanel({
@@ -887,12 +895,16 @@ export default function UnifyCandidateFindPanel({
   directUnifySlot = null,
   headerSelectAllToggleRef = null,
   inResultsSlot = false,
+  restoredResult = null,
+  onResultSnapshot,
 }) {
   const [finding, setFinding] = useState(false);
   const [slmReviewing, setSlmReviewing] = useState(false);
   const stdictLinkIndex = useStdictLinkIndex();
   /** confirm·Firestore 대기 중에도 중복 클릭 방지 (finding UI와 분리) */
   const findInFlightRef = useRef(false);
+  /** 세션 복원 스냅샷을 한 번만 입힌다 */
+  const sessionHydrateKeyRef = useRef('');
 
   // PDF 준비되면 찾기 전에 Kiwi 표면 prefetch (서버 모드) — 클릭 직후 대기 완화
   useEffect(() => {
@@ -1229,6 +1241,18 @@ export default function UnifyCandidateFindPanel({
           morphFilterInactive: morphInactive,
         });
       }
+      // afterCheck persist보다 먼저 부모 ref에 목록을 올려 F5 직후 빈 ⑤를 막는다.
+      onResultSnapshot?.(
+        buildUnifyFindSessionSnapshot({
+          findListGroups: workingGroups,
+          clusters: listClustersReady,
+          hiddenPdfKeys: snap.hiddenPdfKeys,
+          registeredVariants: new Map(),
+          preSelected: softPre,
+          itemCount: snap.itemCount,
+          findings: snap.findings,
+        }),
+      );
       return {
         ok: true,
         groupCount: workingGroups.length,
@@ -1359,6 +1383,78 @@ export default function UnifyCandidateFindPanel({
     onListStats,
     finding,
     inResultsSlot,
+  ]);
+
+  // F5·탭 폐기 후 — 세션 스냅샷으로 목록을 다시 채운다 (Preview는 listReady 1회).
+  useEffect(() => {
+    const snap = normalizeUnifyFindSessionSnapshot(restoredResult);
+    if (!snap) return;
+    if (searched || finding || findInFlightRef.current) return;
+    const key = `${snap.itemCount}:${snap.findings}:${snap.clusters.length}:${snap.clusters[0]?.key ?? ''}`;
+    if (sessionHydrateKeyRef.current === key) return;
+    sessionHydrateKeyRef.current = key;
+
+    const hidden = new Set(snap.hiddenPdfKeys);
+    const registered = new Map(snap.registeredVariants);
+    const soft = new Map(snap.preSelected);
+    setFindListGroups(snap.findListGroups);
+    setClusters(snap.clusters);
+    setRawByKey(null);
+    setHiddenPdfKeys(hidden);
+    setRegisteredVariants(registered);
+    setPreSelected(soft);
+    setUnifyPhase('primary');
+    setSecondaryGroups([]);
+    setSearched(true);
+    setFinding(false);
+    notifyChosenChange(registered, soft);
+    void afterPaint().then(() => {
+      try {
+        onListReady?.({
+          clusters: snap.clusters,
+          chosenByKey: mergeUnifyChosenMaps(registered, soft),
+          hiddenKeys: hidden,
+          focusInst: null,
+        });
+      } catch (err) {
+        if (import.meta.env.DEV) {
+          console.warn('[unify-preview] session hydrate onListReady failed', err);
+        }
+      }
+    });
+  }, [
+    restoredResult,
+    searched,
+    finding,
+    notifyChosenChange,
+    onListReady,
+  ]);
+
+  // 부모·세션에 목록 스냅샷 유지 (마운트 초기 null emit 금지 — 복원 덮어쓰기 방지)
+  useEffect(() => {
+    if (!searched || finding) return;
+    onResultSnapshot?.(
+      buildUnifyFindSessionSnapshot({
+        findListGroups,
+        clusters: listClusters,
+        hiddenPdfKeys,
+        registeredVariants,
+        preSelected,
+        itemCount: listItemCount,
+        findings: visibleFindings,
+      }),
+    );
+  }, [
+    searched,
+    finding,
+    findListGroups,
+    listClusters,
+    hiddenPdfKeys,
+    registeredVariants,
+    preSelected,
+    listItemCount,
+    visibleFindings,
+    onResultSnapshot,
   ]);
 
   useEffect(
@@ -1682,8 +1778,10 @@ export default function UnifyCandidateFindPanel({
     phase2EnteringRef.current = false;
     phase2EnrichEpochRef.current += 1;
     setPhase2Entering(false);
+    sessionHydrateKeyRef.current = '';
+    onResultSnapshot?.(null);
     onPreviewClear?.();
-  }, [onPreviewClear]);
+  }, [onPreviewClear, onResultSnapshot]);
 
   useEffect(() => {
     if (!primaryUnifyComplete) {

@@ -2107,9 +2107,56 @@
   line-height: 1.2;
 }
 
-.panel-left .result-card-head--aux-metric-grid > .result-card-head-main,
-.panel-left .result-card--aux-metric-grid .aux-pair-unify-tree__stem-name,
-.panel-left .result-card--aux-metric-grid .aux-pair-unify-tree__mark-name {
+/* 세트 머리 이름 칸 = ⑤ summary: [체크][제목…] 한 줄 (tip 래퍼가 줄 전체를 먹지 않게) */
+.panel-left .result-card-head--aux-metric-grid > .result-card-head-main.aux-set-head-name {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--criteria-summary-gap, calc(8px * var(--panel-ui-scale, 1)));
+  min-width: 0;
+}
+
+.panel-left
+  .result-card-head--aux-metric-grid
+  > .result-card-head-main.aux-set-head-name
+  > .criteria-hover-tip:has(.aux-set-head-toggle),
+.panel-left
+  .result-card-head--aux-metric-grid
+  > .result-card-head-main.aux-set-head-name
+  > .criteria-hover-tip:has(.result-visibility-toggle) {
+  flex: 0 0 var(--criteria-checkbox-size, 15px);
+  width: var(--criteria-checkbox-size, 15px);
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  align-self: center;
+}
+
+.panel-left
+  .result-card-head--aux-metric-grid
+  .aux-set-head-toggle,
+.panel-left
+  .result-card-head--aux-metric-grid
+  .aux-set-head-toggle
+  input {
+  width: var(--criteria-checkbox-size, calc(15px * var(--panel-ui-scale, 1)));
+  height: var(--criteria-checkbox-size, calc(15px * var(--panel-ui-scale, 1)));
+  margin: 0;
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.panel-left
+  .result-card-head--aux-metric-grid
+  > .result-card-head-main.aux-set-head-name
+  > .result-rule {
+  display: inline-flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -2150,16 +2197,6 @@
   line-height: 1.2;
 }
 
-/* 어간 메트릭 = ⑤ __count (이름 옆 횟수) */
-.panel-left
-  .result-card--aux-metric-grid
-  .aux-pair-unify-tree
-  .aux-metric-cell {
-  font-size: var(--aux-variant-type-size);
-  font-weight: 400;
-  line-height: 1.4;
-}
-
 .panel-left .aux-metric-cell--glue,
 .panel-left .aux-metric-cell--solid {
   border-left: 1px solid transparent;
@@ -2176,10 +2213,11 @@
   border-left-color: transparent;
 }
 
+/* ④ 어간 트리 — ⑤ 계열 아코디언 + 세트와 같은 5열 메트릭 */
 .panel-left .result-card--aux-metric-grid .aux-pair-unify-tree {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0;
   width: 100%;
   min-width: 0;
   margin-top: 2px;
@@ -2187,177 +2225,146 @@
 }
 
 .panel-left .result-card--aux-metric-grid .aux-pair-unify-tree__stem {
-  /* 들여쓰기 칸 + 어간 체크 중심 (옛 삼각형 자리) */
-  --aux-tree-guide-x: calc(
-    var(--criteria-checkbox-size, 15px) + 6px +
-      var(--criteria-checkbox-size, 15px) / 2
-  );
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
   width: 100%;
   min-width: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
 }
 
-/* 세트 체크와 같은 폭 — 어간 체크를 한 칸 오른쪽으로 */
-.panel-left .aux-pair-unify-tree__stem-indent {
-  flex: 0 0 var(--criteria-checkbox-size, 15px);
-  width: var(--criteria-checkbox-size, 15px);
-  height: 1px;
-  pointer-events: none;
+/* 세트 머리와 같은 5열 — 체크는 이름 칸 맨 앞(세트와 같은 열) */
+.panel-left
+  .result-card--aux-metric-grid
+  .aux-pair-unify-tree__stem-summary.aux-metric-row {
+  margin: 0;
+  padding-block: var(--result-card-divider-pad, calc(var(--space-sm) * 0.6));
+  padding-inline: 0;
+  cursor: pointer;
+  list-style: none;
+  font-size: calc(1.05rem * var(--panel-ui-scale) * 0.9);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--c-ink, #2a2118);
+}
+
+.panel-left
+  .result-card--aux-metric-grid
+  .aux-pair-unify-tree__stem-summary::-webkit-details-marker {
+  display: none;
+}
+
+.panel-left .aux-pair-unify-tree__stem-name {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-xs-tight) var(--space-md-tight);
+  min-width: 0;
 }
 
 .panel-left .aux-pair-unify-tree__stem-toggle,
 .panel-left .aux-pair-unify-tree__stem-toggle-spacer {
-  position: relative;
-  z-index: 1;
-  flex: 0 0 auto;
+  flex: 0 0 var(--criteria-checkbox-size, 15px);
   width: var(--criteria-checkbox-size, 15px);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-
-.panel-left .aux-pair-unify-tree__stem-name {
-  min-width: 0;
-  padding: 2px 0 4px;
-}
-
-.panel-left .aux-pair-unify-tree__stem-label-row {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: var(--criteria-summary-gap, calc(8px * var(--panel-ui-scale, 1)));
-  min-width: 0;
-  font-size: var(--aux-variant-type-size);
-  line-height: 1.4;
-}
-
-/* 트리 선 — 투명 (구조용 DOM만 유지) */
-.panel-left .aux-pair-unify-tree__stem-guide {
-  position: absolute;
-  left: var(--aux-tree-guide-x);
-  top: calc(2px + 0.78em);
-  bottom: 0;
-  width: 0;
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0;
-}
-
-.panel-left .aux-pair-unify-tree__stem-guide::before,
-.panel-left .aux-pair-unify-tree__stem-guide::after {
-  content: none;
-}
-
-.panel-left .aux-pair-unify-tree__stem-label-btn {
-  display: inline-flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
   margin: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  color: inherit;
-  font: inherit;
 }
 
-/* 어간 이름 = ⑤ .unify-candidate-find__variant */
 .panel-left .aux-pair-unify-tree__stem-label {
-  font-size: var(--aux-variant-type-size);
-  font-weight: 700;
-  line-height: 1.4;
-  color: var(--c-ink, #1f2937);
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* (유형) = ⑤ .unify-candidate-find__count — 크기·굵기만 */
-.panel-left .aux-pair-unify-tree__mixed-badge {
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  padding: 0.1rem 0.4rem;
-  border-radius: 4px;
-  font-size: var(--aux-variant-type-size);
-  font-weight: 400;
-  line-height: 1.4;
-  color: #9a3412;
-  background: #ffedd5;
+/* 어간 메트릭 칸 = 세트 머리 메트릭과 동일 열·크기 */
+.panel-left
+  .result-card--aux-metric-grid
+  .aux-pair-unify-tree__stem-summary
+  .aux-metric-cell {
+  font-size: calc(0.72rem * var(--panel-ui-scale, 1));
+  font-weight: 500;
+  line-height: 1.2;
 }
 
-.panel-left .aux-pair-unify-tree__marks {
+/* ⑤ .unify-candidate-find__variants */
+.panel-left .aux-pair-unify-tree__surfaces {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 4px;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  width: 100%;
+  font-size: calc(0.72rem * var(--panel-ui-scale, 1));
+  color: var(--c-soft);
+}
+
+.panel-left .aux-pair-unify-tree__surface {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  line-height: 1.4;
   min-width: 0;
 }
 
-.panel-left .aux-pair-unify-tree__mark-name {
+.panel-left .aux-pair-unify-tree__surface-row {
   display: flex;
-  flex-direction: row;
-  align-items: stretch;
+  align-items: center;
+  gap: var(--space-xs-tight) var(--space-md-tight);
   min-width: 0;
-  /* 들여 + 어간 체크 다음 — 띄움·붙임이 한 단계 더 들어가게 */
+  /* 체크 + 펼침(chevron) 다음 — 표기 이름 시작 */
   padding-inline-start: calc(
-    var(--criteria-checkbox-size, 15px) + 6px +
-      var(--criteria-checkbox-size, 15px) + 6px
+    var(--criteria-checkbox-size, 15px) + var(--space-md-tight, 6px) +
+      var(--criteria-checkbox-size, 15px)
   );
 }
 
-.panel-left .aux-pair-unify-tree__mark-guide {
-  position: relative;
-  flex: 0 0 var(--aux-tree-branch);
-  width: var(--aux-tree-branch);
-  align-self: stretch;
-  opacity: 0;
-  pointer-events: none;
+.panel-left .aux-pair-unify-tree__surface-spacer {
+  display: none;
 }
 
-.panel-left .aux-pair-unify-tree__mark-guide::before,
-.panel-left .aux-pair-unify-tree__mark-guide::after {
-  content: none;
+/* ⑤ .unify-candidate-find__variant */
+.panel-left .aux-pair-unify-tree__surface-text {
+  min-width: 0;
+  word-break: keep-all;
+  font-weight: 700;
+  font-size: calc(var(--aux-variant-type-size) * 0.9);
+  color: var(--c-ink, #333);
 }
 
-/* 마크 「띄움」「붙임」= ⑤ 칩 글씨 크기 */
+/* ⑤ .unify-candidate-find__count */
+.panel-left .aux-pair-unify-tree__surface-count {
+  flex-shrink: 0;
+  font-weight: 400;
+  font-size: calc(var(--aux-variant-type-size) * 0.9);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-soft, #666);
+}
+
+/* 표기 줄 쪽 칩 — ⑤ 칩 크기·간격, 표기 이름과 같은 들여쓰기 */
 .panel-left
   .result-card--aux-metric-grid
-  .aux-pair-unify-tree__mark-main
-  .aux-spacing-pages__mark {
-  font-size: var(--aux-chip-type-size);
-  font-weight: var(--w-item);
-  line-height: 1.2;
-  min-width: 0;
-  min-height: var(--aux-chip-min-height);
-}
-
-.panel-left .aux-pair-unify-tree__mark-main {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 2px 0 4px;
-}
-
-.panel-left .aux-pair-unify-tree__mark-main .result-pages {
-  flex: 1 1 auto;
-  width: auto;
-  min-width: 0;
+  .aux-pair-unify-tree__surface
+  .result-pages {
+  padding-left: calc(
+    var(--criteria-checkbox-size, 15px) + var(--space-md-tight, 6px) +
+      var(--criteria-checkbox-size, 15px)
+  );
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-xs-tight) var(--space-md-tight);
+  min-width: 0;
 }
 
-/* 마크 칩 = ⑤ .unify-candidate-find .page-chip 크기·간격 */
 .panel-left
   .result-card--aux-metric-grid
-  .aux-pair-unify-tree__mark-main
+  .aux-pair-unify-tree__surface
   .page-chip {
   font-size: var(--aux-chip-type-size);
   min-height: var(--aux-chip-min-height);
@@ -2366,7 +2373,7 @@
 
 .panel-left
   .result-card--aux-metric-grid
-  .aux-pair-unify-tree__mark-main
+  .aux-pair-unify-tree__surface
   .page-chip__bundle {
   font-size: var(--aux-chip-bundle-size);
 }
