@@ -2367,18 +2367,6 @@
     "dividerLabel": "잘못된 표현(동사 · 형용사)"
   },
   {
-    "find": "치뤄",
-    "replace": "치러",
-    "finds": [
-      "치뤄",
-      "치뤘"
-    ],
-    "enabled": true,
-    "tip": "치르다'의 잘못된 표현, 과거형은 '치렀다'",
-    "dividerGroup": "B1",
-    "dividerLabel": "잘못된 표현(동사 · 형용사)"
-  },
-  {
     "find": "불리우",
     "replace": "불리",
     "finds": [
@@ -2408,13 +2396,18 @@
       "치루어",
       "치루었",
       "치룬",
-      "치룰"
+      "치룰",
+      "치뤄",
+      "치뤘"
     ],
+    "findReplaces": {
+      "치뤄": "치러",
+      "치뤘": "치렀"
+    },
     "enabled": true,
-    "tip": "치르다'의 잘못된 표현. 과거형은 '치렀다'(치뤄 계열과 별도 어간)",
+    "tip": "치르다'의 잘못된 표현. 과거형은 '치렀다'",
     "dividerGroup": "B1",
     "dividerLabel": "잘못된 표현(동사 · 형용사)",
-    "overlayReplace": "→치르",
     "ruleId": "sejong-chiru",
     "displayLabel": "치루 → 치르"
   },
