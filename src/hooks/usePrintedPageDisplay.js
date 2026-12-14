@@ -123,13 +123,13 @@ export function usePrintedPageDisplay({ pdfFileName, numPages, currentPage }) {
 
   const formatPageText = useCallback(
     (systemPage) => {
-      if (!enabled || !active) return String(systemPage);
+      if (!enabled) return String(systemPage);
       return formatPrintedPageText(
         systemPage,
-        displayOpts.shift,
+        active ? displayOpts.shift : null,
         true,
         displayOpts.numPages,
-        displayOpts.anchorPage,
+        active ? displayOpts.anchorPage : 1,
         displayOpts.firstPageSingle,
       );
     },
@@ -161,13 +161,13 @@ export function usePrintedPageDisplay({ pdfFileName, numPages, currentPage }) {
 
   const formatLabel = useCallback(
     (systemPage) => {
-      if (!enabled || !active) return formatSystemPageLabel(systemPage);
+      if (!enabled) return formatSystemPageLabel(systemPage);
       return formatPageLabel(
         systemPage,
-        displayOpts.shift,
+        active ? displayOpts.shift : null,
         true,
         displayOpts.numPages,
-        displayOpts.anchorPage,
+        active ? displayOpts.anchorPage : 1,
         displayOpts.firstPageSingle,
       );
     },

@@ -17,12 +17,12 @@ import {
   isUnifyKiwiNoiseFilterEnabled,
 } from '../featureFlags.js';
 
-/** 브라우저 wasm 로드 상한. 넘기면 heuristic·바른. */
+/** 브라우저 wasm 로드·서버 이후 요청 상한. 넘기면 heuristic·바른. */
 export const KIWI_MAX_WAIT_MS = 5_000;
 /** @see KIWI_MAX_WAIT_MS */
 export const KIWI_BROWSER_LOAD_MAX_MS = KIWI_MAX_WAIT_MS;
-/** 서버 analyze 한 요청 상한. `vercel.json` api/kiwi maxDuration과 맞춤. */
-export const KIWI_SERVER_WAIT_MS = 60_000;
+/** 서버 첫 응답(콜드 스타트) 상한. 그다음 요청은 KIWI_MAX_WAIT_MS. */
+export const KIWI_SERVER_FIRST_WAIT_MS = 10_000;
 
 /**
  * Kiwi boot 여부 — 동기/서버 분석이 필요한 플래그만.

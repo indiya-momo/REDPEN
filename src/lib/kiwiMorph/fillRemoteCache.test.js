@@ -18,9 +18,9 @@ import {
   putRemoteAnalyze,
 } from './remoteCache.js';
 import { clearKiwiInstance, setKiwiInstance } from './runtime.js';
-import { prefetchKiwiAnalyze } from './serverRunner.js';
+import { prefetchKiwiAnalyze, resetKiwiServerLive } from './serverRunner.js';
 import { KIWI_ANALYZE_MAX_BATCH } from './serverContract.js';
-import { KIWI_SERVER_WAIT_MS } from './bootLocal.js';
+import { KIWI_MAX_WAIT_MS, KIWI_SERVER_FIRST_WAIT_MS } from './bootLocal.js';
 
 function manyEojeols(count) {
   return Array.from({ length: count }, (_, i) => `어절${i}`);
@@ -43,6 +43,7 @@ describe('fillMorphRemoteCache', () => {
     clearKiwiInstance();
     clearMorphConnectionFailure();
     clearMorphEngineLock();
+    resetKiwiServerLive();
   });
 
   afterEach(() => {
@@ -136,7 +137,7 @@ describe('fillMorphRemoteCache', () => {
         }),
       prefetchBareun,
     });
-    await vi.advanceTimersByTimeAsync(KIWI_SERVER_WAIT_MS);
+    await vi.advanceTimersByTimeAsync(KIWI_SERVER_FIRST_WAIT_MS);
     await done;
     expect(kiwiPosts).toBe(1);
     expect(prefetchBareun).not.toHaveBeenCalled();
@@ -203,6 +204,54 @@ describe('fillMorphRemoteCache', () => {
     expect(getRemoteAnalyze('둘')?.tokens?.[0]?.tag).toBe('NNG');
     expect(getRemoteAnalyze('셋')?.tokens?.[0]?.tag).toBe('NNG');
     expect(isMorphEngineRestartNeeded()).toBe(false);
+  });
+
+  it('첫 응답 뒤 무응답은 5초에 끊는다', async () => {
+    setMorphEngineLock('kiwi');
+    vi.useFakeTimers();
+    const texts = manyEojeols(KIWI_ANALYZE_MAX_BATCH + 1);
+    let kiwiPosts = 0;
+    const fetchImpl = vi.fn((_url, init) => {
+      kiwiPosts += 1;
+      if (kiwiPosts === 1) {
+        const body = JSON.parse(init.body);
+        const batch = Array.isArray(body.texts) ? body.texts : [body.text];
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            ok: true,
+            results: batch.map((text) => ({
+              text,
+              tokens: [{ str: text, tag: 'NNG' }],
+              surface1to1: true,
+            })),
+          }),
+        });
+      }
+      return new Promise((_, reject) => {
+        init.signal.addEventListener('abort', () => {
+          const err = new Error('Aborted');
+          err.name = 'AbortError';
+          reject(err);
+        });
+      });
+    });
+    const prefetchBareun = vi.fn(async (ts) => putBareunTokens(ts));
+    const done = fillMorphRemoteCache(texts, {
+      prefetchKiwi: (ts, opts) =>
+        prefetchKiwiAnalyze(ts, {
+          ...opts,
+          endpoint: '/api/kiwi/analyze',
+          fetchImpl,
+          concurrency: 1,
+        }),
+      prefetchBareun,
+    });
+    await vi.advanceTimersByTimeAsync(KIWI_MAX_WAIT_MS);
+    await done;
+    expect(kiwiPosts).toBe(2);
+    expect(prefetchBareun).not.toHaveBeenCalled();
+    expect(isMorphEngineRestartNeeded()).toBe(true);
   });
 
   it('키위가 응답하면 12초가 지나도 남은 배치를 모두 보낸다', async () => {

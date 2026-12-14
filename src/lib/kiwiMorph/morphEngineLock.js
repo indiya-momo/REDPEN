@@ -3,7 +3,7 @@
  * 도중 실패 시 재시작 표시만 남기고, 검수 흐름이 처음부터 한 번 다시 돈다.
  */
 import { clearKiwiAnalyzeCache } from './analyze.js';
-import { pingKiwiAnalyze } from './serverRunner.js';
+import { pingKiwiAnalyze, resetKiwiServerLive } from './serverRunner.js';
 import { clearRemoteAnalyzeCache } from './remoteCache.js';
 import { resolveKiwiAnalyzeEndpoint } from './resolveEndpoint.js';
 import { getKiwiInstance } from './runtime.js';
@@ -57,6 +57,7 @@ export function clearMorphEngineRestart() {
  */
 export async function lockMorphEngineForCheck() {
   restartNeeded = false;
+  resetKiwiServerLive();
   let localReady = false;
   try {
     localReady = Boolean(getKiwiInstance()?.ready?.());

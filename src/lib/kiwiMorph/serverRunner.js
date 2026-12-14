@@ -1,7 +1,7 @@
 /**
  * 시나리오 C — 브라우저 → 서버 analyze (wasm 미전송).
  */
-import { KIWI_SERVER_WAIT_MS } from './bootLocal.js';
+import { KIWI_MAX_WAIT_MS, KIWI_SERVER_FIRST_WAIT_MS } from './bootLocal.js';
 import { getRemoteAnalyze, putRemoteAnalyze } from './remoteCache.js';
 import { resolveKiwiAnalyzeEndpoint } from './resolveEndpoint.js';
 import {
@@ -9,6 +9,18 @@ import {
   clampAnalyzeText,
 } from './serverContract.js';
 import { shouldAnalyzeWithKiwi } from './shouldAnalyze.js';
+
+let kiwiServerLive = false;
+
+export function resetKiwiServerLive() {
+  kiwiServerLive = false;
+}
+
+/** @param {number} [explicit] */
+function kiwiServerWaitMs(explicit) {
+  if (Number.isFinite(explicit)) return explicit;
+  return kiwiServerLive ? KIWI_MAX_WAIT_MS : KIWI_SERVER_FIRST_WAIT_MS;
+}
 
 /**
  * @param {unknown} body
@@ -55,7 +67,7 @@ export async function pingKiwiAnalyze(
   fetchImpl = fetch,
   timeoutMs,
 ) {
-  const waitMs = timeoutMs ?? KIWI_SERVER_WAIT_MS;
+  const waitMs = kiwiServerWaitMs(timeoutMs);
   const base = String(endpoint ?? '').replace(/\/$/, '');
   if (!base) return false;
   const ctrl = new AbortController();
@@ -68,7 +80,9 @@ export async function pingKiwiAnalyze(
     });
     if (!res.ok) return false;
     const body = await res.json();
-    return Boolean(body?.ok && body?.ready);
+    const ready = Boolean(body?.ok && body?.ready);
+    if (ready) kiwiServerLive = true;
+    return ready;
   } catch {
     return false;
   } finally {
@@ -146,7 +160,6 @@ export async function prefetchKiwiAnalyze(texts, opts = {}) {
   if (!unique.length) return { stored: 0, abort: false };
 
   const fetchImpl = opts.fetchImpl ?? fetch;
-  const timeoutMs = opts.timeoutMs ?? KIWI_SERVER_WAIT_MS;
   const concurrency = Math.max(1, Math.min(opts.concurrency ?? 3, 4));
   // 무응답만 끊는다. 응답이 오면 남은 배치를 모두 보낸다(전체 시간 예산 없음).
   const deadline = Number.isFinite(opts.maxMs)
@@ -173,9 +186,10 @@ export async function prefetchKiwiAnalyze(texts, opts = {}) {
       break;
     }
     const slice = batches.slice(i, i + concurrency);
+    const waitMs = kiwiServerWaitMs(opts.timeoutMs);
     const batchTimeout = Number.isFinite(deadline)
-      ? Math.min(timeoutMs, Math.max(400, Math.floor(left)))
-      : timeoutMs;
+      ? Math.min(waitMs, Math.max(400, Math.floor(left)))
+      : waitMs;
     const counts = await Promise.all(
       slice.map((batch) =>
         prefetchAnalyzeBatch(endpoint, fetchImpl, batch, batchTimeout),
@@ -188,6 +202,7 @@ export async function prefetchKiwiAnalyze(texts, opts = {}) {
       round += n.stored;
       if (n.abort) abortRest = true;
     }
+    if (!abortRest) kiwiServerLive = true;
     if (abortRest) {
       aborted = true;
       if (import.meta.env.DEV) {

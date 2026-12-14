@@ -24,7 +24,10 @@ import {
 } from './projectMeta.js';
 import { normalizeWorkHistory } from './projectWorkHistory.js';
 import { normalizeConsistencyDecisions } from './consistencyDecisions.js';
-import { normalizeSpacingFolderEnabled } from './spacingFolderBundles.js';
+import {
+  migrateSpacingFolderEnabled,
+  SPACING_FOLDER_ENABLED_POLICY_VERSION,
+} from './spacingFolderBundles.js';
 import { normalizeManualFindings } from './manuscriptWorkbench/persistManualFindings.js';
 
 /**
@@ -45,8 +48,9 @@ export function normalizeRuleSet(set) {
     set.cautionRulesFingerprint,
     set.cautionEnabledPolicyVersion,
   );
-  const spacingFolderEnabled = normalizeSpacingFolderEnabled(
+  const spacingFolderEnabled = migrateSpacingFolderEnabled(
     set.spacingFolderEnabled,
+    set.spacingFolderEnabledPolicyVersion,
   );
   const normalizedCustomRules = ensureDefaultAuxiliaryVerbs(customRules, {
     resetEnabledToDefault:
@@ -68,6 +72,7 @@ export function normalizeRuleSet(set) {
     ...set,
     builtInEnabled,
     spacingFolderEnabled,
+    spacingFolderEnabledPolicyVersion: SPACING_FOLDER_ENABLED_POLICY_VERSION,
     spellingRulesFingerprint: SPELLING_RULES_FP,
     customRules: normalizedCustomRules,
     compoundMigrateVersion,

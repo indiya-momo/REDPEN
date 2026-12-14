@@ -12,7 +12,9 @@ import {
   isAnySpacingFolderEnabled,
   isSpacingFolderAlwaysOn,
   listEnabledSpacingModuleRefs,
+  migrateSpacingFolderEnabled,
   normalizeSpacingFolderEnabled,
+  SPACING_FOLDER_ENABLED_POLICY_VERSION,
   spacingCategoryForBundle,
 } from './spacingFolderBundles.js';
 
@@ -134,6 +136,18 @@ describe('spacingFolderBundles', () => {
     expect(normalizeSpacingFolderEnabled(null)).toEqual(
       defaultSpacingFolderEnabled(),
     );
+  });
+
+  it('옛 세트는 짝 맞춤을 한 번 끄고, 이후 켠 값은 유지한다', () => {
+    expect(
+      migrateSpacingFolderEnabled({ punctPair: true }, undefined).punctPair,
+    ).toBe(false);
+    expect(
+      migrateSpacingFolderEnabled(
+        { punctPair: true },
+        SPACING_FOLDER_ENABLED_POLICY_VERSION,
+      ).punctPair,
+    ).toBe(true);
   });
 
   it('isAnySpacingFolderEnabled는 기본 켠 칸이 있으면 참, 전부 끄면 거짓', () => {

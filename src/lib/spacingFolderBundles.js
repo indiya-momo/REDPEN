@@ -17,6 +17,9 @@ import {
 /** 기본 끔. 나머지는 기본 켬. 저장값이 있으면 그걸 따른다. */
 const SPACING_FOLDER_OPTIONAL_IDS = new Set(['punctShape', 'punctPair']);
 
+/** 짝 맞춤 기본 끔. 옛 세트는 한 번만 끈다. */
+export const SPACING_FOLDER_ENABLED_POLICY_VERSION = 2;
+
 /**
  * @typedef {{
  *   bundleId: SpacingFolderBundleId,
@@ -146,6 +149,19 @@ export function normalizeSpacingFolderEnabled(raw) {
       return [id, isSpacingFolderAlwaysOn(id)];
     }),
   );
+}
+
+/**
+ * @param {unknown} [raw]
+ * @param {unknown} [policyVersion]
+ * @returns {Record<SpacingFolderBundleId, boolean>}
+ */
+export function migrateSpacingFolderEnabled(raw, policyVersion) {
+  const normalized = normalizeSpacingFolderEnabled(raw);
+  if (policyVersion === SPACING_FOLDER_ENABLED_POLICY_VERSION) {
+    return normalized;
+  }
+  return { ...normalized, punctPair: false };
 }
 
 /**

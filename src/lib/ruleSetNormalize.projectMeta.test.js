@@ -4,6 +4,7 @@ import {
   normalizeRuleSet,
 } from './ruleSetNormalize.js';
 import { BON_BOJO_ENABLED_POLICY_VERSION } from './bonBojoRules.js';
+import { SPACING_FOLDER_ENABLED_POLICY_VERSION } from './spacingFolderBundles.js';
 import { isRuleSetCriteriaDirty } from './criteriaCheckpoint.js';
 import { ensureDefaultAuxiliaryVerbs } from './defaultAuxiliaryVerbs.js';
 import {
@@ -95,6 +96,32 @@ describe('normalizeRuleSet project meta', () => {
       unlistedNounNoun: true,
       josaAttach: true,
     });
+  });
+
+  it('옛 세트는 짝 맞춤을 끄고, 정책 버전 이후 켠 값은 유지한다', () => {
+    const migrated = normalizeRuleSet({
+      id: 'set_1',
+      name: '테스트',
+      builtInEnabled: {},
+      cautionEnabled: {},
+      customRules: [],
+      spacingFolderEnabled: { punctPair: true },
+    });
+    expect(migrated.spacingFolderEnabled.punctPair).toBe(false);
+    expect(migrated.spacingFolderEnabledPolicyVersion).toBe(
+      SPACING_FOLDER_ENABLED_POLICY_VERSION,
+    );
+
+    const kept = normalizeRuleSet({
+      id: 'set_1',
+      name: '테스트',
+      builtInEnabled: {},
+      cautionEnabled: {},
+      customRules: [],
+      spacingFolderEnabled: { punctPair: true },
+      spacingFolderEnabledPolicyVersion: SPACING_FOLDER_ENABLED_POLICY_VERSION,
+    });
+    expect(kept.spacingFolderEnabled.punctPair).toBe(true);
   });
 
   it('tags·memo·projectContext를 정규화한다', () => {

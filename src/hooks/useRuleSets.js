@@ -810,6 +810,8 @@ export function useRuleSets(authUid = '', authEmail = '', options = {}) {
         spellingRulesFingerprint: SPELLING_RULES_FP,
         cautionRulesFingerprint: sourceAfterFlush.cautionRulesFingerprint,
         cautionEnabledPolicyVersion: sourceAfterFlush.cautionEnabledPolicyVersion,
+        spacingFolderEnabledPolicyVersion:
+          sourceAfterFlush.spacingFolderEnabledPolicyVersion,
         compoundMigrateVersion: sourceAfterFlush.compoundMigrateVersion,
       };
       const criteriaCheckpoint = buildCriteriaCheckpoint(config);
