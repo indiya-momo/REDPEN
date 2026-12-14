@@ -61,6 +61,7 @@ body:has(.welcome-pc) {
 }
 
 :root {
+  color-scheme: only light;
   --font-family-title: 'MapoDaCapo', 'Malgun Gothic', 'Apple SD Gothic Neo', serif;
   --font-family-body-brand: 'RidiBatang', 'Malgun Gothic', 'Apple SD Gothic Neo', serif;
   /* 안내 예시 문구·검색 예시 입력 — 학교안심 바른바탕 (리디바탕·OS Batang 아님) */

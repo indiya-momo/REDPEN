@@ -2,6 +2,7 @@
 
 /* —— 대문 (다크 레이아웃 + 모모 오브) —— */
 .welcome-pc {
+  color-scheme: dark;
   display: flex;
   flex-direction: column;
   --welcome-scale: 1;
