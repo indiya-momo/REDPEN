@@ -524,6 +524,7 @@
 
 .panel-left .results-panel--consistency .result-rule:has(.bon-bojo-required-badge),
 .panel-left .results-panel--consistency .result-rule:has(.aux-direction-tip-inline),
+.panel-left .results-panel--consistency .result-rule:has(.aux-pair-unify-tree__surface-count),
 .panel-left .results-panel--consistency .result-rule:has(.aux-spacing-breakdown) {
   display: inline-flex;
   align-items: center;
@@ -536,6 +537,7 @@
 .panel-left .results-panel--consistency .result-rule .consistency-result-chip,
 .panel-left .results-panel--consistency .result-rule .bon-bojo-required-badge,
 .panel-left .results-panel--consistency .result-rule .aux-direction-tip-inline,
+.panel-left .results-panel--consistency .result-rule .aux-pair-unify-tree__surface-count,
 .panel-left .results-panel--consistency .result-rule .aux-spacing-breakdown,
 .panel-left .results-panel--consistency .result-rule .criteria-hover-tip:has(.aux-spacing-breakdown) {
   flex-shrink: 0;
@@ -1479,7 +1481,15 @@
   .spelling-tab-layout
   .consistency-section-box[data-work-guide-step='auxiliary-box']
   .results-category[open]
-  > .auxiliary-checklist-intro {
+  > .auxiliary-checklist-intro,
+.panel-left
+  .spelling-tab-layout
+  .results-category--auxiliary[open]
+  > .aux-pair-unify-tree__guide,
+.panel-left
+  .panel-left-work-scroll
+  .results-category--auxiliary[open]
+  > .aux-pair-unify-tree__guide {
   padding-inline: var(--criteria-check-col-start) var(--criteria-pad-inline, 10px);
 }
 
@@ -2049,7 +2059,8 @@
 
 .panel-left .aux-pair-unify-tree__guide {
   margin: 0 0 8px;
-  padding: 0 2px;
+  padding: 0;
+  padding-inline: var(--criteria-check-col-start) var(--criteria-pad-inline, 10px);
   font-size: calc(0.72rem * var(--panel-ui-scale, 1));
   line-height: 1.45;
   color: var(--color-text-faint, #6b7280);

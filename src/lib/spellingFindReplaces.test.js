@@ -248,6 +248,19 @@ describe('분류 이름 display_label(→ 없음) — 결과 문구', () => {
     expect(run(rule, '경제 성과보다 낮다')).toEqual([]);
   });
 
+  it('등재(명사) 「수 년」— 의존명사 수와 다음 줄 년은 빼고, 관형사 수 년은 남긴다', () => {
+    const row = BUILT_IN_RULES.find(
+      (r) => r.find === '수 년' || (r.finds ?? []).includes('수 년'),
+    );
+    expect(row).toBeDefined();
+    expect(row.dividerLabel).toMatch(/등재\(명사\)/);
+    const rule = build({ ...row, enabled: true });
+    expect(run(rule, '빠져나갈 수 \n년 당시')).toEqual([]);
+    expect(run(rule, '수 년 동안')[0]?.instances?.map((i) => i.matchedText)).toEqual([
+      '수 년',
+    ]);
+  });
+
   it('등재(명사) 「한 몫」— 다음 줄 숫자여도 남긴다(^ 묶음 라틴·숫자 드롭 제외)', () => {
     const row = BUILT_IN_RULES.find(
       (r) => r.find === '한 몫' || (r.finds ?? []).includes('한 몫'),

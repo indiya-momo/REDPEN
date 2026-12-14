@@ -13,10 +13,15 @@ import {
   AUX_VERB_PAIR_UNIFY_PATTERN_KIND,
   auxVerbPairUnifiesToSpace,
 } from './auxiliaryVerbPairUnify.js';
-import { isAuxiliaryGluedDictSolidInstance } from './auxiliaryDictSolid.js';
+import {
+  auxiliaryDictEntryLemma,
+  isAuxiliaryGluedDictSolidInstance,
+} from './auxiliaryDictSolid.js';
 import {
   BON_BOJO_DIRECTION,
+  BON_BOJO_UI_GROUP,
   bonBojoDirectionForItemId,
+  bonBojoUiGroupForItemId,
 } from './bonBojoRules.js';
 
 /** 뱃지 — 방향 글자 없음 */
@@ -108,7 +113,6 @@ export function mergeUnifyGroupsByLabel(groups) {
 export function confirmedPairInstancesInSetGroup(setGroup) {
   /** @type {Map<string, object[]>} */
   const byPair = new Map();
-  if (setGroup?.auxSplitLongCompound) return byPair;
   for (const inst of setGroup?.instances ?? []) {
     const label = formatAuxVerbPairCell(inst);
     if (!label) continue;
@@ -198,6 +202,7 @@ function instancesWithUnifySuggestions(setInstances, unifyGroup) {
  *   rows: AuxVerbPairUnifyStemMarkRow[],
  *   unifyGroup: object | null,
  *   hasSolid: boolean,
+ *   dictLemma: string,
  * }} AuxVerbPairUnifyStemRow
  *
  * @typedef {{
@@ -214,8 +219,37 @@ function instancesWithUnifySuggestions(setInstances, unifyGroup) {
 export function auxVerbPairStemMarkNeedsFix(itemId, mark) {
   const direction = bonBojoDirectionForItemId(itemId);
   if (direction === BON_BOJO_DIRECTION.GLUE) return mark === '띄움';
-  if (direction === BON_BOJO_DIRECTION.SPACE) return mark === '붙임';
+  if (
+    direction === BON_BOJO_DIRECTION.SPACE ||
+    bonBojoUiGroupForItemId(itemId) === BON_BOJO_UI_GROUP.SPACE_REQUIRED
+  ) {
+    return mark === '붙임';
+  }
   return false;
+}
+
+/**
+ * 합성 인스턴스 tip에서 사전 표제어. 없으면 빈 문자열.
+ * @param {readonly object[] | null | undefined} solid
+ */
+function dictLemmaFromSolidInstances(solid) {
+  for (const inst of solid ?? []) {
+    const lemma = auxiliaryDictEntryLemma(inst?.tip);
+    if (lemma) return lemma;
+  }
+  return '';
+}
+
+/**
+ * 합성어만 있는 어간이면 사전등재형, 아니면 빈 문자열.
+ * @param {AuxVerbPairUnifyStemRow | null | undefined} stem
+ */
+export function auxVerbPairStemDictDisplayLemma(stem) {
+  if (!stem?.hasSolid) return '';
+  if ((stem.rows?.length ?? 0) !== 1 || stem.rows[0]?.mark !== '합성') {
+    return '';
+  }
+  return String(stem.dictLemma ?? '').trim();
 }
 
 /**
@@ -241,6 +275,21 @@ export function formatAuxVerbPairStemMarkSummary(rows) {
 }
 
 /**
+ * 「본용언 + 보조용언」라벨에서 뒤 보조·앞 본용언.
+ * @param {string} label
+ * @returns {{ main: string, pair: string }}
+ */
+function auxPairPartsFromLabel(label) {
+  const raw = String(label ?? '');
+  const at = raw.lastIndexOf(' + ');
+  if (at < 0) return { main: raw, pair: '' };
+  return {
+    main: raw.slice(0, at).trim(),
+    pair: raw.slice(at + 3).trim(),
+  };
+}
+
+/**
  * 한 세트 카드용 어간 트리 — 엑셀 ④처럼 확인된 어간을 모두 둔다.
  * 띄움·붙임·합성을 나누고, 섞인 어간만 「섞임」. 노란 칩은 필수 방향만.
  * @param {{
@@ -250,9 +299,6 @@ export function formatAuxVerbPairStemMarkSummary(rows) {
  * @returns {AuxVerbPairUnifyStemTree}
  */
 export function buildAuxVerbPairUnifyStemRows({ setGroup, unifyGroups }) {
-  if (setGroup?.auxSplitLongCompound) {
-    return { stems: [], collapsedStemCount: 0 };
-  }
   let byPair = confirmedPairInstancesInSetGroup(setGroup);
   if (byPair.size === 0) {
     byPair = instancesByMatchedText(setGroup);
@@ -325,11 +371,21 @@ export function buildAuxVerbPairUnifyStemRows({ setGroup, unifyGroups }) {
       rows,
       unifyGroup,
       hasSolid: solid.length > 0,
+      dictLemma: dictLemmaFromSolidInstances(solid),
     });
   }
 
-  // 가나다 순 · 합성이 있는 어간은 맨 뒤에 다시 가나다
+  // 3음절 복합어: 뒤 보조용언 가나다, 같으면 본용언 가나다.
+  // 그 밖: 가나다 · 합성이 있는 어간은 맨 뒤에 다시 가나다
+  const byAuxPair = Boolean(setGroup?.auxSplitLongCompound);
   stems.sort((a, b) => {
+    if (byAuxPair) {
+      const aParts = auxPairPartsFromLabel(a.label);
+      const bParts = auxPairPartsFromLabel(b.label);
+      const pairCmp = aParts.pair.localeCompare(bParts.pair, 'ko');
+      if (pairCmp) return pairCmp;
+      return aParts.main.localeCompare(bParts.main, 'ko');
+    }
     const aSolid = a.hasSolid ? 1 : 0;
     const bSolid = b.hasSolid ? 1 : 0;
     if (aSolid !== bSolid) return aSolid - bSolid;

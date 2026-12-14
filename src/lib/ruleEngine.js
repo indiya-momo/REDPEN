@@ -29,10 +29,6 @@ import {
   resolveSpellingLabelPair,
   resolveSpellingVariant,
 } from './spellingFindReplaces.js';
-import {
-  isLoanwordProperNounPlusComponent,
-  isLoanwordSpellingRule,
-} from './loanwordCheckRules.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
 import {
   clearMorphConnectionFailure,
@@ -190,6 +186,31 @@ function shouldDropDictBundleOneCharTail(
       analyzed,
     ) !== 'join'
   );
+}
+
+/**
+ * 등재(명사) 「수 년」— 의존명사 수(할 수) + 다음 줄 년은 수년이 아니다.
+ * @param {string} text
+ * @param {number} start
+ * @param {string} matchedText
+ */
+function shouldDropDictBundleDependentSu(text, start, matchedText) {
+  const first =
+    String(matchedText ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .split(' ')[0] ?? '';
+  if (first !== '수') return false;
+  const from = Math.max(0, start - 16);
+  const slice = String(text ?? '')
+    .slice(from, start + 1)
+    .replace(/[\n\r]+/g, ' ');
+  const tokens = analyzeLine(slice)?.tokens ?? [];
+  return tokens.some((t) => {
+    const str = String(t?.str ?? '');
+    const base = String(t?.tag ?? '').split('-')[0];
+    return str === '수' && base === 'NNB';
+  });
 }
 
 function yieldToMain() {
@@ -547,39 +568,24 @@ function applyRuleToPages(rule, pages, byKey, globalExcludePhrases, errors) {
         }
         if (!atLineStart) {
           const prevChar = text[instanceIndex - 1] ?? '';
-          if (prevChar && isLetterOrDigit(prevChar)) {
-            const loanwordOk =
-              isLoanwordSpellingRule(rule) &&
-              (() => {
-                let left = instanceIndex;
-                while (left > 0 && isHangulSyllable(text[left - 1])) left -= 1;
-                let right = matchEnd;
-                while (right < text.length && isHangulSyllable(text[right])) {
-                  right += 1;
-                }
-                const eojeol = text.slice(left, right);
-                const analyzed = analyzeLine(eojeol);
-                return isLoanwordProperNounPlusComponent(
-                  text,
-                  instanceIndex,
-                  match[0],
-                  analyzed,
-                );
-              })();
-            if (!loanwordOk) continue;
-          }
+          if (prevChar && isLetterOrDigit(prevChar)) continue;
         }
       }
       // 표준국어대사전 등재(명사) 묶음(경제^): 한 글자 꼬리는 형태소로 명사 끝인지 확인
       if (
         /등재\(명사\)/.test(String(rule.dividerLabel ?? '')) &&
-        shouldDropDictBundleOneCharTail(
+        (shouldDropDictBundleOneCharTail(
           text,
           instanceIndex,
           matchEnd,
           instanceMatchedText,
           rule.displayLabel,
-        )
+        ) ||
+          shouldDropDictBundleDependentSu(
+            text,
+            instanceIndex,
+            instanceMatchedText,
+          ))
       ) {
         continue;
       }

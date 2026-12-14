@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BON_BOJO_LONG_COMPOUND_SPLIT_ID } from './bonBojoRules.js';
 import {
   AUX_VERB_PAIR_UNIFY_DIRECTION,
   AUX_VERB_PAIR_UNIFY_DIRECTION_SPACE,
@@ -7,6 +8,7 @@ import {
 import {
   AUX_VERB_PAIR_STEM_MIXED_BADGE,
   auxPairSuffixForSetGroup,
+  auxVerbPairStemDictDisplayLemma,
   buildAuxVerbPairUnifyStemRows,
   formatAuxVerbPairStemMarkSummary,
   unifyGroupsForSetGroup,
@@ -200,26 +202,47 @@ describe('buildAuxVerbPairUnifyStemRows', () => {
     ]);
   });
 
-  it('3음절 복합어 칸 세트는 트리를 비운다', () => {
+  it('3음절 복합어 칸도 원형+원형 트리이고 붙임 칩이 노랗다', () => {
     const set = {
-      ...setGroup('verb-long', '3음절', [
+      ...setGroup(BON_BOJO_LONG_COMPOUND_SPLIT_ID, '본용언이 3음절 이상 복합어', [
         confirmed('생각해본', '생각하다', '보다'),
         confirmed('생각해 본', '생각하다', '보다'),
       ]),
       auxSplitLongCompound: true,
     };
-    const unify = [
-      unifyGroup('생각하다 + 보다', AUX_VERB_PAIR_UNIFY_DIRECTION, [
-        confirmed('생각해본', '생각하다', '보다'),
-        confirmed('생각해 본', '생각하다', '보다'),
-      ]),
-    ];
-    expect(
-      buildAuxVerbPairUnifyStemRows({ setGroup: set, unifyGroups: unify }),
-    ).toEqual({
-      stems: [],
-      collapsedStemCount: 0,
+    const tree = buildAuxVerbPairUnifyStemRows({
+      setGroup: set,
+      unifyGroups: [],
     });
+    expect(tree.stems.map((s) => s.label)).toEqual(['생각하다 + 보다']);
+    expect(
+      tree.stems[0].rows.map((r) => [r.mark, r.fix, r.instances.length]),
+    ).toEqual([
+      ['띄움', false, 1],
+      ['붙임', true, 1],
+    ]);
+  });
+
+  it('3음절 복합어 칸은 뒤 보조용언 가나다 순이다', () => {
+    const set = {
+      ...setGroup(BON_BOJO_LONG_COMPOUND_SPLIT_ID, '본용언이 3음절 이상 복합어', [
+        confirmed('가보다', '가다', '보다', { pageNum: 1, index: 1 }),
+        confirmed('일깨워준다', '일깨우다', '주다', { pageNum: 2, index: 1 }),
+        confirmed('생각해간다', '생각하다', '가다', { pageNum: 3, index: 1 }),
+        confirmed('사라져간다', '사라지다', '가다', { pageNum: 4, index: 1 }),
+      ]),
+      auxSplitLongCompound: true,
+    };
+    const tree = buildAuxVerbPairUnifyStemRows({
+      setGroup: set,
+      unifyGroups: [],
+    });
+    expect(tree.stems.map((s) => s.label)).toEqual([
+      '사라지다 + 가다',
+      '생각하다 + 가다',
+      '가다 + 보다',
+      '일깨우다 + 주다',
+    ]);
   });
 
   it('어간은 가나다 순이고 합성이 있는 어간은 맨 뒤에 둔다', () => {
@@ -255,6 +278,47 @@ describe('buildAuxVerbPairUnifyStemRows', () => {
       true,
       true,
     ]);
+  });
+
+  it('합성어만 있으면 사전등재형을 표시용으로 둔다', () => {
+    const set = setGroup('verb-gada', '(아/어) + 가다', [
+      {
+        ...confirmed('굴러가', '굴러다', '가다', { pageNum: 1, index: 1 }),
+        auxDictSolid: true,
+        tip: '『표준국어대사전』 「굴러가다」 등재',
+      },
+      {
+        ...confirmed('굴러가는', '굴러다', '가다', { pageNum: 1, index: 2 }),
+        auxDictSolid: true,
+        tip: '『표준국어대사전』 「굴러가다」 등재',
+      },
+    ]);
+    const tree = buildAuxVerbPairUnifyStemRows({
+      setGroup: set,
+      unifyGroups: [],
+    });
+    expect(tree.stems).toHaveLength(1);
+    expect(tree.stems[0].label).toBe('굴러다 + 가다');
+    expect(tree.stems[0].dictLemma).toBe('굴러가다');
+    expect(auxVerbPairStemDictDisplayLemma(tree.stems[0])).toBe('굴러가다');
+  });
+
+  it('띄움·합성이 섞이면 사전등재형은 두되 표시는 쌍 이름이다', () => {
+    const set = setGroup('verb-itta', '(아/어) + 있다', [
+      confirmed('살아 있을까', '살다', '있다', { pageNum: 1, index: 1 }),
+      {
+        ...confirmed('살아있는', '살다', '있다', { pageNum: 1, index: 2 }),
+        auxDictSolid: true,
+        tip: '『표준국어대사전』 「살아있다」 등재',
+      },
+    ]);
+    const tree = buildAuxVerbPairUnifyStemRows({
+      setGroup: set,
+      unifyGroups: [],
+    });
+    expect(tree.stems[0].label).toBe('살다 + 있다');
+    expect(tree.stems[0].dictLemma).toBe('살아있다');
+    expect(auxVerbPairStemDictDisplayLemma(tree.stems[0])).toBe('');
   });
 
   it('합성어 인스턴스는 합성 줄로 따로 둔다', () => {

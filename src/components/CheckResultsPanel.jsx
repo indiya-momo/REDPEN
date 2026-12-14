@@ -26,10 +26,13 @@ import {
   AUXILIARY_VERB_BADGE_LABEL,
   BON_BOJO_DIRECTION,
   BON_BOJO_DIRECTION_TIP,
+  BON_BOJO_GLUE_REQUIRED_BADGE,
+  BON_BOJO_SPACE_REQUIRED_BADGE,
   bonBojoRequiredBadgeLabel,
 } from '../lib/bonBojoRules.js';
 import { isAuxiliaryResultGroup } from '../lib/auxiliaryVerbPairUnify.js';
 import {
+  auxVerbPairStemDictDisplayLemma,
   buildAuxVerbPairUnifyStemRows,
   isAuxVerbPairUnifyGroup,
 } from '../lib/auxiliaryVerbPairUnifyStemRows.js';
@@ -243,17 +246,39 @@ function ResultFindingsCountCircle({
   );
 }
 
-/** 라벨 속 '필수'를 뱃지로 보여 준다. 본조 칸 배지가 있으면 쓰지 않는다. @param {string} text */
+/** 라벨 속 「붙임 필수」「띄움 필수」를 뱃지로 보여 준다. 본조 칸 배지가 있으면 쓰지 않는다. @param {string} text */
 function renderLabelWithRequiredBadge(text) {
-  const parts = String(text ?? '').split('필수');
-  return parts.map((part, i) => (
-    <Fragment key={i}>
-      {part}
-      {i < parts.length - 1 ? (
-        <span className="bon-bojo-required-badge">필수</span>
-      ) : null}
-    </Fragment>
-  ));
+  const tokens = [
+    BON_BOJO_GLUE_REQUIRED_BADGE,
+    BON_BOJO_SPACE_REQUIRED_BADGE,
+  ];
+  /** @type {(string | { badge: string })[]} */
+  let chunks = [String(text ?? '')];
+  for (const token of tokens) {
+    /** @type {(string | { badge: string })[]} */
+    const next = [];
+    for (const chunk of chunks) {
+      if (typeof chunk !== 'string') {
+        next.push(chunk);
+        continue;
+      }
+      const parts = chunk.split(token);
+      parts.forEach((part, i) => {
+        if (part) next.push(part);
+        if (i < parts.length - 1) next.push({ badge: token });
+      });
+    }
+    chunks = next;
+  }
+  return chunks.map((chunk, i) =>
+    typeof chunk === 'string' ? (
+      <Fragment key={i}>{chunk}</Fragment>
+    ) : (
+      <span key={i} className="bon-bojo-required-badge">
+        {chunk.badge}
+      </span>
+    ),
+  );
 }
 
 /**
@@ -531,6 +556,7 @@ function resolveSetInstance(setGroup, unifyInst) {
  *   onSelectInstance?: (inst: object, source: string) => void,
  *   onSelectPageInGroup: (pageNum: number, instances: object[], source: string) => void,
  *   showCounts?: boolean,
+ *   stdictLinkIndex?: Record<string, number[]> | null,
  * }} props
  */
 function AuxVerbPairUnifyStemTree({
@@ -546,6 +572,7 @@ function AuxVerbPairUnifyStemTree({
   onSelectInstance,
   onSelectPageInGroup,
   showCounts = true,
+  stdictLinkIndex = null,
 }) {
   if (!tree.stems.length) return null;
 
@@ -569,6 +596,7 @@ function AuxVerbPairUnifyStemTree({
         const mixed = Boolean(stem.badge);
         const metrics = metricCountsFromStemRows(stem.rows);
         const surfaces = surfaceVariantsFromStem(stem);
+        const dictDisplay = auxVerbPairStemDictDisplayLemma(stem);
         return (
           <details
             className={[
@@ -591,7 +619,7 @@ function AuxVerbPairUnifyStemTree({
                   >
                     <GroupVisibilityCheckbox
                       mode={stemMode}
-                      label={stem.label}
+                      label={dictDisplay || stem.label}
                       onToggle={() =>
                         onSetInstancesVisibility(
                           source,
@@ -610,7 +638,17 @@ function AuxVerbPairUnifyStemTree({
                 )}
                 <DetailsChevron />
                 <span className="aux-pair-unify-tree__stem-label">
-                  {stem.label}
+                  {dictDisplay ? (
+                    <StdictCorrectionLink
+                      word={dictDisplay}
+                      index={stdictLinkIndex}
+                      fallback="search"
+                    >
+                      {dictDisplay}
+                    </StdictCorrectionLink>
+                  ) : (
+                    stem.label
+                  )}
                 </span>
               </div>
               <AuxMetricRail
@@ -946,7 +984,10 @@ export default function CheckResultsPanel({
         )
       : null;
     const useAuxMetricGrid = Boolean(
-      isAuxSet && showStemTree && stemTree,
+      isAuxSet &&
+        (showStemTree ||
+          (auxiliarySpacing &&
+            shouldShowAuxiliarySpacingBreakdown(auxiliarySpacing))),
     );
     const auxiliarySpacingParts =
       isAuxSet && !useAuxMetricGrid
@@ -1077,8 +1118,18 @@ export default function CheckResultsPanel({
                       </CriteriaHoverTip>
                     ) : null}
                     {auxiliarySpaceDirectionTip ? (
-                      <span className="aux-direction-tip-inline">
-                        <OrthographyRefText text={auxiliarySpaceDirectionTip} />
+                      <span className="aux-pair-unify-tree__surface-count">
+                        <OrthographyRefText
+                          text={
+                            auxiliarySpaceDirectionTip.startsWith(
+                              BON_BOJO_SPACE_REQUIRED_BADGE,
+                            )
+                              ? auxiliarySpaceDirectionTip.slice(
+                                  BON_BOJO_SPACE_REQUIRED_BADGE.length,
+                                )
+                              : auxiliarySpaceDirectionTip
+                          }
+                        />
                       </span>
                     ) : null}
                   </>
@@ -1218,6 +1269,7 @@ export default function CheckResultsPanel({
                   onSelectInstance={onSelectInstance}
                   onSelectPageInGroup={onSelectPageInGroup}
                   showCounts={showCounts}
+                  stdictLinkIndex={stdictLinkIndex}
                 />
               ) : isAuxSet ? (
                 <AuxiliarySpacingPageRows
@@ -1584,8 +1636,7 @@ export default function CheckResultsPanel({
               >
                 {section.id === 'auxiliary' && auxiliaryHasUnifyTree ? (
                   <p className="aux-pair-unify-tree__guide">
-                    세트(보조용언) → 어간(본용언) → 띄움·붙임 순서의 트리입니다.
-                    노란 칩이 고칠 쪽입니다.
+                    노란색 칩은 띄움(본용언+본용언), 붙임(합성어)을 권장합니다
                   </p>
                 ) : null}
                 <ul className="results-list results-list--nested">

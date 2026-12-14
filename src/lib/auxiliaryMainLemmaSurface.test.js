@@ -66,6 +66,43 @@ describe('④ 본용언 기본형을 표면으로 바로잡는다', () => {
     expect(wrongSplit('살피', '어', '보', '살펴보', '보').main).toBe('살피다');
   });
 
+  it('올라다·굴러다·따라다·내다다·들다(들어보)를 사전 원형으로 바로잡는다', () => {
+    expect(wrongSplit('올라', '아', '가', '올라가면', '가').main).toBe('오르다');
+    expect(wrongSplit('굴러', '어', '가', '굴러가면', '가').main).toBe('구르다');
+    expect(wrongSplit('흘러', '어', '가', '흘러가면', '가').main).toBe('흐르다');
+    expect(wrongSplit('따라', '아', '오', '따라온', '오').main).toBe('따르다');
+    expect(wrongSplit('들', '어', '가', '들어가면', '가').main).toBe('들다');
+    expect(wrongSplit('들', '어', '보', '들어보았는가', '보').main).toBe('듣다');
+    expect(
+      splitBonBojoMorph(
+        {
+          tokens: [
+            { str: '내다', tag: 'VV', position: 0, length: 2 },
+            { str: '아', tag: 'EC', position: 2, length: 1 },
+            { str: '보', tag: 'VX', position: 2, length: 1 },
+          ],
+        },
+        '보',
+        '내다봤다',
+        { analyze: () => ({ tokens: [] }) },
+      ).main,
+    ).toBe('내다');
+    expect(
+      splitBonBojoMorph(
+        {
+          tokens: [
+            { str: '다르', tag: 'VV', position: 0, length: 2 },
+            { str: '아', tag: 'EC', position: 2, length: 1 },
+            { str: '있', tag: 'VX', position: 4, length: 1 },
+          ],
+        },
+        '있',
+        '다다라 있었',
+        { analyze: () => ({ tokens: [] }) },
+      ).main,
+    ).toBe('다다르다');
+  });
+
   it('동사 + 하다(따라 해)는 ④에서 뺀다', () => {
     const analyze = () => ({
       tokens: [

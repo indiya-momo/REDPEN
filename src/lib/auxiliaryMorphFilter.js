@@ -356,6 +356,8 @@ function mainPredicateBeforeEc(tokens, ecIndex) {
 const HOMONYM_MAIN_STEMS = Object.freeze([
   { head: '들어', aux: '가', stem: '들' },
   { head: '들어', aux: '오', stem: '들' },
+  { head: '들어', aux: '보', stem: '듣' },
+  { head: '들어', aux: '주', stem: '듣' },
   { head: '나아', aux: '가', stem: '나' },
   { head: '자아', aux: '내', stem: '잣' },
   { head: '불어', aux: '나', stem: '붇' },
@@ -422,6 +424,7 @@ function headToMainLemma(head, analyze = analyzeLine, auxLemma = '') {
   } catch {
     /* analyze 실패 시 fallback */
   }
+  if (h.endsWith('다')) return h;
   if (h.length >= 2 && AEO_ENDING.has(h.slice(-1))) {
     return `${h.slice(0, -1)}다`;
   }
@@ -459,8 +462,24 @@ function stemFromAeoSurface(seg) {
     return h.slice(0, -1); // 아·어
   }
   const to = CONTRACTED_VOWEL.get(vow);
-  if (to == null) return '';
-  return h.slice(0, -1) + String.fromCharCode(HANGUL_BASE + ini * 588 + to * 28);
+  if (to != null) {
+    return h.slice(0, -1) + String.fromCharCode(HANGUL_BASE + ini * 588 + to * 28);
+  }
+  // 르 불규칙: 올라→오르, 굴러→구르, 따라→따르, 다다라→다다르
+  if (ini === 5 && (vow === 0 || vow === 4) && h.length >= 2) {
+    const prev = h.charCodeAt(h.length - 2) - HANGUL_BASE;
+    const prevFin = prev % 28;
+    if (prevFin === 8) {
+      const stripped = String.fromCharCode(
+        HANGUL_BASE + Math.floor(prev / 588) * 588 + Math.floor((prev % 588) / 28) * 28,
+      );
+      return h.slice(0, -2) + stripped + '르';
+    }
+    if (prevFin === 0) {
+      return h.slice(0, -1) + '르';
+    }
+  }
+  return '';
 }
 
 /**

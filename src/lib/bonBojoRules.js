@@ -34,7 +34,7 @@ export const BON_BOJO_DIRECTION = {
 export const BON_BOJO_DIRECTION_TIP = {
   [BON_BOJO_DIRECTION.ALLOW]: '붙임 허용(제47항)',
   [BON_BOJO_DIRECTION.GLUE]: '붙임 필수(-지다 -하다)',
-  [BON_BOJO_DIRECTION.SPACE]: '띄움 필수(-보이다 -오르다:본용언 쓰임)',
+  [BON_BOJO_DIRECTION.SPACE]: "띄움 필수('-오르다'도 본용언)",
 };
 
 /** 시트에 없음 — 아는체하다 등, UI 없이 검사만 */

@@ -114,8 +114,8 @@ describe('맞춤법 띄어쓰기 규칙 — 앞 한글 경계', () => {
     expect(brother.requireLeadingBoundary).toBe(true);
     expect(hits([turkey], '켄터키 치킨')).toEqual([]);
     expect(hits([head], '금융 시스')).toEqual(['시스']);
-    // 리먼브라더스: Kiwi가 리먼=NNP로 나눌 때만 통과(단위 시험은 경계 복구만 확인)
     expect(hits([brother], '브라더스')).toEqual(['브라더']);
+    expect(hits([brother], '리먼브라더스')).toEqual([]);
 
     // 줄 머리「켄터키」— lineStart+2 예외여도 같은 줄 한글 접두면 뺀다
     const text = '켄터키에서 공립';
