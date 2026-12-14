@@ -22,6 +22,9 @@ public/welcome/m_marks_diff.png
 
 tmp/
 
+__pycache__/
+*.py[cod]
+
 # 라이브 Firestore 규칙 사본·최소 패치(관리자 식별 값 포함 — 커밋 금지)
 firestore.rules.live
 firestore.rules.live-*
