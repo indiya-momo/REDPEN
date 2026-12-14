@@ -49,7 +49,10 @@ export const CAUTION_MANUAL_WORD_NO = {
   'josa-attach-bakke': { 밖에: 131192 },
   // §12-10 견본(§12-10-4, 2026-11-27 22:04 결정): 제목과 같은 말이라도 설명에서 처음 나온 자리에 단다.
   'bon-bojo-jalhada': { 잘하다: 475843 },
-  'bon-bojo-anda': { '좋게 이루어지지 않다': 219149, '사람이 보기에 가엾다': 222730 },
+  'bon-bojo-anda': {
+    '좋게 이루어지지 않다': 219149,
+    '섭섭하거나 가엾어 마음이 언짢다': 222730,
+  },
   'verb-verbi-but': {
     붙이다: 153137,
     부치다: CAUTION_NUMBERED_PLACE.부치다,
@@ -87,7 +90,7 @@ export const CAUTION_MANUAL_WORD_NO = {
   'noun-noun-gyuljae': { '결제(決濟)': 393560, '결재(決裁)': 17721 },
   'noun-noun-gubun': { '구별(區別)': 402573, '구분(區分)': 38408 },
   'noun-noun-gyuldan': { 결단: 392260, 결딴: 19615 },
-  'noun-noun-jugi': { 주기周忌: 303084, 주년周年: 309798 },
+  'noun-noun-jugi': { '주기(周忌)': 303084, '주년(周年)': 309798 },
   'noun-noun-jihy': { '지향(志向)': 314518, '지양(止揚)': 488772 },
   'noun-noun-gae': { '개량(改良)': 10946, '계량(計量)': 16044 },
   'noun-noun-sil': { '실재(實在)': 210258, '실제(實際)': 452498 },
@@ -103,7 +106,6 @@ export const CAUTION_MANUAL_WORD_NO = {
   'verb-verb-yalda': { 얇다: 457976, 가늘다: 386315 },
   'bon-bojo-notaboda': { 놓아주다: 68231 },
   'bon-bojo-chataboda': { 찾아보다: 321387 },
-  'noun-noun-bae': { 뱃속: 431175 },
   'eogan-eomi-eumeuro': { '(-으)로서': 265140, '(-으)로써': 263789 },
   // 「-든지」는 글자 하나에 번호가 둘: 설명의 「조사」→94197, 「-든지」→417515.
   'eomi-eomi-deongi': {

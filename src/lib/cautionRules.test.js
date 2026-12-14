@@ -499,23 +499,23 @@ describe('jubsa-garyang spaced-before', () => {
   });
 });
 
-describe('josa-attach-eseobuteo', () => {
+describe('jubsa-attach-eseobuteo', () => {
   it('꽃 에서부터 카드 이름·안내문은 시트 문구다', () => {
-    const item = CAUTION_RULES.find((r) => r.id === 'josa-attach-eseobuteo');
+    const item = CAUTION_RULES.find((r) => r.id === 'jubsa-attach-eseobuteo');
     expect(item?.label).toBe('에서부터');
     expect(item?.displayLabel).toBe('에서부터(조사)');
     expect(item?.tip).toBe(
-      '격조사 ‘에서’와 보조사 ‘부터’가 결합 , 앞말에 붙여 쓴다.',
+      '격조사 ‘에서’와 보조사 ‘부터’가 결합, 앞말에 붙여 쓴다.',
     );
     expect(item?.matchMode).toBe('kiwi-keonyeong');
     const enabled = Object.fromEntries(
-      CAUTION_RULES.map((r) => [r.id, r.id === 'josa-attach-eseobuteo']),
+      CAUTION_RULES.map((r) => [r.id, r.id === 'jubsa-attach-eseobuteo']),
     );
     const rules = buildCautionCheckRules(enabled);
     expect(rules).toHaveLength(1);
     expect(rules[0].label).toBe('에서부터(조사)');
     expect(rules[0].tip).toBe(
-      '격조사 ‘에서’와 보조사 ‘부터’가 결합 , 앞말에 붙여 쓴다.',
+      '격조사 ‘에서’와 보조사 ‘부터’가 결합, 앞말에 붙여 쓴다.',
     );
     expect(rules[0].cautionStems).toEqual(['에서부터']);
     const { results, errors } = runRuleCheck(
@@ -526,7 +526,7 @@ describe('josa-attach-eseobuteo', () => {
     expect(results).toHaveLength(1);
     expect(results[0].label).toBe('에서부터(조사)');
     expect(results[0].tip).toBe(
-      '격조사 ‘에서’와 보조사 ‘부터’가 결합 , 앞말에 붙여 쓴다.',
+      '격조사 ‘에서’와 보조사 ‘부터’가 결합, 앞말에 붙여 쓴다.',
     );
     expect(results[0].instances.map((i) => i.matchedText)).toContain(
       '꽃 에서부터',
@@ -570,7 +570,9 @@ describe('josa-attach-cheoreom', () => {
     const item = CAUTION_RULES.find((r) => r.id === 'josa-attach-cheoreom');
     expect(item?.label).toBe('처럼');
     expect(item?.displayLabel).toBe('처럼(조사)');
-    expect(item?.tip).toBe('앞말에 붙여 비슷하거나 같음을 나타냄');
+    expect(item?.tip).toBe(
+      "처럼'은 앞말과 비슷하거나 같음을 나타내는 격조사로, 앞말에 붙여 쓴다",
+    );
     expect(item?.matchMode).toBe('kiwi-keonyeong');
     const enabled = Object.fromEntries(
       CAUTION_RULES.map((r) => [r.id, r.id === 'josa-attach-cheoreom']),
@@ -831,39 +833,26 @@ function cautionMatched(id, text) {
 }
 
 describe('261209 주의 오탐', () => {
-  it('verb-verb-chida: 치명적인은 빼고 치뤘다는 남긴다', () => {
-    expect(cautionMatched('verb-verb-chida', '치명적인 친구와 칠레')).toEqual(
-      [],
+  it('verb-verb-chida: 시트에서 항목이 빠졌다', () => {
+    expect(CAUTION_RULES.find((r) => r.id === 'verb-verb-chida')).toBeUndefined();
+  });
+
+  it('verb-verb-geureoda: 시트 stems에 그렇게·그렇다가 있어 잡는다', () => {
+    expect(cautionMatched('verb-verb-geureoda', '그렇게 말했다')).toContain(
+      '그렇게',
     );
+    expect(cautionMatched('verb-verb-geureoda', '그렇다')).toContain('그렇다');
+  });
+
+  it('eomi-eomi-deongi: 시트 stems(든지·던가)로 얼마든지·없었던가를 잡는다', () => {
     expect(
-      cautionMatched('verb-verb-chida', '대가를 치뤘다').some((t) =>
-        t.includes('치뤘'),
+      cautionMatched('eomi-eomi-deongi', '얼마든지 도와 주겠다').some((t) =>
+        t.includes('든지'),
       ),
     ).toBe(true);
-  });
-
-  it('verb-verb-geureoda: 그렇게는 뺀다', () => {
-    expect(cautionMatched('verb-verb-geureoda', '그렇게 말했다')).toEqual([]);
-  });
-
-  it('verb-verb-geureoda: 그렇다는 뺀다', () => {
-    expect(cautionMatched('verb-verb-geureoda', '그렇다')).toEqual([]);
-  });
-
-  it('eomi-eomi-deongi: 얼마든지는 뺀다', () => {
-    expect(cautionMatched('eomi-eomi-deongi', '얼마든지 도와 주겠다')).toEqual(
-      [],
-    );
-  });
-
-  it('eomi-eomi-deongi: 않았던가는 뺀다', () => {
-    expect(cautionMatched('eomi-eomi-deongi', '없었던가')).toEqual([]);
-  });
-
-  it('verb-verb-chida: 줄이 나뉜 치뤘은 잡는다', () => {
     expect(
-      cautionMatched('verb-verb-chida', '대가를 치\n뤘다').some((t) =>
-        t.replace(/[\n\r]+/g, '').includes('치뤘'),
+      cautionMatched('eomi-eomi-deongi', '없었던가').some((t) =>
+        t.includes('던가'),
       ),
     ).toBe(true);
   });
