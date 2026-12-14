@@ -1,6 +1,7 @@
 /**
  * 시나리오 C — 브라우저 → 서버 analyze (wasm 미전송).
  */
+import { KIWI_MAX_WAIT_MS, KIWI_PREFETCH_BUDGET_MS } from './bootLocal.js';
 import { getRemoteAnalyze, putRemoteAnalyze } from './remoteCache.js';
 import { resolveKiwiAnalyzeEndpoint } from './resolveEndpoint.js';
 import {
@@ -46,18 +47,19 @@ function normalizeResults(body) {
 /**
  * @param {string} endpoint
  * @param {typeof fetch} fetchImpl
- * @param {number} timeoutMs
+ * @param {number} [timeoutMs]
  * @returns {Promise<boolean>}
  */
 export async function pingKiwiAnalyze(
   endpoint,
   fetchImpl = fetch,
-  timeoutMs = 3_000,
+  timeoutMs,
 ) {
+  const waitMs = timeoutMs ?? KIWI_MAX_WAIT_MS;
   const base = String(endpoint ?? '').replace(/\/$/, '');
   if (!base) return false;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const timer = setTimeout(() => ctrl.abort(), waitMs);
   try {
     const res = await fetchImpl(base, {
       method: 'GET',
@@ -79,7 +81,7 @@ export async function pingKiwiAnalyze(
  * @param {typeof fetch} fetchImpl
  * @param {string[]} batch
  * @param {number} timeoutMs
- * @returns {Promise<number>}
+ * @returns {Promise<{ stored: number, abort: boolean }>}
  */
 async function prefetchAnalyzeBatch(endpoint, fetchImpl, batch, timeoutMs) {
   const ctrl = new AbortController();
@@ -97,7 +99,7 @@ async function prefetchAnalyzeBatch(endpoint, fetchImpl, batch, timeoutMs) {
         batch.length === 1 ? { text: batch[0] } : { texts: batch },
       ),
     });
-    if (!res.ok) return 0;
+    if (!res.ok) return { stored: 0, abort: true };
     const body = await res.json();
     for (const item of normalizeResults(body)) {
       if (!item.text) continue;
@@ -110,12 +112,12 @@ async function prefetchAnalyzeBatch(endpoint, fetchImpl, batch, timeoutMs) {
       });
       stored += 1;
     }
+    return { stored, abort: false };
   } catch {
-    /* heuristic 폴백 */
+    return { stored: 0, abort: true };
   } finally {
     clearTimeout(timer);
   }
-  return stored;
 }
 
 /**
@@ -144,9 +146,9 @@ export async function prefetchKiwiAnalyze(texts, opts = {}) {
   if (!unique.length) return 0;
 
   const fetchImpl = opts.fetchImpl ?? fetch;
-  const timeoutMs = opts.timeoutMs ?? 8_000;
+  const timeoutMs = opts.timeoutMs ?? KIWI_MAX_WAIT_MS;
   const concurrency = Math.max(1, Math.min(opts.concurrency ?? 3, 4));
-  const maxMs = Number.isFinite(opts.maxMs) ? opts.maxMs : 12_000;
+  const maxMs = Number.isFinite(opts.maxMs) ? opts.maxMs : KIWI_PREFETCH_BUDGET_MS;
   const deadline = performance.now() + maxMs;
 
   /** @type {string[][]} */
@@ -177,9 +179,19 @@ export async function prefetchKiwiAnalyze(texts, opts = {}) {
       ),
     );
     let round = 0;
+    let abortRest = false;
     for (const n of counts) {
-      stored += n;
-      round += n;
+      stored += n.stored;
+      round += n.stored;
+      if (n.abort) abortRest = true;
+    }
+    if (abortRest) {
+      if (import.meta.env.DEV) {
+        console.warn(
+          '[kiwiMorph] prefetch abort (timeout/HTTP/network) — fall through to Bareun',
+        );
+      }
+      break;
     }
     if (round === 0) {
       consecutiveEmpty += 1;

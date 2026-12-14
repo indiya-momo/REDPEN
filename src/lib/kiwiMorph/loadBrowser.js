@@ -4,11 +4,11 @@
  * 로드는 백그라운드에서 이어질 수 있고, 호출측은 maxWaitMs 후 null로 진행 가능.
  */
 import { KiwiBuilder } from 'kiwi-nlp';
-import { KIWI_BROWSER_LOAD_MAX_MS } from './bootLocal.js';
+import { KIWI_MAX_WAIT_MS, KIWI_BROWSER_LOAD_MAX_MS } from './bootLocal.js';
 import { KIWI_DEFAULT_USER_WORDS } from './userDict.js';
 import { setKiwiInstance, getKiwiInstance } from './runtime.js';
 
-export { KIWI_BROWSER_LOAD_MAX_MS };
+export { KIWI_MAX_WAIT_MS, KIWI_BROWSER_LOAD_MAX_MS };
 
 const MODEL_FILES = [
   'combiningRule.txt',
@@ -81,9 +81,7 @@ export async function loadKiwiBrowser(opts = {}) {
   }
 
   const maxWaitMs =
-    typeof opts.maxWaitMs === 'number'
-      ? opts.maxWaitMs
-      : KIWI_BROWSER_LOAD_MAX_MS;
+    typeof opts.maxWaitMs === 'number' ? opts.maxWaitMs : KIWI_MAX_WAIT_MS;
 
   if (!opts.force && loadPromise) {
     try {
