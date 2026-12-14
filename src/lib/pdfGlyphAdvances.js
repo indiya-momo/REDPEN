@@ -346,10 +346,10 @@ export function clearItemGlyphOffsets(items) {
  * @param {Array<{ str?: string, transform?: number[] }>} items
  * @param {Record<string, number>} OPS pdfjsLib.OPS
  * @param {{ force?: boolean }} [opts] force면 기존 캐시(성공·null)를 지우고 다시 잰다
- * @returns {Promise<void>}
+ * @returns {Promise<PageGlyph[] | null>}
  */
 export async function ensurePageGlyphOffsets(page, items, OPS, opts = {}) {
-  if (!page || !items?.length || !OPS) return;
+  if (!page || !items?.length || !OPS) return null;
   if (opts.force) {
     clearItemGlyphOffsets(items);
     pageGlyphCache.delete(page);
@@ -358,7 +358,6 @@ export async function ensurePageGlyphOffsets(page, items, OPS, opts = {}) {
   const needs = items.filter(
     (it) => it && typeof it === 'object' && !itemOffsetCache.has(it),
   );
-  if (!needs.length) return;
   let p = pageGlyphCache.get(page);
   if (!p) {
     p = (async () => {
@@ -387,6 +386,7 @@ export async function ensurePageGlyphOffsets(page, items, OPS, opts = {}) {
     }
     itemOffsetCache.set(it, off);
   }
+  return glyphs;
 }
 
 /**

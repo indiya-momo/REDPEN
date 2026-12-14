@@ -58,6 +58,23 @@ describe('findManEokJoSpacingHits — S3-3 attach', () => {
   it('연도+만은 보조사로 보고 붙이지 않는다', () => {
     expect(findManEokJoSpacingHits('작년 2022 만 수준이었다')).toEqual([]);
   });
+
+  it('줄바꿈으로 갈라진 숫자·억·조는 띄어쓰기로 보지 않는다 (PDF 글꼴 갈림 KEEP)', () => {
+    expect(findManEokJoSpacingHits('약1\n조\n3,000억')).toEqual([]);
+    expect(findManEokJoSpacingHits('2008\n11\n억%가 된')).toEqual([]);
+    expect(findManEokJoSpacingHits('100\n42\n억 달러')).toEqual([]);
+    expect(findManEokJoSpacingHits('그중600\n억 달러는')).toEqual([]);
+  });
+
+  it('같은 줄의 띄움은 여전히 잡는다', () => {
+    expect(findManEokJoSpacingHits('약 1 조 원')).toEqual([
+      expect.objectContaining({
+        matchedText: '1 조',
+        suggestedText: '1조',
+        kind: 'attach',
+      }),
+    ]);
+  });
 });
 
 describe('findManEokJoSpacingInPages', () => {

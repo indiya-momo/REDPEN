@@ -2709,6 +2709,12 @@
       "가능성이 매우 적",
       "가능성은 매우 적"
     ],
+    "findReplaces": {
+      "가능성은 적": "가능성은 작",
+      "가능성도 적": "가능성도 작",
+      "가능성이 매우 적": "가능성이 매우 작",
+      "가능성은 매우 적": "가능성은 매우 작"
+    },
     "enabled": true,
     "tip": "가능성의 정도는 '작다/크다'('적다'는 수·양)",
     "dividerGroup": "B2",
@@ -3163,7 +3169,7 @@
   {
     "find": "맥도날드",
     "replace": "맥도널드",
-    "enabled": true,
+    "enabled": false,
     "tip": "영어 McDonald. '-nald'는 [널드]라 '맥도널드'(브랜드는 '맥도날드'가 공식)",
     "dividerGroup": "C",
     "dividerLabel": "외래어 표기법(영어)",
@@ -3854,7 +3860,7 @@
     "excludeWords": [
       "한국맥킨지"
     ],
-    "enabled": true,
+    "enabled": false,
     "tip": "영어 McKinsey. 'Mc'는 '매'로 적음(외래어 표기 용례). 단 '한국맥킨지' 등 회사 고유명은 예외",
     "dividerGroup": "C",
     "dividerLabel": "외래어 표기법(영어)",

@@ -60,7 +60,8 @@ export function findManEokJoSpacingHits(text) {
   {
     const unitAlt = ATTACH_UNITS.join('|');
     const re = new RegExp(
-      `(\\d{1,3}(?:,\\d{3})*|\\d+)\\s+(${unitAlt})(?=\\s|$|[^가-힣0-9,]|만|억|조|천|백|명|원|톤|킬로)`,
+      // 줄바꿈은 띄어쓰기로 보지 않는다 — PDF에서 숫자 글꼴이 갈라져 `1`과 `조`가 줄로 나뉜 경우는 붙임 표시를 내지 않는다
+      `(\\d{1,3}(?:,\\d{3})*|\\d+)[ \\t\\u00A0]+(${unitAlt})(?=\\s|$|[^가-힣0-9,]|만|억|조|천|백|명|원|톤|킬로)`,
       'g',
     );
     let m;

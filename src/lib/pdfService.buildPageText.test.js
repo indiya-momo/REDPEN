@@ -457,6 +457,40 @@ describe('buildPageText — Visual 줄 유지 (P0-1)', () => {
     expect(text).not.toMatch(/내자리는/);
   });
 
+  it('글리프 줄끝 공백이 있으면 줄 끝에 공백을 붙인다', () => {
+    const items = [
+      ...mockLineItems([{ str: '배우게', x: 48, w: 48 }], 220),
+      ...mockLineItems([{ str: '된다', x: 48, w: 36 }], 206),
+    ];
+    const glyphs = [
+      { u: '배', ws: false, ox: 48, oy: 220, ex: 60, ey: 220, run: 0 },
+      { u: '우', ws: false, ox: 60, oy: 220, ex: 72, ey: 220, run: 0 },
+      { u: '게', ws: false, ox: 72, oy: 220, ex: 84, ey: 220, run: 0 },
+      { u: ' ', ws: true, ox: 84, oy: 220, ex: 88, ey: 220, run: 0 },
+      { u: '된', ws: false, ox: 48, oy: 206, ex: 60, ey: 206, run: 0 },
+      { u: '다', ws: false, ox: 60, oy: 206, ex: 72, ey: 206, run: 0 },
+    ];
+    const { text } = buildPageText(items, { glyphs });
+    expect(text).toMatch(/배우게 \n된다/);
+  });
+
+  it('글리프 줄끝 공백이 없으면 줄 끝에 공백을 붙이지 않는다', () => {
+    const items = [
+      ...mockLineItems([{ str: '되풀이', x: 48, w: 48 }], 220),
+      ...mockLineItems([{ str: '된다', x: 48, w: 36 }], 206),
+    ];
+    const glyphs = [
+      { u: '되', ws: false, ox: 48, oy: 220, ex: 60, ey: 220, run: 0 },
+      { u: '풀', ws: false, ox: 60, oy: 220, ex: 72, ey: 220, run: 0 },
+      { u: '이', ws: false, ox: 72, oy: 220, ex: 84, ey: 220, run: 0 },
+      { u: '된', ws: false, ox: 48, oy: 206, ex: 60, ey: 206, run: 0 },
+      { u: '다', ws: false, ox: 60, oy: 206, ex: 72, ey: 206, run: 0 },
+    ];
+    const { text } = buildPageText(items, { glyphs });
+    expect(text).toMatch(/되풀이\n된다/);
+    expect(text).not.toMatch(/되풀이 \n/);
+  });
+
   it('지도 콜아웃처럼 가로로 먼 라벨은 한 줄·soft-wrap으로 합치지 않는다', () => {
     const font = 11;
     const items = [

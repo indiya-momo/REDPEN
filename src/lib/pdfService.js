@@ -141,8 +141,9 @@ export async function extractAllPagesText(pdf, onProgress) {
     const items = dedupeOverlayTextItems(
       content.items.filter((it) => 'str' in it),
     );
+    const glyphs = await ensurePageGlyphOffsets(page, items, pdfjsLib.OPS);
     const { text, visualText, itemRefs, textLayout, itemRefsLayout } =
-      buildPageText(items);
+      buildPageText(items, glyphs ? { glyphs } : undefined);
     pages.push({
       pageNum: i,
       text,

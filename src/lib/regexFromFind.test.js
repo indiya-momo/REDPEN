@@ -10,11 +10,27 @@ describe('compileRuleRegex', () => {
     expect(matches(rule, '전 세계')).toBe(false);
   });
 
+  it('줄끝 공백 있음=띄어 씀 — 붙임 find는 안 잡힘', () => {
+    const rule = { find: '게된', replace: '게 된', enabled: true };
+    expect(matches(rule, '배우게된다')).toBe(true);
+    expect(matches(rule, '배우게\n된다')).toBe(true);
+    expect(matches(rule, '배우게 \n된다')).toBe(false);
+    expect(matches(rule, '배우게 된다')).toBe(false);
+  });
+
   it('find에 띄어쓰기 있음 — 띄어 쓴 형태만', () => {
     const rule = { find: '먹고 사', replace: '먹고사', enabled: true };
     expect(matches(rule, '먹고 사')).toBe(true);
     expect(matches(rule, '먹고사')).toBe(false);
     expect(matches(rule, '먹 고 사')).toBe(true);
+  });
+
+  it('줄끝 공백 없음=붙여 씀 — 띄움 find는 안 잡힘', () => {
+    const rule = { find: '그 것', replace: '그것', enabled: true };
+    expect(matches(rule, '그 것')).toBe(true);
+    expect(matches(rule, '그 \n것')).toBe(true);
+    expect(matches(rule, '그\n것')).toBe(false);
+    expect(matches(rule, '그것')).toBe(false);
   });
 
   it('matches syllables split by line breaks in extracted text', () => {

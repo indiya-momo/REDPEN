@@ -1,6 +1,9 @@
 const GAP = '[\\s\\u00A0\\n\\r\\u200B\\uFEFF]*';
-const GAP_REQ = '[\\s\\u00A0\\n\\r\\u200B\\uFEFF]+';
-/** find에 띄어쓰기 없음 — PDF 줄바꿈만 허용(일반 공백은 시트 find와 불일치) */
+/** 가로 공백(줄바꿈 제외). 줄끝 공백 있음=띄어 씀 */
+const INLINE_SPACE = '[^\\S\\n\\r]';
+/** find에 띄어쓰기 있음 — 가로 공백 필수. 줄바꿈만으로는 안 됨(붙여 씀) */
+const GAP_REQ = `${INLINE_SPACE}+[\\n\\r]*${INLINE_SPACE}*`;
+/** find에 띄어쓰기 없음 — PDF 줄바꿈만 허용(가로 공백은 시트 find와 불일치) */
 const LINE_BREAK_GAP = '[\\n\\r]*';
 
 function escapeRegexLiteral(s) {

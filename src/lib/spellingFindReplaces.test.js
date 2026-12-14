@@ -360,3 +360,42 @@ describe('시트 제외어(열심이다)', () => {
     expect(run('열심이 공부한다')).toEqual(['열심이']);
   });
 });
+
+describe('4교 시트 오탐 재현', () => {
+  it('가능성은 매우 적다 — 수정안이 매우를 빼지 않는다', () => {
+    const row = BUILT_IN_RULES.find((r) => r.find === '가능성이 적');
+    expect(row?.findReplaces?.['가능성은 매우 적']).toBe('가능성은 매우 작');
+    const rule = buildSpellingCheckRuleFromBuiltIn({
+      ...row,
+      enabled: true,
+      category: 'spelling',
+    });
+    const { results } = runRuleCheck(
+      [{ pageNum: 1, text: '채무를 불이행할 가능성은 매우 적다.' }],
+      [rule],
+    );
+    expect(results[0].instances.map((i) => [i.matchedText, i.suggestedText])).toEqual([
+      ['가능성은 매우 적', '가능성은 매우 작'],
+    ]);
+  });
+
+  it('맥킨지·맥도날드 회사·브랜드명은 기본 꺼져 잡지 않는다', () => {
+    const mckinsey = BUILT_IN_RULES.find((r) => r.find === '맥킨지');
+    const mcdonald = BUILT_IN_RULES.find((r) => r.find === '맥도날드');
+    expect(mckinsey?.enabled).toBe(false);
+    expect(mcdonald?.enabled).toBe(false);
+    const rules = [
+      buildSpellingCheckRuleFromBuiltIn({ ...mckinsey, category: 'spelling' }),
+      buildSpellingCheckRuleFromBuiltIn({ ...mcdonald, category: 'spelling' }),
+    ];
+    expect(
+      runRuleCheck([{ pageNum: 1, text: '맥킨지의 조사 결과는' }], rules).results,
+    ).toEqual([]);
+    expect(
+      runRuleCheck(
+        [{ pageNum: 1, text: '맥도날드는 경기침체에 강한 기업으로' }],
+        rules,
+      ).results,
+    ).toEqual([]);
+  });
+});

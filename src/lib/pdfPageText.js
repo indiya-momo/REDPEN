@@ -271,6 +271,53 @@ function isInlineSpaceChar(ch) {
 }
 
 /**
+ * 해당 줄 밴드에서 가장 오른쪽 글리프가 공백이면 줄끝 띄어 씀.
+ * getTextContent는 줄끝 공백 글리프를 str에 넣지 않는다.
+ * @param {BuiltLine} line
+ * @param {Array<{ ws?: boolean, ox?: number, oy?: number }>} glyphs
+ */
+function lineHasTrailingSpaceGlyph(line, glyphs) {
+  const y = line.y;
+  const fs = line.endFont || 12;
+  const tol = Math.max(fs * 0.45, 2);
+  const pad = fs * 2;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  for (const { item } of line.entries) {
+    const x = item.transform?.[4] ?? 0;
+    const w = item.width ?? 0;
+    if (x < minX) minX = x;
+    if (x + w > maxX) maxX = x + w;
+  }
+  if (!Number.isFinite(minX)) return false;
+  let last = null;
+  let lastX = -Infinity;
+  for (const g of glyphs) {
+    const oy = g.oy ?? 0;
+    const ox = g.ox ?? 0;
+    if (Math.abs(oy - y) > tol) continue;
+    if (ox < minX - pad || ox > maxX + pad) continue;
+    if (ox >= lastX) {
+      lastX = ox;
+      last = g;
+    }
+  }
+  return !!(last && last.ws);
+}
+
+/**
+ * @param {string} lineText
+ * @param {BuiltLine} line
+ * @param {Array<{ ws?: boolean, ox?: number, oy?: number }> | null | undefined} glyphs
+ */
+function withTrailingLineSpace(lineText, line, glyphs) {
+  if (!glyphs?.length) return lineText;
+  if (INLINE_SPACE_RE_END.test(lineText)) return lineText;
+  if (!lineHasTrailingSpaceGlyph(line, glyphs)) return lineText;
+  return `${lineText} `;
+}
+
+/**
  * 한글 음절 사이 soft wrap(`자\\n리`)만 제거. 줄끝 공백이 있으면 \\n만 지워 어절 경계 유지.
  * @param {string} text
  * @param {TextItemRef[]} [itemRefs]
@@ -859,6 +906,7 @@ function buildUniqueLines(sourceItems) {
 
 /**
  * @param {import('pdfjs-dist').TextItem[]} items
+ * @param {{ glyphs?: Array<{ ws?: boolean, ox?: number, oy?: number }> | null }} [opts]
  * @returns {{
  *   text: string,
  *   visualText: string,
@@ -867,9 +915,10 @@ function buildUniqueLines(sourceItems) {
  *   itemRefsLayout: TextItemRef[],
  * }}
  */
-export function buildPageText(items) {
+export function buildPageText(items, opts = {}) {
   const sourceItems = dedupeOverlayTextItems(items);
   const uniqueLines = buildUniqueLines(sourceItems);
+  const glyphs = opts.glyphs;
 
   let text = '';
   let textLayout = '';
@@ -887,7 +936,7 @@ export function buildPageText(items) {
     }
 
     const base = text.length;
-    text += line.text;
+    text += withTrailingLineSpace(line.text, line, glyphs);
     for (const ref of line.lineRefs) {
       itemRefs.push({
         start: base + ref.start,
@@ -897,7 +946,7 @@ export function buildPageText(items) {
     }
 
     const baseLayout = textLayout.length;
-    textLayout += line.textLayout;
+    textLayout += withTrailingLineSpace(line.textLayout, line, glyphs);
     for (const ref of line.lineRefsLayout) {
       itemRefsLayout.push({
         start: baseLayout + ref.start,
