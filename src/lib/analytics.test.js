@@ -82,6 +82,24 @@ describe('identifyAnalyticsUser', () => {
     delete import.meta.env.VITE_PUBLIC_POSTHOG_KEY;
   });
 
+  it('posthog-js 로드 실패해도 init·wait가 검수를 끊지 않는다', async () => {
+    vi.doMock('posthog-js', () => {
+      throw new Error('blocked by extension');
+    });
+    stubAnalyticsHost('indiya.vercel.app');
+    vi.resetModules();
+    import.meta.env.VITE_PUBLIC_POSTHOG_KEY = 'phc_test';
+    const mod = await import('./analytics.js');
+    await expect(mod.initAnalytics()).resolves.toBeUndefined();
+    await expect(mod.waitForAnalyticsReady()).resolves.toBeUndefined();
+    await expect(
+      mod.trackCheckRun(
+        { scope: 'spelling', findingCount: 1, activeRuleCount: 1 },
+        { uid: 'u1', email: 'a@b.c' },
+      ),
+    ).resolves.toBeUndefined();
+  });
+
   it('opt-out 복구 시 PostHog opt_in_capturing 호출', async () => {
     const optIn = vi.fn();
     const optOut = vi.fn();

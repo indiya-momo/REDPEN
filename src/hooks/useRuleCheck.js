@@ -116,6 +116,7 @@ import {
 } from '../lib/kiwiMorph/bootLocal.js';
 import {
   isSpacingCategoryEnabled,
+  isSpellingKiwiBoundaryEnabled,
   isUnifyCandidateFindEnabled,
 } from '../lib/featureFlags.js';
 import {
@@ -144,6 +145,8 @@ import {
   UNLISTED_COMPOUND_NOUN_CAUTION_ID,
   buildUnlistedCompoundNounCautionGroups,
 } from '../lib/unlistedCompoundNounCaution.js';
+
+const CHECK_RUNTIME_ERROR_MESSAGE = '검수 중 오류';
 
 /** 본보조(④) 규칙·결과 묶음인지 — 통일 권고(pair-unify)도 포함해 재검수 때 안 쌓이게 한다. */
 function isAuxiliaryVerbGroup(item) {
@@ -382,6 +385,8 @@ export function useRuleCheck({
       /** @returns {boolean} true면 호출부가 return */
       const abortIfMorphFailed = () => {
         if (!takeMorphConnectionFailure()) return false;
+        // 경계 OFF(배포 기본): ①과 같이 표시만 지우고 결과는 유지한다.
+        if (!isSpellingKiwiBoundaryEnabled()) return false;
         if (manageProcessing) setIsProcessing(false);
         alert(MORPH_CONNECTION_FAILED_MESSAGE);
         return true;
@@ -467,288 +472,324 @@ export function useRuleCheck({
         setProgress({ current: 0, total: pageTexts.length, phase: 'check' });
       }
 
-      const reportCheckProgress = (current, total) => {
-        setProgress({ current, total, phase: 'check' });
-      };
+      try {
+        const reportCheckProgress = (current, total) => {
+          setProgress({ current, total, phase: 'check' });
+        };
 
-      const allErrors = [];
-      /** @type {import('../lib/ruleEngine.js').MatchInstance | null} */
-      let first = null;
-      /** @type {import('../lib/ruleEngine.js').RuleResultGroup[]} */
-      let scopeResults = [];
+        const allErrors = [];
+        /** @type {import('../lib/ruleEngine.js').MatchInstance | null} */
+        let first = null;
+        /** @type {import('../lib/ruleEngine.js').RuleResultGroup[]} */
+        let scopeResults = [];
 
-      if (runSpelling) {
-        // 1차 찾기 전에 키위 부트 — 안 되면 runRuleCheckAsync prefetch가 바른으로 채운다.
-        await bootKiwiIfNeeded({
-          auxMorph: true,
-          maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS,
-        });
-        const { results: grouped, errors } = await runRuleCheckAsync(
-          pageTexts,
-          spellingActiveRules,
-          {
-            globalExcludePhrases,
-            onProgress: reportCheckProgress,
-          },
-        );
-        allErrors.push(...errors);
-        if (errors.includes(MORPH_CONNECTION_FAILED_MESSAGE)) {
-          takeMorphConnectionFailure();
-          if (manageProcessing) setIsProcessing(false);
-          alert(MORPH_CONNECTION_FAILED_MESSAGE);
-          return;
-        }
-        let merged = grouped;
-        if (spacingModulesMayRun) {
-          if (spacingEnabledMap.nonAeoAux) {
-            // 비아/어+보조 findHits는 동기 — 사전 추출본·Kiwi 형태소를 먼저 채운다(본조와 같은 판정).
-            await prepareNonAeoAuxSpacing(pageTexts, {
-              bootKiwi: () =>
-                bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS }),
-            });
-          }
-          // 관형사형+의존명사(findHits 동기) — 데 표국 게이트 + Kiwi ETM→NNB.
-          if (spacingEnabledMap.dependentRieulKka) {
-            await Promise.all([
-              ensureDeHeadwordsLoaded(),
-              bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS }),
-            ]);
-          }
-          // 명사+위치 명사·무렵/녘/때문/동안 표제어 게이트.
-          // 색인이 없으면 해당 묶음은 내지 않는다.
-          if (
-            spacingEnabledMap.unlistedNounNoun ||
-            spacingEnabledMap.dependentRieulKka
-          ) {
-            await ensureStdictPosIndexLoaded();
-          }
-          await prepareSpacingFolderMorphCache(
+        if (runSpelling) {
+          // 1차 찾기 전에 키위 부트 — 안 되면 runRuleCheckAsync prefetch가 바른으로 채운다.
+          await bootKiwiIfNeeded({
+            auxMorph: true,
+            maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS,
+          });
+          const { results: grouped, errors } = await runRuleCheckAsync(
             pageTexts,
-            spacingEnabledMap,
-          ).catch(() => 0);
-          const spacingGroups = mergeSpacingFolderIntoSpellingResults(
-            pageTexts,
-            grouped,
-            spacingEnabledMap,
+            spellingActiveRules,
+            {
+              globalExcludePhrases,
+              onProgress: reportCheckProgress,
+            },
           );
-          if (spacingGroups.length) {
-            merged = [...grouped, ...spacingGroups];
+          if (errors.includes(MORPH_CONNECTION_FAILED_MESSAGE)) {
+            takeMorphConnectionFailure();
+            if (isSpellingKiwiBoundaryEnabled()) {
+              allErrors.push(...errors);
+              if (manageProcessing) setIsProcessing(false);
+              alert(MORPH_CONNECTION_FAILED_MESSAGE);
+              return { ok: false, abort: 'morph' };
+            }
+            allErrors.push(
+              ...errors.filter((e) => e !== MORPH_CONNECTION_FAILED_MESSAGE),
+            );
+          } else {
+            allErrors.push(...errors);
           }
-        }
-        const dictNounOn = builtInEnabled[DICT_AUTO_SEARCH_NOUN_ID] === true;
-        const dictPronounOn = builtInEnabled[DICT_AUTO_SEARCH_PRONOUN_ID] === true;
-        const dictSplitOn = isCautionToggleOn(
-          cautionEnabled,
-          DICT_AUTO_SEARCH_SPLIT_ID,
-        );
-        if (dictNounOn || dictPronounOn || dictSplitOn) {
-          await ensureStdictPosIndexLoaded();
-          const morph = dictNounOn || dictSplitOn
-            ? await prepareDictAutoSearchMorph(pageTexts, merged, {
-                spelling: dictNounOn,
-                split: dictSplitOn,
-              })
-            : null;
-          const autoGroups = buildDictAutoSearchGroups(
+          let merged = grouped;
+          if (spacingModulesMayRun) {
+            if (spacingEnabledMap.nonAeoAux) {
+              // 비아/어+보조 findHits는 동기 — 사전 추출본·Kiwi 형태소를 먼저 채운다(본조와 같은 판정).
+              await prepareNonAeoAuxSpacing(pageTexts, {
+                bootKiwi: () =>
+                  bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS }),
+              });
+            }
+            // 관형사형+의존명사(findHits 동기) — 데 표국 게이트 + Kiwi ETM→NNB.
+            if (spacingEnabledMap.dependentRieulKka) {
+              await Promise.all([
+                ensureDeHeadwordsLoaded(),
+                bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS }),
+              ]);
+            }
+            // 명사+위치 명사·무렵/녘/때문/동안 표제어 게이트.
+            // 색인이 없으면 해당 묶음은 내지 않는다.
+            if (
+              spacingEnabledMap.unlistedNounNoun ||
+              spacingEnabledMap.dependentRieulKka
+            ) {
+              await ensureStdictPosIndexLoaded();
+            }
+            await prepareSpacingFolderMorphCache(
+              pageTexts,
+              spacingEnabledMap,
+            ).catch(() => 0);
+            const spacingGroups = mergeSpacingFolderIntoSpellingResults(
+              pageTexts,
+              grouped,
+              spacingEnabledMap,
+            );
+            if (spacingGroups.length) {
+              merged = [...grouped, ...spacingGroups];
+            }
+          }
+          const dictNounOn = builtInEnabled[DICT_AUTO_SEARCH_NOUN_ID] === true;
+          const dictPronounOn = builtInEnabled[DICT_AUTO_SEARCH_PRONOUN_ID] === true;
+          const dictSplitOn = isCautionToggleOn(
+            cautionEnabled,
+            DICT_AUTO_SEARCH_SPLIT_ID,
+          );
+          if (dictNounOn || dictPronounOn || dictSplitOn) {
+            await ensureStdictPosIndexLoaded();
+            const morph = dictNounOn || dictSplitOn
+              ? await prepareDictAutoSearchMorph(pageTexts, merged, {
+                  spelling: dictNounOn,
+                  split: dictSplitOn,
+                })
+              : null;
+            const autoGroups = buildDictAutoSearchGroups(
+              pageTexts,
+              merged,
+              { noun: dictNounOn, pronoun: dictPronounOn, meaningSplit: dictSplitOn },
+              morph ? { analyze: morph.analyze } : {},
+            );
+            if (autoGroups.length) {
+              merged = [...merged, ...autoGroups];
+            }
+          }
+          const unlistedCompoundOn = isCautionToggleOn(
+            cautionEnabled,
+            UNLISTED_COMPOUND_NOUN_CAUTION_ID,
+          );
+          if (unlistedCompoundOn) {
+            await ensureStdictPosIndexLoaded();
+            await bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS });
+            const compoundGroups = buildUnlistedCompoundNounCautionGroups(pageTexts);
+            if (compoundGroups.length) {
+              merged = [...merged, ...compoundGroups];
+            }
+          }
+          merged = await enrichCautionYaldaGaneMorph(merged, pageTexts);
+          merged = await enrichCautionDoeDwaeMorph(merged, pageTexts);
+          merged = await enrichCautionKiwiMorph(merged, pageTexts);
+          merged = await enrichSpellingDaboInsideCompoundKeep(merged, pageTexts);
+          merged = pruneSpellingHitsOnNonBodyLines(merged, pageTexts);
+          merged = pruneSpellingHitsCutMidEojeol(merged, pageTexts);
+          merged = await mergePageBoundaryJoinsIntoSpellingResults(
             pageTexts,
             merged,
-            { noun: dictNounOn, pronoun: dictPronounOn, meaningSplit: dictSplitOn },
-            morph ? { analyze: morph.analyze } : {},
+            spellingActiveRules,
+            { globalExcludePhrases },
           );
-          if (autoGroups.length) {
-            merged = [...merged, ...autoGroups];
-          }
+          // ③·쪽 이음 등 개별 fill 뒤 — 일부만 채워진 실패를 여기서 막는다.
+          if (abortIfMorphFailed()) return { ok: false, abort: 'morph' };
+          scopeResults = sortSpellingResultsForDisplay(merged, pageTexts).slice();
+          flushSync(() => {
+            setSpellingResults(scopeResults);
+            setSpellingCheckDone(true);
+            const inst = scopeResults[0]?.instances[0] ?? null;
+            if (inst) {
+              first = inst;
+              setSpellingSelected(inst);
+            } else {
+              setSpellingSelected(null);
+            }
+          });
         }
-        const unlistedCompoundOn = isCautionToggleOn(
-          cautionEnabled,
-          UNLISTED_COMPOUND_NOUN_CAUTION_ID,
-        );
-        if (unlistedCompoundOn) {
-          await ensureStdictPosIndexLoaded();
-          await bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS });
-          const compoundGroups = buildUnlistedCompoundNounCautionGroups(pageTexts);
-          if (compoundGroups.length) {
-            merged = [...merged, ...compoundGroups];
-          }
-        }
-        merged = await enrichCautionYaldaGaneMorph(merged, pageTexts);
-        merged = await enrichCautionDoeDwaeMorph(merged, pageTexts);
-        merged = await enrichCautionKiwiMorph(merged, pageTexts);
-        merged = await enrichSpellingDaboInsideCompoundKeep(merged, pageTexts);
-        merged = pruneSpellingHitsOnNonBodyLines(merged, pageTexts);
-        merged = pruneSpellingHitsCutMidEojeol(merged, pageTexts);
-        merged = await mergePageBoundaryJoinsIntoSpellingResults(
-          pageTexts,
-          merged,
-          spellingActiveRules,
-          { globalExcludePhrases },
-        );
-        // ③·쪽 이음 등 개별 fill 뒤 — 일부만 채워진 실패를 여기서 막는다.
-        if (abortIfMorphFailed()) return;
-        scopeResults = sortSpellingResultsForDisplay(merged, pageTexts).slice();
-        flushSync(() => {
-          setSpellingResults(scopeResults);
-          setSpellingCheckDone(true);
-          const inst = scopeResults[0]?.instances[0] ?? null;
-          if (inst) {
-            first = inst;
-            setSpellingSelected(inst);
-          } else {
-            setSpellingSelected(null);
-          }
-        });
-      }
 
-      if (runConsistency) {
-        // 자동 검수 ④는 본보조 규칙만 돌리고, 직접 작업 결과는 그대로 둔다.
-        const auxiliaryOnly = Boolean(options.auxiliaryOnly);
-        const consistencyRules = auxiliaryOnly
-          ? consistencyCriteriaActiveRules.filter(isAuxiliaryVerbGroup)
-          : consistencyCriteriaActiveRules;
-        await bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS });
-        // ① 47항과 ④ 겹침 제거용 — 맞춤법을 안 돌린 경우에도 사전·형태소를 채운다.
-        await prepareNonAeoAuxSpacing(pageTexts, {
-          bootKiwi: () =>
-            bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS }),
-        });
-        const { results: grouped, errors } = await runRuleCheckAsync(
-          pageTexts,
-          consistencyRules,
-          {
-            globalExcludePhrases,
-            onProgress: reportCheckProgress,
-          },
-        );
-        allErrors.push(...errors);
-        if (errors.includes(MORPH_CONNECTION_FAILED_MESSAGE)) {
-          takeMorphConnectionFailure();
-          if (manageProcessing) setIsProcessing(false);
-          alert(MORPH_CONNECTION_FAILED_MESSAGE);
-          return;
-        }
-        const withZeroRows = finalizeConsistencyCheckResults(
-          pruneAuxiliaryOverlappingNonAeoSpacing(
-            pruneSpellingHitsOnNonBodyLines(
-              await enrichAuxiliaryDictSolid(
-                await enrichAuxiliaryNonAeoSpace(
-                  await enrichAuxiliaryGluedFromSpaced(
-                    finalizeConsistencyCheckResults(
-                      grouped,
-                      consistencyRules,
+        if (runConsistency) {
+          // 자동 검수 ④는 본보조 규칙만 돌리고, 직접 작업 결과는 그대로 둔다.
+          const auxiliaryOnly = Boolean(options.auxiliaryOnly);
+          const consistencyRules = auxiliaryOnly
+            ? consistencyCriteriaActiveRules.filter(isAuxiliaryVerbGroup)
+            : consistencyCriteriaActiveRules;
+          await bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS });
+          // ① 47항과 ④ 겹침 제거용 — 맞춤법을 안 돌린 경우에도 사전·형태소를 채운다.
+          await prepareNonAeoAuxSpacing(pageTexts, {
+            bootKiwi: () =>
+              bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS }),
+          });
+          const { results: grouped, errors } = await runRuleCheckAsync(
+            pageTexts,
+            consistencyRules,
+            {
+              globalExcludePhrases,
+              onProgress: reportCheckProgress,
+            },
+          );
+          if (errors.includes(MORPH_CONNECTION_FAILED_MESSAGE)) {
+            takeMorphConnectionFailure();
+            if (isSpellingKiwiBoundaryEnabled()) {
+              allErrors.push(...errors);
+              if (manageProcessing) setIsProcessing(false);
+              alert(MORPH_CONNECTION_FAILED_MESSAGE);
+              return { ok: false, abort: 'morph' };
+            }
+            allErrors.push(
+              ...errors.filter((e) => e !== MORPH_CONNECTION_FAILED_MESSAGE),
+            );
+          } else {
+            allErrors.push(...errors);
+          }
+          const withZeroRows = finalizeConsistencyCheckResults(
+            pruneAuxiliaryOverlappingNonAeoSpacing(
+              pruneSpellingHitsOnNonBodyLines(
+                await enrichAuxiliaryDictSolid(
+                  await enrichAuxiliaryNonAeoSpace(
+                    await enrichAuxiliaryGluedFromSpaced(
+                      finalizeConsistencyCheckResults(
+                        grouped,
+                        consistencyRules,
+                      ),
+                      pageTexts,
+                      {
+                        rules: consistencyRules,
+                        globalExcludePhrases,
+                      },
                     ),
                     pageTexts,
                     {
-                      rules: consistencyRules,
+                      rules: resolvedCustomRules,
                       globalExcludePhrases,
                     },
                   ),
-                  pageTexts,
-                  {
-                    rules: resolvedCustomRules,
-                    globalExcludePhrases,
-                  },
+                  { pageTexts },
                 ),
-                { pageTexts },
+                pageTexts,
               ),
               pageTexts,
             ),
-            pageTexts,
-          ),
-          consistencyRules,
-        );
-        if (abortIfMorphFailed()) return;
-        scopeResults = withZeroRows.slice();
-        flushSync(() => {
-          setConsistencyResults((prev) =>
-            auxiliaryOnly
-              ? [...prev.filter((g) => !isAuxiliaryVerbGroup(g)), ...scopeResults]
-              : scopeResults,
+            consistencyRules,
           );
-          setConsistencyCheckDone(true);
-          const inst =
-            withZeroRows.find((g) => g.instances.length > 0)?.instances[0] ??
-            null;
-          if (inst) {
-            first = inst;
-            setConsistencySelected(inst);
-          } else {
-            setConsistencySelected(null);
-          }
-        });
-      }
+          if (abortIfMorphFailed()) return { ok: false, abort: 'morph' };
+          scopeResults = withZeroRows.slice();
+          flushSync(() => {
+            setConsistencyResults((prev) =>
+              auxiliaryOnly
+                ? [...prev.filter((g) => !isAuxiliaryVerbGroup(g)), ...scopeResults]
+                : scopeResults,
+            );
+            setConsistencyCheckDone(true);
+            const inst =
+              withZeroRows.find((g) => g.instances.length > 0)?.instances[0] ??
+              null;
+            if (inst) {
+              first = inst;
+              setConsistencySelected(inst);
+            } else {
+              setConsistencySelected(null);
+            }
+          });
+        }
 
-      setResultVisibility((prev) => {
-        let next = normalizeResultVisibilityState(prev);
-        if (runSpelling) next = clearVisibilityForSource(next, 'spelling');
-        if (runConsistency) next = clearVisibilityForSource(next, 'consistency');
-        return next;
-      });
-
-      if (allErrors.length) {
-        alert(allErrors.join('\n'));
-      }
-
-      if (first) {
-        setActiveSource(scope);
-      }
-      const findingCount = scopeResults.reduce(
-        (n, g) => n + g.instances.length,
-        0,
-      );
-      await trackCheckRun(
-        {
-          scope,
-          findingCount,
-          activeRuleCount: activeTotal,
-        },
-        { uid: authUid, email: authEmail },
-      );
-      trackResultViewed({ scope, findingCount });
-      if (!skipPageJump) {
-        setCurrentPage(1);
-      }
-      if (manageProcessing) {
-        setIsProcessing(false);
-        setProgress(null);
-      }
-      if (!skipAfterAlert && runSpelling) {
-        const cautionCriteriaCount = countSpacingReviewActiveRules({
-          cautionEnabled,
+        setResultVisibility((prev) => {
+          let next = normalizeResultVisibilityState(prev);
+          if (runSpelling) next = clearVisibilityForSource(next, 'spelling');
+          if (runConsistency) next = clearVisibilityForSource(next, 'consistency');
+          return next;
         });
-        const builtinCriteriaCount = countBuiltInActiveRules({
-          builtInEnabled,
-        });
-        await alertSpellingCheckAfterRun(scopeResults, findingCount, {
-          cautionSelected: cautionCriteriaCount > 0,
-          builtinSelected: builtinCriteriaCount > 0,
-          loanwordSelected:
-            countLoanwordActiveRules({ builtInEnabled }) > 0,
-        }, { uid: authUid, email: authEmail });
-      }
-      if (!skipAfterAlert && runConsistency) {
-        const consistencyCriteria = countConsistencyCheckActiveRules(
-          customRules,
-          globalExcludePhrases,
+
+        if (allErrors.length) {
+          alert(allErrors.join('\n'));
+        }
+
+        if (first) {
+          setActiveSource(scope);
+        }
+        const findingCount = scopeResults.reduce(
+          (n, g) => n + g.instances.length,
+          0,
         );
-        await alertConsistencyCheckAfterRun(
-          scopeResults,
-          findingCount,
-          customRules,
-          {
-            literalSelected: consistencyCriteria.literalActive > 0,
-            unifySelected: consistencyCriteria.unifyActive > 0,
-            commonStringSelected: consistencyCriteria.commonStringActive > 0,
-            auxiliarySelected: consistencyCriteria.auxiliaryActive > 0,
-          },
-          { uid: authUid, email: authEmail, tab: 'consistency' },
-        );
+        try {
+          await trackCheckRun(
+            {
+              scope,
+              findingCount,
+              activeRuleCount: activeTotal,
+            },
+            { uid: authUid, email: authEmail },
+          );
+        } catch {
+          /* PostHog 실패는 검수를 끊지 않는다 */
+        }
+        try {
+          trackResultViewed({ scope, findingCount });
+        } catch {
+          /* 분석 실패 무시 */
+        }
+        if (!skipPageJump) {
+          setCurrentPage(1);
+        }
+        if (manageProcessing) {
+          setIsProcessing(false);
+          setProgress(null);
+        }
+        if (!skipAfterAlert && runSpelling) {
+          const cautionCriteriaCount = countSpacingReviewActiveRules({
+            cautionEnabled,
+          });
+          const builtinCriteriaCount = countBuiltInActiveRules({
+            builtInEnabled,
+          });
+          await alertSpellingCheckAfterRun(scopeResults, findingCount, {
+            cautionSelected: cautionCriteriaCount > 0,
+            builtinSelected: builtinCriteriaCount > 0,
+            loanwordSelected:
+              countLoanwordActiveRules({ builtInEnabled }) > 0,
+          }, { uid: authUid, email: authEmail });
+        }
+        if (!skipAfterAlert && runConsistency) {
+          const consistencyCriteria = countConsistencyCheckActiveRules(
+            customRules,
+            globalExcludePhrases,
+          );
+          await alertConsistencyCheckAfterRun(
+            scopeResults,
+            findingCount,
+            customRules,
+            {
+              literalSelected: consistencyCriteria.literalActive > 0,
+              unifySelected: consistencyCriteria.unifyActive > 0,
+              commonStringSelected: consistencyCriteria.commonStringActive > 0,
+              auxiliarySelected: consistencyCriteria.auxiliaryActive > 0,
+            },
+            { uid: authUid, email: authEmail, tab: 'consistency' },
+          );
+        }
+        if (!skipAfterCheck) {
+          setLastCompletedCheckScope(scope);
+          setWorkHistoryCommitGen((n) => n + 1);
+          await afterCheckRef.current?.();
+        }
+        return { ok: true, scopeResults, findingCount };
+      } catch (err) {
+        console.warn('[runCheckScope]', err);
+        // 전체 검수는 단계 알림을 미룬다. ④ 예외 뒤에도 ⑤가 이어져야 한다.
+        if (!skipAfterAlert) {
+          alert(CHECK_RUNTIME_ERROR_MESSAGE);
+        }
+        return { ok: false, abort: 'error' };
+      } finally {
+        if (manageProcessing) {
+          setIsProcessing(false);
+          setProgress(null);
+        }
       }
-      if (!skipAfterCheck) {
-        setLastCompletedCheckScope(scope);
-        setWorkHistoryCommitGen((n) => n + 1);
-        await afterCheckRef.current?.();
-      }
-      return { ok: true, scopeResults, findingCount };
     },
     [
       pageTexts,
@@ -884,9 +925,9 @@ export function useRuleCheck({
 
     let displayLive = true;
     const timers = [];
-    /** @type {{ ok: true, scopeResults: import('../lib/ruleEngine.js').RuleResultGroup[], findingCount: number } | void} */
+    /** @type {{ ok?: boolean, abort?: 'morph' | 'error', scopeResults?: import('../lib/ruleEngine.js').RuleResultGroup[], findingCount?: number } | void} */
     let spellingOut;
-    /** @type {{ ok: true, scopeResults: import('../lib/ruleEngine.js').RuleResultGroup[], findingCount: number } | void} */
+    /** @type {{ ok?: boolean, abort?: 'morph' | 'error', scopeResults?: import('../lib/ruleEngine.js').RuleResultGroup[], findingCount?: number } | void} */
     let consistencyOut;
     /** @type {{ ok?: boolean, findings?: number } | void} */
     let unifyOut;
@@ -895,6 +936,7 @@ export function useRuleCheck({
     /** @type {import('../lib/ruleEngine.js').RuleResultGroup[]} */
     let consistencyGroups = [];
     let morphAborted = false;
+    let keepPartialResults = false;
     try {
       const bumpDisplay = (index) => {
         if (!displayLive) return;
@@ -954,7 +996,12 @@ export function useRuleCheck({
       if (spellingMayRun) {
         spellingOut = await runCheckScope('spelling', innerOptions);
         if (!spellingOut?.ok) {
-          morphAborted = true;
+          if (spellingOut?.abort === 'error') {
+            keepPartialResults = true;
+            alert(CHECK_RUNTIME_ERROR_MESSAGE);
+          } else {
+            morphAborted = true;
+          }
           return;
         }
         spellingGroups = (spellingOut.scopeResults ?? []).slice();
@@ -991,11 +1038,17 @@ export function useRuleCheck({
             auxiliaryOnly: true,
           });
           if (!consistencyOut?.ok) {
-            morphAborted = true;
-            return;
+            if (consistencyOut?.abort === 'error') {
+              consistencyGroups = [];
+              ranThisCheck.auxiliary = false;
+            } else {
+              morphAborted = true;
+              return;
+            }
+          } else {
+            consistencyGroups = (consistencyOut.scopeResults ?? []).slice();
+            ranThisCheck.auxiliary = true;
           }
-          consistencyGroups = (consistencyOut.scopeResults ?? []).slice();
-          ranThisCheck.auxiliary = true;
         } catch (err) {
           console.warn('[runAllCheck] ④ 본용언·보조용언', err);
           consistencyGroups = [];
@@ -1042,9 +1095,12 @@ export function useRuleCheck({
       }
 
       if (takeMorphConnectionFailure()) {
-        morphAborted = true;
-        alert(MORPH_CONNECTION_FAILED_MESSAGE);
-        return;
+        // 경계 OFF(배포 기본): ①과 같이 결과·타임라인을 유지하고 폐기하지 않는다.
+        if (isSpellingKiwiBoundaryEnabled()) {
+          morphAborted = true;
+          alert(MORPH_CONNECTION_FAILED_MESSAGE);
+          return;
+        }
       }
 
       goToStep(
@@ -1077,6 +1133,10 @@ export function useRuleCheck({
           prev.filter((g) => !isAuxiliaryVerbGroup(g)),
         );
       });
+      return;
+    }
+    if (keepPartialResults) {
+      // 예외 — 이미 올린 결과는 두고 빈 배열로 덮지 않는다.
       return;
     }
 
@@ -1201,136 +1261,157 @@ export function useRuleCheck({
       setIsProcessing(true);
       setProgress({ current: 0, total: pageTexts.length, phase: 'check' });
 
-      await bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS });
-      const { results: grouped, errors } = await runRuleCheckAsync(
-        pageTexts,
-        rules,
-        {
-          globalExcludePhrases,
-          onProgress: (current, total) => {
-            setProgress({ current, total, phase: 'check' });
+      try {
+        await bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS });
+        const { results: grouped, errors } = await runRuleCheckAsync(
+          pageTexts,
+          rules,
+          {
+            globalExcludePhrases,
+            onProgress: (current, total) => {
+              setProgress({ current, total, phase: 'check' });
+            },
           },
-        },
-      );
-      if (errors.includes(MORPH_CONNECTION_FAILED_MESSAGE)) {
-        setIsProcessing(false);
-        alert(MORPH_CONNECTION_FAILED_MESSAGE);
-        return;
-      }
+        );
+        if (errors.includes(MORPH_CONNECTION_FAILED_MESSAGE)) {
+          if (isSpellingKiwiBoundaryEnabled()) {
+            setIsProcessing(false);
+            alert(MORPH_CONNECTION_FAILED_MESSAGE);
+            return;
+          }
+        }
+        const scopeErrors = isSpellingKiwiBoundaryEnabled()
+          ? errors
+          : errors.filter((e) => e !== MORPH_CONNECTION_FAILED_MESSAGE);
 
-      const withZeroRows = finalizeConsistencyCheckResults(grouped, rules);
-      const prevResults = consistencyResultsRef.current;
-      const literalTails = new Set(
-        filterCustomRulesByConsistencyScope(
-          consistencyActiveRules,
-          'literal-slot',
-        )
-          .map((r) => normalizeConsistencyVariant(r.tailWord))
-          .filter(Boolean),
-      );
-      const kept =
-        subset === 'unify'
-          ? prevResults.filter((g) => {
-              if (consistencyGroupScope(g) === 'auxiliary') return true;
-              if (g.patternKind === 'phrase-slot-find') return true;
-              if (!LITERAL_SLOT_PATTERN_KINDS.includes(g.patternKind ?? '')) {
-                return true;
-              }
-              const tail = resolveConsistencyGroupTailWord(g);
-              return Boolean(tail && literalTails.has(tail));
-            })
-          : subset === 'literal-slot'
-            ? prevResults.filter(
-                (g) =>
-                  consistencyGroupScope(g) !== 'literal-slot' ||
-                  isConsistencyUnifyResultGroup(resolvedCustomRules, g),
-              )
-            : prevResults.filter((g) => consistencyGroupScope(g) !== subset);
-      const enrichedResults = finalizeConsistencyCheckResults(
-        pruneSpellingHitsOnNonBodyLines(
-          await enrichAuxiliaryDictSolid(
-            await enrichAuxiliaryNonAeoSpace(
-              await enrichAuxiliaryGluedFromSpaced(
-                finalizeConsistencyCheckResults(
-                  [...kept, ...withZeroRows],
-                  rules,
+        const withZeroRows = finalizeConsistencyCheckResults(grouped, rules);
+        const prevResults = consistencyResultsRef.current;
+        const literalTails = new Set(
+          filterCustomRulesByConsistencyScope(
+            consistencyActiveRules,
+            'literal-slot',
+          )
+            .map((r) => normalizeConsistencyVariant(r.tailWord))
+            .filter(Boolean),
+        );
+        const kept =
+          subset === 'unify'
+            ? prevResults.filter((g) => {
+                if (consistencyGroupScope(g) === 'auxiliary') return true;
+                if (g.patternKind === 'phrase-slot-find') return true;
+                if (!LITERAL_SLOT_PATTERN_KINDS.includes(g.patternKind ?? '')) {
+                  return true;
+                }
+                const tail = resolveConsistencyGroupTailWord(g);
+                return Boolean(tail && literalTails.has(tail));
+              })
+            : subset === 'literal-slot'
+              ? prevResults.filter(
+                  (g) =>
+                    consistencyGroupScope(g) !== 'literal-slot' ||
+                    isConsistencyUnifyResultGroup(resolvedCustomRules, g),
+                )
+              : prevResults.filter((g) => consistencyGroupScope(g) !== subset);
+        const enrichedResults = finalizeConsistencyCheckResults(
+          pruneSpellingHitsOnNonBodyLines(
+            await enrichAuxiliaryDictSolid(
+              await enrichAuxiliaryNonAeoSpace(
+                await enrichAuxiliaryGluedFromSpaced(
+                  finalizeConsistencyCheckResults(
+                    [...kept, ...withZeroRows],
+                    rules,
+                  ),
+                  pageTexts,
+                  { rules, globalExcludePhrases },
                 ),
                 pageTexts,
-                { rules, globalExcludePhrases },
+                {
+                  rules: resolvedCustomRules,
+                  globalExcludePhrases,
+                },
               ),
-              pageTexts,
-              {
-                rules: resolvedCustomRules,
-                globalExcludePhrases,
-              },
+              { pageTexts },
             ),
-            { pageTexts },
+            pageTexts,
           ),
-          pageTexts,
-        ),
-        rules,
-      );
-      setConsistencyResults(enrichedResults);
-      setConsistencyCheckDone(true);
-      setResultVisibility((prev) => {
-        let next = normalizeResultVisibilityState(prev);
-        for (const row of withZeroRows) {
-          next = clearVisibilityForGroup(next, 'consistency', row);
-        }
-        return next;
-      });
-
-      const inst =
-        withZeroRows.find((g) => g.instances.length > 0)?.instances[0] ?? null;
-      if (inst) {
-        setActiveSource('consistency');
-        setConsistencySelected(inst);
-      }
-
-      if (errors.length) {
-        alert(errors.join('\n'));
-      }
-
-      const findingCount = withZeroRows.reduce(
-        (n, g) => n + g.instances.length,
-        0,
-      );
-      await trackCheckRun(
-        {
-          scope:
-            subset === 'auxiliary'
-              ? 'consistency-aux'
-              : subset === 'unify'
-                ? 'consistency-unify'
-                : 'consistency-literal',
-          findingCount,
-          activeRuleCount: rules.length,
-        },
-        { uid: authUid, email: authEmail },
-      );
-      trackResultViewed({ scope: 'consistency', findingCount });
-
-      if (subset === 'unify') {
-        await alertConsistencyCheckAfterRun(
-          withZeroRows,
-          findingCount,
-          resolvedCustomRules,
-          {
-            literalSelected: false,
-            unifySelected: true,
-            commonStringSelected: false,
-            auxiliarySelected: false,
-          },
-          { uid: authUid, email: authEmail, tab: 'consistency' },
+          rules,
         );
-      }
+        setConsistencyResults(enrichedResults);
+        setConsistencyCheckDone(true);
+        setResultVisibility((prev) => {
+          let next = normalizeResultVisibilityState(prev);
+          for (const row of withZeroRows) {
+            next = clearVisibilityForGroup(next, 'consistency', row);
+          }
+          return next;
+        });
 
-      setCurrentPage(inst?.pageNum ?? 1);
-      setIsProcessing(false);
-      setProgress(null);
-      setLastCompletedCheckScope('consistency');
-      setWorkHistoryCommitGen((n) => n + 1);
-      await afterCheckRef.current?.();
+        const inst =
+          withZeroRows.find((g) => g.instances.length > 0)?.instances[0] ?? null;
+        if (inst) {
+          setActiveSource('consistency');
+          setConsistencySelected(inst);
+        }
+
+        if (scopeErrors.length) {
+          alert(scopeErrors.join('\n'));
+        }
+
+        const findingCount = withZeroRows.reduce(
+          (n, g) => n + g.instances.length,
+          0,
+        );
+        try {
+          await trackCheckRun(
+            {
+              scope:
+                subset === 'auxiliary'
+                  ? 'consistency-aux'
+                  : subset === 'unify'
+                    ? 'consistency-unify'
+                    : 'consistency-literal',
+              findingCount,
+              activeRuleCount: rules.length,
+            },
+            { uid: authUid, email: authEmail },
+          );
+        } catch {
+          /* PostHog 실패는 검수를 끊지 않는다 */
+        }
+        try {
+          trackResultViewed({ scope: 'consistency', findingCount });
+        } catch {
+          /* 분석 실패 무시 */
+        }
+
+        if (subset === 'unify') {
+          await alertConsistencyCheckAfterRun(
+            withZeroRows,
+            findingCount,
+            resolvedCustomRules,
+            {
+              literalSelected: false,
+              unifySelected: true,
+              commonStringSelected: false,
+              auxiliarySelected: false,
+            },
+            { uid: authUid, email: authEmail, tab: 'consistency' },
+          );
+        }
+
+        setCurrentPage(inst?.pageNum ?? 1);
+        setIsProcessing(false);
+        setProgress(null);
+        setLastCompletedCheckScope('consistency');
+        setWorkHistoryCommitGen((n) => n + 1);
+        await afterCheckRef.current?.();
+      } catch (err) {
+        console.warn('[runConsistencyScopeCheck]', err);
+        alert(CHECK_RUNTIME_ERROR_MESSAGE);
+      } finally {
+        setIsProcessing(false);
+        setProgress(null);
+      }
     },
     [
       pageTexts,

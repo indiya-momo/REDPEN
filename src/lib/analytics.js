@@ -117,7 +117,8 @@ let analyticsInitPromise = null;
 /** PostHog init 완료까지 대기 (identify 타이밍 보장) */
 export function waitForAnalyticsReady() {
   if (!analyticsInitPromise) {
-    analyticsInitPromise = initAnalytics();
+    // 광고 차단 등으로 init이 실패해도 검수 경로의 await가 끊기지 않게 한다.
+    analyticsInitPromise = initAnalytics().catch(() => {});
   }
   return analyticsInitPromise;
 }
@@ -311,41 +312,46 @@ export async function initAnalytics() {
     return;
   }
 
-  const { default: posthog } = await import('posthog-js');
-  const host = resolvePostHogHost();
-
-  posthog.init(key, {
-    api_host: host,
-    autocapture: false,
-    capture_pageview: false,
-    capture_pageleave: false,
-    disable_session_recording: true,
-    persistence: 'localStorage',
-    person_profiles: 'identified_only',
-  });
-
-  posthogClient = posthog;
-  posthog.opt_in_capturing();
-
   try {
-    if (!sessionStorage.getItem(SESSION_SENT_KEY)) {
-      sessionStorage.setItem(SESSION_SENT_KEY, '1');
+    const { default: posthog } = await import('posthog-js');
+    const host = resolvePostHogHost();
+
+    posthog.init(key, {
+      api_host: host,
+      autocapture: false,
+      capture_pageview: false,
+      capture_pageleave: false,
+      disable_session_recording: true,
+      persistence: 'localStorage',
+      person_profiles: 'identified_only',
+    });
+
+    posthogClient = posthog;
+    posthog.opt_in_capturing();
+
+    try {
+      if (!sessionStorage.getItem(SESSION_SENT_KEY)) {
+        sessionStorage.setItem(SESSION_SENT_KEY, '1');
+        captureAnalytics('session_start', {
+          app_version: APP_VERSION,
+          build_id: UI_BUILD_ID,
+          deploy_mode: deployModeLabel(),
+        });
+      }
+    } catch {
       captureAnalytics('session_start', {
         app_version: APP_VERSION,
         build_id: UI_BUILD_ID,
         deploy_mode: deployModeLabel(),
       });
     }
-  } catch {
-    captureAnalytics('session_start', {
-      app_version: APP_VERSION,
-      build_id: UI_BUILD_ID,
-      deploy_mode: deployModeLabel(),
-    });
-  }
 
-  flushPendingCaptures();
-  flushPendingIdentify();
+    flushPendingCaptures();
+    flushPendingIdentify();
+  } catch {
+    pendingCaptures.length = 0;
+    pendingIdentify = null;
+  }
 }
 
 /**
