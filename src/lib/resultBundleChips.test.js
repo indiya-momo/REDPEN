@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AUX_VERB_PAIR_UNIFY_PATTERN_KIND } from './auxiliaryVerbPairUnify.js';
 import {
   buildAllCheckResultSummary,
   formatAllCheckCompleteMessage,
@@ -82,6 +83,23 @@ describe('buildAllCheckResultSummary', () => {
         { id: 'caution', findingsCount: 1 },
         { id: 'unifyFind', findingsCount: 2 },
       ],
+    });
+  });
+
+  it('통일 권고 복사 묶음은 본보조 건수에 넣지 않는다', () => {
+    const summary = buildAllCheckResultSummary({
+      consistencyGroups: [
+        { patternKind: 'auxiliary-verb', instances: [{}, {}, {}] },
+        {
+          patternKind: AUX_VERB_PAIR_UNIFY_PATTERN_KIND,
+          instances: [{}, {}],
+        },
+      ],
+      includeUnifyChip: false,
+    });
+    expect(summary).toEqual({
+      totalFindings: 3,
+      chips: [{ id: 'auxiliary', findingsCount: 3 }],
     });
   });
 

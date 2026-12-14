@@ -70,8 +70,9 @@ export function normalizeRuleSet(set) {
             consistencyDecisions,
           })
         : undefined;
+  const workHistory = normalizeWorkHistory(set.workHistory);
 
-  return {
+  const normalized = {
     ...set,
     builtInEnabled,
     spacingFolderEnabled,
@@ -100,7 +101,7 @@ export function normalizeRuleSet(set) {
     memo: normalizeProjectMemo(set.memo),
     pillarMemos: normalizeProjectPillarMemos(set.pillarMemos),
     projectContext,
-    workHistory: normalizeWorkHistory(set.workHistory),
+    ...(workHistory ? { workHistory } : {}),
     manualFindings: normalizeManualFindings(set.manualFindings),
     consistencyDecisions,
     criteriaCheckpoint,
@@ -111,4 +112,9 @@ export function normalizeRuleSet(set) {
         ? set.metaUpdatedAt
         : undefined,
   };
+  if (!workHistory) delete normalized.workHistory;
+  for (const key of Object.keys(normalized)) {
+    if (normalized[key] === undefined) delete normalized[key];
+  }
+  return normalized;
 }

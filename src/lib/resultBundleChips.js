@@ -10,6 +10,7 @@ import {
 } from './checkResultsAccordion.js';
 import { omitCautionGroupsOverlappingUnify } from './omitUnlistedCautionUnifyOverlap.js';
 import { coveredByManualFinding } from './manuscriptWorkbench/findingsSink.js';
+import { isAuxVerbPairUnifyGroup } from './auxiliaryVerbPairUnifyStemRows.js';
 
 export const RESULT_BUNDLE_CHIP_LABEL = {
   builtin: '맞춤법',
@@ -89,11 +90,15 @@ export function buildAllCheckResultSummary({
     customRules,
   );
   const builtinFolderAll = builtinFolderEntries(spellingParts);
+  // 결과창 ④와 같이 통일 권고(pair-unify) 복사 묶음은 본보조 건수에 넣지 않는다.
+  const auxiliaryEntries = (consistencyParts.auxiliary ?? []).filter(
+    (entry) => !isAuxVerbPairUnifyGroup(entry.group),
+  );
   const numbered = [
     { id: 'builtin', entries: builtinFolderAll },
     { id: 'loanword', entries: spellingParts.loanword },
     { id: 'caution', entries: spellingParts.caution },
-    { id: 'auxiliary', entries: consistencyParts.auxiliary },
+    { id: 'auxiliary', entries: auxiliaryEntries },
   ];
   /** @type {Array<{ id: string, findingsCount: number }>} */
   const chips = numbered
@@ -110,7 +115,7 @@ export function buildAllCheckResultSummary({
     ...builtinFolderAll,
     ...spellingParts.loanword,
     ...spellingParts.caution,
-    ...consistencyParts.auxiliary,
+    ...auxiliaryEntries,
   ];
   const unifyCount = includeUnifyChip ? unifyFindings : 0;
   return {

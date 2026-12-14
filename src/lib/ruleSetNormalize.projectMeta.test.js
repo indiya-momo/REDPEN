@@ -8,6 +8,32 @@ import {
 } from './auxiliaryVerbRegister.js';
 
 describe('normalizeRuleSet project meta', () => {
+  it('작업 이력이 없으면 workHistory 키를 넣지 않는다', () => {
+    const normalized = normalizeRuleSet({
+      id: 'set_1',
+      name: '테스트',
+      builtInEnabled: {},
+      cautionEnabled: {},
+      customRules: [],
+      workHistory: undefined,
+    });
+    expect(Object.hasOwn(normalized, 'workHistory')).toBe(false);
+  });
+
+  it('작업 이력이 있으면 workHistory를 유지한다', () => {
+    const normalized = normalizeRuleSet({
+      id: 'set_1',
+      name: '테스트',
+      builtInEnabled: {},
+      cautionEnabled: {},
+      customRules: [],
+      workHistory: [{ at: '2026-07-05T10:00:00.000Z', spelling: 3 }],
+    });
+    expect(normalized.workHistory).toEqual([
+      { at: '2026-07-05T10:00:00.000Z', spelling: 3 },
+    ]);
+  });
+
   it('본조 정책 버전이 없으면 꺼진 ④를 기본 켜짐으로 맞춘다', () => {
     const allOff = setAllAuxiliaryVerbBundles(
       ensureDefaultAuxiliaryVerbs([]),

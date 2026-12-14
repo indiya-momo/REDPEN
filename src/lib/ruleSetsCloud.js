@@ -6,6 +6,7 @@ import {
   setDoc,
 } from 'firebase/firestore';
 import { firebaseApp, isFirebaseAuthConfigured } from './firebaseAuth.js';
+import { omitUndefinedDeep } from './sharePackage.js';
 
 const COLLECTION = 'userCriteria';
 
@@ -130,7 +131,7 @@ export async function saveRuleSetsCloud(uid, ruleSets, activeSetId, deletedIds) 
   if (!isRuleSetsCloudEnabled() || !id) return false;
 
   const payload = {
-    ruleSets,
+    ruleSets: omitUndefinedDeep(ruleSets),
     activeSetId: activeSetId ?? null,
     updatedAt: serverTimestamp(),
   };

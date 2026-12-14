@@ -150,10 +150,11 @@ function capStoredList(list, max) {
  */
 export function capRuleSetForStorage(set) {
   if (!set || typeof set !== 'object') return set;
-  return {
-    ...set,
-    workHistory: capStoredList(set.workHistory, MAX_WORK_HISTORY_ENTRIES),
-  };
+  const workHistory = capStoredList(set.workHistory, MAX_WORK_HISTORY_ENTRIES);
+  const next = { ...set };
+  if (Array.isArray(workHistory)) next.workHistory = workHistory;
+  else delete next.workHistory;
+  return next;
 }
 
 /**
