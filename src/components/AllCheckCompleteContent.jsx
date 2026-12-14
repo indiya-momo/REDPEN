@@ -8,9 +8,14 @@ import { formatResultBundleChipText } from '../lib/resultBundleChips.js';
  * @param {{
  *   totalFindings: number,
  *   chips: Array<{ id: string, findingsCount: number }>,
+ *   extraMessage?: string,
  * }} props
  */
-export default function AllCheckCompleteContent({ totalFindings, chips }) {
+export default function AllCheckCompleteContent({
+  totalFindings,
+  chips,
+  extraMessage,
+}) {
   return (
     <div className="app-dialog__all-check-summary">
       <div className="results-header results-header--total-only">
@@ -34,6 +39,9 @@ export default function AllCheckCompleteContent({ totalFindings, chips }) {
             </span>
           ))}
         </div>
+      ) : null}
+      {extraMessage ? (
+        <p className="app-dialog__all-check-note">{extraMessage}</p>
       ) : null}
     </div>
   );

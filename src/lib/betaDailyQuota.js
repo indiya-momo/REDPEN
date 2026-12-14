@@ -1542,15 +1542,20 @@ export async function consumeBetaDailyQuota(
 /**
  * @param {string} uid
  * @param {{
- *   onConsumed?: () => void,
  *   authEmail?: string,
  *   checkTab?: BetaQuotaTab,
- *   skipConsumedAlert?: boolean,
  * }} [options]
+ * @returns {Promise<{
+ *   proceed: boolean,
+ *   consume?: boolean,
+ *   email?: string,
+ *   tab?: 'spelling' | 'consistency',
+ *   nowMs?: number,
+ * }>}
  */
-export async function assertBetaDailyCheckOrAlert(uid, options = {}) {
+async function gateBetaDailyCheck(uid, options = {}) {
   if (!assertLoggedInForCheckOrAlert(uid)) {
-    return false;
+    return { proceed: false };
   }
   const email = options.authEmail ?? '';
   const tab = normalizeBetaQuotaTab(options.checkTab ?? 'spelling');
@@ -1560,13 +1565,63 @@ export async function assertBetaDailyCheckOrAlert(uid, options = {}) {
     await ensureTrialGrantedIfMissing(uid);
   }
   if (!isBetaDailyQuotaEnforcedForUser(uid, email, userPlan, remotePolicy.serverNowMs)) {
-    return true;
+    return {
+      proceed: true,
+      consume: false,
+      email,
+      tab,
+      nowMs: remotePolicy.serverNowMs,
+    };
   }
-  const result = await consumeBetaDailyQuota(
-    uid,
+  const status = await getBetaDailyQuotaStatus(uid, email);
+  const available =
+    tab === 'spelling'
+      ? Number(status.spellingAvailable) || 0
+      : Number(status.consistencyAvailable) || 0;
+  if (available <= 0) {
+    alert('검수권이 없습니다');
+    return { proceed: false };
+  }
+  return {
+    proceed: true,
+    consume: true,
     email,
     tab,
-    remotePolicy.serverNowMs,
+    nowMs: remotePolicy.serverNowMs,
+  };
+}
+
+/**
+ * 차감 없이 한도만 확인한다.
+ * @param {string} uid
+ * @param {{
+ *   authEmail?: string,
+ *   checkTab?: BetaQuotaTab,
+ * }} [options]
+ */
+export async function assertBetaDailyQuotaAvailableOrAlert(uid, options = {}) {
+  const gate = await gateBetaDailyCheck(uid, options);
+  return gate.proceed;
+}
+
+/**
+ * @param {string} uid
+ * @param {{
+ *   onConsumed?: () => void,
+ *   authEmail?: string,
+ *   checkTab?: BetaQuotaTab,
+ *   skipConsumedAlert?: boolean,
+ * }} [options]
+ */
+export async function assertBetaDailyCheckOrAlert(uid, options = {}) {
+  const gate = await gateBetaDailyCheck(uid, options);
+  if (!gate.proceed) return false;
+  if (!gate.consume) return true;
+  const result = await consumeBetaDailyQuota(
+    uid,
+    gate.email,
+    gate.tab,
+    gate.nowMs,
   );
   if (!result.ok) {
     alert('검수권이 없습니다');
@@ -1578,7 +1633,7 @@ export async function assertBetaDailyCheckOrAlert(uid, options = {}) {
     typeof result.tabLimit === 'number'
   ) {
     alert(
-      formatBetaQuotaConsumedAlert(tab, result.tabCount, result.tabLimit, {
+      formatBetaQuotaConsumedAlert(gate.tab, result.tabCount, result.tabLimit, {
         dailyRemaining: result.dailyRemaining,
         bonusRemaining: result.bonusRemaining,
       }),

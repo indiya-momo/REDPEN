@@ -339,6 +339,16 @@
   cursor: default;
 }
 
+.app-dialog__all-check-note {
+  margin: 0;
+  max-width: 100%;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+  text-align: center;
+  word-break: keep-all;
+}
+
 
 .app-dialog__project-name {
   font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;

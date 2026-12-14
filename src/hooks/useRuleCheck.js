@@ -80,7 +80,10 @@ import {
   resolveConsistencyGroupTailWord,
 } from '../lib/consistencyUnifyRegister.js';
 import { normalizeConsistencyVariant } from '../lib/compoundPairRegister.js';
-import { assertBetaDailyCheckOrAlert } from '../lib/betaDailyQuota.js';
+import {
+  assertBetaDailyCheckOrAlert,
+  assertBetaDailyQuotaAvailableOrAlert,
+} from '../lib/betaDailyQuota.js';
 import {
   ALL_CHECK_SPELLING_DISPLAY_IDS,
   estimateAllCheckMinutes,
@@ -873,18 +876,13 @@ export function useRuleCheck({
     }
 
     if (
-      !(await assertBetaDailyCheckOrAlert(authUid, {
+      !(await assertBetaDailyQuotaAvailableOrAlert(authUid, {
         authEmail,
         checkTab: 'spelling',
-        onConsumed: onBetaQuotaConsumed,
-        skipConsumedAlert: true,
       }))
     ) {
       return;
     }
-    const paidKey = manuscriptCheckKey(pageTexts);
-    setPaidManuscriptKey(paidKey);
-    rememberAllCheckPaidKey(paidKey);
 
     const pages = pageTexts.length;
     clearMorphConnectionFailure();
@@ -904,7 +902,8 @@ export function useRuleCheck({
       auxiliary: auxiliaryMayRun,
       unify: unifyMayRun,
     };
-    setLastAllCheckRan(ranThisCheck);
+    const prevLastAllCheckRan = lastAllCheckRan;
+    setLastAllCheckRan({ ...ranThisCheck });
     const estimatedMinutes = estimateAllCheckMinutes(pages, timelineSteps);
     const spellingDisplayCount = timelineSteps.filter((s) =>
       ALL_CHECK_SPELLING_DISPLAY_IDS.includes(s.id),
@@ -937,6 +936,25 @@ export function useRuleCheck({
     let consistencyGroups = [];
     let morphAborted = false;
     let keepPartialResults = false;
+    let quotaConsumed = false;
+    const consumeAllCheckQuota = async () => {
+      if (quotaConsumed) return true;
+      if (
+        !(await assertBetaDailyCheckOrAlert(authUid, {
+          authEmail,
+          checkTab: 'spelling',
+          onConsumed: onBetaQuotaConsumed,
+          skipConsumedAlert: true,
+        }))
+      ) {
+        return false;
+      }
+      quotaConsumed = true;
+      const paidKey = manuscriptCheckKey(pageTexts);
+      setPaidManuscriptKey(paidKey);
+      rememberAllCheckPaidKey(paidKey);
+      return true;
+    };
     try {
       const bumpDisplay = (index) => {
         if (!displayLive) return;
@@ -1005,6 +1023,10 @@ export function useRuleCheck({
           return;
         }
         spellingGroups = (spellingOut.scopeResults ?? []).slice();
+        if (!(await consumeAllCheckQuota())) {
+          morphAborted = true;
+          return;
+        }
         // ①~③ 끝나자마자 건수가 왼쪽 탭에 붙도록 결과를 먼저 올린다(칸은 검수 중 Reveal 유지).
         flushSync(() => {
           setSpellingResults(spellingGroups);
@@ -1041,6 +1063,7 @@ export function useRuleCheck({
             if (consistencyOut?.abort === 'error') {
               consistencyGroups = [];
               ranThisCheck.auxiliary = false;
+              setLastAllCheckRan({ ...ranThisCheck });
             } else {
               morphAborted = true;
               return;
@@ -1048,11 +1071,17 @@ export function useRuleCheck({
           } else {
             consistencyGroups = (consistencyOut.scopeResults ?? []).slice();
             ranThisCheck.auxiliary = true;
+            setLastAllCheckRan({ ...ranThisCheck });
+            if (!spellingMayRun && !(await consumeAllCheckQuota())) {
+              morphAborted = true;
+              return;
+            }
           }
         } catch (err) {
           console.warn('[runAllCheck] ④ 본용언·보조용언', err);
           consistencyGroups = [];
           ranThisCheck.auxiliary = false;
+          setLastAllCheckRan({ ...ranThisCheck });
         }
         consistencyMs = performance.now() - consistencyStarted;
         flushSync(() => {
@@ -1092,6 +1121,13 @@ export function useRuleCheck({
         unifyMs = performance.now() - unifyStarted;
         // 예정만 있고 찾기 패널 미등록·실패면 ran.unify를 끄고 빈 ⑤ 0칸을 만들지 않는다.
         ranThisCheck.unify = Boolean(unifyOut?.ok);
+        setLastAllCheckRan({ ...ranThisCheck });
+        if (unifyOut?.ok && !quotaConsumed) {
+          if (!(await consumeAllCheckQuota())) {
+            morphAborted = true;
+            return;
+          }
+        }
       }
 
       if (takeMorphConnectionFailure()) {
@@ -1132,16 +1168,18 @@ export function useRuleCheck({
         setConsistencyResults((prev) =>
           prev.filter((g) => !isAuxiliaryVerbGroup(g)),
         );
+        setLastAllCheckRan(prevLastAllCheckRan);
       });
       return;
     }
     if (keepPartialResults) {
       // 예외 — 이미 올린 결과는 두고 빈 배열로 덮지 않는다.
+      setLastAllCheckRan(prevLastAllCheckRan);
       return;
     }
 
     flushSync(() => {
-      setLastAllCheckRan(ranThisCheck);
+      setLastAllCheckRan({ ...ranThisCheck });
       if (spellingMayRun) {
         setSpellingResults(spellingGroups);
         setSpellingCheckDone(true);
@@ -1180,6 +1218,7 @@ export function useRuleCheck({
       });
       await alertAllCheckAfterRun(summary, {
         unlockExportGuide: Boolean(consistencyOut?.ok),
+        auxiliarySkipped: auxiliaryMayRun && !ranThisCheck.auxiliary,
       });
     }
   }, [
@@ -1196,6 +1235,7 @@ export function useRuleCheck({
     authEmail,
     onBetaQuotaConsumed,
     runCheckScope,
+    lastAllCheckRan,
     setIsProcessing,
     setProgress,
   ]);

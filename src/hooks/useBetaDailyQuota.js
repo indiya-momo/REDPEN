@@ -41,61 +41,63 @@ export function useBetaDailyQuota(uid, email = '', plan) {
   const [enforcedState, setEnforcedState] = useState(true);
 
   const refresh = useCallback(async () => {
-    const policy = await fetchQuotaPolicy();
-    const mode = isLocalDevQuotaRelaxed() ? 'dev' : policy.mode;
-    setQuotaMode(mode);
-    const enforced = isBetaDailyQuotaEnforcedForUser(
-      uid,
-      email,
-      plan,
-      policy.serverNowMs,
-    );
-    setEnforcedState(enforced);
-    if (!enforced && mode !== 'dev') {
-      setLoading(false);
-      setSpellingConsumed(false);
-      setConsistencyConsumed(false);
-      setUnifyConsumed(false);
-      setSpellingCount(0);
-      setConsistencyCount(0);
-      setUnifyCount(0);
-      setSpellingTabLimit(BETA_TAB_LIMIT_DEFAULT);
-      setConsistencyTabLimit(BETA_TAB_LIMIT_DEFAULT);
-      setUnifyTabLimit(BETA_TAB_LIMIT_DEFAULT);
-      setHasFeedbackBonusToday(false);
+    try {
+      const policy = await fetchQuotaPolicy();
+      const mode = isLocalDevQuotaRelaxed() ? 'dev' : policy.mode;
+      setQuotaMode(mode);
+      const enforced = isBetaDailyQuotaEnforcedForUser(
+        uid,
+        email,
+        plan,
+        policy.serverNowMs,
+      );
+      setEnforcedState(enforced);
+      if (!enforced && mode !== 'dev') {
+        setSpellingConsumed(false);
+        setConsistencyConsumed(false);
+        setUnifyConsumed(false);
+        setSpellingCount(0);
+        setConsistencyCount(0);
+        setUnifyCount(0);
+        setSpellingTabLimit(BETA_TAB_LIMIT_DEFAULT);
+        setConsistencyTabLimit(BETA_TAB_LIMIT_DEFAULT);
+        setUnifyTabLimit(BETA_TAB_LIMIT_DEFAULT);
+        setHasFeedbackBonusToday(false);
+        setHasBoostApprovedToday(false);
+        setDailyLimit(BETA_TAB_LIMIT_DEFAULT);
+        setSignupBonusSpellingRemaining(0);
+        setSignupBonusConsistencyRemaining(0);
+        setDayId('');
+        return;
+      }
+      setLoading(true);
+      const status = await getBetaDailyQuotaStatus(uid, email);
+      setSpellingConsumed(status.spellingConsumed);
+      setConsistencyConsumed(status.consistencyConsumed);
+      setUnifyConsumed(status.unifyConsumed);
+      setSpellingCount(status.spellingCount);
+      setConsistencyCount(status.consistencyCount);
+      setUnifyCount(status.unifyCount);
+      setSpellingTabLimit(
+        status.spellingTabLimit ?? status.tabLimit ?? BETA_TAB_LIMIT_DEFAULT,
+      );
+      setConsistencyTabLimit(
+        status.consistencyTabLimit ?? BETA_TAB_LIMIT_DEFAULT,
+      );
+      setUnifyTabLimit(status.unifyTabLimit ?? BETA_TAB_LIMIT_DEFAULT);
+      setHasFeedbackBonusToday(status.hasFeedbackBonusToday);
       setHasBoostApprovedToday(false);
-      setDailyLimit(BETA_TAB_LIMIT_DEFAULT);
-      setSignupBonusSpellingRemaining(0);
-      setSignupBonusConsistencyRemaining(0);
-      setDayId('');
-      return;
+      setDailyLimit(status.dailyLimit ?? BETA_TAB_LIMIT_DEFAULT);
+      setSignupBonusSpellingRemaining(
+        status.signupBonusSpellingRemaining ?? 0,
+      );
+      setSignupBonusConsistencyRemaining(
+        status.signupBonusConsistencyRemaining ?? 0,
+      );
+      setDayId(status.dayId);
+    } finally {
+      setLoading(false);
     }
-    setLoading(true);
-    const status = await getBetaDailyQuotaStatus(uid, email);
-    setSpellingConsumed(status.spellingConsumed);
-    setConsistencyConsumed(status.consistencyConsumed);
-    setUnifyConsumed(status.unifyConsumed);
-    setSpellingCount(status.spellingCount);
-    setConsistencyCount(status.consistencyCount);
-    setUnifyCount(status.unifyCount);
-    setSpellingTabLimit(
-      status.spellingTabLimit ?? status.tabLimit ?? BETA_TAB_LIMIT_DEFAULT,
-    );
-    setConsistencyTabLimit(
-      status.consistencyTabLimit ?? BETA_TAB_LIMIT_DEFAULT,
-    );
-    setUnifyTabLimit(status.unifyTabLimit ?? BETA_TAB_LIMIT_DEFAULT);
-    setHasFeedbackBonusToday(status.hasFeedbackBonusToday);
-    setHasBoostApprovedToday(false);
-    setDailyLimit(status.dailyLimit ?? BETA_TAB_LIMIT_DEFAULT);
-    setSignupBonusSpellingRemaining(
-      status.signupBonusSpellingRemaining ?? 0,
-    );
-    setSignupBonusConsistencyRemaining(
-      status.signupBonusConsistencyRemaining ?? 0,
-    );
-    setDayId(status.dayId);
-    setLoading(false);
   }, [uid, email, plan]);
 
   useEffect(() => {
