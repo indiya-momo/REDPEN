@@ -12,7 +12,7 @@ import {
   PUNCT_SHAPE_TIP,
 } from './punctuationPairSpacing.js';
 
-/** @typedef {'numberUnit' | 'dependentRieulKka' | 'punct' | 'punctShape' | 'punctPair' | 'nonAeoAux' | 'unlistedNounNoun'} SpacingFolderBundleId */
+/** @typedef {'numberUnit' | 'dependentRieulKka' | 'punct' | 'punctShape' | 'punctPair' | 'nonAeoAux' | 'unlistedNounNoun' | 'josaAttach'} SpacingFolderBundleId */
 
 /** 기본 끔. 나머지는 기본 켬. 저장값이 있으면 그걸 따른다. */
 const SPACING_FOLDER_OPTIONAL_IDS = new Set(['punctShape', 'punctPair']);
@@ -89,6 +89,19 @@ export const SPACING_FOLDER_BUNDLES = Object.freeze([
     moduleIds: Object.freeze(['unlisted-noun-noun']),
     tipLines: Object.freeze([
       '「한글 맞춤법」 제2항: 사전에 없는 명사+명사는 띄어 씀',
+    ]),
+  }),
+  Object.freeze({
+    bundleId: 'josaAttach',
+    label: '붙여 쓰는 경우',
+    example: Object.freeze({ find: '일 투성이', replace: '일투성이' }),
+    moduleIds: Object.freeze(['josa-attach']),
+    tipLines: Object.freeze([
+      "접미사 '투성이'는 앞말에 붙여 쓴다",
+      "보조사 '커녕'은 앞말에 붙여 쓴다",
+      '"가량", "쯤"은 \'정도\'의 뜻을 더하는 접사로 수량을 나타내는 명사 뒤에 붙여 쓴다',
+      "처럼'은 앞말과 비슷하거나 같음을 나타내는 격조사로, 앞말에 붙여 쓴다",
+      '격조사 ‘에서’와 보조사 ‘부터’가 결합, 앞말에 붙여 쓴다.',
     ]),
   }),
 ]);

@@ -82,6 +82,11 @@ import {
   UNLISTED_POS_NOUN_TIP,
   findUnlistedPosNounSpacingHits,
 } from './unlistedPosNounSpacing.js';
+import {
+  JOSA_ATTACH_LABEL,
+  JOSA_ATTACH_TIP,
+  findJosaAttachSpacingHits,
+} from './josaAttachSpacing.js';
 
 /**
  * @typedef {{
@@ -193,6 +198,12 @@ export const SPACING_CATEGORY_DEFS = [
     label: UNLISTED_POS_NOUN_LABEL,
     tip: UNLISTED_POS_NOUN_TIP,
     findHits: findUnlistedPosNounSpacingHits,
+  },
+  {
+    id: 'josa-attach',
+    label: JOSA_ATTACH_LABEL,
+    tip: JOSA_ATTACH_TIP,
+    findHits: findJosaAttachSpacingHits,
   },
 ];
 

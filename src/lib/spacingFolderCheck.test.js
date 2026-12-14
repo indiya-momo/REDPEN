@@ -3,6 +3,8 @@ import {
   charRangesOverlap,
   collectSheetLoanwordRanges,
   dedupeSpacingModulesSequential,
+  dropCautionOwnedByKeptAdnominalDaero,
+  dropCautionOwnedByKeptJosaAttach,
   filterSpacingAgainstSheetAndLoanword,
   mergeSpacingFolderIntoSpellingResults,
 } from './spacingFolderCheck.js';
@@ -190,7 +192,7 @@ describe('spacingFolderCheck', () => {
     expect(filterSpacingAgainstSheetAndLoanword(spacing, sheet)).toEqual([]);
   });
 
-  it('drops adnominal 대로 that overlaps caution josa-uinoun-daero', () => {
+  it('keeps adnominal 대로 even if caution josa-uinoun-daero overlaps', () => {
     const spacing = [
       {
         category: 'spacing:dependentRieulKka',
@@ -199,8 +201,8 @@ describe('spacingFolderCheck', () => {
           {
             pageNum: 1,
             index: 0,
-            matchedText: '생각한대로',
-            suggestedText: '생각한 대로',
+            matchedText: '원하는대로',
+            suggestedText: '원하는 대로',
           },
         ],
       },
@@ -209,10 +211,91 @@ describe('spacingFolderCheck', () => {
       {
         category: 'caution',
         cautionId: 'josa-uinoun-daero',
-        instances: [{ pageNum: 1, index: 0, matchedText: '생각한대로' }],
+        instances: [{ pageNum: 1, index: 0, matchedText: '원하는대로' }],
       },
     ];
-    expect(filterSpacingAgainstSheetAndLoanword(spacing, sheet)).toEqual([]);
+    const next = filterSpacingAgainstSheetAndLoanword(spacing, sheet);
+    expect(next[0].instances).toHaveLength(1);
+    expect(next[0].instances[0].matchedText).toBe('원하는대로');
+  });
+
+  it('dropCautionOwnedByKeptAdnominalDaero: 관형형+대로는 ③을 빼고 체언 띄움 대로는 남긴다', () => {
+    const spacing = [
+      {
+        moduleId: 'adnominal-dep',
+        instances: [
+          {
+            pageNum: 1,
+            index: 0,
+            matchedText: '원하는대로',
+            suggestedText: '원하는 대로',
+          },
+        ],
+      },
+    ];
+    const sheet = [
+      {
+        category: 'caution',
+        cautionId: 'josa-uinoun-daero',
+        instances: [
+          { pageNum: 1, index: 0, matchedText: '원하는대로' },
+          { pageNum: 2, index: 4, matchedText: '법 대로' },
+        ],
+      },
+      {
+        category: 'caution',
+        cautionId: 'josa-uinoun-ppun',
+        instances: [{ pageNum: 1, index: 0, matchedText: '갈뿐' }],
+      },
+    ];
+    const next = dropCautionOwnedByKeptAdnominalDaero(sheet, spacing);
+    expect(next).toHaveLength(2);
+    const daero = next.find((g) => g.cautionId === 'josa-uinoun-daero');
+    expect(daero.instances).toEqual([
+      { pageNum: 2, index: 4, matchedText: '법 대로' },
+    ]);
+    expect(next.find((g) => g.cautionId === 'josa-uinoun-ppun').instances).toHaveLength(
+      1,
+    );
+  });
+
+  it('dropCautionOwnedByKeptJosaAttach: ①이 잡은 투성이는 ③을 빼고 밖에는 남긴다', () => {
+    const spacing = [
+      {
+        moduleId: 'josa-attach',
+        instances: [
+          {
+            pageNum: 1,
+            index: 0,
+            matchedText: '일 투성이',
+            suggestedText: '일투성이',
+          },
+        ],
+      },
+    ];
+    const sheet = [
+      {
+        category: 'caution',
+        cautionId: 'jubsa-attach-tuseongi',
+        instances: [
+          { pageNum: 1, index: 2, matchedText: '투성이' },
+          { pageNum: 2, index: 0, matchedText: '흙 투성이' },
+        ],
+      },
+      {
+        category: 'caution',
+        cautionId: 'josa-attach-bakke',
+        instances: [{ pageNum: 1, index: 0, matchedText: '밥 밖에' }],
+      },
+    ];
+    const next = dropCautionOwnedByKeptJosaAttach(sheet, spacing);
+    const tuseongi = next.find((g) => g.cautionId === 'jubsa-attach-tuseongi');
+    expect(tuseongi.instances).toEqual([
+      { pageNum: 2, index: 0, matchedText: '흙 투성이' },
+    ]);
+    expect(
+      next.find((g) => g.cautionId === 'josa-attach-bakke').instances,
+    ).toHaveLength(1);
   });
 
   it('drops adnominal 때 that overlaps caution noun-ttae', () => {

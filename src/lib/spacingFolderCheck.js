@@ -6,6 +6,7 @@
 import { collectAdnominalMorphSurfaces } from './adnominalDependentNoun.js';
 import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
 import { collectPunctMorphWindows } from './punctSpacing.js';
+import { JOSA_ATTACH_MODULE_ID } from './josaAttachSpacing.js';
 import { SPACING_CATEGORY_DEFS } from './spacingCategoryRegistry.js';
 import {
   isAnySpacingFolderEnabled,
@@ -181,15 +182,28 @@ function spacingHitRows(def, pageTexts, manuscriptText) {
 /**
  * caution 시트 카드가 제42항과 같은 어절을 잡을 때, 모듈 hit를 내리는 바늘.
  * 값 = adnominal suggestedText에 들어 있는 「띄운 의존명사」.
+ * 대로는 여기 두지 않는다 — ①을 유지하고 ③을 내린다.
  * @type {Readonly<Record<string, string>>}
  */
 const ADNOMINAL_CAUTION_NEEDLE = Object.freeze({
   'uinoun-geot': ' 것',
   'josa-uinoun-mankum': ' 만큼',
   'josa-uinoun-ppun': ' 뿐',
-  'josa-uinoun-daero': ' 대로',
   'noun-ttae': ' 때',
 });
+
+/** 제42항 관형형+대로는 ① 띄어쓰기가 가져 간다(③과 겹치면 ③을 내린다). */
+const ADNOMINAL_DAERO_NEEDLE = ' 대로';
+const CAUTION_DAERO_ID = 'josa-uinoun-daero';
+
+/** ① josa-attach가 잡은 「붙여 쓰는 경우」와 겹치는 ③. 밖에(뜻 갈림)는 넣지 않는다. */
+const JOSA_ATTACH_CAUTION_IDS = new Set([
+  'jubsa-garyang',
+  'jubsa-attach-tuseongi',
+  'jubsa-attach-eseobuteo',
+  'josa-attach-keonyeong',
+  'josa-attach-cheoreom',
+]);
 
 /**
  * @param {import('./ruleEngine.js').RuleResultGroup[]} sheetGroups
@@ -233,7 +247,9 @@ function adnominalCautionOwnerId(group, inst) {
 
 /**
  * 시트·built-in·loanword와 겹치는 모듈 hit 제거 (caution은 유지).
- * caution「것」「만큼」「뿐」「대로」「때」와 겹치는 제42항 같은 어절만 예외로 모듈 hit를 내린다.
+ * caution「것」「만큼」「뿐」「때」와 겹치는 제42항 같은 어절만 예외로 모듈 hit를 내린다.
+ * 관형형+대로는 제42항 확정이라 ①을 유지하고, 겹치는 ③은
+ * {@link dropCautionOwnedByKeptAdnominalDaero}가 내린다.
  * @param {import('./ruleEngine.js').RuleResultGroup[]} spacingGroups
  * @param {import('./ruleEngine.js').RuleResultGroup[]} sheetGroups
  */
@@ -263,6 +279,113 @@ export function filterSpacingAgainstSheetAndLoanword(
       const ownerId = adnominalCautionOwnerId(group, inst);
       if (ownerId && overlaps(owned.get(ownerId))) return false;
       return true;
+    });
+    if (!instances.length) continue;
+    out.push({ ...group, instances });
+  }
+  return out;
+}
+
+/**
+ * ① adnominal-dep가 잡은 관형형+대로와 같은 어절의 ③ josa-uinoun-daero를 뺀다.
+ * 체언 뒤 띄어 쓴 대로(조사)는 ①이 없으므로 ③에 남는다.
+ * @param {import('./ruleEngine.js').RuleResultGroup[]} sheetGroups
+ * @param {import('./ruleEngine.js').RuleResultGroup[]} spacingGroups
+ */
+export function dropCautionOwnedByKeptAdnominalDaero(
+  sheetGroups,
+  spacingGroups,
+) {
+  /** @type {{ pageNum: number, start: number, end: number }[]} */
+  const owned = [];
+  for (const group of spacingGroups ?? []) {
+    if (String(group?.moduleId ?? '') !== 'adnominal-dep') continue;
+    for (const inst of group?.instances ?? []) {
+      const suggested = String(inst?.suggestedText ?? inst?.replace ?? '');
+      if (!suggested.includes(ADNOMINAL_DAERO_NEEDLE)) continue;
+      const pageNum = Number(inst?.pageNum);
+      const start = Number(inst?.index);
+      if (!Number.isFinite(pageNum) || !Number.isFinite(start)) continue;
+      const end = instanceEnd(inst);
+      if (end <= start) continue;
+      owned.push({ pageNum, start, end });
+    }
+  }
+  if (!owned.length) return sheetGroups ?? [];
+
+  const overlaps = (pageNum, start, end) =>
+    owned.some(
+      (r) =>
+        r.pageNum === pageNum && charRangesOverlap(start, end, r.start, r.end),
+    );
+
+  /** @type {import('./ruleEngine.js').RuleResultGroup[]} */
+  const out = [];
+  for (const group of sheetGroups ?? []) {
+    if (
+      group?.category !== 'caution' ||
+      String(group?.cautionId ?? '') !== CAUTION_DAERO_ID
+    ) {
+      out.push(group);
+      continue;
+    }
+    const instances = (group.instances ?? []).filter((inst) => {
+      const pageNum = Number(inst?.pageNum);
+      const start = Number(inst?.index);
+      if (!Number.isFinite(pageNum) || !Number.isFinite(start)) return true;
+      const end = instanceEnd(inst);
+      return !overlaps(pageNum, start, end);
+    });
+    if (!instances.length) continue;
+    out.push({ ...group, instances });
+  }
+  return out;
+}
+
+/**
+ * ① josa-attach가 잡은 띄어 쓴 조사·접사와 같은 구간의 ③ 「붙여 쓰는 경우」를 뺀다.
+ * 「밖에」는 ①에 없으므로 ③에 남는다.
+ * @param {import('./ruleEngine.js').RuleResultGroup[]} sheetGroups
+ * @param {import('./ruleEngine.js').RuleResultGroup[]} spacingGroups
+ */
+export function dropCautionOwnedByKeptJosaAttach(sheetGroups, spacingGroups) {
+  /** @type {{ pageNum: number, start: number, end: number }[]} */
+  const owned = [];
+  for (const group of spacingGroups ?? []) {
+    if (String(group?.moduleId ?? '') !== JOSA_ATTACH_MODULE_ID) continue;
+    for (const inst of group?.instances ?? []) {
+      const pageNum = Number(inst?.pageNum);
+      const start = Number(inst?.index);
+      if (!Number.isFinite(pageNum) || !Number.isFinite(start)) continue;
+      const end = instanceEnd(inst);
+      if (end <= start) continue;
+      owned.push({ pageNum, start, end });
+    }
+  }
+  if (!owned.length) return sheetGroups ?? [];
+
+  const overlaps = (pageNum, start, end) =>
+    owned.some(
+      (r) =>
+        r.pageNum === pageNum && charRangesOverlap(start, end, r.start, r.end),
+    );
+
+  /** @type {import('./ruleEngine.js').RuleResultGroup[]} */
+  const out = [];
+  for (const group of sheetGroups ?? []) {
+    if (
+      group?.category !== 'caution' ||
+      !JOSA_ATTACH_CAUTION_IDS.has(String(group?.cautionId ?? ''))
+    ) {
+      out.push(group);
+      continue;
+    }
+    const instances = (group.instances ?? []).filter((inst) => {
+      const pageNum = Number(inst?.pageNum);
+      const start = Number(inst?.index);
+      if (!Number.isFinite(pageNum) || !Number.isFinite(start)) return true;
+      const end = instanceEnd(inst);
+      return !overlaps(pageNum, start, end);
     });
     if (!instances.length) continue;
     out.push({ ...group, instances });

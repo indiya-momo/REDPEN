@@ -26,6 +26,7 @@ describe('spacingFolderBundles', () => {
       'punctPair',
       'nonAeoAux',
       'unlistedNounNoun',
+      'josaAttach',
     ]);
     expect(getSpacingFolderBundle('numberUnit')?.moduleIds).toEqual([
       'numeral',
@@ -71,6 +72,14 @@ describe('spacingFolderBundles', () => {
       find: '무릎위',
       replace: '무릎˅위',
     });
+    expect(getSpacingFolderBundle('josaAttach')?.moduleIds).toEqual([
+      'josa-attach',
+    ]);
+    expect(getSpacingFolderBundle('josaAttach')?.label).toBe('붙여 쓰는 경우');
+    expect(getSpacingFolderBundle('josaAttach')?.example).toEqual({
+      find: '일 투성이',
+      replace: '일투성이',
+    });
   });
 
   it('띄어쓰기 폴더는 기본 켜고 기호 모양·짝 맞춤만 기본 끔', () => {
@@ -82,6 +91,7 @@ describe('spacingFolderBundles', () => {
       punctPair: false,
       nonAeoAux: true,
       unlistedNounNoun: true,
+      josaAttach: true,
     });
     expect(isSpacingFolderAlwaysOn('punct')).toBe(true);
     expect(isSpacingFolderAlwaysOn('punctShape')).toBe(false);
@@ -98,6 +108,7 @@ describe('spacingFolderBundles', () => {
         punctPair: false,
         nonAeoAux: false,
         unlistedNounNoun: false,
+        josaAttach: false,
         futureKey: true,
       }),
     ).toEqual({
@@ -108,6 +119,7 @@ describe('spacingFolderBundles', () => {
       punctPair: false,
       nonAeoAux: false,
       unlistedNounNoun: false,
+      josaAttach: false,
     });
     expect(normalizeSpacingFolderEnabled({ numberUnit: false })).toEqual({
       numberUnit: false,
@@ -117,6 +129,7 @@ describe('spacingFolderBundles', () => {
       punctPair: false,
       nonAeoAux: true,
       unlistedNounNoun: true,
+      josaAttach: true,
     });
     expect(normalizeSpacingFolderEnabled(null)).toEqual(
       defaultSpacingFolderEnabled(),
@@ -144,6 +157,7 @@ describe('spacingFolderBundles', () => {
       'rieul-kka',
       'non-aeo-aux',
       'unlisted-noun-noun',
+      'josa-attach',
     ]);
     expect(refs[0].bundleId).toBe('dependentRieulKka');
     expect(
@@ -163,6 +177,7 @@ describe('spacingFolderBundles', () => {
       'punct-pair',
       'non-aeo-aux',
       'unlisted-noun-noun',
+      'josa-attach',
     ]);
   });
 

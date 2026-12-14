@@ -30,6 +30,7 @@
 | punct-shape | `src/lib/punctuationPairSpacing.js` | punct | 미확인 | 쓰임 | | 같은 파일. 기호 모양. |
 | non-aeo-aux | `src/lib/nonAeoAuxSpacing.js` | nonAeoAux | 47 | 쓰임 | kiwi, 바른, auxiliaryNonAeoSpace | |
 | unlisted-noun-noun | `src/lib/unlistedPosNounSpacing.js` | unlistedNounNoun | 2 | 쓰임 | stdictPosIndex | 제2항 세 모듈 중 하나. 아래 dictAutoSearch·determinerNounSpacing과 조항이 같음. |
+| josa-attach | `src/lib/josaAttachSpacing.js` | josaAttach | 41 | 쓰임 | stdictPosIndex | ③ 「붙여 쓰는 경우」에서 올림. 띄어 쓴 투성이·커녕·가량·쯤·처럼·에서부터. 앞말 명사(가량·쯤은 수사·숫자). 「밖에」는 보조사/명사 밖+에 갈림이라 안 올림. |
 
 묶음 밖 레지스트리(`spacingCategoryRegistry.js`)에만 있는 모듈:
 

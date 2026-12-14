@@ -127,6 +127,8 @@ import {
   normalizeSpacingFolderEnabled,
 } from '../lib/spacingFolderBundles.js';
 import {
+  dropCautionOwnedByKeptAdnominalDaero,
+  dropCautionOwnedByKeptJosaAttach,
   mergeSpacingFolderIntoSpellingResults,
   prepareSpacingFolderMorphCache,
 } from '../lib/spacingFolderCheck.js';
@@ -541,7 +543,8 @@ export function useRuleCheck({
             // 색인이 없으면 해당 묶음은 내지 않는다.
             if (
               spacingEnabledMap.unlistedNounNoun ||
-              spacingEnabledMap.dependentRieulKka
+              spacingEnabledMap.dependentRieulKka ||
+              spacingEnabledMap.josaAttach
             ) {
               await ensureStdictPosIndexLoaded();
             }
@@ -555,7 +558,13 @@ export function useRuleCheck({
               spacingEnabledMap,
             );
             if (spacingGroups.length) {
-              merged = [...grouped, ...spacingGroups];
+              merged = [
+                ...dropCautionOwnedByKeptJosaAttach(
+                  dropCautionOwnedByKeptAdnominalDaero(grouped, spacingGroups),
+                  spacingGroups,
+                ),
+                ...spacingGroups,
+              ];
             }
           }
           const dictNounOn = builtInEnabled[DICT_AUTO_SEARCH_NOUN_ID] === true;

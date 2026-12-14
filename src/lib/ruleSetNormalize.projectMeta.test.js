@@ -93,6 +93,7 @@ describe('normalizeRuleSet project meta', () => {
       punctPair: false,
       nonAeoAux: true,
       unlistedNounNoun: true,
+      josaAttach: true,
     });
   });
 
