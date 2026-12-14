@@ -27,12 +27,14 @@ import {
   BON_BOJO_DIRECTION,
   BON_BOJO_DIRECTION_TIP,
   BON_BOJO_GLUE_REQUIRED_BADGE,
+  BON_BOJO_LONG_COMPOUND_SPLIT_ID,
   BON_BOJO_SPACE_REQUIRED_BADGE,
   bonBojoRequiredBadgeLabel,
 } from '../lib/bonBojoRules.js';
 import { isAuxiliaryResultGroup } from '../lib/auxiliaryVerbPairUnify.js';
 import {
   auxVerbPairStemDictDisplayLemma,
+  auxVerbPairStemLabelLinkParts,
   buildAuxVerbPairUnifyStemRows,
   isAuxVerbPairUnifyGroup,
 } from '../lib/auxiliaryVerbPairUnifyStemRows.js';
@@ -597,6 +599,14 @@ function AuxVerbPairUnifyStemTree({
         const metrics = metricCountsFromStemRows(stem.rows);
         const surfaces = surfaceVariantsFromStem(stem);
         const dictDisplay = auxVerbPairStemDictDisplayLemma(stem);
+        const longCompound = Boolean(
+          setGroup?.auxSplitLongCompound ||
+            String(setGroup?.bonBojoItemId ?? '').trim() ===
+              BON_BOJO_LONG_COMPOUND_SPLIT_ID,
+        );
+        const labelParts = auxVerbPairStemLabelLinkParts(stem, {
+          longCompound,
+        });
         return (
           <details
             className={[
@@ -638,16 +648,19 @@ function AuxVerbPairUnifyStemTree({
                 )}
                 <DetailsChevron />
                 <span className="aux-pair-unify-tree__stem-label">
-                  {dictDisplay ? (
-                    <StdictCorrectionLink
-                      word={dictDisplay}
-                      index={stdictLinkIndex}
-                      fallback="search"
-                    >
-                      {dictDisplay}
-                    </StdictCorrectionLink>
+                  {labelParts.plain != null ? (
+                    labelParts.plain
                   ) : (
-                    stem.label
+                    <>
+                      <StdictCorrectionLink
+                        word={labelParts.word}
+                        index={stdictLinkIndex}
+                        fallback="search"
+                      >
+                        {labelParts.word}
+                      </StdictCorrectionLink>
+                      {labelParts.rest}
+                    </>
                   )}
                 </span>
               </div>

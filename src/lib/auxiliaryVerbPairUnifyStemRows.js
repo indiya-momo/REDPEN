@@ -253,6 +253,22 @@ export function auxVerbPairStemDictDisplayLemma(stem) {
 }
 
 /**
+ * 트리 줄 사전 링크 — 합성어만이면 등재형 전체, 3음절이면 본용언만.
+ * @param {AuxVerbPairUnifyStemRow | null | undefined} stem
+ * @param {{ longCompound?: boolean }} [opts]
+ * @returns {{ word: string, rest: string } | { plain: string }}
+ */
+export function auxVerbPairStemLabelLinkParts(stem, opts = {}) {
+  const dict = auxVerbPairStemDictDisplayLemma(stem);
+  if (dict) return { word: dict, rest: '' };
+  if (opts.longCompound) {
+    const { main, pair } = auxPairPartsFromLabel(stem?.label ?? '');
+    if (main && pair) return { word: main, rest: ` + ${pair}` };
+  }
+  return { plain: String(stem?.label ?? '') };
+}
+
+/**
  * 섞이지 않은 어간 한 줄 요약 — 「붙임 2」, 합성이면 「합성 3」.
  * @param {readonly AuxVerbPairUnifyStemMarkRow[] | null | undefined} rows
  */

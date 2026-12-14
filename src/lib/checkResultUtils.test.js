@@ -6,9 +6,13 @@ import {
   mergeConsistencyZeroFindGroups,
   pruneAuxiliaryOverlappingNonAeoSpacing,
   pruneAuxiliarySpaceRequiredCorrectInstances,
+  sortConsistencyGroupedResults,
 } from './checkResultUtils.js';
 import { ruleDisplayLabel } from './regexFromFind.js';
-import { BON_BOJO_DIRECTION_TIP } from './bonBojoRules.js';
+import {
+  BON_BOJO_DIRECTION_TIP,
+  BON_BOJO_LONG_COMPOUND_SPLIT_ID,
+} from './bonBojoRules.js';
 
 describe('instancesHighlightTogether', () => {
   it('찾기와 수정 리스트가 같은 자리를 가리키면 같다', () => {
@@ -554,5 +558,40 @@ describe('mergeConsistencyZeroFindGroups', () => {
     const merged = mergeConsistencyZeroFindGroups(existing, rules);
     expect(merged).toHaveLength(1);
     expect(merged[0].instances).toHaveLength(1);
+  });
+});
+
+describe('sortConsistencyGroupedResults', () => {
+  it('④ 본보조는 검수창과 같게 붙임 가능 → 붙임 필수 → 띄움 필수 순', () => {
+    const auxCard = (id, label) => ({
+      find: `auxiliary-item:${label}`,
+      replace: '$0',
+      label,
+      patternKind: 'auxiliary-verb',
+      bonBojoItemId: id,
+      instances: [],
+    });
+    const shuffled = [
+      {
+        ...auxCard(BON_BOJO_LONG_COMPOUND_SPLIT_ID, '3음절 복합어'),
+        auxSplitLongCompound: true,
+      },
+      auxCard('verb-boida', '(아/어) + 보이다'),
+      auxCard('verb-oreuda', '(아/어) + 오르다'),
+      auxCard('verb-hada', '(아/어) + 하다'),
+      auxCard('verb-beorida', '(아/어) + 버리다'),
+      auxCard('verb-gada', '(아/어) + 가다'),
+      auxCard('verb-jida', '(아/어) + 지다'),
+    ];
+    const sorted = sortConsistencyGroupedResults(shuffled, []);
+    expect(sorted.map((g) => g.bonBojoItemId)).toEqual([
+      'verb-gada',
+      'verb-beorida',
+      'verb-jida',
+      'verb-hada',
+      'verb-oreuda',
+      'verb-boida',
+      BON_BOJO_LONG_COMPOUND_SPLIT_ID,
+    ]);
   });
 });

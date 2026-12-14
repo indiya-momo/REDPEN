@@ -3,6 +3,7 @@ import { CAUTION_RULES_FP } from './cautionRules.js';
 import {
   BON_BOJO_DIRECTION,
   BON_BOJO_UI_GROUP,
+  bonBojoChecklistOrderKey,
   bonBojoDictCompoundExceptForItemId,
   bonBojoDirectionForItemId,
   bonBojoListItem,
@@ -558,6 +559,20 @@ function consistencyGroupSortRank(group, order) {
 }
 
 /**
+ * ④ 카드 묶음 순서 — 검수창과 같게 붙임 가능 → 붙임 필수 → 띄움 필수.
+ * @param {import('./ruleEngine.js').GroupedResult} group
+ */
+function bonBojoAuxResultOrderKey(group) {
+  if (group?.patternKind !== 'auxiliary-verb') {
+    return {
+      group: Number.POSITIVE_INFINITY,
+      item: Number.POSITIVE_INFINITY,
+    };
+  }
+  return bonBojoChecklistOrderKey(group.bonBojoItemId);
+}
+
+/**
  * @param {import('./ruleEngine.js').GroupedResult[]} results
  * @param {import('./ruleTypes.js').Rule[]} activeRules
  */
@@ -567,6 +582,12 @@ export function sortConsistencyGroupedResults(results, activeRules) {
     const ra = consistencyGroupSortRank(a, order);
     const rb = consistencyGroupSortRank(b, order);
     if (ra.tier !== rb.tier) return ra.tier - rb.tier;
+    if (ra.tier === 1) {
+      const oa = bonBojoAuxResultOrderKey(a);
+      const ob = bonBojoAuxResultOrderKey(b);
+      if (oa.group !== ob.group) return oa.group - ob.group;
+      if (oa.item !== ob.item) return oa.item - ob.item;
+    }
     if (ra.index !== rb.index) return ra.index - rb.index;
     return (a.label ?? '').localeCompare(b.label ?? '', 'ko');
   });

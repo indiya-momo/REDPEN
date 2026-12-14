@@ -12,6 +12,7 @@ import {
   replaceBonBojoRulesData,
   BON_BOJO_LONG_COMPOUND_SPLIT_ID,
   BON_BOJO_UI_GROUP,
+  bonBojoChecklistOrderKey,
   bonBojoUiGroupForItemId,
   BON_BOJO_GLUE_REQUIRED_BADGE,
   BON_BOJO_SPACE_REQUIRED_BADGE,
@@ -53,6 +54,33 @@ describe('bonBojoUiGroupForItemId', () => {
     expect(bonBojoUiGroupForItemId('verb-oreuda')).toBe(
       BON_BOJO_UI_GROUP.SPACE_REQUIRED,
     );
+  });
+
+  it('검수창 순서는 붙임 가능 → 붙임 필수 → 띄움 필수', () => {
+    const keys = [
+      'verb-gada',
+      'verb-beorida',
+      'verb-jida',
+      'verb-hada',
+      'verb-oreuda',
+      'verb-boida',
+      BON_BOJO_LONG_COMPOUND_SPLIT_ID,
+    ].map((id) => bonBojoChecklistOrderKey(id));
+    for (let i = 1; i < keys.length; i++) {
+      const prev = keys[i - 1];
+      const next = keys[i];
+      expect(
+        prev.group < next.group ||
+          (prev.group === next.group && prev.item < next.item),
+      ).toBe(true);
+    }
+    expect(keys[0].group).toBe(0);
+    expect(keys[1].group).toBe(0);
+    expect(keys[2].group).toBe(1);
+    expect(keys[3].group).toBe(1);
+    expect(keys[4].group).toBe(2);
+    expect(keys[5].group).toBe(2);
+    expect(keys[6].group).toBe(2);
   });
 
   it('붙임·띄움 필수 카드에 필수 배지', () => {

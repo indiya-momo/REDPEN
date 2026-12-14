@@ -545,6 +545,26 @@ export function listBonBojoBundleDefinitions() {
   }));
 }
 
+/**
+ * 검수창 묶음 순서 — 붙임 가능 → 붙임 필수 → 띄움 필수, 묶음 안은 검수창 item 순.
+ * @param {string | undefined} itemId
+ * @returns {{ group: number, item: number }}
+ */
+export function bonBojoChecklistOrderKey(itemId) {
+  const id = String(itemId ?? '').trim();
+  const bundles = listBonBojoBundleDefinitions();
+  for (let gi = 0; gi < bundles.length; gi++) {
+    const ii = bundles[gi].itemIds.indexOf(id);
+    if (ii >= 0) return { group: gi, item: ii };
+  }
+  const ui = bonBojoUiGroupForItemId(id);
+  const gi = BON_BOJO_UI_GROUP_ORDER.indexOf(ui);
+  return {
+    group: gi >= 0 ? gi : Number.POSITIVE_INFINITY,
+    item: Number.POSITIVE_INFINITY,
+  };
+}
+
 /** @param {string} itemId */
 export function bonBojoListItem(itemId) {
   return runtime.byItemId.get(itemId.trim());

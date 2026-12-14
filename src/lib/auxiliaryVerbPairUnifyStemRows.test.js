@@ -9,6 +9,7 @@ import {
   AUX_VERB_PAIR_STEM_MIXED_BADGE,
   auxPairSuffixForSetGroup,
   auxVerbPairStemDictDisplayLemma,
+  auxVerbPairStemLabelLinkParts,
   buildAuxVerbPairUnifyStemRows,
   formatAuxVerbPairStemMarkSummary,
   unifyGroupsForSetGroup,
@@ -301,6 +302,36 @@ describe('buildAuxVerbPairUnifyStemRows', () => {
     expect(tree.stems[0].label).toBe('굴러다 + 가다');
     expect(tree.stems[0].dictLemma).toBe('굴러가다');
     expect(auxVerbPairStemDictDisplayLemma(tree.stems[0])).toBe('굴러가다');
+    expect(auxVerbPairStemLabelLinkParts(tree.stems[0])).toEqual({
+      word: '굴러가다',
+      rest: '',
+    });
+  });
+
+  it('3음절 복합어 본용언은 사전 링크 칸이다', () => {
+    const set = {
+      ...setGroup(BON_BOJO_LONG_COMPOUND_SPLIT_ID, '본용언이 3음절 이상 복합어', [
+        confirmed('무너져갔다', '무너지다', '가다'),
+      ]),
+      auxSplitLongCompound: true,
+    };
+    const tree = buildAuxVerbPairUnifyStemRows({
+      setGroup: set,
+      unifyGroups: [],
+    });
+    expect(tree.stems[0].label).toBe('무너지다 + 가다');
+    expect(
+      auxVerbPairStemLabelLinkParts(tree.stems[0], { longCompound: true }),
+    ).toEqual({
+      word: '무너지다',
+      rest: ' + 가다',
+    });
+  });
+
+  it('일반 세트는 쌍 이름만 둔다', () => {
+    expect(
+      auxVerbPairStemLabelLinkParts({ label: '그리다 + 내다' }),
+    ).toEqual({ plain: '그리다 + 내다' });
   });
 
   it('띄움·합성이 섞이면 사전등재형은 두되 표시는 쌍 이름이다', () => {
