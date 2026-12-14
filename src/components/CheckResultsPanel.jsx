@@ -1047,7 +1047,9 @@ export default function CheckResultsPanel({
                     ) : null}
                     {auxiliaryAllowTip ? (
                       <span className="aux-direction-tip-inline aux-direction-tip-inline--allow-head">
-                        <OrthographyRefText text={auxiliaryAllowTip} />
+                        <OrthographyRefText
+                          text={auxiliaryAllowTip.replace(/\(제47항\)/g, '')}
+                        />
                       </span>
                     ) : null}
                     {auxiliarySpacingParts.length > 0 ? (

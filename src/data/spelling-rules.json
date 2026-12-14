@@ -1759,19 +1759,13 @@
     "displayLabel": "율·률"
   },
   {
-    "find": "십왕",
-    "replace": "시왕",
-    "finds": [
-      "십왕",
-      "십월"
-    ],
-    "findReplaces": {
-      "십월": "시월"
-    },
+    "find": "십월",
+    "replace": "시월",
     "enabled": true,
     "tip": "十'을 속음 '시'로 적는 경우-한글 맞춤법 제52항",
     "dividerGroup": "B0",
     "dividerLabel": "잘못된 표현(명사)",
+    "overlayReplace": "→시월",
     "displayLabel": "속음 十(시)"
   },
   {
@@ -1793,16 +1787,6 @@
     "dividerLabel": "잘못된 표현(명사)",
     "overlayReplace": "→유월",
     "displayLabel": "속음 六(유)"
-  },
-  {
-    "find": "초팔일",
-    "replace": "초파일",
-    "enabled": true,
-    "tip": "八'의 속음 '파'를 따라 '초파일'로 적음-한글 맞춤법 제52항",
-    "dividerGroup": "B0",
-    "dividerLabel": "잘못된 표현(명사)",
-    "overlayReplace": "→초파일",
-    "displayLabel": "속음八(파)"
   },
   {
     "find": "여러가지",
@@ -2220,8 +2204,14 @@
     "dividerLabel": "잘못된 표현(동사 · 형용사)"
   },
   {
-    "find": "잊혀",
-    "replace": "잊힌",
+    "find": "잊혀지",
+    "replace": "잊히",
+    "finds": [
+      "잊혀지",
+      "잊혀진",
+      "잊혀졌",
+      "잊혀질"
+    ],
     "enabled": true,
     "tip": "이중피동, 과거형은 '잊혔다'",
     "dividerGroup": "B1",
@@ -2265,18 +2255,6 @@
     ],
     "enabled": true,
     "tip": "비비다'의 잘못된 표현",
-    "dividerGroup": "B1",
-    "dividerLabel": "잘못된 표현(동사 · 형용사)"
-  },
-  {
-    "find": "불려",
-    "replace": "불리",
-    "finds": [
-      "불려",
-      "불렸"
-    ],
-    "enabled": true,
-    "tip": "불리다'의 잘못된 표현, 과거형은 '불렸다'",
     "dividerGroup": "B1",
     "dividerLabel": "잘못된 표현(동사 · 형용사)"
   },
