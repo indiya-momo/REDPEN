@@ -878,6 +878,17 @@ export function attachAuxiliaryVerbPairFields(groups, opts = {}) {
         continue;
       }
       if (isVerbPlusHadaFalsePositive(split)) continue;
+      // 이 보조용언이 아니라고 확인된 표면은 뺀다(빠져나오다를 나다로, 미숙아나를 나다로).
+      // 원형만 못 읽은 경우(확인이지만 본용언 칸이 빔)는 남긴다.
+      if (
+        !group?.auxSplitLongCompound &&
+        !nextInst.auxDictSolid &&
+        split.status === '본용언 없음' &&
+        (analyzed?.tokens?.length ?? 0) > 0 &&
+        isConfirmedAuxiliaryMorph(analyzed, rowLemma, surface) !== true
+      ) {
+        continue;
+      }
       instances.push(nextInst);
     }
     return { ...group, instances };

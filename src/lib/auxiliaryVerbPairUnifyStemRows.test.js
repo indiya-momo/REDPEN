@@ -185,7 +185,7 @@ describe('buildAuxVerbPairUnifyStemRows', () => {
     ]);
   });
 
-  it('형태소 쌍이 없어도 표면으로 트리를 연다', () => {
+  it('형태소 쌍·등재형이 없으면 표면으로 트리를 열지 않는다', () => {
     const set = setGroup('verb-gada', '(아/어) + 가다', [
       { matchedText: '살펴 가다', pageNum: 1, index: 0 },
       { matchedText: '살펴가다', pageNum: 2, index: 1 },
@@ -194,13 +194,68 @@ describe('buildAuxVerbPairUnifyStemRows', () => {
       setGroup: set,
       unifyGroups: [],
     });
-    expect(tree.stems.map((s) => s.label)).toEqual(['살펴 가다', '살펴가다']);
+    expect(tree.stems).toEqual([]);
+  });
+
+  it('같은 등재 합성어는 본용언 원형이 달라도 하나로 합친다', () => {
+    const set = setGroup('verb-delda', '(아/어) + 들다', [
+      {
+        ...confirmed('달려들기', '달리다', '들다', { pageNum: 1, index: 1 }),
+        auxDictSolid: true,
+        tip: '『표준국어대사전』 「달려들다」 등재',
+      },
+      {
+        ...confirmed('달려들어', '달려다', '들다', { pageNum: 2, index: 1 }),
+        auxDictSolid: true,
+        tip: '『표준국어대사전』 「달려들다」 등재',
+      },
+      {
+        ...confirmed('달려든다', '달다', '들다', { pageNum: 3, index: 1 }),
+        auxDictSolid: true,
+        tip: '『표준국어대사전』 「달려들다」 등재',
+      },
+    ]);
+    const tree = buildAuxVerbPairUnifyStemRows({
+      setGroup: set,
+      unifyGroups: [],
+    });
+    expect(tree.stems).toHaveLength(1);
+    expect(tree.stems[0].label).toBe('달려들다');
     expect(tree.stems[0].rows.map((r) => [r.mark, r.instances.length])).toEqual([
-      ['띄움', 1],
+      ['합성', 3],
     ]);
-    expect(tree.stems[1].rows.map((r) => [r.mark, r.instances.length])).toEqual([
-      ['붙임', 1],
+  });
+
+  it('등재 합성어 활용형은 표제어로 합친다', () => {
+    const set = setGroup('verb-nada', '(아/어) + 나다', [
+      {
+        matchedText: '빠져나오는',
+        pageNum: 1,
+        index: 1,
+        auxDictSolid: true,
+        tip: '『표준국어대사전』 「빠져나오다」 등재',
+      },
+      {
+        matchedText: '빠져나오려고',
+        pageNum: 1,
+        index: 10,
+        auxDictSolid: true,
+        tip: '『표준국어대사전』 「빠져나오다」 등재',
+      },
+      {
+        matchedText: '빠져나오면',
+        pageNum: 2,
+        index: 1,
+        auxDictSolid: true,
+        tip: '『표준국어대사전』 「빠져나오다」 등재',
+      },
     ]);
+    const tree = buildAuxVerbPairUnifyStemRows({
+      setGroup: set,
+      unifyGroups: [],
+    });
+    expect(tree.stems.map((s) => s.label)).toEqual(['빠져나오다']);
+    expect(tree.stems[0].rows[0].instances).toHaveLength(3);
   });
 
   it('3음절 복합어 칸도 원형+원형 트리이고 붙임 칩이 노랗다', () => {
@@ -299,7 +354,7 @@ describe('buildAuxVerbPairUnifyStemRows', () => {
       unifyGroups: [],
     });
     expect(tree.stems).toHaveLength(1);
-    expect(tree.stems[0].label).toBe('굴러다 + 가다');
+    expect(tree.stems[0].label).toBe('굴러가다');
     expect(tree.stems[0].dictLemma).toBe('굴러가다');
     expect(auxVerbPairStemDictDisplayLemma(tree.stems[0])).toBe('굴러가다');
     expect(auxVerbPairStemLabelLinkParts(tree.stems[0])).toEqual({

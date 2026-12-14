@@ -256,6 +256,56 @@ describe('splitBonBojoMorph', () => {
     expect(next[1].instances[0].auxPairLemma).toBe('내다');
   });
 
+  it('나오다 활용은 나다 세트가 아니고, 등재 합성어만 남긴다', () => {
+    const analyze = (text) => {
+      if (text === '빠져나오는') {
+        return {
+          tokens: [
+            { str: '빠져나오', tag: 'VV', position: 0, length: 4 },
+            { str: '는', tag: 'ETM', position: 4, length: 1 },
+          ],
+        };
+      }
+      if (text === '미숙아나') {
+        return {
+          tokens: [
+            { str: '미숙아', tag: 'NNG', position: 0, length: 3 },
+            { str: '나', tag: 'JC', position: 3, length: 1 },
+          ],
+        };
+      }
+      return {
+        tokens: [
+          { str: '기어', tag: 'NNG', position: 0, length: 2 },
+          { str: '나오', tag: 'VV', position: 3, length: 2 },
+        ],
+      };
+    };
+    const next = attachAuxiliaryVerbPairFields(
+      [
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-nada',
+          instances: [
+            { matchedText: '빠져나오는', suggestedText: '빠져나오는' },
+            {
+              matchedText: '빠져나오려고',
+              suggestedText: '빠져나오려고',
+              auxDictSolid: true,
+              tip: '『표준국어대사전』 「빠져나오다」 등재',
+            },
+            { matchedText: '미숙아나', suggestedText: '미숙아 나' },
+            { matchedText: '기어 나와', suggestedText: '기어 나와' },
+          ],
+        },
+      ],
+      { analyze },
+    );
+    expect(next[0].instances.map((i) => i.matchedText)).toEqual([
+      '빠져나오려고',
+    ]);
+  });
+
   it('체언+조사 태그(나/JX)는 원형이 비면 뺀다', () => {
     const next = attachAuxiliaryVerbPairFields(
       [

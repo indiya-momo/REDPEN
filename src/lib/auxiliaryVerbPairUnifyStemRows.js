@@ -106,38 +106,88 @@ export function mergeUnifyGroupsByLabel(groups) {
 }
 
 /**
- * 세트 안 확인된 「용언 + 용언」 → 인스턴스 목록.
+ * 한 건이 속한 묶음 키 — 등재형·「본용언 + 보조용언」. 둘 다 있으면 둘 다.
+ * @param {object | null | undefined} inst
+ * @returns {string[]}
+ */
+function stemLinkKeys(inst) {
+  /** @type {string[]} */
+  const keys = [];
+  const dict = auxiliaryDictEntryLemma(inst?.tip);
+  const pair = formatAuxVerbPairCell(inst);
+  if (dict) keys.push(`d:${dict}`);
+  if (pair) keys.push(`p:${pair}`);
+  return keys;
+}
+
+/**
+ * 합성어만이면 등재 표제어, 아니면 「본용언 + 보조용언」.
+ * @param {object[]} instances
+ */
+function stemDisplayLabel(instances) {
+  const dict = instances
+    .map((inst) => auxiliaryDictEntryLemma(inst?.tip))
+    .find(Boolean);
+  const pair = instances.map((inst) => formatAuxVerbPairCell(inst)).find(Boolean);
+  if (dict && instances.every((inst) => isAuxiliaryGluedDictSolidInstance(inst))) {
+    return dict;
+  }
+  return pair || dict || '';
+}
+
+/**
+ * 같은 본동사+보조동사·같은 등재 합성어를 하나로.
+ * 활용형 표면은 키가 아니다(빠져나오는·빠져나오려고 → 빠져나오다).
  * @param {{ instances?: object[], auxSplitLongCompound?: boolean } | null | undefined} setGroup
  * @returns {Map<string, object[]>}
  */
 export function confirmedPairInstancesInSetGroup(setGroup) {
-  /** @type {Map<string, object[]>} */
-  const byPair = new Map();
-  for (const inst of setGroup?.instances ?? []) {
-    const label = formatAuxVerbPairCell(inst);
-    if (!label) continue;
-    const list = byPair.get(label);
-    if (list) list.push(inst);
-    else byPair.set(label, [inst]);
-  }
-  return byPair;
-}
+  /** @type {Map<string, string>} */
+  const parent = new Map();
+  const find = (key) => {
+    let cur = parent.get(key) ?? key;
+    while (cur !== (parent.get(cur) ?? cur)) {
+      cur = parent.get(cur) ?? cur;
+    }
+    parent.set(key, cur);
+    return cur;
+  };
+  const union = (a, b) => {
+    const pa = find(a);
+    const pb = find(b);
+    if (pa !== pb) parent.set(pa, pb);
+  };
 
-/**
- * 형태소 쌍이 없을 때 표면으로 트리 키를 만든다. ④ 그리드 CSS를 연다.
- * @param {{ instances?: object[] } | null | undefined} setGroup
- */
-function instancesByMatchedText(setGroup) {
-  /** @type {Map<string, object[]>} */
-  const byText = new Map();
-  for (const inst of setGroup?.instances ?? []) {
-    const text = String(inst?.matchedText ?? '').trim();
-    if (!text) continue;
-    const list = byText.get(text);
-    if (list) list.push(inst);
-    else byText.set(text, [inst]);
+  const instances = setGroup?.instances ?? [];
+  for (const inst of instances) {
+    const keys = stemLinkKeys(inst);
+    for (const key of keys) {
+      if (!parent.has(key)) parent.set(key, key);
+    }
+    for (let i = 1; i < keys.length; i += 1) union(keys[0], keys[i]);
   }
-  return byText;
+
+  /** @type {Map<string, object[]>} */
+  const byRoot = new Map();
+  for (const inst of instances) {
+    const keys = stemLinkKeys(inst);
+    if (!keys.length) continue;
+    const root = find(keys[0]);
+    const list = byRoot.get(root);
+    if (list) list.push(inst);
+    else byRoot.set(root, [inst]);
+  }
+
+  /** @type {Map<string, object[]>} */
+  const byLabel = new Map();
+  for (const list of byRoot.values()) {
+    const label = stemDisplayLabel(list);
+    if (!label) continue;
+    const existing = byLabel.get(label);
+    if (existing) existing.push(...list);
+    else byLabel.set(label, list);
+  }
+  return byLabel;
 }
 
 /**
@@ -315,10 +365,7 @@ function auxPairPartsFromLabel(label) {
  * @returns {AuxVerbPairUnifyStemTree}
  */
 export function buildAuxVerbPairUnifyStemRows({ setGroup, unifyGroups }) {
-  let byPair = confirmedPairInstancesInSetGroup(setGroup);
-  if (byPair.size === 0) {
-    byPair = instancesByMatchedText(setGroup);
-  }
+  const byPair = confirmedPairInstancesInSetGroup(setGroup);
   /** @type {Map<string, object>} */
   const unifyByLabel = new Map(
     mergeUnifyGroupsByLabel(unifyGroupsForSetGroup(setGroup, unifyGroups)).map(
@@ -330,7 +377,12 @@ export function buildAuxVerbPairUnifyStemRows({ setGroup, unifyGroups }) {
   /** @type {AuxVerbPairUnifyStemRow[]} */
   const stems = [];
   for (const [label, setInstances] of byPair) {
-    const unifyGroup = unifyByLabel.get(label) ?? null;
+    const unifyGroup =
+      unifyByLabel.get(label) ??
+      setInstances
+        .map((inst) => unifyByLabel.get(formatAuxVerbPairCell(inst)))
+        .find(Boolean) ??
+      null;
     const instances = instancesWithUnifySuggestions(setInstances, unifyGroup);
     /** @type {object[]} */
     const spaced = [];
