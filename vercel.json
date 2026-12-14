@@ -6,7 +6,8 @@
   "outputDirectory": "dist",
   "functions": {
     "api/kiwi/analyze.js": {
-      "includeFiles": "{node_modules/kiwi-nlp/dist/**,tmp/kiwi-models/models/cong/base/**}"
+      "includeFiles": "{node_modules/kiwi-nlp/dist/**,tmp/kiwi-models/models/cong/base/**}",
+      "maxDuration": 60
     }
   },
   "env": {

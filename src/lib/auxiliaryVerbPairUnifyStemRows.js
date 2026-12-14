@@ -120,6 +120,23 @@ export function confirmedPairInstancesInSetGroup(setGroup) {
 }
 
 /**
+ * 형태소 쌍이 없을 때 표면으로 트리 키를 만든다. ④ 그리드 CSS를 연다.
+ * @param {{ instances?: object[] } | null | undefined} setGroup
+ */
+function instancesByMatchedText(setGroup) {
+  /** @type {Map<string, object[]>} */
+  const byText = new Map();
+  for (const inst of setGroup?.instances ?? []) {
+    const text = String(inst?.matchedText ?? '').trim();
+    if (!text) continue;
+    const list = byText.get(text);
+    if (list) list.push(inst);
+    else byText.set(text, [inst]);
+  }
+  return byText;
+}
+
+/**
  * 세트 안 확인된 본용언 원형 집합.
  * @param {{ instances?: object[], auxSplitLongCompound?: boolean } | null | undefined} setGroup
  */
@@ -236,7 +253,10 @@ export function buildAuxVerbPairUnifyStemRows({ setGroup, unifyGroups }) {
   if (setGroup?.auxSplitLongCompound) {
     return { stems: [], collapsedStemCount: 0 };
   }
-  const byPair = confirmedPairInstancesInSetGroup(setGroup);
+  let byPair = confirmedPairInstancesInSetGroup(setGroup);
+  if (byPair.size === 0) {
+    byPair = instancesByMatchedText(setGroup);
+  }
   /** @type {Map<string, object>} */
   const unifyByLabel = new Map(
     mergeUnifyGroupsByLabel(unifyGroupsForSetGroup(setGroup, unifyGroups)).map(

@@ -182,6 +182,24 @@ describe('buildAuxVerbPairUnifyStemRows', () => {
     ]);
   });
 
+  it('형태소 쌍이 없어도 표면으로 트리를 연다', () => {
+    const set = setGroup('verb-gada', '(아/어) + 가다', [
+      { matchedText: '살펴 가다', pageNum: 1, index: 0 },
+      { matchedText: '살펴가다', pageNum: 2, index: 1 },
+    ]);
+    const tree = buildAuxVerbPairUnifyStemRows({
+      setGroup: set,
+      unifyGroups: [],
+    });
+    expect(tree.stems.map((s) => s.label)).toEqual(['살펴 가다', '살펴가다']);
+    expect(tree.stems[0].rows.map((r) => [r.mark, r.instances.length])).toEqual([
+      ['띄움', 1],
+    ]);
+    expect(tree.stems[1].rows.map((r) => [r.mark, r.instances.length])).toEqual([
+      ['붙임', 1],
+    ]);
+  });
+
   it('3음절 복합어 칸 세트는 트리를 비운다', () => {
     const set = {
       ...setGroup('verb-long', '3음절', [
