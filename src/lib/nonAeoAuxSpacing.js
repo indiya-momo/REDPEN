@@ -56,6 +56,37 @@ const DA_GA_CONNECTIVE_TAILS = new Set(['가', '가는', '간', '가도', '가�
 const HANGUL_RUN = /[\uAC00-\uD7A3]+/g;
 const LATIN_DIGIT = /[A-Za-z0-9]/;
 
+/**
+ * 어절만 보면 Kiwi가 「일라나는」을 나다로 쪼갠다. 뒤 한글 한 어절을 붙이면
+ * 인명+는(NNP+JX)으로 본다.
+ * @param {string} text
+ * @param {number} wordStart
+ * @param {number} wordEnd
+ */
+function morphContextWindow(text, wordStart, wordEnd) {
+  const t = String(text ?? '');
+  const word = t.slice(wordStart, wordEnd);
+  if (!word) return word;
+  let i = wordEnd;
+  while (i < t.length && /[\s\n\r]/.test(t[i] ?? '')) i += 1;
+  if (i >= t.length || !/[\uAC00-\uD7A3]/.test(t[i] ?? '')) return word;
+  let j = i;
+  while (j < t.length && /[\uAC00-\uD7A3]/.test(t[j] ?? '')) j += 1;
+  return `${word} ${t.slice(i, j)}`;
+}
+
+/**
+ * @param {{ end: number, index: number, morphSurface?: string, matchedText?: string }} c
+ * @param {string} text
+ */
+function candidateMorphWindow(c, text) {
+  const morphSurface = c.morphSurface ?? c.matchedText ?? '';
+  const morphStart = c.morphSurface
+    ? c.end - String(c.morphSurface).length
+    : c.index;
+  return morphContextWindow(text, morphStart, c.end) || morphSurface;
+}
+
 /** @type {{ onset: string, itemId: string }[] | null} */
 let onsetIndexCache = null;
 
@@ -318,11 +349,11 @@ export function findNonAeoAuxSpacingHits(text, opts = {}) {
       doneWords.add(c.index);
       continue;
     }
-    const morphSurface = c.morphSurface ?? c.matchedText;
     const morphHeadLength = c.morphHeadLength ?? c.head.length;
+    const morphWindow = candidateMorphWindow(c, text);
     let analyzed = null;
     try {
-      analyzed = analyze(morphSurface);
+      analyzed = analyze(morphWindow);
     } catch {
       analyzed = null;
     }
@@ -366,8 +397,14 @@ export async function prepareNonAeoAuxSpacing(pageTexts, opts = {}) {
   try {
     const instances = [];
     for (const page of pageTexts ?? []) {
-      for (const c of collectNonAeoAuxCandidates(String(page?.text ?? ''))) {
-        instances.push({ matchedText: c.matchedText });
+      const pageText = String(page?.text ?? '');
+      for (const c of collectNonAeoAuxCandidates(pageText)) {
+        const window = candidateMorphWindow(c, pageText);
+        instances.push({ matchedText: window });
+        const surface = c.morphSurface ?? c.matchedText;
+        if (surface && surface !== window) {
+          instances.push({ matchedText: surface });
+        }
       }
     }
     if (instances.length) {

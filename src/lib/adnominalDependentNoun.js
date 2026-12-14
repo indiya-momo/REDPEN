@@ -3,7 +3,7 @@
  * 후보 어절만 Kiwi로 보고, ETM 직후 NNB가 확인될 때만 제안(fail-closed).
  * ruleEngine·시트 핫패스에 붙이지 않는다. 띄어쓰기 폴더 findHits만.
  *
- * KEEP: 할수록(EC) · 한줄/날줄/핏줄(줄=NNG) · 끝난걸/할걸(거+JKO·EF) · 그만큼(MAG) · 키만큼(JKB) · 말한바·인바(연결어미성 바) · 줄때/저녁때/그때(때=등재 명사) · 이것뿐(JX) · 사뿐(MAG) · 할뿐더러(-ㄹ뿐더러) · 되는대로(등재 부사) · 법대로(JX) · 그대로(MAG) · 한듯하다·올듯했다·듯싶다(제47항) · 쓰듯·먹듯이(어미)
+ * KEEP: 할수록(EC) · 한줄/날줄/핏줄(줄=NNG) · 끝난걸/할걸(거+JKO·EF) · 그만큼(MAG) · 키만큼(JKB) · 말한바·인바(연결어미성 바) · 줄때/저녁때/그때(때=등재 명사) · 탈수(수=등재 명사) · 이것뿐(JX) · 사뿐(MAG) · 할뿐더러(-ㄹ뿐더러) · 되는대로(등재 부사) · 법대로(JX) · 그대로(MAG) · 한듯하다·올듯했다·듯싶다(제47항) · 쓰듯·먹듯이(어미)
  */
 
 import { analyzeLine } from './kiwiMorph/analyze.js';
@@ -293,10 +293,16 @@ export function findAdnominalDependentNounHits(text, opts = {}) {
     const analyzed = analyzeLine(surface, { kiwi });
     const decided = decideAdnominalDependentSplit(surface, analyzed);
     if (!decided) continue;
-    if (DICT_GATED_NNB.has(decided.kind)) {
+    if (DICT_GATED_NNB.has(decided.kind) && stdictPosIndexBareKeyCount() === 0) {
       // 색인이 없으면 저물녘 같은 표제어를 잘못 띄울 수 있어 내지 않는다.
-      if (stdictPosIndexBareKeyCount() === 0) continue;
-      if (isRegisteredCompoundSurface(surface, decided.matchedText)) continue;
+      continue;
+    }
+    // 탈수·함수처럼 붙여 쓴 전체가 표제어면 수·것 등도 띄우지 않는다.
+    if (
+      stdictPosIndexBareKeyCount() > 0 &&
+      isRegisteredCompoundSurface(surface, decided.matchedText)
+    ) {
+      continue;
     }
     const start = m.index;
     const end = start + decided.matchedText.length;

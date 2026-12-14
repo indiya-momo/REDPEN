@@ -222,6 +222,29 @@ describe('findNonAeoAuxSpacingHits', () => {
     ]);
   });
 
+  it('뒤 말이 있으면 인명 「일라나는」을 나다로 보지 않는다', () => {
+    const analyze = (s) => {
+      const t = String(s ?? '');
+      if (t.startsWith('일라나는 ')) {
+        return {
+          tokens: [
+            { str: '일라나', tag: 'NNP', position: 0, length: 3 },
+            { str: '는', tag: 'JX', position: 3, length: 1 },
+          ],
+        };
+      }
+      return permissive(t);
+    };
+    expect(findNonAeoAuxSpacingHits('일라나는 자라면서', { analyze })).toEqual(
+      [],
+    );
+    expect(
+      findNonAeoAuxSpacingHits('먹으러갔다', { analyze }).map(
+        (hit) => hit.suggestedText,
+      ),
+    ).toContain('먹으러 갔다');
+  });
+
   it('형태소 분석이 없으면 내지 않는다(fail-closed)', () => {
     expect(findNonAeoAuxSpacingHits('먹지마.', { analyze: () => null })).toEqual([]);
   });
@@ -281,6 +304,10 @@ describe.skipIf(!kiwiReady)('맞춤법 탭 병합 — 실제 Kiwi', () => {
       ['그러다보니', '그러다 보니'],
       ['먹으러갔다', '먹으러 갔다'],
     ]);
+  });
+
+  it('일라나는 자라면서는 인명이라 내지 않는다', () => {
+    expect(findNonAeoAuxSpacingHits('일라나는 자라면서')).toEqual([]);
   });
 
   it('시트 결과와 겹치면 띄어쓰기 폴더 hit를 뺀다', () => {

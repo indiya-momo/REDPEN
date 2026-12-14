@@ -1036,6 +1036,31 @@ describe('무렵·녘·때문·동안 실색인', () => {
     expect(by['사는동안']).toBe('사는 동안');
     expect(by['해질녘']).toBe('해질 녘');
   });
+
+  it('등재 명사 탈수는 띄우지 않고, 있을수는 띄운다', () => {
+    expect(lookupStdictPosHits('탈수').some((hit) => hit.pos === '명사')).toBe(
+      true,
+    );
+    const kiwi = kiwiWith({
+      탈수: [
+        { str: '타', tag: 'VV', position: 0, length: 1 },
+        { str: 'ᆯ', tag: 'ETM', position: 0, length: 1 },
+        { str: '수', tag: 'NNB', position: 1, length: 1 },
+      ],
+      있을수: [
+        { str: '있', tag: 'VA', position: 0, length: 1 },
+        { str: '을', tag: 'ETM', position: 1, length: 1 },
+        { str: '수', tag: 'NNB', position: 2, length: 1 },
+      ],
+    });
+    expect(findAdnominalDependentNounHits('탈수 증세가', { kiwi })).toEqual([]);
+    expect(findAdnominalDependentNounHits('있을수', { kiwi })).toEqual([
+      expect.objectContaining({
+        matchedText: '있을수',
+        suggestedText: '있을 수',
+      }),
+    ]);
+  });
 });
 
 describe.skipIf(!kiwiReady)('때 실색인 · 실제 Kiwi', () => {
@@ -1089,5 +1114,15 @@ describe.skipIf(!kiwiReady)('때 실색인 · 실제 Kiwi', () => {
       }),
     ]);
     expect(findAdnominalDependentNounHits('되는대로', { kiwi })).toEqual([]);
+  });
+
+  it('탈수는 등재 명사라 띄우지 않고, 있을수는 띄운다', () => {
+    expect(findAdnominalDependentNounHits('탈수 증세가', { kiwi })).toEqual([]);
+    expect(findAdnominalDependentNounHits('있을수', { kiwi })).toEqual([
+      expect.objectContaining({
+        matchedText: '있을수',
+        suggestedText: '있을 수',
+      }),
+    ]);
   });
 });
