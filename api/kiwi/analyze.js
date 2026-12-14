@@ -68,19 +68,13 @@ export default async function handler(req, res) {
       return;
     }
     try {
-      const { getKiwiServerStatus, ensureKiwiServerInstance } =
-        await loadKiwiAnalyzeService();
-      const status = getKiwiServerStatus();
-      if (status.ready) {
-        void ensureKiwiServerInstance().catch((err) => {
-          console.error('[api/kiwi/analyze] warmup', err);
-        });
-      }
+      const { waitKiwiServerReady } = await loadKiwiAnalyzeService();
+      const status = await waitKiwiServerReady();
       if (!status.ready) {
         res.status(503).json({
           ok: false,
           ready: false,
-          error: 'KIWI_UNAVAILABLE',
+          error: status.error || 'KIWI_UNAVAILABLE',
         });
         return;
       }

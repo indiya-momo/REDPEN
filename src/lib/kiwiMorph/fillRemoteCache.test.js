@@ -20,6 +20,7 @@ import {
 import { clearKiwiInstance, setKiwiInstance } from './runtime.js';
 import { prefetchKiwiAnalyze } from './serverRunner.js';
 import { KIWI_ANALYZE_MAX_BATCH } from './serverContract.js';
+import { KIWI_SERVER_WAIT_MS } from './bootLocal.js';
 
 function manyEojeols(count) {
   return Array.from({ length: count }, (_, i) => `어절${i}`);
@@ -109,7 +110,7 @@ describe('fillMorphRemoteCache', () => {
     expect(isMorphConnectionFailed()).toBe(false);
   });
 
-  it('Kiwi가 5초 안에 응답하지 않으면 바른을 부르지 않고 재시작 표시만 남긴다', async () => {
+  it('Kiwi가 서버 대기 안에 응답하지 않으면 바른을 부르지 않고 재시작 표시만 남긴다', async () => {
     setMorphEngineLock('kiwi');
     vi.useFakeTimers();
     const texts = manyEojeols(KIWI_ANALYZE_MAX_BATCH + 6);
@@ -135,7 +136,7 @@ describe('fillMorphRemoteCache', () => {
         }),
       prefetchBareun,
     });
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(KIWI_SERVER_WAIT_MS);
     await done;
     expect(kiwiPosts).toBe(1);
     expect(prefetchBareun).not.toHaveBeenCalled();

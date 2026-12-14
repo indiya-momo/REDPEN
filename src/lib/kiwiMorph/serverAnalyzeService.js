@@ -48,6 +48,27 @@ export function getKiwiServerStatus(rootDir) {
 }
 
 /**
+ * GET ready — 파일이 아니라 인스턴스가 뜬 뒤에만 true.
+ * @param {{ rootDir?: string }} [opts]
+ * @returns {Promise<{ ok: boolean, ready: boolean, error?: string }>}
+ */
+export async function waitKiwiServerReady(opts = {}) {
+  const status = getKiwiServerStatus(opts.rootDir);
+  if (!status.ready) {
+    return { ok: false, ready: false, error: 'KIWI_UNAVAILABLE' };
+  }
+  try {
+    const kiwi = await ensureKiwiServerInstance(opts);
+    if (!kiwi?.ready?.()) {
+      return { ok: false, ready: false, error: 'KIWI_UNAVAILABLE' };
+    }
+    return { ok: true, ready: true };
+  } catch {
+    return { ok: false, ready: false, error: 'KIWI_UNAVAILABLE' };
+  }
+}
+
+/**
  * @param {string} text
  * @param {import('kiwi-nlp').Kiwi | null} kiwi
  * @returns {import('./serverContract.js').KiwiAnalyzeItem}

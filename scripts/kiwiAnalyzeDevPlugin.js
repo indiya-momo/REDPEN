@@ -60,16 +60,22 @@ export function kiwiAnalyzeDevPlugin() {
         }
 
         try {
-          const { getKiwiServerStatus, handleKiwiAnalyzeBody, ensureKiwiServerInstance } =
+          const { waitKiwiServerReady, handleKiwiAnalyzeBody } =
             await import('../src/lib/kiwiMorph/serverAnalyzeService.js');
 
           if (req.method === 'GET' || req.method === 'HEAD') {
-            const status = getKiwiServerStatus(rootDir);
-            if (status.ready) {
-              // 첫 요청에서 워밍업 (실패해도 ready 플래그는 경로 기준)
-              void ensureKiwiServerInstance({ rootDir });
-            }
-            sendJson(res, 200, { ok: true, ready: status.ready });
+            const status = await waitKiwiServerReady({ rootDir });
+            sendJson(
+              res,
+              status.ready ? 200 : 503,
+              status.ready
+                ? { ok: true, ready: true }
+                : {
+                    ok: false,
+                    ready: false,
+                    error: status.error || 'KIWI_UNAVAILABLE',
+                  },
+            );
             return;
           }
 
