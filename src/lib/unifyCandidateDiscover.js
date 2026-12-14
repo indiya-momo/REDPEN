@@ -2063,7 +2063,6 @@ export async function prefetchUnifyKiwiSurfaces(pageTexts) {
     );
     const out = await prefetchKiwiAnalyze(
       collectUnifyKiwiPrefetchSurfaces(pageTexts ?? []),
-      { maxMs: 15_000 },
     );
     return typeof out === 'number' ? out : Number(out?.stored) || 0;
   } catch {

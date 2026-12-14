@@ -1,7 +1,7 @@
 /**
  * 시나리오 C — 브라우저 → 서버 analyze (wasm 미전송).
  */
-import { KIWI_MAX_WAIT_MS, KIWI_PREFETCH_BUDGET_MS } from './bootLocal.js';
+import { KIWI_MAX_WAIT_MS } from './bootLocal.js';
 import { getRemoteAnalyze, putRemoteAnalyze } from './remoteCache.js';
 import { resolveKiwiAnalyzeEndpoint } from './resolveEndpoint.js';
 import {
@@ -148,8 +148,10 @@ export async function prefetchKiwiAnalyze(texts, opts = {}) {
   const fetchImpl = opts.fetchImpl ?? fetch;
   const timeoutMs = opts.timeoutMs ?? KIWI_MAX_WAIT_MS;
   const concurrency = Math.max(1, Math.min(opts.concurrency ?? 3, 4));
-  const maxMs = Number.isFinite(opts.maxMs) ? opts.maxMs : KIWI_PREFETCH_BUDGET_MS;
-  const deadline = performance.now() + maxMs;
+  // 무응답만 끊는다. 응답이 오면 남은 배치를 모두 보낸다(전체 시간 예산 없음).
+  const deadline = Number.isFinite(opts.maxMs)
+    ? performance.now() + opts.maxMs
+    : Infinity;
 
   /** @type {string[][]} */
   const batches = [];

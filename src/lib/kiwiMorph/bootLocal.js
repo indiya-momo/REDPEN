@@ -19,8 +19,6 @@ import {
 
 /** 한 번의 응답을 기다리는 상한(브라우저 로드·서버 배치·상태확인). 넘기면 바른. */
 export const KIWI_MAX_WAIT_MS = 5_000;
-/** 서버 prefetch 전체 예산. 배치마다 KIWI_MAX_WAIT_MS. */
-export const KIWI_PREFETCH_BUDGET_MS = 12_000;
 /** @see KIWI_MAX_WAIT_MS */
 export const KIWI_BROWSER_LOAD_MAX_MS = KIWI_MAX_WAIT_MS;
 

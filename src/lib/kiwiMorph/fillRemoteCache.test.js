@@ -204,6 +204,49 @@ describe('fillMorphRemoteCache', () => {
     expect(isMorphEngineRestartNeeded()).toBe(false);
   });
 
+  it('키위가 응답하면 12초가 지나도 남은 배치를 모두 보낸다', async () => {
+    setMorphEngineLock('kiwi');
+    vi.useFakeTimers();
+    const texts = manyEojeols(KIWI_ANALYZE_MAX_BATCH * 3 + 2);
+    let kiwiPosts = 0;
+    const fetchImpl = vi.fn((_url, init) => {
+      kiwiPosts += 1;
+      const body = JSON.parse(init.body);
+      const batch = Array.isArray(body.texts) ? body.texts : [body.text];
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          resolve({
+            ok: true,
+            json: async () => ({
+              ok: true,
+              results: batch.map((text) => ({
+                text,
+                tokens: [{ str: text, tag: 'NNG' }],
+                surface1to1: true,
+              })),
+            }),
+          });
+        }, 4_500);
+      });
+    });
+    const prefetchBareun = vi.fn(async () => 0);
+    const done = fillMorphRemoteCache(texts, {
+      prefetchKiwi: (ts, opts) =>
+        prefetchKiwiAnalyze(ts, {
+          ...opts,
+          endpoint: '/api/kiwi/analyze',
+          fetchImpl,
+          concurrency: 1,
+        }),
+      prefetchBareun,
+    });
+    await vi.advanceTimersByTimeAsync(20_000);
+    await done;
+    expect(kiwiPosts).toBe(4);
+    expect(prefetchBareun).not.toHaveBeenCalled();
+    expect(isMorphEngineRestartNeeded()).toBe(false);
+  });
+
   it('Kiwi가 배치마다 5초 안에 응답하면 다음 배치를 이어서 호출한다', async () => {
     setMorphEngineLock('kiwi');
     const texts = manyEojeols(KIWI_ANALYZE_MAX_BATCH + 6);
