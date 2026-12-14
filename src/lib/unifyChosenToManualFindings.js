@@ -140,6 +140,7 @@ export function collectUnifyChosenManualFindings(
             matchedText,
             replace: chosen,
             fromUnify: true,
+            checkId: 'unify',
             unifyGroupCount,
           },
           page,

@@ -1,4 +1,5 @@
 import { addManualFindingToGroups } from './findingsSink.js';
+import { checkIdFromOrigin } from './manualCheckOrigin.js';
 import { MANUAL_SOURCE } from './types.js';
 
 /**
@@ -12,6 +13,7 @@ import { MANUAL_SOURCE } from './types.js';
  *   source?: 'manual',
  *   manuscript?: string,
  *   fromUnify?: true,
+ *   checkId?: 'spelling' | 'loanword' | 'caution' | 'auxiliary' | 'unify',
  *   unifyGroupCount?: number,
  * }} StoredManualFinding
  * `manuscript`는 항목을 만든 원고(PDF 파일명). 없는 옛 항목은 어느 원고에도 불러오지 않는다.
@@ -64,6 +66,8 @@ export function normalizeManualFindings(raw) {
     if (/** @type {{ fromUnify?: unknown }} */ (row).fromUnify === true) {
       next.fromUnify = true;
     }
+    const checkId = checkIdFromOrigin(row);
+    if (checkId) next.checkId = checkId;
     const unifyGroupCount = Number(
       /** @type {{ unifyGroupCount?: unknown }} */ (row).unifyGroupCount,
     );
@@ -109,6 +113,12 @@ export function serializeManualGroups(groups, manuscript = '') {
       if (inst.fromUnify === true || group.fromUnify === true) {
         row.fromUnify = true;
       }
+      const checkId = checkIdFromOrigin({
+        ...inst,
+        ...group,
+        fromUnify: inst.fromUnify === true || group.fromUnify === true,
+      });
+      if (checkId) row.checkId = checkId;
       const unifyGroupCount = Number(
         inst.unifyGroupCount ?? group.unifyGroupCount,
       );

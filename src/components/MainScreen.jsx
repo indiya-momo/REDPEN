@@ -3615,6 +3615,10 @@ export default function MainScreen({
                       manualGroups={manuscript.manualGroups}
                       layoutMarks={manuscript.layoutMarks}
                       tocGroups={tocCheck.results}
+                      originGroups={[
+                        ...(ruleCheck.spellingResults ?? []),
+                        ...(ruleCheck.consistencyResults ?? []),
+                      ]}
                       formatPageLabel={formatMatchLabel}
                       reviewScope={`${activeSetId ?? ''}:${pdf.pdfFileName ?? ''}`}
                       onSelectInstance={(inst) => {

@@ -102,9 +102,9 @@ describe('buildManualListRows', () => {
     expect(rows).toHaveLength(3);
     expect(rows.map((row) => row.pageNum)).toEqual([1, 1, 4]);
     expect(rows.map((row) => row.kind)).toEqual([
-      '1/3건 표기 통일',
-      '2/3건 표기 통일',
-      '3/3건 표기 통일',
+      '표기 통일',
+      '표기 통일',
+      '표기 통일',
     ]);
     expect(rows.every((row) => row.count === 1)).toBe(true);
     expect(rows[0]).toMatchObject({
@@ -135,8 +135,60 @@ describe('buildManualListRows', () => {
       ],
     });
     expect(rows).toHaveLength(1);
-    expect(rows[0].kind).toBe('1/1건 표기 통일');
+    expect(rows[0].kind).toBe('표기 통일');
     expect(rows[0].count).toBe(1);
+  });
+
+  it('검수 ①~⑤에서 넣은 줄은 그 칸 이름을 쓴다', () => {
+    const rows = buildManualListRows({
+      manualGroups: [
+        {
+          find: '그 중',
+          replace: '그중',
+          instances: [
+            {
+              pageNum: 41,
+              index: 0,
+              matchedText: '그 중',
+              suggestedText: '그중',
+              checkId: 'spelling',
+            },
+          ],
+        },
+      ],
+    });
+    expect(rows[0].kind).toBe('맞춤법 규칙');
+    expect(rows[0].content).toBe('그 중 → 그중');
+  });
+
+  it('저장 id가 없어도 검수 결과 같은 자리면 칸 이름을 쓴다', () => {
+    const rows = buildManualListRows({
+      manualGroups: [
+        {
+          find: '잊혀지',
+          replace: '잊히',
+          instances: [
+            {
+              pageNum: 2,
+              index: 10,
+              matchedText: '잊혀지',
+              suggestedText: '잊히',
+            },
+          ],
+        },
+      ],
+      originGroups: [
+        {
+          category: 'spelling',
+          find: '잊혀지',
+          replace: '잊히',
+          instances: [
+            { pageNum: 2, index: 10, matchedText: '잊혀지' },
+          ],
+        },
+      ],
+    });
+    expect(rows[0].kind).toBe('맞춤법 규칙');
   });
 
   it('직접 넣은 한 줄은 텍스트 수정으로 둔다', () => {

@@ -226,6 +226,14 @@ function buildRulePageHighlights({
           ),
           tip,
           category: group.category,
+          patternKind: group.patternKind,
+          isUnify:
+            source === 'consistency' &&
+            (isConsistencyUnifyTailWord(customRules, group.tailWord) ||
+              Boolean(group.overlayReplace)),
+          ...(inst.fromUnify === true || group.fromUnify === true
+            ? { fromUnify: true }
+            : {}),
         },
       };
     })

@@ -3,6 +3,7 @@ import {
   MANUAL_PATTERN_KIND,
   MANUAL_SOURCE,
 } from './types.js';
+import { checkIdFromOrigin } from './manualCheckOrigin.js';
 
 /**
  * @param {string} find
@@ -82,6 +83,7 @@ export function countManualInstances(groups) {
 export function manualFindingToInstance(manual) {
   const find = String(manual.matchedText ?? '');
   const replace = String(manual.replace ?? '');
+  const checkId = checkIdFromOrigin(manual);
   return {
     find,
     replace,
@@ -96,6 +98,7 @@ export function manualFindingToInstance(manual) {
     Number(manual.unifyGroupCount) > 0
       ? { unifyGroupCount: Math.floor(Number(manual.unifyGroupCount)) }
       : {}),
+    ...(checkId ? { checkId } : {}),
   };
 }
 

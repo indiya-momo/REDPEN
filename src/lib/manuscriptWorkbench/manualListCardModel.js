@@ -2,6 +2,10 @@ import { LAYOUT_MARK_LABELS } from '../layoutMark/layoutMarkTypes.js';
 import { MANUAL_BADGE_LABEL, unifyManualListKind } from './types.js';
 import { unifyManualListKey } from './findingsSink.js';
 import { formatSystemPageLabel } from '../printedPageDisplay.js';
+import {
+  checkIdFromOrigin,
+  checkOriginLabel,
+} from './manualCheckOrigin.js';
 
 export const MANUAL_LIST_REVIEW_STORAGE_KEY = 'indiya.manualList.reviewed.v1';
 
@@ -126,14 +130,51 @@ function rowItemCount(count) {
  * @param {boolean} unifyBundle
  * @param {number} [count]
  */
-function manualListRow(item, formatPageLabel, kind, unifyBundle, count = 1) {
+function inferCheckId(item, originGroups) {
+  const stored = checkIdFromOrigin({
+    ...item?.inst,
+    ...item?.group,
+    fromUnify:
+      item?.inst?.fromUnify === true || item?.group?.fromUnify === true,
+  });
+  if (stored) return stored;
+  const pageNum = Number(item?.pageNum);
+  const index = Number(item?.inst?.index);
+  if (!Number.isFinite(pageNum) || !Number.isFinite(index)) return '';
+  for (const group of originGroups ?? []) {
+    for (const row of group.instances ?? []) {
+      if (Number(row.pageNum) !== pageNum) continue;
+      if (Number(row.index) !== index) continue;
+      const id = checkIdFromOrigin({
+        ...row,
+        ...group,
+        fromUnify: row.fromUnify === true || group.fromUnify === true,
+      });
+      if (id) return id;
+    }
+  }
+  return '';
+}
+
+function originKind(item, fallbackKind, originGroups) {
+  return checkOriginLabel(inferCheckId(item, originGroups)) || fallbackKind;
+}
+
+function manualListRow(
+  item,
+  formatPageLabel,
+  kind,
+  unifyBundle,
+  count = 1,
+  originGroups,
+) {
   const { pageNum, find, replace, inst, group } = item;
   return {
     key: `manual:${pageNum}:${inst.index}:${find}`,
     pageNum,
     pageLabel: pageLabelOf(pageNum, formatPageLabel),
     kindId: 'manual-add',
-    kind,
+    kind: originKind(item, kind, originGroups),
     count: rowItemCount(count),
     find,
     replace,
@@ -151,10 +192,12 @@ function manualListRow(item, formatPageLabel, kind, unifyBundle, count = 1) {
  *   layoutMarks?: import('../layoutMark/layoutMarkTypes.js').LayoutMark[],
  *   tocGroups?: object[],
  *   formatPageLabel?: (pageNum: number) => string,
+ *   originGroups?: import('../ruleEngine.js').GroupedResult[],
  * }} input
  */
 export function buildManualListRows(input) {
   const formatPageLabel = input.formatPageLabel ?? formatSystemPageLabel;
+  const originGroups = input.originGroups ?? [];
   /** @type {object[]} */
   const rows = [];
   /** @type {Map<string, object[]>} */
@@ -187,7 +230,14 @@ export function buildManualListRows(input) {
     if (!fromUnify) {
       for (const item of sorted) {
         rows.push(
-          manualListRow(item, formatPageLabel, MANUAL_BADGE_LABEL, false, 1),
+          manualListRow(
+            item,
+            formatPageLabel,
+            MANUAL_BADGE_LABEL,
+            false,
+            1,
+            originGroups,
+          ),
         );
       }
       continue;
@@ -201,6 +251,7 @@ export function buildManualListRows(input) {
           unifyManualListKind(counted, i),
           false,
           1,
+          originGroups,
         ),
       );
     });

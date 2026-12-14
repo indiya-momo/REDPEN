@@ -81,6 +81,25 @@ describe('persistManualFindings', () => {
     expect(countStoredManualFindings(stored)).toBe(1);
   });
 
+  it('①~⑤ 칸 id를 저장한다', () => {
+    const groups = addManualFinding(
+      [],
+      {
+        pageNum: 3,
+        start: 2,
+        end: 4,
+        matchedText: '할때',
+        replace: '할 때',
+        source: 'manual',
+        checkId: 'spelling',
+      },
+      page,
+    );
+    const stored = serializeManualGroups(groups);
+    expect(stored[0].checkId).toBe('spelling');
+    expect(hydrateManualGroups(stored)[0].instances[0].checkId).toBe('spelling');
+  });
+
   it('같은 구간은 한 줄만 남긴다', () => {
     const rows = normalizeManualFindings([
       { pageNum: 1, start: 2, matchedText: '할때', replace: '할 때' },

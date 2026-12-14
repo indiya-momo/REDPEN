@@ -25,6 +25,7 @@ import {
   isLayoutMarkMode,
   layoutKindFromMode,
 } from '../lib/manuscriptWorkbench/modes.js';
+import { checkIdFromOrigin } from '../lib/manuscriptWorkbench/manualCheckOrigin.js';
 import {
   MANUAL_LONG_RANGE_HINT_CHARS,
   MANUAL_SOURCE,
@@ -317,6 +318,7 @@ export function useManuscriptWorkbench({
           Number.isFinite(endRaw) && endRaw > start
             ? endRaw
             : start + matchedText.length;
+        const checkId = checkIdFromOrigin(inst);
         edit = {
           draft: {
             pageNum,
@@ -324,6 +326,8 @@ export function useManuscriptWorkbench({
             end,
             matchedText,
             fromHighlight: true,
+            ...(inst?.fromUnify === true ? { fromUnify: true } : {}),
+            ...(checkId ? { checkId } : {}),
           },
           replace: String(inst?.suggestedText ?? inst?.replace ?? ''),
           tip: unifyEditMemo(inst, manualGroups),

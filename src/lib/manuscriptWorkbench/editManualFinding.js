@@ -1,5 +1,6 @@
 import { addManualFinding, canAddManualFinding } from './addManualFinding.js';
 import { removeManualInstance, unifyManualListKey } from './findingsSink.js';
+import { checkIdFromOrigin } from './manualCheckOrigin.js';
 import { MANUAL_SOURCE, unifyManualMemo } from './types.js';
 import { manualUserMemo } from './textPartDiff.js';
 
@@ -88,6 +89,7 @@ export function instanceToEditDraft(inst, groups) {
     return null;
   }
   const findingIndex = Number.isFinite(indexRaw) ? indexRaw : start;
+  const checkId = checkIdFromOrigin(inst);
   return {
     draft: {
       pageNum,
@@ -95,6 +97,8 @@ export function instanceToEditDraft(inst, groups) {
       end,
       matchedText,
       ...(inst?.fromHighlight ? { fromHighlight: true } : {}),
+      ...(inst?.fromUnify === true ? { fromUnify: true } : {}),
+      ...(checkId ? { checkId } : {}),
     },
     replace: String(inst?.suggestedText ?? inst?.replace ?? ''),
     tip: unifyEditMemo(inst, groups),

@@ -9,7 +9,6 @@ import { MANUAL_LIST_LABEL } from '../lib/manuscriptWorkbench/types.js';
 import {
   MANUAL_LIST_KIND_CHIPS,
   buildManualListRows,
-  chapterTitleByPage,
   countManualListKinds,
   filterManualListRows,
   groupManualListRowsByPage,
@@ -73,6 +72,23 @@ function SpaceMarks({ text, joinAgainst }) {
   );
 }
 
+function PagePreview({ row }) {
+  if (!row) return null;
+  return (
+    <span className="manual-list-card__chapter">
+      {row.source === 'manual' ? (
+        <>
+          <SpaceMarks text={row.find} joinAgainst={row.replace} />
+          {' → '}
+          <SpaceMarks text={row.replace} joinAgainst={row.find} />
+        </>
+      ) : (
+        <SpaceMarks text={row.content} />
+      )}
+    </span>
+  );
+}
+
 function ChipButton({ selected, label, count, onClick }) {
   return (
     <button
@@ -93,6 +109,7 @@ function ChipButton({ selected, label, count, onClick }) {
  *   manualGroups?: import('../lib/ruleEngine.js').GroupedResult[],
  *   layoutMarks?: import('../lib/layoutMark/layoutMarkTypes.js').LayoutMark[],
  *   tocGroups?: object[],
+ *   originGroups?: import('../lib/ruleEngine.js').GroupedResult[],
  *   formatPageLabel?: (pageNum: number) => string,
  *   reviewScope?: string,
  *   onSelectInstance?: (inst: object) => void,
@@ -107,6 +124,7 @@ export default function ManualListCard({
   manualGroups = [],
   layoutMarks = [],
   tocGroups = [],
+  originGroups = [],
   formatPageLabel,
   reviewScope = '',
   onSelectInstance,
@@ -131,12 +149,11 @@ export default function ManualListCard({
       buildManualListRows({
         manualGroups,
         layoutMarks,
-        tocGroups,
+        originGroups,
         formatPageLabel,
       }),
-    [manualGroups, layoutMarks, tocGroups, formatPageLabel],
+    [manualGroups, layoutMarks, originGroups, formatPageLabel],
   );
-  const titles = useMemo(() => chapterTitleByPage(tocGroups), [tocGroups]);
   const kindCounts = useMemo(
     () => countManualListKinds(rows, query, 'all', reviewedMap),
     [rows, query, reviewedMap],
@@ -167,12 +184,6 @@ export default function ManualListCard({
           )
         : { ...reviewedMap, [key]: true },
     );
-  }
-
-  function markPageReviewed(pageRows) {
-    const next = { ...reviewedMap };
-    for (const row of pageRows) next[row.key] = true;
-    persistReviewed(next);
   }
 
   function toggleKind(id) {
@@ -278,22 +289,17 @@ export default function ManualListCard({
                   <span className="manual-list-card__page-count">
                     {page.count}건
                   </span>
-                  {titles.get(page.pageNum) ? (
-                    <span className="manual-list-card__chapter">
-                      {titles.get(page.pageNum)}
+                  <PagePreview
+                    row={
+                      page.rows.find((item) => item.source === 'manual') ??
+                      page.rows[0]
+                    }
+                  />
+                  {page.rows[0]?.kind ? (
+                    <span className="manual-list-card__batch">
+                      {page.rows[0].kind}
                     </span>
                   ) : null}
-                  <button
-                    type="button"
-                    className="manual-list-card__batch"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      markPageReviewed(page.rows);
-                    }}
-                  >
-                    일괄 확인
-                  </button>
                 </summary>
                 <ul className="manual-list-card__rows">
                   {page.rows.map((row) => {

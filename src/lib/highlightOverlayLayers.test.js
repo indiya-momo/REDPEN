@@ -303,6 +303,25 @@ describe('highlightToManualEditPayload', () => {
     });
   });
 
+  it('맞춤법 하이라이트는 ① 칸 id를 붙인다', () => {
+    const payload = highlightToManualEditPayload(
+      {
+        start: 0,
+        end: 3,
+        category: 'spelling',
+        editPayload: {
+          pageNum: 4,
+          index: 0,
+          matchedText: '마음가',
+          suggestedText: '마음 가',
+          category: 'spelling',
+        },
+      },
+      page,
+    );
+    expect(payload.checkId).toBe('spelling');
+  });
+
   it('맞춤법 한 수정형은 제안 꼴을 넣고 메모는 비운다', () => {
     const payload = highlightToManualEditPayload(
       {

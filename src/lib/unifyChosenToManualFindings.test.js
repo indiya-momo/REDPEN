@@ -71,6 +71,7 @@ describe('collectUnifyChosenManualFindings', () => {
     const rows = collectUnifyChosenManualFindings([cluster], chosen, [page]);
     expect(rows).toHaveLength(2);
     expect(rows.every((row) => row.fromUnify === true)).toBe(true);
+    expect(rows.every((row) => row.checkId === 'unify')).toBe(true);
     expect(rows[0].tip).toBe('표기 통일 2건');
     expect(rows[1].tip).toBeUndefined();
   });

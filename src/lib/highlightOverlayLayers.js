@@ -1,3 +1,5 @@
+import { checkIdFromOrigin } from './manuscriptWorkbench/manualCheckOrigin.js';
+
 /** 맞춤법 오버레이와 같은 붙임·띄움 표시 */
 const AUX_GLUE_MARK = '\u2040';
 const SPACE_INSERT_MARK = '\u2228';
@@ -181,6 +183,14 @@ export function highlightToManualEditPayload(highlight, pageData, layer) {
       ? end
       : rangeStart + matchedText.length;
   const replace = spellingSuggestedReplace(highlight, layer, base);
+  const checkId = checkIdFromOrigin({
+    ...base,
+    category: base.category ?? highlight.category,
+    patternKind: base.patternKind ?? highlight.patternKind,
+    pillarTone: highlight.pillarTone,
+    fromUnify: base.fromUnify === true || highlight.fromUnify === true,
+    isUnify: base.isUnify === true || highlight.isUnify === true,
+  });
   return {
     pageNum,
     index: Number.isFinite(indexRaw) ? indexRaw : rangeStart,
@@ -192,6 +202,10 @@ export function highlightToManualEditPayload(highlight, pageData, layer) {
     replace,
     tip: '',
     fromHighlight: true,
+    ...(checkId ? { checkId } : {}),
+    ...(base.fromUnify === true || highlight.fromUnify === true
+      ? { fromUnify: true }
+      : {}),
   };
 }
 
