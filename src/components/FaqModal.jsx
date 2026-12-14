@@ -15,12 +15,15 @@ export default function FaqModal({ open, onClose }) {
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
+    if (!dialog) return undefined;
     if (open && !dialog.open) {
       setOffset({ x: 0, y: 0 });
       dialog.showModal();
     }
     if (!open && dialog.open) dialog.close();
+    return () => {
+      if (dialog.open) dialog.close();
+    };
   }, [open]);
 
   useEffect(() => {

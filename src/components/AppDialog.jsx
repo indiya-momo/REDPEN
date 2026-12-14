@@ -132,15 +132,16 @@ export default function AppDialog({
   const [copyState, setCopyState] = useState(
     /** @type {'idle' | 'ok' | 'error'} */ ('idle'),
   );
+  const ignoreNativeCloseRef = useRef(false);
   const url = String(copyableUrl ?? '').trim();
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
+    if (!dialog) return undefined;
 
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
-    if (!open) return;
+    if (!open) return undefined;
 
     const sync = () => placeAppDialog(dialog);
     sync();
@@ -160,6 +161,11 @@ export default function AppDialog({
       dialog.style.left = '';
       dialog.style.maxWidth = '';
       dialog.classList.remove('app-dialog--over-manuscript');
+      if (dialog.open) {
+        ignoreNativeCloseRef.current = true;
+        dialog.close();
+        ignoreNativeCloseRef.current = false;
+      }
     };
   }, [open, title, message, messageNode, mode]);
 
@@ -205,6 +211,7 @@ export default function AppDialog({
         }
       }}
       onClose={() => {
+        if (ignoreNativeCloseRef.current) return;
         if (requireConfirmClick) return;
         if (!isConfirm && !isChoice) handleClose();
       }}

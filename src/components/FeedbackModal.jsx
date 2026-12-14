@@ -15,9 +15,12 @@ export default function FeedbackModal({ open, onClose, onOpenForm }) {
   const dialogRef = useRef(/** @type {HTMLDialogElement | null} */ (null));
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
+    if (!dialog) return undefined;
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
+    return () => {
+      if (dialog.open) dialog.close();
+    };
   }, [open]);
 
   function handleOpenForm() {
