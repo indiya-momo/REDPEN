@@ -1906,11 +1906,13 @@ details[open] > summary .details-chevron::before {
 .check-all-timeline__privacy {
   margin: 0;
   flex: 0 0 auto;
+  width: 100%;
   max-width: 22rem;
   min-height: 1.45em;
   font-size: 0.82rem;
   font-weight: 600;
   line-height: 1.45;
+  text-align: left;
   color: var(--editor-red-ink);
 }
 
