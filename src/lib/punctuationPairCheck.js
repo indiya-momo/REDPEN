@@ -126,6 +126,9 @@ function nextNonSpaceChar(text, i) {
   return k < text.length ? text[k] : '';
 }
 
+/** 줄머리 글머리 기호. */
+const BULLET_GLYPHS = '♥♡●○■□◆◇▶▷▪▫※•★☆';
+
 /** 여는 기호가 닫는 자리에 쓰였는가 (r5 규칙: 앞이 한글·영숫자, 뒤가 공백·문장부호·줄 끝). */
 function isOpenerAtCloseSlot(text, i, pair, hasOpenSameKind) {
   const prev = i > 0 ? text[i - 1] : '';
@@ -134,6 +137,11 @@ function isOpenerAtCloseSlot(text, i, pair, hasOpenSameKind) {
   if (pair.nest) {
     const after = nextNonSpaceChar(text, i);
     if (isHangul(after) || isAlnum(after)) return false;
+    // 줄 끝 「(」 다음 줄이 글머리 기호(♥ 등)로 시작하면, 뒤따를 「8장 참고)」 조각이
+    // 다른 글꼴로 갈라져 밀려난 것이지 닫는 자리의 여는 모양이 아니다.
+    if (BULLET_GLYPHS.includes(after) && /[\r\n]/.test(text.slice(i + 1, text.indexOf(after, i + 1)))) {
+      return false;
+    }
   }
   // 따옴표·낫표는 중첩하지 않으므로, 앞에 열린 기호가 있는데 한글 뒤에 같은 여는 기호가 오면 닫는 자리의 오류다 (예: `‘여기‘다`).
   const nestingNotAllowedHere = !pair.nest && hasOpenSameKind && (isHangul(next) || isAlnum(next));

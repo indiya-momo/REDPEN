@@ -160,3 +160,16 @@ describe('짝 맞춤 기호 — 경계와 예외', () => {
     expect(kinds('끝)')).toEqual([CARD_KIND.UNPAIRED_CLOSE]);
   });
 });
+
+describe('줄 끝 여는 괄호 + 다음 줄 글머리 기호', () => {
+  it('「대처한다(⏎♥ 젖병에」는 닫는 자리의 여는 모양이 아니다', () => {
+    const k = kinds('다른 방법으로 대처한다(\n♥ 젖병에 흥미를 잃게 만든다.');
+    expect(k).not.toContain(CARD_KIND.SHAPE_OPENER_AT_CLOSE);
+  });
+
+  it('글머리 기호 없이 끝나는 「(」는 예전대로 잡는다', () => {
+    expect(kinds('방법으로 대처한다(')).toContain(
+      CARD_KIND.SHAPE_OPENER_AT_CLOSE,
+    );
+  });
+});
