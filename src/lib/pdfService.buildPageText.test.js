@@ -854,3 +854,32 @@ describe('buildPageText — 역할을 해 왔다 추출·검사 (가설 검증)'
     expect(results[0]?.instances.length).toBeGreaterThanOrEqual(1);
   });
 });
+
+describe('buildPageText — 다른 글꼴의 숫자·부호 조각', () => {
+  const mk = (str, x, fontName, size, y, w) => ({
+    str,
+    fontName,
+    transform: [size, 0, 0, size, x, y],
+    width: w,
+  });
+
+  it('본문 사이의 한 글자 숫자(다른 글꼴)는 줄을 가르지 않고 제자리에 잇는다', () => {
+    const items = [
+      mk('른 방법으로 대처한다', 62.4, 'f4', 9, 365.1, 81.7),
+      mk('(', 141.6, 'f4', 8, 365.4, 4),
+      mk('8', 144.9, 'f5', 8, 365.2, 4),
+      mk('장 참고)', 148.9, 'f4', 8, 365.4, 29),
+      mk('.', 176.5, 'f4', 9, 365.1, 3.6),
+    ];
+    expect(buildPageText(items).text).toContain('대처한다(8장 참고).');
+  });
+
+  it('한글 낱말 조각은 글꼴이 다르면 예전처럼 줄을 가른다', () => {
+    const items = [
+      mk('프롤로그', 50, 'f1', 20, 700, 90),
+      mk('오래된 것들에게', 142, 'f2', 12, 700, 90),
+    ];
+    const lines = buildPageText(items).text.split('\n').map((l) => l.trim()).filter(Boolean);
+    expect(lines.length).toBe(2);
+  });
+});

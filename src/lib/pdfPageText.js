@@ -617,7 +617,19 @@ function shouldStartNewTextLine(prev, item) {
 
   const f0 = prevItem.fontName ?? '';
   const f1 = item.fontName ?? '';
-  if (f0 && f1 && f0 !== f1) return true;
+  if (f0 && f1 && f0 !== f1) {
+    const gap = (item.transform?.[4] ?? 0) - pdfItemXEnd(prevItem);
+    const adjacent = gap >= -1 && gap <= Math.max(s0, s1) * 0.8;
+    const sameBaseline = Math.abs(y0 - y1) <= Math.min(s0, s1) * 0.25;
+    // 한글이 없는 짧은 조각(숫자·영문·부호)만 대상이다. 한글 낱말은 제목·캡션이므로 가른다.
+    const tiny = (str) => {
+      const t = String(str ?? '').trim();
+      return t.length > 0 && t.length <= 12 && !/[\uAC00-\uD7A3]/.test(t);
+    };
+    if (!(adjacent && sameBaseline && (tiny(prevItem.str) || tiny(item.str)))) {
+      return true;
+    }
+  }
 
   const prevStr = prevItem.str ?? '';
   const nextStr = item.str ?? '';
