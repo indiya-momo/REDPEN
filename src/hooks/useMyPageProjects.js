@@ -66,6 +66,9 @@ const DELETE_FAILURE_MESSAGE = {
   not_saved: '저장된 프로젝트만 삭제할 수 있습니다.',
 };
 
+const CLOUD_SAVE_FAILED_MESSAGE =
+  '이 기기에는 저장했지만 클라우드 저장에 실패했습니다. 다른 기기에는 아직 반영되지 않았습니다.';
+
 /** @param {import('../lib/ruleSetsStorage.js').RuleSet[]} rawSets */
 function normalizeLoadedSets(rawSets) {
   return (rawSets ?? []).map((set) => {
@@ -308,7 +311,11 @@ export function useMyPageProjects(uid = '', email = '', options = {}) {
       if (activeSetIdRef.current === id) {
         return { ok: true, reason: 'cloud_save_failed' };
       }
-      return { ok: false, reason: 'cloud_save_failed' };
+      return {
+        ok: false,
+        reason: 'cloud_save_failed',
+        message: CLOUD_SAVE_FAILED_MESSAGE,
+      };
     },
     [persistProjectSets],
   );
@@ -329,7 +336,11 @@ export function useMyPageProjects(uid = '', email = '', options = {}) {
       const ok = await persistProjectSets(plan.next);
       return ok
         ? { ok: true, label: plan.label }
-        : { ok: false, reason: 'cloud_save_failed' };
+        : {
+            ok: false,
+            reason: 'cloud_save_failed',
+            message: CLOUD_SAVE_FAILED_MESSAGE,
+          };
     },
     [persistProjectSets],
   );
@@ -368,7 +379,11 @@ export function useMyPageProjects(uid = '', email = '', options = {}) {
       });
       return ok
         ? { ok: true, newSetId: plan.newSetId, label: plan.label }
-        : { ok: false, reason: 'cloud_save_failed' };
+        : {
+            ok: false,
+            reason: 'cloud_save_failed',
+            message: CLOUD_SAVE_FAILED_MESSAGE,
+          };
     },
     [persistProjectSets, uid, email],
   );
@@ -401,7 +416,11 @@ export function useMyPageProjects(uid = '', email = '', options = {}) {
       );
       return ok
         ? { ok: true, label: plan.label }
-        : { ok: false, reason: 'cloud_save_failed' };
+        : {
+            ok: false,
+            reason: 'cloud_save_failed',
+            message: CLOUD_SAVE_FAILED_MESSAGE,
+          };
     },
     [persistProjectSets, uid],
   );
@@ -518,7 +537,13 @@ export function useMyPageProjects(uid = '', email = '', options = {}) {
       });
       const nextSets = sets.map((set, i) => (i === index ? nextSet : set));
       const ok = await persistProjectSets(nextSets);
-      return ok ? { ok: true } : { ok: false, reason: 'cloud_save_failed' };
+      return ok
+        ? { ok: true }
+        : {
+            ok: false,
+            reason: 'cloud_save_failed',
+            message: CLOUD_SAVE_FAILED_MESSAGE,
+          };
     },
     [persistProjectSets],
   );

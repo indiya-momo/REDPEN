@@ -139,25 +139,25 @@ export default function TrialCouponCard({ uid }) {
 
   const handleActivate = useCallback(async (couponId) => {
     if (busy || !id) return;
-    const policy = await fetchQuotaPolicy();
-    if (isDecemberCampaignOpen(policy.serverNowMs || Date.now())) {
-      await showAppAlert({
-        title: '안내',
-        message: CAMPAIGN_COUPON_SKIP_MESSAGE,
-      });
-      return;
-    }
-    const endLabel = formatDayIdMonthDay(
-      couponActiveEndDayId(kstDayIdFromMs()),
-    );
-    const ok = await showAppConfirm({
-      title: '사용권 실행',
-      message: `오늘부터 ${endLabel}까지 ${TRIAL_POLICY.couponUnlimitedDays}일 동안(오늘 포함) 맞춤법·표기 통일 검수를 횟수 제한 없이 쓸 수 있습니다.\n실행하면 되돌릴 수 없습니다. 실행하시겠어요?`,
-      confirmLabel: '실행하기',
-    });
-    if (!ok) return;
     setBusy(true);
     try {
+      const policy = await fetchQuotaPolicy();
+      if (isDecemberCampaignOpen(policy.serverNowMs || Date.now())) {
+        await showAppAlert({
+          title: '안내',
+          message: CAMPAIGN_COUPON_SKIP_MESSAGE,
+        });
+        return;
+      }
+      const endLabel = formatDayIdMonthDay(
+        couponActiveEndDayId(kstDayIdFromMs()),
+      );
+      const ok = await showAppConfirm({
+        title: '사용권 실행',
+        message: `오늘부터 ${endLabel}까지 ${TRIAL_POLICY.couponUnlimitedDays}일 동안(오늘 포함) 맞춤법·표기 통일 검수를 횟수 제한 없이 쓸 수 있습니다.\n실행하면 되돌릴 수 없습니다. 실행하시겠어요?`,
+        confirmLabel: '실행하기',
+      });
+      if (!ok) return;
       const result = await activateTrialCoupon(id, Date.now(), couponId);
       setState(result.state);
       if (!result.ok) {
@@ -171,6 +171,12 @@ export default function TrialCouponCard({ uid }) {
                 : '실행하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.',
         });
       }
+    } catch {
+      await showAppAlert({
+        title: '안내',
+        message:
+          '처리하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.',
+      });
     } finally {
       setBusy(false);
     }
@@ -200,6 +206,12 @@ export default function TrialCouponCard({ uid }) {
           return;
         }
         setState(result.state);
+      } catch {
+        await showAppAlert({
+          title: '쿠폰 등록',
+          message:
+            '처리하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.',
+        });
       } finally {
         setBusy(false);
       }
@@ -234,6 +246,12 @@ export default function TrialCouponCard({ uid }) {
       if (refreshed?.decPromoEndDayId) {
         setState(refreshed);
       }
+    } catch {
+      await showAppAlert({
+        title: '쿠폰 등록',
+        message:
+          '처리하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.',
+      });
     } finally {
       setBusy(false);
     }
@@ -241,18 +259,18 @@ export default function TrialCouponCard({ uid }) {
 
   const handleRegister = useCallback(async () => {
     if (busy || !id) return;
-    const policy = await fetchQuotaPolicy();
-    const endLabel = formatDayIdMonthDay(
-      couponActiveEndDayId(kstDayIdFromMs(policy.serverNowMs || Date.now())),
-    );
-    const ok = await showAppConfirm({
-      title: '사용권 등록',
-      message: `등록하면 오늘부터 ${endLabel}까지 7일 동안(오늘 포함) 맞춤법·표기 통일 검수를 횟수 제한 없이 쓸 수 있습니다.\n등록하면 되돌릴 수 없습니다. 등록하시겠어요?`,
-      confirmLabel: '등록하기',
-    });
-    if (!ok) return;
     setBusy(true);
     try {
+      const policy = await fetchQuotaPolicy();
+      const endLabel = formatDayIdMonthDay(
+        couponActiveEndDayId(kstDayIdFromMs(policy.serverNowMs || Date.now())),
+      );
+      const ok = await showAppConfirm({
+        title: '사용권 등록',
+        message: `등록하면 오늘부터 ${endLabel}까지 7일 동안(오늘 포함) 맞춤법·표기 통일 검수를 횟수 제한 없이 쓸 수 있습니다.\n등록하면 되돌릴 수 없습니다. 등록하시겠어요?`,
+        confirmLabel: '등록하기',
+      });
+      if (!ok) return;
       const result = await registerFeedbackUsage(id);
       if (!result.ok) {
         await showAppAlert({
@@ -273,6 +291,12 @@ export default function TrialCouponCard({ uid }) {
       await showAppAlert({
         title: '안내',
         message: `사용권이 등록되었습니다. ${formatDayIdMonthDay(result.endDayId || refreshed.codeCouponEndDayId)}까지 맞춤법·표기 통일 검수를 횟수 제한 없이 쓸 수 있습니다.`,
+      });
+    } catch {
+      await showAppAlert({
+        title: '안내',
+        message:
+          '처리하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.',
       });
     } finally {
       setBusy(false);

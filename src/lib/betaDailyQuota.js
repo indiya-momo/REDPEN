@@ -1661,12 +1661,7 @@ export async function consumeBetaDailyExport(
   nowMs = Date.now(),
 ) {
   const dayId = getKstDayId(new Date(nowMs));
-  const countField =
-    exportTab === 'combined'
-      ? 'combinedExportCount'
-      : exportTab === 'consistency'
-        ? 'consistencyExportCount'
-        : 'spellingExportCount';
+  const countField = exportCountField(exportTab);
   const exportLimit = 1;
 
   if (!isBetaDailyQuotaEnforcedForUser(uid, email, undefined, nowMs)) {
@@ -1708,6 +1703,63 @@ export async function consumeBetaDailyExport(
     }
     return { ok: true, dayId };
   }
+}
+
+/**
+ * @param {ExportTab} exportTab
+ */
+function exportCountField(exportTab) {
+  return exportTab === 'combined'
+    ? 'combinedExportCount'
+    : exportTab === 'consistency'
+      ? 'consistencyExportCount'
+      : 'spellingExportCount';
+}
+
+/**
+ * 차감 없이 내보내기 한도만 확인한다.
+ * @param {string} uid
+ * @param {{
+ *   authEmail?: string,
+ *   exportTab?: ExportTab,
+ * }} [options]
+ * @returns {Promise<boolean>} 진행 가능하면 true
+ */
+export async function assertBetaDailyExportAvailableOrAlert(uid, options = {}) {
+  const exportTab = options.exportTab ?? 'spelling';
+  if (!assertLoggedInForCheckOrAlert(uid)) {
+    return false;
+  }
+  const email = options.authEmail ?? '';
+  const nowMs = Date.now();
+  const userPlan = await withWait(
+    ensureLocalPlanFromCloud(uid),
+    getLocalUserPlan(uid),
+  );
+  if (!isBetaDailyQuotaEnforcedForUser(uid, email, userPlan, nowMs)) {
+    return true;
+  }
+  const id = String(uid ?? '').trim();
+  if (!id || !isFirebaseAuthConfigured) {
+    return true;
+  }
+  try {
+    const dayId = getKstDayId(new Date(nowMs));
+    const snap = await withWait(getDoc(dayDocRef(id, dayId)), null);
+    const used = snap?.exists()
+      ? Math.max(0, Number(snap.data()?.[exportCountField(exportTab)]) || 0)
+      : 0;
+    if (used >= 1) {
+      await showAppAlert({
+        title: '안내',
+        message: BETA_DAILY_QUOTA_ALERT_EXPORT,
+      });
+      return false;
+    }
+  } catch {
+    /* 확인 실패 시 진행 — 차감 단계에서 다시 본다 */
+  }
+  return true;
 }
 
 /**

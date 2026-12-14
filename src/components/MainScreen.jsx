@@ -136,6 +136,7 @@ import { daysSinceJoin, syncProfileBadges } from '../lib/badgeGrants.js';
 import { isCheckAuthBlocked } from '../lib/checkAuthGate.js';
 import {
   resolveQuotaAuthEmail,
+  assertBetaDailyExportAvailableOrAlert,
   assertBetaDailyExportOrAlert,
   assertReplaceListAllowedOrAlert,
   chooseProofreadExportFormat,
@@ -2137,11 +2138,20 @@ export default function MainScreen({
       let pdfModules = null;
       let pdfExportInput = null;
       if (format !== 'xlsx') {
-        pdfModules = await Promise.all([
-          import('../lib/pdfAnnotExport/exportProofreadPdf.js'),
-          import('../lib/pdfAnnotExport/writeAnnotatedPdf.js'),
-          import('../lib/pdfAnnotExport/collectAnnotFindings.js'),
-        ]);
+        try {
+          pdfModules = await Promise.all([
+            import('../lib/pdfAnnotExport/exportProofreadPdf.js'),
+            import('../lib/pdfAnnotExport/writeAnnotatedPdf.js'),
+            import('../lib/pdfAnnotExport/collectAnnotFindings.js'),
+          ]);
+        } catch {
+          void showAppAlert({
+            title: '검수 결과 다운로드',
+            message:
+              '새 버전이 배포되었습니다. 새로 고침(F5) 후 다시 시도해 주세요.',
+          });
+          return;
+        }
         const mode =
           format === 'indesignReplace' ? 'indesignReplace' : 'proof';
         pdfExportInput = {
@@ -2179,12 +2189,16 @@ export default function MainScreen({
         }
       }
 
-      const allowed = await assertBetaDailyExportOrAlert(authUid, {
+      const exportQuotaOptions = {
         authEmail,
         exportTab: format === 'xlsx' ? 'combined' : exportTab,
         skipConfirm: true,
-      });
-      if (!allowed) return;
+      };
+      const available = await assertBetaDailyExportAvailableOrAlert(
+        authUid,
+        exportQuotaOptions,
+      );
+      if (!available) return;
 
       if (format === 'xlsx') {
         try {
@@ -2264,6 +2278,8 @@ export default function MainScreen({
               title: '검수 결과 다운로드',
               message: '내보낼 검수 결과가 없습니다.',
             });
+          } else {
+            await assertBetaDailyExportOrAlert(authUid, exportQuotaOptions);
           }
         } catch (err) {
           console.error('엑셀보내기 오류:', err);
@@ -2301,6 +2317,7 @@ export default function MainScreen({
             });
             return;
           }
+          await assertBetaDailyExportOrAlert(authUid, exportQuotaOptions);
           if (mode === 'indesignReplace' && result.notice) {
             await showAppAlert({ title, message: result.notice });
           }
