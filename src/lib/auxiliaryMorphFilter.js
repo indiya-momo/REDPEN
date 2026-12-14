@@ -406,6 +406,63 @@ function headToMainLemma(head, analyze = analyzeLine, auxLemma = '') {
   return `${h}다`;
 }
 
+const HANGUL_BASE = 0xac00;
+/** 줄어든 모음 → 어간 끝 모음 (려→리, 겨→기, 워→우, 와→오, 해→하) */
+const CONTRACTED_VOWEL = new Map([
+  [6, 20], // ㅕ→ㅣ
+  [14, 13], // ㅝ→ㅜ
+  [9, 8], // ㅘ→ㅗ
+  [1, 0], // ㅐ→ㅏ
+  [10, 11], // ㅙ→ㅚ
+]);
+/** 불규칙 어간 — 표면 어간과 기본형이 달라 덮어쓰지 않는다(들어=듣, 지어=짓). */
+const IRREGULAR_MAIN_STEMS = new Set([
+  '듣', '걷', '묻', '싣', '깨닫', '붇', '일컫', '긷', '엿듣', '캐묻',
+  '짓', '잇', '긋', '낫', '붓', '젓',
+]);
+
+/**
+ * -아/-어 연결형 표면(날려·달아·숨겨·다잡아) → 어간 후보.
+ * @param {string} seg
+ */
+function stemFromAeoSurface(seg) {
+  const h = String(seg ?? '').replace(/[^\uAC00-\uD7A3]/g, '');
+  if (h.length < 1) return '';
+  const last = h.charCodeAt(h.length - 1) - HANGUL_BASE;
+  const ini = Math.floor(last / 588);
+  const vow = Math.floor((last % 588) / 28);
+  const fin = last % 28;
+  if (fin !== 0) return '';
+  if (ini === 11 && (vow === 0 || vow === 4) && h.length >= 2) {
+    return h.slice(0, -1); // 아·어
+  }
+  const to = CONTRACTED_VOWEL.get(vow);
+  if (to == null) return '';
+  return h.slice(0, -1) + String.fromCharCode(HANGUL_BASE + ini * 588 + to * 28);
+}
+
+/**
+ * 분석기가 낸 본용언 기본형이 표면과 어긋나면(날려→나다, 달아→닫다, 숨겨→숨다, 다잡아→잡다)
+ * 표면에서 복원한 어간이 사전 용언일 때 그것으로 바꾼다. 어간이 짧아지는 쪽(따라→따다)과 불규칙은 두고 간다.
+ * @param {string} seg
+ * @param {string} analyzedMain
+ */
+function surfaceMainLemma(seg, analyzedMain) {
+  const main = String(analyzedMain ?? '');
+  if (!main.endsWith('다') || stdictPosIndexBareKeyCount() === 0) return main;
+  const analyzedStem = main.slice(0, -1);
+  if (IRREGULAR_MAIN_STEMS.has(analyzedStem)) return main;
+  const cand = stemFromAeoSurface(seg);
+  if (!cand || cand === analyzedStem || cand.length < analyzedStem.length) {
+    return main;
+  }
+  const isPred = lookupStdictPosHits(`${cand}다`).some((hit) => {
+    const pos = String(hit?.pos ?? '');
+    return pos.includes('동사') || pos.includes('형용사');
+  });
+  return isPred ? `${cand}다` : main;
+}
+
 /**
  * 명사·어근·접미사 + 하/되 등 → 생각하다·토큰화되다.
  * @param {{ str?: string, tag?: string }[]} tokens
@@ -541,8 +598,18 @@ export function splitBonBojoMorph(analyzed, lemma, surface, opts = {}) {
       if (nounVerbal) return { main: nounVerbal, pair, status: '확인' };
     }
 
+    const ecTok = tokens[i];
+    const segEnd =
+      Number(ecTok?.position) + Math.max(Number(ecTok?.length) || 0, 1);
+    const mainPos = Number(mainTok?.position);
+    let segText = '';
+    if (Number.isFinite(segEnd) && Number.isFinite(mainPos)) {
+      const before = String(splitSurface ?? '').slice(0, mainPos);
+      const wsAt = Math.max(before.lastIndexOf(' '), before.lastIndexOf('\n'));
+      segText = String(splitSurface ?? '').slice(wsAt + 1, segEnd);
+    }
     return {
-      main: headToMainLemma(mainStr, analyze, stem),
+      main: surfaceMainLemma(segText, headToMainLemma(mainStr, analyze, stem)),
       pair,
       status: '확인',
     };
@@ -554,7 +621,7 @@ export function splitBonBojoMorph(analyzed, lemma, surface, opts = {}) {
       if (linkedAuxIndexAfter(tokens, i) >= 0) continue;
       const str = String(tokens[i]?.str ?? '');
       const head = str.slice(0, Math.max(0, str.length - stem.length));
-      const main = headToMainLemma(head, analyze, stem);
+      const main = surfaceMainLemma(head, headToMainLemma(head, analyze, stem));
       if (!main || main === '다') {
         return { main: '', pair, status: '본용언 없음' };
       }
@@ -693,6 +760,18 @@ function needsSpacedReanalyze(analyzed) {
  * @param {{ tokens?: { str?: string, tag?: string }[] } | null} analyzed
  * @param {string} lemma
  */
+/**
+ * 보조용언 「-어하다」는 형용사 뒤에만 온다(슬퍼하다). 동사 뒤 하다(따라 해)는 보조용언이 아니다.
+ * @param {{ main: string, pair: string, status: string }} split
+ */
+function isVerbPlusHadaFalsePositive(split) {
+  if (split?.status !== '확인' || split?.pair !== '하다') return false;
+  if (stdictPosIndexBareKeyCount() === 0) return false;
+  const hits = lookupStdictPosHits(String(split.main ?? ''));
+  if (!hits.length) return false;
+  return !hits.some((hit) => String(hit?.pos ?? '').includes('형용사'));
+}
+
 function shouldDropEmptyPairFalsePositive(inst, group, analyzed, lemma) {
   if (group?.auxSplitLongCompound) return false;
   if (String(inst?.auxMainLemma ?? '').trim()) return false;
@@ -749,6 +828,7 @@ export function attachAuxiliaryVerbPairFields(groups, opts = {}) {
       if (shouldDropEmptyPairFalsePositive(nextInst, group, analyzed, rowLemma)) {
         continue;
       }
+      if (isVerbPlusHadaFalsePositive(split)) continue;
       instances.push(nextInst);
     }
     return { ...group, instances };

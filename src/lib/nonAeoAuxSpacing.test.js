@@ -195,6 +195,12 @@ describe('findNonAeoAuxSpacingHits', () => {
     ).toEqual([]);
   });
 
+  it('줄바꿈으로 갈린 사전 한 단어(올⏎려다보고)도 내지 않는다', () => {
+    expect(
+      findNonAeoAuxSpacingHits('한번 올\n려다보고 속으로', { analyze: permissive }),
+    ).toEqual([]);
+  });
+
   it('-다 보다는 띄우고 사전 한 단어·다보탑은 내지 않는다', () => {
     const text = '살다보니 하다보면. 다보탑을 보고 들여다보면 끝이 보인다.';
     const hits = findNonAeoAuxSpacingHits(text, { analyze: permissive });

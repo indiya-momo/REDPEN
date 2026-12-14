@@ -303,12 +303,16 @@ export function findNonAeoAuxSpacingHits(text, opts = {}) {
   const doneWords = new Set();
   for (const c of collectNonAeoAuxCandidates(text)) {
     if (doneWords.has(c.index)) continue;
+    // 줄바꿈으로 갈린 어절(올⏎려다보고)은 이은 표면(올려다보고)으로도 사전을 본다.
+    const joinedHead = String(c.suggestedText ?? '').split(/\s+/)[0] ?? '';
     if (
       isNonAeoAuxDictionaryWord(
         c.head,
         c.itemId,
         c.morphSurface ?? c.matchedText,
-      )
+      ) ||
+      (joinedHead !== c.head &&
+        isNonAeoAuxDictionaryWord(joinedHead, c.itemId, c.matchedText))
     ) {
       // 사전 한 단어면 어절 전체를 건너뛴다(본조 탭 solid 처리가 맡음).
       doneWords.add(c.index);
