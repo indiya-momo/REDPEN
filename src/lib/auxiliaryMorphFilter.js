@@ -12,6 +12,7 @@ import {
 } from './bonBojoRules.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
 import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
+import { noteEmptyMorphTokens } from './kiwiMorph/morphConnectionGate.js';
 import { isJosaTag } from './kiwiMorph/tokens.js';
 import { isAuxiliaryFragmentMatch } from './auxiliaryVerbPattern.js';
 import {
@@ -575,7 +576,10 @@ export function splitBonBojoMorph(analyzed, lemma, surface, opts = {}) {
       }
     }
   }
-  if (!working) return { main: '', pair: '', status: '분석 없음' };
+  if (!working) {
+    noteEmptyMorphTokens();
+    return { main: '', pair: '', status: '분석 없음' };
+  }
   if (stem && needsSpacedReanalyze(working)) {
     const spaced = spaceBeforeAuxStem(surface, stem);
     if (spaced) {

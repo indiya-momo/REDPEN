@@ -1,4 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  clearMorphConnectionFailure,
+  isMorphConnectionFailed,
+} from './kiwiMorph/morphConnectionGate.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
 import { loadKiwiNode, resolveKiwiNodePaths } from './kiwiMorph/loadNode.js';
 import { clearKiwiInstance, setKiwiInstance } from './kiwiMorph/runtime.js';
@@ -450,11 +454,20 @@ describe('splitBonBojoMorph', () => {
   });
 
   it('분석 없음·본용언 없음은 빈칸용 status', () => {
+    clearMorphConnectionFailure();
     expect(splitBonBojoMorph(null, '가', '가다')).toEqual({
       main: '',
       pair: '',
       status: '분석 없음',
     });
+    expect(isMorphConnectionFailed()).toBe(true);
+    clearMorphConnectionFailure();
+    expect(splitBonBojoMorph({ tokens: [] }, '가', '가다')).toEqual({
+      main: '',
+      pair: '',
+      status: '분석 없음',
+    });
+    expect(isMorphConnectionFailed()).toBe(false);
     expect(
       splitBonBojoMorph(
         {

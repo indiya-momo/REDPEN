@@ -122,6 +122,8 @@ import {
   getCurrentUserSession,
   subscribeAuthSession,
 } from '../lib/firebaseAuth.js';
+import { resolveKiwiAnalyzeEndpoint } from '../lib/kiwiMorph/resolveEndpoint.js';
+import { pingKiwiAnalyze } from '../lib/kiwiMorph/serverRunner.js';
 import { criteriaNameForInput } from '../lib/criteriaName.js';
 import { buildProjectContextWorkPatch } from '../lib/projectMeta.js';
 import { countUnifyClusterFindings } from '../lib/projectWorkHistory.js';
@@ -478,6 +480,19 @@ export default function MainScreen({
   }, [activeRuleSet?.id, activeRuleSet?.name]);
 
   useEffect(() => subscribeAuthSession(setAuthSession), []);
+
+  // 페이지 진입 시 키위 서버를 미리 깨운다(콜드 스타트).
+  useEffect(() => {
+    const endpoint = resolveKiwiAnalyzeEndpoint();
+    if (!endpoint) return undefined;
+    let cancelled = false;
+    void pingKiwiAnalyze(endpoint).catch(() => {
+      if (cancelled) return;
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!criteriaPickerOpen) return undefined;
