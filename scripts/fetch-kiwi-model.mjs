@@ -54,18 +54,33 @@ function extractTar(tar, destDir) {
 
 if (fs.existsSync(MODEL)) {
   console.log(`skip: ${path.relative(ROOT, MODEL)}`);
-  process.exit(0);
+} else {
+  fs.mkdirSync(DEST, { recursive: true });
+  console.log(`fetch: ${TGZ_URL}`);
+  const res = await fetch(TGZ_URL);
+  if (!res.ok) {
+    throw new Error(`kiwi model download failed: ${res.status} ${res.statusText}`);
+  }
+  const gz = Buffer.from(await res.arrayBuffer());
+  extractTar(gunzipSync(gz), DEST);
+  if (!fs.existsSync(MODEL)) {
+    throw new Error(`extract failed: missing ${path.relative(ROOT, MODEL)}`);
+  }
+  console.log(`ok: ${path.relative(ROOT, MODEL)}`);
 }
 
-fs.mkdirSync(DEST, { recursive: true });
-console.log(`fetch: ${TGZ_URL}`);
-const res = await fetch(TGZ_URL);
-if (!res.ok) {
-  throw new Error(`kiwi model download failed: ${res.status} ${res.statusText}`);
+const kiwiDistPkg = path.join(ROOT, 'node_modules', 'kiwi-nlp', 'dist', 'package.json');
+const kiwiDistBody = '{"type":"module"}';
+let kiwiDistCurrent = '';
+try {
+  kiwiDistCurrent = fs.readFileSync(kiwiDistPkg, 'utf8').trim();
+} catch {
+  kiwiDistCurrent = '';
 }
-const gz = Buffer.from(await res.arrayBuffer());
-extractTar(gunzipSync(gz), DEST);
-if (!fs.existsSync(MODEL)) {
-  throw new Error(`extract failed: missing ${path.relative(ROOT, MODEL)}`);
+if (kiwiDistCurrent === kiwiDistBody) {
+  console.log(`skip: ${path.relative(ROOT, kiwiDistPkg)}`);
+} else {
+  fs.mkdirSync(path.dirname(kiwiDistPkg), { recursive: true });
+  fs.writeFileSync(kiwiDistPkg, kiwiDistBody);
+  console.log(`ok: ${path.relative(ROOT, kiwiDistPkg)}`);
 }
-console.log(`ok: ${path.relative(ROOT, MODEL)}`);
