@@ -22,14 +22,25 @@ describe('runRuleCheckAsync morph gate', () => {
     clearRemoteAnalyzeCache();
     clearKiwiInstance();
     clearMorphConnectionFailure();
+    vi.stubEnv('VITE_SPELLING_KIWI_BOUNDARY', undefined);
   });
 
   afterEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
     clearMorphConnectionFailure();
   });
 
-  it('fill이 일부만 채워 실패 표시를 남기면 부분 결과 없이 중단한다', async () => {
+  it('경계 플래그 OFF(배포 기본)면 fill 실패해도 맞춤법 검수는 이어 간다', async () => {
+    const pages = [{ pageNum: 1, text: '전세계가 흔들렸다.' }];
+    const rules = [{ find: '전세계', replace: '전 세계', enabled: true }];
+    const { results, errors } = await runRuleCheckAsync(pages, rules);
+    expect(errors).toEqual([]);
+    expect(results.length).toBeGreaterThan(0);
+  });
+
+  it('경계 플래그 ON이면 fill 실패 시 부분 결과 없이 중단한다', async () => {
+    vi.stubEnv('VITE_SPELLING_KIWI_BOUNDARY', 'true');
     const pages = [{ pageNum: 1, text: '전세계가 흔들렸다.' }];
     const rules = [{ find: '전세계', replace: '전 세계', enabled: true }];
     const { results, errors } = await runRuleCheckAsync(pages, rules);

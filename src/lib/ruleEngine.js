@@ -35,9 +35,11 @@ import {
 } from './loanwordCheckRules.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
 import {
+  clearMorphConnectionFailure,
   isMorphConnectionFailed,
   MORPH_CONNECTION_FAILED_MESSAGE,
 } from './kiwiMorph/morphConnectionGate.js';
+import { isSpellingKiwiBoundaryEnabled } from './featureFlags.js';
 import {
   dictAutoSearchMorphWindow,
   judgeNounJoinByMorph,
@@ -757,6 +759,7 @@ export async function runRuleCheckAsync(pages, rules, options = {}) {
  * @returns {Promise<{ ok: true } | { ok: false, error: string } | void>}
  */
 async function prefetchKiwiBoundaryForRuleCheck(pages) {
+  const boundaryOn = isSpellingKiwiBoundaryEnabled();
   try {
     const { collectRuleCheckKiwiPrefetchSurfaces } = await import(
       './kiwiMorph/prefetchSurfaces.js'
@@ -771,12 +774,20 @@ async function prefetchKiwiBoundaryForRuleCheck(pages) {
     );
     await fillMorphRemoteCache(surfaces);
     if (isMorphConnectionFailed()) {
-      return { ok: false, error: MORPH_CONNECTION_FAILED_MESSAGE };
+      // 경계 플래그 ON일 때만 ①을 중단한다. OFF(배포 기본)면 키위→바른은
+      // 최선을 다하고, 미완이어도 맞춤법 검수는 이어 간다(④ 등은 각자 채움).
+      if (boundaryOn) {
+        return { ok: false, error: MORPH_CONNECTION_FAILED_MESSAGE };
+      }
+      clearMorphConnectionFailure();
     }
     return { ok: true };
   } catch {
-    /* 수집·prefetch 예외는 연결 실패로 본다(부분 결과 금지) */
-    return { ok: false, error: MORPH_CONNECTION_FAILED_MESSAGE };
+    if (boundaryOn) {
+      return { ok: false, error: MORPH_CONNECTION_FAILED_MESSAGE };
+    }
+    clearMorphConnectionFailure();
+    return { ok: true };
   }
 }
 
