@@ -24,6 +24,7 @@ import {
   attachAuxiliaryVerbPairFields,
   auxiliaryLemmaFromGroup,
   isConfirmedAuxiliaryMorph,
+  isNounJosaRiskAuxLemma,
   warmAuxiliaryMorphCache,
 } from './auxiliaryMorphFilter.js';
 import { appendAuxiliaryVerbPairUnifyGroups } from './auxiliaryVerbPairUnify.js';
@@ -463,7 +464,10 @@ function passesAuxiliaryDictGate(analyze, matched, group, inst) {
     } catch {
       analyzed = null;
     }
-    if (!analyzed) return true;
+    if (!analyzed) {
+      if (isNounJosaRiskAuxLemma(lemma)) continue;
+      return true;
+    }
     if (isConfirmedAuxiliaryMorph(analyzed, lemma, surface) === true) {
       return true;
     }

@@ -200,6 +200,21 @@ describe('auxiliaryDictSolid', () => {
     );
   });
 
+  it('분석이 없으면 신라가(가)는 빼고 해보이는(보이)는 남긴다', async () => {
+    const groups = [
+      auxGroup('verb-gada', '(아/어) + 가다', '신라가'),
+      auxGroup('verb-boida', '(아/어) + 보이다', '해보이는'),
+    ];
+    const next = await enrichAuxiliaryDictSolid(groups, {
+      analyze: () => null,
+      verbForms: FIXTURE_VERB_FORMS,
+    });
+    const texts = next.flatMap((g) =>
+      (g.instances ?? []).map((i) => i.matchedText),
+    );
+    expect(texts).toEqual(['해보이는']);
+  });
+
   it('띄움 필수 dictCompoundExcept — 등재 합성어 붙임은 뺀다', async () => {
     const groups = [
       auxGroup('verb-boida', '(아/어) + 보이다', '굽어보이다'),
@@ -533,6 +548,14 @@ describe('auxiliaryDictSolid', () => {
     const groups = [auxGroup('verb-gada', '(아/어) + 가다', '되어 간다')];
     const missing = await enrichAuxiliaryDictSolid(groups, {
       verbForms: FIXTURE_VERB_FORMS,
+      analyze: () => ({
+        tokens: [
+          { str: '되', tag: 'VV' },
+          { str: '어', tag: 'EC' },
+          { str: '가', tag: 'VX' },
+          { str: 'ᆫ다', tag: 'EF' },
+        ],
+      }),
     });
     expect(missing[0].instances[0].suggestedText).toBeUndefined();
     expect(missing[0].tip).toBe('');

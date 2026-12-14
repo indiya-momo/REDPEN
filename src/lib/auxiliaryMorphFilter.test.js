@@ -15,6 +15,7 @@ import {
   collectAuxiliaryMorphSurfaces,
   attachAuxiliaryVerbPairFields,
   formatAuxVerbPairCell,
+  isNounJosaRiskAuxLemma,
   pruneAuxiliaryFalseMorph,
   splitBonBojoMorph,
   warmAuxiliaryMorphCache,
@@ -253,6 +254,41 @@ describe('splitBonBojoMorph', () => {
     ]);
     expect(next[1].instances[0].auxMainLemma).toBe('잣다');
     expect(next[1].instances[0].auxPairLemma).toBe('내다');
+  });
+
+  it('체언+조사 태그(나/JX)는 원형이 비면 뺀다', () => {
+    const next = attachAuxiliaryVerbPairFields(
+      [
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-nada',
+          instances: [{ matchedText: '누구나', suggestedText: '누구 나' }],
+        },
+      ],
+      {
+        analyze: () => ({
+          tokens: [
+            { str: '누구', tag: 'NP' },
+            { str: '나', tag: 'JX' },
+          ],
+        }),
+      },
+    );
+    expect(next[0].instances).toEqual([]);
+  });
+
+  it('분석 없는 가 히트는 원형 칸에서도 뺀다', () => {
+    const next = attachAuxiliaryVerbPairFields(
+      [
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-gada',
+          instances: [{ matchedText: '신라가', suggestedText: '신라 가' }],
+        },
+      ],
+      { analyze: () => null },
+    );
+    expect(next[0].instances).toEqual([]);
   });
 
   it('3음절 복합어는 본·준다 활용에서도 원형을 채우고 빈칸이어도 남긴다', () => {
@@ -580,7 +616,10 @@ describe('pruneAuxiliaryFalseMorph', () => {
     expect(next[2].instances.map((i) => i.matchedText)).toEqual(['해보이는']);
   });
 
-  it('분석 불가면 1차를 유지한다', () => {
+  it('가·이는 명사+조사 위험이므로 분석 불가여도 1차를 버린다', () => {
+    expect(isNounJosaRiskAuxLemma('가')).toBe(true);
+    expect(isNounJosaRiskAuxLemma('이')).toBe(true);
+    expect(isNounJosaRiskAuxLemma('보')).toBe(false);
     const next = pruneAuxiliaryFalseMorph(
       [
         {
@@ -591,11 +630,10 @@ describe('pruneAuxiliaryFalseMorph', () => {
       ],
       { analyze: () => null },
     );
-    expect(next[0].instances).toHaveLength(1);
-    expect(next[0].instances[0].matchedText).toBe('모호한가');
+    expect(next[0].instances).toHaveLength(0);
   });
 
-  it('토큰이 없어도 1차를 유지한다', () => {
+  it('토큰이 없어도 가·이 1차는 버린다', () => {
     const next = pruneAuxiliaryFalseMorph(
       [
         {
@@ -606,7 +644,27 @@ describe('pruneAuxiliaryFalseMorph', () => {
       ],
       { analyze: () => ({ tokens: [] }) },
     );
-    expect(next[0].instances.map((i) => i.matchedText)).toEqual(['살아가는']);
+    expect(next[0].instances).toHaveLength(0);
+  });
+
+  it('분석 불가여도 보다·주다 1차는 유지한다', () => {
+    const next = pruneAuxiliaryFalseMorph(
+      [
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-boda1',
+          instances: [{ matchedText: '살펴보면', pageNum: 1, index: 0 }],
+        },
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-juda1',
+          instances: [{ matchedText: '도와준다', pageNum: 1, index: 0 }],
+        },
+      ],
+      { analyze: () => null },
+    );
+    expect(next[0].instances.map((i) => i.matchedText)).toEqual(['살펴보면']);
+    expect(next[1].instances.map((i) => i.matchedText)).toEqual(['도와준다']);
   });
 
   it('가+지가 같은 위치 EC로 쪼개지면 지다로 옮기지 않고 뺀다', () => {

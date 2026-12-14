@@ -293,6 +293,24 @@ describe('enrichAuxiliaryGluedFromSpaced', () => {
     expect(texts).toContain('살아가는');
   });
 
+  it('분석이 없으면 가 붙임(신라가)은 올리고도 버린다', async () => {
+    const raGa = {
+      ...buildAuxiliaryVerbFindRules('라 가')[0],
+      enabled: true,
+      bonBojoItemId: 'verb-gada',
+      label: '(아/어) + 가다',
+    };
+    const next = await enrichAuxiliaryGluedFromSpaced(
+      [],
+      [{ pageNum: 1, text: '신라가 망하고' }],
+      { rules: [raGa], analyze: () => null },
+    );
+    const texts = next.flatMap((g) =>
+      (g.instances ?? []).map((i) => i.matchedText),
+    );
+    expect(texts).not.toContain('신라가');
+  });
+
   it('이미 가까운 index면 중복 추가하지 않는다', async () => {
     const groups = [
       {

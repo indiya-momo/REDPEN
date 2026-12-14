@@ -2,6 +2,7 @@
  * 본조 2차 — 시트·regex로 후보를 잡은 뒤, 형태소로 **용언이 확인된 것만** 남긴다.
  * 1차 찾기는 그대로. 분석이 있으면 용언이 아닌 것만 버린다.
  * 분석이 없으면 1차를 유지한다(없으면 ④가 통째로 0이 된다).
+ * 가·이(명사+조사 오탐)만 예외 — 토큰이 없어도 버린다.
  */
 
 import {
@@ -50,6 +51,27 @@ export function isDeuldaAuxiliaryGroup(group) {
   if (group?.bonBojoItemId === 'verb-delda') return true;
   const label = `${group?.groupDisplayLabel ?? ''} ${group?.label ?? ''}`;
   return /\+\s*들다/.test(label);
+}
+
+/**
+ * 보조 기본형이 주격·보조사와 동형 — 분석이 비면 명사+조사 1차가 남는다.
+ * @param {string | undefined} lemma
+ */
+export function isNounJosaRiskAuxLemma(lemma) {
+  const aux = String(lemma ?? '').trim();
+  return aux === '가' || aux === '이';
+}
+
+/** @param {string | undefined} tag */
+function isCheonTag(tag) {
+  const base = tagBase(tag);
+  return (
+    base === 'NNG' ||
+    base === 'NNP' ||
+    base === 'NNB' ||
+    base === 'NP' ||
+    base === 'NR'
+  );
 }
 
 /**
@@ -753,14 +775,6 @@ function needsSpacedReanalyze(analyzed) {
 }
 
 /**
- * 원형 비고 + 체언(NNP/NNG)+가 오탐만 ④에서 뺀다.
- * 원형만 비는 정상 지적은 빈칸으로 남긴다. 3음절 복합어 칸은 건드리지 않는다.
- * @param {object} inst
- * @param {{ auxSplitLongCompound?: boolean } | null | undefined} group
- * @param {{ tokens?: { str?: string, tag?: string }[] } | null} analyzed
- * @param {string} lemma
- */
-/**
  * 보조용언 「-어하다」는 형용사 뒤에만 온다(슬퍼하다). 동사 뒤 하다(따라 해)는 보조용언이 아니다.
  * @param {{ main: string, pair: string, status: string }} split
  */
@@ -772,22 +786,38 @@ function isVerbPlusHadaFalsePositive(split) {
   return !hits.some((hit) => String(hit?.pos ?? '').includes('형용사'));
 }
 
+/**
+ * 원형이 빈 체언+조사 오탐만 ④에서 뺀다.
+ * 가·이는 토큰이 없어도 빼고, 그 밖은 조사 태그일 때만.
+ * @param {object} inst
+ * @param {{ auxSplitLongCompound?: boolean } | null | undefined} group
+ * @param {{ tokens?: { str?: string, tag?: string }[] } | null} analyzed
+ * @param {string} lemma
+ */
 function shouldDropEmptyPairFalsePositive(inst, group, analyzed, lemma) {
   if (group?.auxSplitLongCompound) return false;
   if (String(inst?.auxMainLemma ?? '').trim()) return false;
-  if (String(inst?.auxPairStatus ?? '') !== '본용언 없음') return false;
+  const status = String(inst?.auxPairStatus ?? '');
   const aux = String(lemma ?? '').trim();
-  if (aux !== '가' && aux !== '이') return false;
+  if (!aux) return false;
   const tokens = analyzed?.tokens ?? [];
-  if (!tokens.length) return false;
-  const base = tagBase(tokens[0]?.tag);
-  if (base !== 'NNP' && base !== 'NNG') return false;
-  return String(tokens[1]?.str ?? '') === aux;
+  if (!tokens.length) {
+    return (
+      isNounJosaRiskAuxLemma(aux) &&
+      (status === '본용언 없음' || status === '분석 없음')
+    );
+  }
+  if (status !== '본용언 없음') return false;
+  if (!isCheonTag(tokens[0]?.tag)) return false;
+  if (String(tokens[1]?.str ?? '') !== aux) return false;
+  // 가·이: 체언 뒤 같은 글자면 품사 오분석(VV)이어도 뺌.
+  if (isNounJosaRiskAuxLemma(aux)) return true;
+  return isJosaTag(tokens[1]?.tag);
 }
 
 /**
  * ④ 인스턴스에 auxMainLemma·auxPairLemma·auxPairStatus를 붙인다.
- * 체언+가 오탐만 목록에서 뺀다.
+ * 체언+조사 오탐(가·이, 조사 태그)만 목록에서 뺀다.
  * @param {import('./ruleEngine.js').GroupedResult[]} groups
  * @param {{ analyze?: typeof analyzeLine }} [opts]
  */
@@ -1199,11 +1229,14 @@ export function pruneAuxiliaryFalseMorph(groups, opts = {}) {
             analyzed = analyze(surface, opts);
           }
         } else {
-          // 형태소 분석기가 없을 때는 1글자 연결어미 조각만 앞줄과 잇고 1차 유지
+          // 형태소 분석기가 없을 때는 1글자 연결어미 조각만 앞줄과 잇고 1차 유지.
+          // 가·이는 명사+조사 오탐이라 분석 없이 유지하지 않는다.
           if (isAuxiliaryFragmentMatch(matched)) {
             resolvedInst = upgradeInstWithPrevLine(inst, prevInfo);
           }
-          instances.push(resolvedInst);
+          if (!isNounJosaRiskAuxLemma(lemma)) {
+            instances.push(resolvedInst);
+          }
           continue;
         }
       } else {
@@ -1211,7 +1244,9 @@ export function pruneAuxiliaryFalseMorph(groups, opts = {}) {
       }
 
       if (!analyzed || !(analyzed.tokens ?? []).length) {
-        instances.push(resolvedInst);
+        if (!isNounJosaRiskAuxLemma(lemma)) {
+          instances.push(resolvedInst);
+        }
         continue;
       }
       if (isConfirmedAuxiliaryMorph(analyzed, lemma, surface) === true) {
