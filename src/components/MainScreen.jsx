@@ -47,6 +47,11 @@ import { useTocBodyHighlights } from '../toc-body/hooks/useTocBodyHighlights.js'
 import { useUnifyPdfPreview } from '../hooks/useUnifyPdfPreview.js';
 import { buildTocBodyTabEntries } from '../toc-body/utils/toc-body-result-entries.js';
 import { exportCombinedResults } from '../lib/exportResults.js';
+import {
+  STALE_DEPLOY_REFRESH_MESSAGE,
+  isStaleChunkImportError,
+  tryLoadDeployChunk,
+} from '../lib/staleDeployChunk.js';
 import { maybeSavePaidCheckResult } from '../lib/maybeSavePaidCheckResult.js';
 import {
   isLoanwordConverterEnabled,
@@ -2134,10 +2139,19 @@ export default function MainScreen({
         if (!pdf.pdf || proofreadPdfBusy) return;
       }
 
-      /** PDF는 한도 차감 전에 넣을 결과가 있는지 확인 */
+      /** PDF·EXCEL 모두 한도 차감 전에 배포 청크를 올린다 */
       let pdfModules = null;
       let pdfExportInput = null;
-      if (format !== 'xlsx') {
+      if (format === 'xlsx') {
+        const excelChunk = await tryLoadDeployChunk(() => import('exceljs'));
+        if (!excelChunk.ok) {
+          void showAppAlert({
+            title: '검수 결과 다운로드',
+            message: STALE_DEPLOY_REFRESH_MESSAGE,
+          });
+          return;
+        }
+      } else {
         try {
           pdfModules = await Promise.all([
             import('../lib/pdfAnnotExport/exportProofreadPdf.js'),
@@ -2147,8 +2161,7 @@ export default function MainScreen({
         } catch {
           void showAppAlert({
             title: '검수 결과 다운로드',
-            message:
-              '새 버전이 배포되었습니다. 새로 고침(F5) 후 다시 시도해 주세요.',
+            message: STALE_DEPLOY_REFRESH_MESSAGE,
           });
           return;
         }
@@ -2283,6 +2296,13 @@ export default function MainScreen({
           }
         } catch (err) {
           console.error('엑셀보내기 오류:', err);
+          if (isStaleChunkImportError(err)) {
+            void showAppAlert({
+              title: '검수 결과 다운로드',
+              message: STALE_DEPLOY_REFRESH_MESSAGE,
+            });
+            return;
+          }
           const detail =
             err instanceof Error && err.message.trim()
               ? `\n(${err.message.trim()})`
