@@ -2,7 +2,7 @@
  * Kiwi 형태소 analyze (시나리오 C — 서버 전용).
  *
  * POST /api/kiwi/analyze  { "text": "…" } | { "texts": ["…"] }
- * GET  /api/kiwi/analyze  → { ok, ready }
+ * GET  /api/kiwi/analyze  → 200 { ok, ready } / 모델 없으면 503 KIWI_UNAVAILABLE
  *
  * 환경:
  * - 로컬/호스트에 tmp/kiwi-models + kiwi-nlp 있으면 직접 실행
@@ -10,7 +10,9 @@
  * - 둘 다 없으면 503 KIWI_UNAVAILABLE (브라우저 wasm 미전송)
  */
 
-import { getKiwiServerStatus, handleKiwiAnalyzeBody } from '../../src/lib/kiwiMorph/serverAnalyzeService.js';
+async function loadKiwiAnalyzeService() {
+  return import('../../src/lib/kiwiMorph/serverAnalyzeService.js');
+}
 
 /**
  * @param {import('http').IncomingMessage} req
@@ -65,8 +67,26 @@ export default async function handler(req, res) {
       }
       return;
     }
-    const status = getKiwiServerStatus();
-    res.status(200).json({ ok: true, ready: status.ready });
+    try {
+      const { getKiwiServerStatus } = await loadKiwiAnalyzeService();
+      const status = getKiwiServerStatus();
+      if (!status.ready) {
+        res.status(503).json({
+          ok: false,
+          ready: false,
+          error: 'KIWI_UNAVAILABLE',
+        });
+        return;
+      }
+      res.status(200).json({ ok: true, ready: true });
+    } catch (err) {
+      console.error('[api/kiwi/analyze]', err);
+      res.status(503).json({
+        ok: false,
+        ready: false,
+        error: 'KIWI_UNAVAILABLE',
+      });
+    }
     return;
   }
 
@@ -95,6 +115,7 @@ export default async function handler(req, res) {
   }
 
   try {
+    const { handleKiwiAnalyzeBody } = await loadKiwiAnalyzeService();
     const result = await handleKiwiAnalyzeBody(body);
     const code =
       result.ok === false && result.error === 'KIWI_UNAVAILABLE'
@@ -105,6 +126,6 @@ export default async function handler(req, res) {
     res.status(code).json(result);
   } catch (err) {
     console.error('[api/kiwi/analyze]', err);
-    res.status(500).json({ ok: false, error: 'KIWI_INTERNAL' });
+    res.status(503).json({ ok: false, error: 'KIWI_UNAVAILABLE' });
   }
 }

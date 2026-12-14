@@ -5,7 +5,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KiwiBuilder } from 'kiwi-nlp';
 import { KIWI_DEFAULT_USER_WORDS } from './userDict.js';
 import { setKiwiInstance } from './runtime.js';
 
@@ -47,6 +46,9 @@ export function resolveKiwiNodePaths(rootDir) {
 export async function loadKiwiNode(opts = {}) {
   const { wasmPath, modelDir, ready } = resolveKiwiNodePaths(opts.rootDir);
   if (!ready) return null;
+
+  const mod = await import('kiwi-nlp');
+  const KiwiBuilder = mod.KiwiBuilder ?? mod.default?.KiwiBuilder;
 
   /** @type {Record<string, Uint8Array>} */
   const modelFiles = {};
