@@ -13,6 +13,7 @@ import { useStdictLinkIndex } from '../../hooks/useStdictLinkIndex.js';
 import { useStdictPosIndexReady } from '../../hooks/useStdictPosIndex.js';
 import { isUnifyDictGluedForm, isUnifyDictHeadword } from '../../lib/unifyDictHeadword.js';
 import unifyFindPenSrc from '../../assets/momo/unify-find-pen.png';
+import { UNIFY_FIND_LOADING_STEP_MS } from '../../lib/unifyFindLoadingStepMs.js';
 import {
   enrichClustersWithItemHitsAsync,
   firstWrongUnifyInstance,
@@ -520,7 +521,6 @@ function UnifyFindingsCount({ count, shownCount = count, className = '' }) {
 
 const UNIFY_FIND_LOADING_TEXT = '표준국어대사전에 등재된 단어는 밑줄이 표시됩니다';
 const UNIFY_PHASE2_LOADING_TEXT = '2차 표기 통일을 준비하고 있습니다';
-const UNIFY_FIND_LOADING_STEP_MS = 250;
 
 /**
  * 찾기·2차 진입 중 — 문구를 한 글자씩 쓴 뒤 빨간펜 1→2→3→없음 반복.

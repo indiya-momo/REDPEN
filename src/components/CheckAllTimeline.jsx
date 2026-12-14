@@ -6,6 +6,9 @@ import {
   allCheckProgressCopy,
 } from '../lib/allCheckEstimate.js';
 import pdfFullIcon from '../assets/momo/pdf-full.png';
+import { UNIFY_FIND_LOADING_STEP_MS } from '../lib/unifyFindLoadingStepMs.js';
+
+const PRIVACY_TEXT = '원고는 브라우저에 있으며, 서버로 전송되지 않습니다';
 
 /** 칸이 끝나기 전에는 끝까지 채우지 않음 */
 const SEGMENT_FILL_CAP = 0.96;
@@ -35,6 +38,7 @@ export default function CheckAllTimeline({
   const [barPercent, setBarPercent] = useState(() =>
     progress.total > 0 ? (runningIndex / progress.total) * 100 : 0,
   );
+  const [privacyChars, setPrivacyChars] = useState(0);
 
   useEffect(() => {
     if (allDone) {
@@ -71,14 +75,25 @@ export default function CheckAllTimeline({
     return () => cancelAnimationFrame(raf);
   }, [allDone, list, pageCount, progress.total, runningIndex]);
 
+  useEffect(() => {
+    const textLen = PRIVACY_TEXT.length;
+    let chars = 0;
+    setPrivacyChars(0);
+    const typeTimer = window.setInterval(() => {
+      chars = chars >= textLen ? 1 : chars + 1;
+      setPrivacyChars(chars);
+    }, UNIFY_FIND_LOADING_STEP_MS);
+    return () => window.clearInterval(typeTimer);
+  }, []);
+
   return (
     <div className="check-all-timeline" role="status" aria-live="polite">
       <div className="check-all-timeline__momo">
         <img src={pdfFullIcon} alt="" />
       </div>
       <p className="check-all-timeline__title">모모는 검수중</p>
-      <p className="check-all-timeline__privacy">
-        원고는 브라우저에 있으며, 서버로 전송되지 않습니다
+      <p className="check-all-timeline__privacy" aria-label={PRIVACY_TEXT}>
+        <span aria-hidden="true">{PRIVACY_TEXT.slice(0, privacyChars)}</span>
       </p>
       <p className="check-all-timeline__eta">
         {allCheckEtaCopy(estimatedMinutes)}

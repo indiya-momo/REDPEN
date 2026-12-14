@@ -1907,6 +1907,7 @@ details[open] > summary .details-chevron::before {
   margin: 0;
   flex: 0 0 auto;
   max-width: 22rem;
+  min-height: 1.45em;
   font-size: 0.82rem;
   font-weight: 600;
   line-height: 1.45;
