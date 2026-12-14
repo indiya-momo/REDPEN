@@ -1,13 +1,34 @@
 /**
- * 형태소 캐시 채우기 — 로컬 Kiwi → Kiwi 서버 → 바른 순.
- * 로컬이 ready여도 토큰이 비면 바른으로 채운다.
- * 로컬 Kiwi 없이 채운 뒤에도 비는 어절이 있으면 전역 실패 표시.
+ * 형태소 캐시 채우기 — 검수 1회 고정 엔진만 호출.
+ * kiwi 도중 실패·시간 초과면 바른으로 채우지 않고 재시작 표시만 남긴다.
+ * 고정이 없으면 예전처럼 Kiwi 서버 다음 바른.
  */
 import { prefetchBareunAnalyze } from '../bareunMorph/prefetch.js';
 import { analyzeLine } from './analyze.js';
+import {
+  getMorphEngineLock,
+  isMorphEngineRestartNeeded,
+  markMorphEngineRestart,
+  setMorphEngineLock,
+} from './morphEngineLock.js';
 import { markMorphConnectionFailure } from './morphConnectionGate.js';
 import { getKiwiInstance } from './runtime.js';
 import { prefetchKiwiAnalyze } from './serverRunner.js';
+
+/**
+ * @param {unknown} out
+ * @returns {{ stored: number, abort: boolean }}
+ */
+function readPrefetchOut(out) {
+  if (out && typeof out === 'object' && !Array.isArray(out)) {
+    const o = /** @type {{ stored?: unknown, abort?: unknown }} */ (out);
+    return {
+      stored: Number(o.stored) || 0,
+      abort: o.abort === true,
+    };
+  }
+  return { stored: Number(out) || 0, abort: false };
+}
 
 /**
  * @param {string[]} texts
@@ -21,6 +42,8 @@ import { prefetchKiwiAnalyze } from './serverRunner.js';
  * @returns {Promise<number>}
  */
 export async function fillMorphRemoteCache(texts, opts = {}) {
+  if (isMorphEngineRestartNeeded()) return 0;
+
   const unique = [
     ...new Set(
       (texts ?? [])
@@ -48,20 +71,35 @@ export async function fillMorphRemoteCache(texts, opts = {}) {
   const prefetchOpts = Number.isFinite(maxMs) ? { maxMs } : {};
   const prefetchKiwi = opts.prefetchKiwi ?? prefetchKiwiAnalyze;
   const prefetchBareun = opts.prefetchBareun ?? prefetchBareunAnalyze;
+  const engine = getMorphEngineLock();
+  const allowKiwi = engine !== 'bareun';
+  const allowBareun = engine !== 'kiwi';
 
   let missing = unique.filter((t) => !hasTokens(t));
   let stored = 0;
-  // 로컬 ready여도 토큰이 비는 어절은 서버 Kiwi로 채운다(붙임 표면 등).
-  if (missing.length) {
-    stored += await prefetchKiwi(missing, prefetchOpts).catch(() => 0);
+  if (missing.length && allowKiwi) {
+    let abort = false;
+    try {
+      const out = readPrefetchOut(
+        await prefetchKiwi(missing, prefetchOpts),
+      );
+      stored += out.stored;
+      abort = out.abort;
+    } catch {
+      abort = true;
+    }
+    if (engine === 'kiwi' && abort) {
+      setMorphEngineLock('bareun');
+      markMorphEngineRestart();
+      return stored;
+    }
     missing = unique.filter((t) => !hasTokens(t));
   }
-  if (missing.length) {
+  if (missing.length && allowBareun) {
     stored += await prefetchBareun(missing, prefetchOpts).catch(() => 0);
     missing = unique.filter((t) => !hasTokens(t));
   }
-  // 로컬 Kiwi 없는데 채운 뒤에도 비면 — 일부만 채워진 경우 포함.
-  if (!localReady && missing.length > 0) {
+  if (!localReady && missing.length > 0 && !isMorphEngineRestartNeeded()) {
     markMorphConnectionFailure();
   }
   return stored;

@@ -59,10 +59,18 @@ import {
   MORPH_CONNECTION_FAILED_MESSAGE,
   runRuleCheckAsync,
 } from '../lib/ruleEngine.js';
+import { clearKiwiAnalyzeCache } from '../lib/kiwiMorph/analyze.js';
 import {
   clearMorphConnectionFailure,
   takeMorphConnectionFailure,
 } from '../lib/kiwiMorph/morphConnectionGate.js';
+import {
+  isMorphEngineRestartNeeded,
+  lockMorphEngineForCheck,
+  setMorphEngineLock,
+  takeMorphEngineRestart,
+} from '../lib/kiwiMorph/morphEngineLock.js';
+import { clearRemoteAnalyzeCache } from '../lib/kiwiMorph/remoteCache.js';
 import {
   consistencyGroupScope,
   filterCustomRulesByConsistencyScope,
@@ -377,6 +385,9 @@ export function useRuleCheck({
         return;
       }
       clearMorphConnectionFailure();
+      if (!options.morphBareunRestart) {
+        await lockMorphEngineForCheck();
+      }
 
       const skipQuota =
         Boolean(options.skipQuota) ||
@@ -386,6 +397,23 @@ export function useRuleCheck({
       const manageProcessing = options.manageProcessing !== false;
       const skipPageJump = Boolean(options.skipPageJump);
       const skipAfterCheck = Boolean(options.skipAfterCheck);
+
+      const restartWithBareunIfNeeded = () => {
+        if (options.deferMorphRestart || options.morphBareunRestart) {
+          return null;
+        }
+        if (!isMorphEngineRestartNeeded()) return null;
+        takeMorphEngineRestart();
+        setMorphEngineLock('bareun');
+        clearRemoteAnalyzeCache();
+        clearKiwiAnalyzeCache();
+        return runCheckScope(scope, {
+          ...options,
+          morphBareunRestart: true,
+          skipConfirm: true,
+          skipQuota: true,
+        });
+      };
 
       /** @returns {boolean} true면 호출부가 return */
       const abortIfMorphFailed = () => {
@@ -616,6 +644,8 @@ export function useRuleCheck({
             { globalExcludePhrases },
           );
           // ③·쪽 이음 등 개별 fill 뒤 — 일부만 채워진 실패를 여기서 막는다.
+          const spellingRestart = restartWithBareunIfNeeded();
+          if (spellingRestart) return spellingRestart;
           if (abortIfMorphFailed()) return { ok: false, abort: 'morph' };
           scopeResults = sortSpellingResultsForDisplay(merged, pageTexts).slice();
           if (!(await consumeTabQuotaIfNeeded())) {
@@ -698,6 +728,8 @@ export function useRuleCheck({
             ),
             consistencyRules,
           );
+          const consistencyRestart = restartWithBareunIfNeeded();
+          if (consistencyRestart) return consistencyRestart;
           if (abortIfMorphFailed()) return { ok: false, abort: 'morph' };
           scopeResults = withZeroRows.slice();
           if (!(await consumeTabQuotaIfNeeded())) {
@@ -884,30 +916,41 @@ export function useRuleCheck({
       return;
     }
 
-    if (
-      !(await confirmSpellingCheckBeforeRun(authUid, authEmail, {
-        builtInEnabled,
-        cautionEnabled,
-      }))
-    ) {
-      return;
+    if (!opts.morphBareunRestart) {
+      if (
+        !(await confirmSpellingCheckBeforeRun(authUid, authEmail, {
+          builtInEnabled,
+          cautionEnabled,
+        }))
+      ) {
+        return;
+      }
     }
 
     if (auxiliaryMayRun) {
       markConsistencyCheckStartedForExportGuide();
     }
 
-    if (
-      !(await assertBetaDailyQuotaAvailableOrAlert(authUid, {
-        authEmail,
-        checkTab: 'spelling',
-      }))
-    ) {
-      return;
+    if (!opts.morphBareunRestart) {
+      if (
+        !(await assertBetaDailyQuotaAvailableOrAlert(authUid, {
+          authEmail,
+          checkTab: 'spelling',
+        }))
+      ) {
+        return;
+      }
     }
 
     const pages = pageTexts.length;
     clearMorphConnectionFailure();
+    if (!opts.morphBareunRestart) {
+      await lockMorphEngineForCheck();
+    } else {
+      setMorphEngineLock('bareun');
+      clearRemoteAnalyzeCache();
+      clearKiwiAnalyzeCache();
+    }
     const timelineSteps = selectedAllCheckSteps({
       spelling:
         countSpellingRuleActiveRules({ builtInEnabled }) > 0 ||
@@ -1014,6 +1057,8 @@ export function useRuleCheck({
         manageProcessing: false,
         skipPageJump: true,
         skipAfterCheck: true,
+        deferMorphRestart: true,
+        morphBareunRestart: Boolean(opts.morphBareunRestart),
       };
 
       const goToStep = (index, statuses) => {
@@ -1035,7 +1080,9 @@ export function useRuleCheck({
       let spellingMs = 0;
       if (spellingMayRun) {
         spellingOut = await runCheckScope('spelling', innerOptions);
-        if (!spellingOut?.ok) {
+        if (isMorphEngineRestartNeeded()) {
+          spellingMs = performance.now() - spellingStarted;
+        } else if (!spellingOut?.ok) {
           if (spellingOut?.abort === 'error') {
             keepPartialResults = true;
             alert(CHECK_RUNTIME_ERROR_MESSAGE);
@@ -1043,17 +1090,18 @@ export function useRuleCheck({
             morphAborted = true;
           }
           return;
+        } else {
+          spellingGroups = (spellingOut.scopeResults ?? []).slice();
+          if (!(await consumeAllCheckQuota())) {
+            morphAborted = true;
+            return;
+          }
+          // ①~③ 끝나자마자 건수가 왼쪽 탭에 붙도록 결과를 먼저 올린다(칸은 검수 중 Reveal 유지).
+          flushSync(() => {
+            setSpellingResults(spellingGroups);
+          });
+          spellingMs = performance.now() - spellingStarted;
         }
-        spellingGroups = (spellingOut.scopeResults ?? []).slice();
-        if (!(await consumeAllCheckQuota())) {
-          morphAborted = true;
-          return;
-        }
-        // ①~③ 끝나자마자 건수가 왼쪽 탭에 붙도록 결과를 먼저 올린다(칸은 검수 중 Reveal 유지).
-        flushSync(() => {
-          setSpellingResults(spellingGroups);
-        });
-        spellingMs = performance.now() - spellingStarted;
       }
       displayLive = false;
       for (const timer of timers) clearTimeout(timer);
@@ -1074,7 +1122,7 @@ export function useRuleCheck({
       }
 
       let consistencyMs = 0;
-      if (auxiliaryMayRun) {
+      if (auxiliaryMayRun && !isMorphEngineRestartNeeded()) {
         const consistencyStarted = performance.now();
         try {
           consistencyOut = await runCheckScope('consistency', {
@@ -1106,12 +1154,14 @@ export function useRuleCheck({
           setLastAllCheckRan({ ...ranThisCheck });
         }
         consistencyMs = performance.now() - consistencyStarted;
-        flushSync(() => {
-          setConsistencyResults((prev) => [
-            ...prev.filter((g) => !isAuxiliaryVerbGroup(g)),
-            ...consistencyGroups,
-          ]);
-        });
+        if (!isMorphEngineRestartNeeded()) {
+          flushSync(() => {
+            setConsistencyResults((prev) => [
+              ...prev.filter((g) => !isAuxiliaryVerbGroup(g)),
+              ...consistencyGroups,
+            ]);
+          });
+        }
         const unifyIndex = indexOfIds('unify');
         if (unifyIndex >= 0) {
           goToStep(
@@ -1127,7 +1177,7 @@ export function useRuleCheck({
       }
 
       let unifyMs = 0;
-      if (unifyMayRun) {
+      if (unifyMayRun && !isMorphEngineRestartNeeded()) {
         const unifyStarted = performance.now();
         try {
           unifyOut = await runRegisteredUnifyCandidateFind({
@@ -1179,6 +1229,18 @@ export function useRuleCheck({
       setAllCheckTimeline(null);
       setIsProcessing(false);
       setProgress(null);
+    }
+
+    if (
+      !opts.morphBareunRestart &&
+      !morphAborted &&
+      !keepPartialResults &&
+      takeMorphEngineRestart()
+    ) {
+      setMorphEngineLock('bareun');
+      clearRemoteAnalyzeCache();
+      clearKiwiAnalyzeCache();
+      return runAllCheck({ ...opts, morphBareunRestart: true });
     }
 
     if (morphAborted) {

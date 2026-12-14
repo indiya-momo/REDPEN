@@ -2050,6 +2050,8 @@ export async function buildUnifyOccurrenceIndexAsync(pageTexts, opts = {}) {
  */
 export async function prefetchUnifyKiwiSurfaces(pageTexts) {
   try {
+    const { getMorphEngineLock } = await import('./kiwiMorph/morphEngineLock.js');
+    if (getMorphEngineLock() === 'bareun') return 0;
     if (!isSpellingKiwiBoundaryEnabled()) return 0;
     const { shouldBootKiwi, bootKiwiIfNeeded, KIWI_BROWSER_LOAD_MAX_MS } =
       await import('./kiwiMorph/bootLocal.js');
@@ -2059,10 +2061,11 @@ export async function prefetchUnifyKiwiSurfaces(pageTexts) {
     const { prefetchKiwiAnalyze } = await import(
       './kiwiMorph/serverRunner.js'
     );
-    return await prefetchKiwiAnalyze(
+    const out = await prefetchKiwiAnalyze(
       collectUnifyKiwiPrefetchSurfaces(pageTexts ?? []),
       { maxMs: 15_000 },
     );
+    return typeof out === 'number' ? out : Number(out?.stored) || 0;
   } catch {
     return 0;
   }

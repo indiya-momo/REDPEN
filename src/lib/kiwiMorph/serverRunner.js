@@ -129,11 +129,11 @@ async function prefetchAnalyzeBatch(endpoint, fetchImpl, batch, timeoutMs) {
  *   concurrency?: number,
  *   maxMs?: number,
  * }} [opts]
- * @returns {Promise<number>} 캐시에 넣은 개수
+ * @returns {Promise<{ stored: number, abort: boolean }>}
  */
 export async function prefetchKiwiAnalyze(texts, opts = {}) {
   const endpoint = resolveKiwiAnalyzeEndpoint(opts.endpoint);
-  if (!endpoint) return 0;
+  if (!endpoint) return { stored: 0, abort: false };
 
   // PDF 준비 시 prefetch 후 찾기에서 다시 돌리지 않도록 — 캐시 hit는 제외
   const unique = [
@@ -143,7 +143,7 @@ export async function prefetchKiwiAnalyze(texts, opts = {}) {
         .filter((t) => t && shouldAnalyzeWithKiwi(t)),
     ),
   ].filter((t) => !getRemoteAnalyze(t));
-  if (!unique.length) return 0;
+  if (!unique.length) return { stored: 0, abort: false };
 
   const fetchImpl = opts.fetchImpl ?? fetch;
   const timeoutMs = opts.timeoutMs ?? KIWI_MAX_WAIT_MS;
@@ -158,6 +158,7 @@ export async function prefetchKiwiAnalyze(texts, opts = {}) {
   }
 
   let stored = 0;
+  let aborted = false;
   let consecutiveEmpty = 0;
   for (let i = 0; i < batches.length; i += concurrency) {
     const left = deadline - performance.now();
@@ -186,6 +187,7 @@ export async function prefetchKiwiAnalyze(texts, opts = {}) {
       if (n.abort) abortRest = true;
     }
     if (abortRest) {
+      aborted = true;
       if (import.meta.env.DEV) {
         console.warn(
           '[kiwiMorph] prefetch abort (timeout/HTTP/network) — fall through to Bareun',
@@ -197,6 +199,7 @@ export async function prefetchKiwiAnalyze(texts, opts = {}) {
       consecutiveEmpty += 1;
       // 서버 미응답·타임아웃 연속 → 나머지 배치로 찾기 전체를 묶지 않음
       if (consecutiveEmpty >= 2) {
+        aborted = true;
         if (import.meta.env.DEV) {
           console.warn(
             '[kiwiMorph] prefetch abort after empty rounds — fall through to scan',
@@ -209,5 +212,5 @@ export async function prefetchKiwiAnalyze(texts, opts = {}) {
     }
   }
 
-  return stored;
+  return { stored, abort: aborted };
 }
