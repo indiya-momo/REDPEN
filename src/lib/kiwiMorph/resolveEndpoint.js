@@ -16,11 +16,5 @@ export function resolveKiwiAnalyzeEndpoint(explicit) {
   ).trim();
   if (fromEnv) return fromEnv;
 
-  // DEV: Vite kiwiAnalyzeDevPlugin — 표기통일 잡음 제외가 플래그 없이 부트하므로
-  // 서버 path는 플래그와 무관하게 노출 (ping 실패 시 wasm 폴백).
-  if (import.meta.env.DEV) {
-    return KIWI_ANALYZE_PATH;
-  }
-
-  return '';
+  return KIWI_ANALYZE_PATH;
 }
