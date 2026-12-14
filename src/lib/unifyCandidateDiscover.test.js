@@ -91,7 +91,7 @@ describe('mergeUnifyHangulSoftWrapScanLines', () => {
         absIndex: (i) => i,
       },
       {
-        line: '지 계곡 외에도 영월',
+        line: '지 계곡 외에도 영월 ',
         absIndex: (i) => 100 + i,
       },
       {
@@ -105,7 +105,7 @@ describe('mergeUnifyHangulSoftWrapScanLines', () => {
     ];
     const merged = mergeUnifyHangulSoftWrapScanLines(lines);
     expect(merged.map((l) => l.line)).toEqual([
-      '우리 나라에는 명지 계곡 외에도 영월',
+      '우리 나라에는 명지 계곡 외에도 영월 ',
       '수도',
       '있다',
     ]);
@@ -121,6 +121,28 @@ describe('mergeUnifyHangulSoftWrapScanLines', () => {
       '임금과 물가 간',
       '악순환으로 보이는',
     ]);
+  });
+
+  it('인플|레이션 환경은 음절 수와 관계없이 잇고 뒷줄 보조 스캔은 하지 않는다', () => {
+    expect(isUnifyHangulMidWordSoftWrap('인플', '레이션 환경')).toBe(true);
+    const merged = mergeUnifyHangulSoftWrapScanLines(
+      [
+        { line: '인플', absIndex: (i) => i },
+        { line: '레이션 환경이', absIndex: (i) => 100 + i },
+      ],
+      { keepRightLine: true },
+    );
+    expect(merged.map((l) => l.line)).toEqual(['인플레이션 환경이']);
+    expect(merged.some((l) => l.supplement)).toBe(false);
+  });
+
+  it('배우게 ⏎된다는 줄끝 공백이면 어절 경계를 유지한다', () => {
+    expect(isUnifyHangulMidWordSoftWrap('배우게 ', '된다')).toBe(false);
+    const merged = mergeUnifyHangulSoftWrapScanLines([
+      { line: '배우게 ', absIndex: (i) => i },
+      { line: '된다', absIndex: (i) => 100 + i },
+    ]);
+    expect(merged.map((l) => l.line)).toEqual(['배우게 ', '된다']);
   });
 });
 
@@ -810,6 +832,28 @@ describe('discoverSpacingUnifyCandidates', () => {
     expect(clusters.find((c) => c.key === '금융위기')).toBeUndefined();
   });
 
+  it('인플⏎레이션 환경은 뒷줄 조각이 후보가 되지 않는다', () => {
+    const text = [
+      '인플',
+      '레이션 환경이 바뀌었다',
+      '',
+      '레이션환경이 바뀌었다',
+      '',
+    ].join('\n');
+    const clusters = discoverSpacingUnifyCandidates([
+      { pageNum: 165, text, textLayout: text },
+    ]);
+    expect(clusters.find((c) => c.key === '레이션환경')).toBeUndefined();
+  });
+
+  it('배우게 ⏎된다는 줄끝 공백이면 붙임 후보를 만들지 않는다', () => {
+    const text = ['배우게 ', '된다', '', '배우게 된다', ''].join('\n');
+    const clusters = discoverSpacingUnifyCandidates([
+      { pageNum: 1, text, textLayout: text },
+    ]);
+    expect(clusters.find((c) => c.key === '배우게된다')).toBeUndefined();
+  });
+
   it('같은 줄의 있 다(1음절)는 후보에서 뺀다', () => {
     const clusters = discoverSpacingUnifyCandidates([
       {
@@ -1272,12 +1316,12 @@ describe('reading-order S1 — 칩/occurrence 기하 정렬', () => {
       { str: '명지', transform: [size, 0, 0, size, 72, yBottom], width: 24 },
       { str: '명지', transform: [size, 0, 0, size, 72, yTop], width: 24 },
     ];
-    const text = '명지\n명지\n명지\n';
+    const text = '명지 \n명지 \n명지 \n';
     const textLayout = text;
     const itemRefs = [
       { start: 0, end: 2, itemIndex: 0 },
-      { start: 3, end: 5, itemIndex: 1 },
-      { start: 6, end: 8, itemIndex: 2 },
+      { start: 4, end: 6, itemIndex: 1 },
+      { start: 8, end: 10, itemIndex: 2 },
     ];
     const page = {
       pageNum: 40,

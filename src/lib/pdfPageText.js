@@ -162,8 +162,9 @@ function eojeolLooksLikeCompleteWordWithParticle(eojeol) {
 }
 
 /**
- * 통일 스캔·item find용: 단어 중간 soft-wrap(명|지)만 true.
- * 앞줄 마지막 어절이 한글 1음절이고 어절 경계가 아닐 때.
+ * 통일 스캔·item find용: 단어 중간 soft-wrap만 true.
+ * 앞줄 끝이 한글·뒷줄이 한글로 시작하고 줄끝 공백이 없으면(인플|레이션)
+ * 음절 수와 관계없이 이음. 줄끝 공백이 있으면 어절 경계(배우게 |된다).
  * @param {string} left
  * @param {string} right
  */
@@ -181,9 +182,7 @@ export function isUnifyHangulMidWordSoftWrap(left, right) {
   ) {
     return false;
   }
-  if (isLikelyHangulEojeolBoundary(a, b)) return false;
-  const lastEojeol = a.split(/\s+/u).filter(Boolean).pop() ?? '';
-  return hangulSyllableCount(lastEojeol) === 1;
+  return !isLikelyHangulEojeolBoundary(a, b);
 }
 
 /**

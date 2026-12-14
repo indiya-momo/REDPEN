@@ -1477,7 +1477,7 @@ export function resolveAndSnapUnifyHighlightIndex(
 
 /**
  * 줄 단위 스캔 + 토큰 인덱스 → 페이지 절대 오프셋 매핑.
- * splitUnifyScanLines와 동일하게 공백 압축·trim.
+ * 앞 공백 trim·내부 공백 압축. 줄끝 공백은 어절 경계로 보존.
  * @param {string} pageText
  * @returns {{ line: string, absIndex: (i: number) => number }[]}
  */
@@ -1509,10 +1509,6 @@ function splitUnifyScanLinesWithAbs(pageText, withSupplement = false) {
       map.push(lineStart + i);
       lastSpace = false;
     }
-    while (line.endsWith(' ')) {
-      line = line.slice(0, -1);
-      map.pop();
-    }
     if (!line) continue;
     out.push({
       line,
@@ -1530,10 +1526,11 @@ function splitUnifyScanLinesWithAbs(pageText, withSupplement = false) {
 
 /**
  * 줄끝·줄머리 한글 음절이 맞닿은 soft-wrap만 스캔용으로 이음.
- * 어절 경계(수도|있다 등)는 붙이지 않음. 단어 중간 갈라짐(명|지 계곡)만 이음.
+ * 줄끝 공백이 있으면 어절 경계 유지. 음절 수와 관계없이 이음.
  * @param {{ line: string, absIndex: (i: number) => number }[]} lines
- * @param {{ keepRightLine?: boolean }} [options] keepRightLine: 이어붙인 뒷줄 원문을 보조 줄(supplement)로
- *   한 번 더 내보낸다. 끄는 건|쇠뿔 → 건쇠뿔 때문에 `쇠뿔 모양` 키가 가려지는 것을 막기 위함.
+ * @param {{ keepRightLine?: boolean }} [options] keepRightLine: 앞줄 마지막 어절이 1음절일 때만
+ *   뒷줄 원문을 보조 줄로 한 번 더 낸다. 끄는 건|쇠뿔 → 건쇠뿔 때문에 `쇠뿔 모양` 키가
+ *   가려지는 것을 막기 위함. 인플|레이션처럼 2음절 이상 이음은 뒷줄 조각을 다시 스캔하지 않음.
  */
 export function mergeUnifyHangulSoftWrapScanLines(lines, options = {}) {
   if (!lines?.length) return [];
@@ -1558,7 +1555,11 @@ export function mergeUnifyHangulSoftWrapScanLines(lines, options = {}) {
         },
       };
       if (options.keepRightLine) {
-        pendingSupplement.push({ ...next, supplement: true });
+        const lastEojeol = a.split(/\s+/u).filter(Boolean).pop() ?? '';
+        const lastSyl = (lastEojeol.match(/[\uAC00-\uD7A3]/g) || []).length;
+        if (lastSyl === 1) {
+          pendingSupplement.push({ ...next, supplement: true });
+        }
       }
       continue;
     }
