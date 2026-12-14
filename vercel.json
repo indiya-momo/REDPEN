@@ -2,8 +2,13 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "installCommand": "npm ci",
-  "buildCommand": "npm run build",
+  "buildCommand": "node scripts/fetch-kiwi-model.mjs && npm run build",
   "outputDirectory": "dist",
+  "functions": {
+    "api/kiwi/analyze.js": {
+      "includeFiles": "{node_modules/kiwi-nlp/dist/**,tmp/kiwi-models/models/cong/base/**}"
+    }
+  },
   "env": {
     "VITE_FEATURE_UNIFY_CANDIDATE_FIND": "true",
     "VITE_FEATURE_UNIFY_PHASE2_PATTERN": "true"
