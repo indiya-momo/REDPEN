@@ -38,18 +38,60 @@ export function stripOverlayArrow(form) {
   return t;
 }
 
+/** 수정 리스트에 넣을 때 어미 「다」를 떼는 검토 후보. 카드 displayLabel은 그대로 둔다. */
+const LIST_DA_STEM_PHRASES = new Set([
+  '놓아 주다',
+  '놓아주다',
+  '찾아 보다',
+  '찾아보다',
+  '잘 하다',
+  '잘하다',
+  '안 되다',
+  '안되다',
+  '들어 주다',
+  '들어주다',
+  '귀신 같다',
+  '귀신같다',
+  '지각 없다',
+  '지각없다',
+  '먹고 살다',
+  '먹고살다',
+  '못되다',
+  '못 하다',
+  '못하다',
+  '늘이다',
+  '늘리다',
+  '덥히다',
+  '데우다',
+  '맞추다',
+  '맞히다',
+  '바라다',
+  '바래다',
+  '뺏다',
+  '뺐다',
+  '붙이다',
+  '부치다',
+]);
+
 /**
  * 시트 표시용 앞 붙임표(-던지)는 원고에 없으므로 리스트에 넣지 않는다.
+ * 목록 용언은 기본형 어미 「다」를 떼 어간만 넣는다.
  * @param {unknown} text
  * @param {unknown} [matchedText]
  */
 export function stripListGrammarHyphen(text, matchedText) {
-  const raw = String(text ?? '');
-  if (!raw.startsWith('-')) return raw;
-  if (String(matchedText ?? '').startsWith('-')) return raw;
-  const rest = raw.slice(1);
-  if (!/^[\uAC00-\uD7A3]/.test(rest)) return raw;
-  return rest;
+  const raw = String(text ?? '')
+    .replaceAll(SPACE_INSERT_MARK, ' ')
+    .replaceAll(AUX_GLUE_MARK, '');
+  let out = raw;
+  if (raw.startsWith('-') && !String(matchedText ?? '').startsWith('-')) {
+    const rest = raw.slice(1);
+    if (/^[\uAC00-\uD7A3]/.test(rest)) out = rest;
+  }
+  if (LIST_DA_STEM_PHRASES.has(out) && out.endsWith('다')) {
+    return out.slice(0, -1);
+  }
+  return out;
 }
 
 /**

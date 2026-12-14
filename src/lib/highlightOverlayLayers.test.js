@@ -377,6 +377,76 @@ describe('highlightToManualEditPayload', () => {
   });
 });
 
+const LIST_AUTO_PHRASE_CASES = [
+  ['놓아 주다', '놓아 주'],
+  ['놓아주다', '놓아주'],
+  ['찾아 보다', '찾아 보'],
+  ['찾아보다', '찾아보'],
+  ['잘 하다', '잘 하'],
+  ['잘하다', '잘하'],
+  ['안 되다', '안 되'],
+  ['안되다', '안되'],
+  ['들어 주다', '들어 주'],
+  ['들어주다', '들어주'],
+  ['귀신 같다', '귀신 같'],
+  ['귀신같다', '귀신같'],
+  ['지각 없다', '지각 없'],
+  ['지각없다', '지각없'],
+  ['먹고 살다', '먹고 살'],
+  ['먹고살다', '먹고살'],
+  ['못되다', '못되'],
+  ['못 하다', '못 하'],
+  ['못하다', '못하'],
+  ['-로서', '로서'],
+  ['-로써', '로써'],
+  ['-던지', '던지'],
+  ['-든지', '든지'],
+  ['늘이다', '늘이'],
+  ['늘리다', '늘리'],
+  ['덥히다', '덥히'],
+  ['데우다', '데우'],
+  ['맞추다', '맞추'],
+  ['맞히다', '맞히'],
+  ['바라다', '바라'],
+  ['바래다', '바래'],
+  ['뺏다', '뺏'],
+  ['뺐다', '뺐'],
+  ['붙이다', '붙이'],
+  ['부치다', '부치'],
+];
+
+const LIST_AUTO_PHRASE_UNCHANGED = ['실재', '실제', '때'];
+
+function listAutoPhraseFromChoice(choice) {
+  const matched = choice.startsWith('-') ? choice.slice(1) : choice;
+  return spellingSuggestedReplace(
+    { matchedText: matched, overlayReplace: choice },
+    { overlayForm: choice, overlayReplace: `→ ${choice}` },
+    { matchedText: matched },
+  );
+}
+
+function listAutoPhrasePayload(choice) {
+  const matched = choice.startsWith('-') ? choice.slice(1) : choice;
+  const page = { pageNum: 1, text: matched };
+  return highlightToManualEditPayload(
+    {
+      start: 0,
+      end: matched.length,
+      overlayReplace: choice,
+      matchedText: matched,
+      editPayload: {
+        pageNum: 1,
+        index: 0,
+        matchedText: matched,
+        suggestedText: choice,
+      },
+    },
+    page,
+    { overlayForm: choice, overlayReplace: `→ ${choice}` },
+  )?.replace;
+}
+
 describe('stripListGrammarHyphen', () => {
   it('원고에 없는 앞 붙임표를 리스트 넣을 글자에서 뺀다', () => {
     expect(stripListGrammarHyphen('-든지', '던지')).toBe('든지');
@@ -385,6 +455,29 @@ describe('stripListGrammarHyphen', () => {
 
   it('원고가 붙임표로 시작하면 빼지 않는다', () => {
     expect(stripListGrammarHyphen('-든지', '-던지')).toBe('-든지');
+  });
+
+  it.each(LIST_AUTO_PHRASE_CASES)(
+    '수정안 자동 문구 %s → %s',
+    (current, suggested) => {
+      const matched = current.startsWith('-') ? current.slice(1) : current;
+      expect(stripListGrammarHyphen(current, matched)).toBe(suggested);
+      expect(listAutoPhraseFromChoice(current)).toBe(suggested);
+      expect(listAutoPhrasePayload(current)).toBe(suggested);
+    },
+  );
+
+  it.each(LIST_AUTO_PHRASE_UNCHANGED)(
+    '목록 밖 %s는 수정안에 그대로 둔다',
+    (word) => {
+      expect(stripListGrammarHyphen(word, word)).toBe(word);
+      expect(listAutoPhraseFromChoice(word)).toBe(word);
+      expect(listAutoPhrasePayload(word)).toBe(word);
+    },
+  );
+
+  it('말풍선 후보의 띄움 기호는 공백으로 바꾼 뒤 어미를 뗀다', () => {
+    expect(stripListGrammarHyphen('놓아\u2228주다', '놓아주다')).toBe('놓아 주');
   });
 });
 
