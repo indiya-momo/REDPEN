@@ -1904,16 +1904,46 @@ details[open] > summary .details-chevron::before {
 }
 
 .check-all-timeline__privacy {
+  position: relative;
   margin: 0;
   flex: 0 0 auto;
-  width: 100%;
-  max-width: 22rem;
+  width: max-content;
+  max-width: 100%;
   min-height: 1.45em;
   font-size: 0.82rem;
   font-weight: 600;
   line-height: 1.45;
   text-align: left;
   color: var(--editor-red-ink);
+}
+
+.check-all-timeline__privacy-sizer {
+  visibility: hidden;
+  display: block;
+  white-space: nowrap;
+}
+
+.check-all-timeline__privacy-typed {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+  white-space: nowrap;
+  width: 0;
+  /* 28글자 × 250ms. 검수 진행·JS 틱과 무관하게 같은 박자 */
+  animation: check-all-privacy-type 7s steps(28, end) infinite;
+}
+
+@keyframes check-all-privacy-type {
+  to {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .check-all-timeline__privacy-typed {
+    animation: none;
+    width: 100%;
+  }
 }
 
 .check-all-timeline__eta,
