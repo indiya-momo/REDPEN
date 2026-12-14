@@ -39,6 +39,20 @@ export function stripOverlayArrow(form) {
 }
 
 /**
+ * 시트 표시용 앞 붙임표(-던지)는 원고에 없으므로 리스트에 넣지 않는다.
+ * @param {unknown} text
+ * @param {unknown} [matchedText]
+ */
+export function stripListGrammarHyphen(text, matchedText) {
+  const raw = String(text ?? '');
+  if (!raw.startsWith('-')) return raw;
+  if (String(matchedText ?? '').startsWith('-')) return raw;
+  const rest = raw.slice(1);
+  if (!/^[\uAC00-\uD7A3]/.test(rest)) return raw;
+  return rest;
+}
+
+/**
  * 상자 위 고칠 말 → 사전 링크에 쓸 표제어.
  * 후보가 하나면 suggestedText, 쉼표로 여러 개면 지금 보이는 오버레이 글자.
  * @param {string} overlayReplace
@@ -61,17 +75,24 @@ export function overlayDictLookupWord(overlayReplace, suggestedText) {
  * @param {{ suggestedText?: string, replace?: string } | null | undefined} [base]
  */
 export function spellingSuggestedReplace(highlight, layer, base) {
+  const matched = highlight?.matchedText ?? base?.matchedText;
   if (layer) {
-    return overlayDictLookupWord(
-      layer.overlayReplace || layer.overlayForm,
-      layer.overlayForm,
+    return stripListGrammarHyphen(
+      overlayDictLookupWord(
+        layer.overlayReplace || layer.overlayForm,
+        layer.overlayForm,
+      ),
+      matched,
     );
   }
   const overlay = String(highlight?.overlayReplace ?? '').trim();
   if (!overlay.startsWith('→')) return '';
-  return overlayDictLookupWord(
-    overlay,
-    base?.suggestedText ?? base?.replace,
+  return stripListGrammarHyphen(
+    overlayDictLookupWord(
+      overlay,
+      base?.suggestedText ?? base?.replace,
+    ),
+    matched,
   );
 }
 

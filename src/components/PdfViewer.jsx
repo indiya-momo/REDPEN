@@ -22,6 +22,7 @@ import {
   filterPickedHighlightLayers,
   highlightToManualEditPayload,
   resolveOverlayChoiceLayers,
+  stripListGrammarHyphen,
   stripOverlayArrow,
   tipDictLinkWord,
 } from '../lib/highlightOverlayLayers.js';
@@ -697,8 +698,11 @@ export default function PdfViewer({
     if (!openTip || !layerId) return;
     pickLayer(openTip.id, layerId);
     const choice = (openTip.choices || []).find((row) => row.id === layerId);
-    const replaceText = stripOverlayArrow(choice?.label || '').trim();
     const boxMatched = String(openTip.matchedText || '').trim();
+    const replaceText = stripListGrammarHyphen(
+      stripOverlayArrow(choice?.label || '').trim(),
+      boxMatched,
+    );
     const live =
       liveById.get(openTip.id) ||
       highlights.find((h) => h.id === openTip.id);

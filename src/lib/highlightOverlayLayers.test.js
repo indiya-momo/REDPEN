@@ -8,6 +8,7 @@ import {
   isDictLinkableHighlight,
   spellingSuggestedReplace,
   overlayDictLookupWord,
+  stripListGrammarHyphen,
   resolveOverlayChoiceLayers,
   tipDictLinkWord,
   splitOverlayForms,
@@ -373,5 +374,28 @@ describe('highlightToManualEditPayload', () => {
       null,
       { suggestedText: '머지않' },
     )).toBe('머지않');
+  });
+});
+
+describe('stripListGrammarHyphen', () => {
+  it('원고에 없는 앞 붙임표를 리스트 넣을 글자에서 뺀다', () => {
+    expect(stripListGrammarHyphen('-든지', '던지')).toBe('든지');
+    expect(stripListGrammarHyphen('-던지', '던지')).toBe('던지');
+  });
+
+  it('원고가 붙임표로 시작하면 빼지 않는다', () => {
+    expect(stripListGrammarHyphen('-든지', '-던지')).toBe('-든지');
+  });
+});
+
+describe('spellingSuggestedReplace 주의 어미', () => {
+  it('-든지 후보를 리스트에는 든지로 넣는다', () => {
+    expect(
+      spellingSuggestedReplace(
+        { matchedText: '던지', overlayReplace: '-던지, -든지' },
+        { overlayForm: '-든지', overlayReplace: '→ -든지' },
+        { matchedText: '던지' },
+      ),
+    ).toBe('든지');
   });
 });
