@@ -392,6 +392,17 @@ export async function trackCheckRun(input, identity = {}) {
 }
 
 /**
+ * 배포(경계 OFF)에서 형태소 prefetch가 일부만 채워졌을 때.
+ * @param {{ pageCount: number, missingEojeolCount: number }} input
+ */
+export function trackMorphFillIncomplete(input) {
+  captureAnalytics('morph_fill_incomplete', {
+    page_count: input.pageCount,
+    missing_eojeol_count: input.missingEojeolCount,
+  });
+}
+
+/**
  * 외래어 표기(변환) 도구 — 「변환」성공 시. 입력 문자열은 보내지 않음.
  * @param {{
  *   mode?: string,

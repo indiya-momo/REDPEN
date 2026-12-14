@@ -459,11 +459,9 @@ export function useRuleCheck({
 
       if (!skipQuota) {
         if (
-          !(await assertBetaDailyCheckOrAlert(authUid, {
+          !(await assertBetaDailyQuotaAvailableOrAlert(authUid, {
             authEmail,
             checkTab: scope,
-            onConsumed: onBetaQuotaConsumed,
-            skipConsumedAlert: runSpelling || runConsistency,
           }))
         ) {
           return;
@@ -485,6 +483,15 @@ export function useRuleCheck({
         let first = null;
         /** @type {import('../lib/ruleEngine.js').RuleResultGroup[]} */
         let scopeResults = [];
+        const consumeTabQuotaIfNeeded = async () => {
+          if (skipQuota) return true;
+          return assertBetaDailyCheckOrAlert(authUid, {
+            authEmail,
+            checkTab: scope,
+            onConsumed: onBetaQuotaConsumed,
+            skipConsumedAlert: runSpelling || runConsistency,
+          });
+        };
 
         if (runSpelling) {
           // 1차 찾기 전에 키위 부트 — 안 되면 runRuleCheckAsync prefetch가 바른으로 채운다.
@@ -602,6 +609,9 @@ export function useRuleCheck({
           // ③·쪽 이음 등 개별 fill 뒤 — 일부만 채워진 실패를 여기서 막는다.
           if (abortIfMorphFailed()) return { ok: false, abort: 'morph' };
           scopeResults = sortSpellingResultsForDisplay(merged, pageTexts).slice();
+          if (!(await consumeTabQuotaIfNeeded())) {
+            return { ok: false };
+          }
           flushSync(() => {
             setSpellingResults(scopeResults);
             setSpellingCheckDone(true);
@@ -681,6 +691,9 @@ export function useRuleCheck({
           );
           if (abortIfMorphFailed()) return { ok: false, abort: 'morph' };
           scopeResults = withZeroRows.slice();
+          if (!(await consumeTabQuotaIfNeeded())) {
+            return { ok: false };
+          }
           flushSync(() => {
             setConsistencyResults((prev) =>
               auxiliaryOnly
@@ -1287,11 +1300,9 @@ export function useRuleCheck({
 
       if (subset !== 'literal-slot') {
         if (
-          !(await assertBetaDailyCheckOrAlert(authUid, {
+          !(await assertBetaDailyQuotaAvailableOrAlert(authUid, {
             authEmail,
             checkTab: subset === 'unify' ? 'unify' : 'consistency',
-            onConsumed: onBetaQuotaConsumed,
-            skipConsumedAlert: true,
           }))
         ) {
           return;
@@ -1376,6 +1387,18 @@ export function useRuleCheck({
           ),
           rules,
         );
+        if (subset !== 'literal-slot') {
+          if (
+            !(await assertBetaDailyCheckOrAlert(authUid, {
+              authEmail,
+              checkTab: subset === 'unify' ? 'unify' : 'consistency',
+              onConsumed: onBetaQuotaConsumed,
+              skipConsumedAlert: true,
+            }))
+          ) {
+            return;
+          }
+        }
         setConsistencyResults(enrichedResults);
         setConsistencyCheckDone(true);
         setResultVisibility((prev) => {

@@ -17,6 +17,10 @@ vi.mock('./kiwiMorph/fillRemoteCache.js', () => ({
   }),
 }));
 
+vi.mock('./analytics.js', () => ({
+  trackMorphFillIncomplete: vi.fn(),
+}));
+
 describe('runRuleCheckAsync morph gate', () => {
   beforeEach(() => {
     clearRemoteAnalyzeCache();

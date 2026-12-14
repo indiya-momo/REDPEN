@@ -760,11 +760,13 @@ export async function runRuleCheckAsync(pages, rules, options = {}) {
  */
 async function prefetchKiwiBoundaryForRuleCheck(pages) {
   const boundaryOn = isSpellingKiwiBoundaryEnabled();
+  /** @type {string[]} */
+  let surfaces = [];
   try {
     const { collectRuleCheckKiwiPrefetchSurfaces } = await import(
       './kiwiMorph/prefetchSurfaces.js'
     );
-    const surfaces = collectRuleCheckKiwiPrefetchSurfaces(pages);
+    surfaces = collectRuleCheckKiwiPrefetchSurfaces(pages);
     if (!surfaces.length) return { ok: true };
 
     // 서버 모드 여부와 무관 — 로컬 키위 비면 서버·바른(fillMorphRemoteCache)으로 채운다.
@@ -779,6 +781,7 @@ async function prefetchKiwiBoundaryForRuleCheck(pages) {
       if (boundaryOn) {
         return { ok: false, error: MORPH_CONNECTION_FAILED_MESSAGE };
       }
+      reportMorphFillIncomplete(pages, surfaces);
       clearMorphConnectionFailure();
     }
     return { ok: true };
@@ -786,8 +789,32 @@ async function prefetchKiwiBoundaryForRuleCheck(pages) {
     if (boundaryOn) {
       return { ok: false, error: MORPH_CONNECTION_FAILED_MESSAGE };
     }
+    reportMorphFillIncomplete(pages, surfaces);
     clearMorphConnectionFailure();
     return { ok: true };
+  }
+}
+
+/**
+ * @param {{ pageNum?: number, text?: string }[]} pages
+ * @param {string[]} surfaces
+ */
+function reportMorphFillIncomplete(pages, surfaces) {
+  try {
+    const missingEojeolCount = (surfaces ?? []).filter((t) => {
+      const r = analyzeLine(t);
+      return !(r && Array.isArray(r.tokens) && r.tokens.length > 0);
+    }).length;
+    void import('./analytics.js')
+      .then((m) => {
+        m.trackMorphFillIncomplete({
+          pageCount: pages?.length ?? 0,
+          missingEojeolCount,
+        });
+      })
+      .catch(() => {});
+  } catch {
+    /* 검수를 끊지 않는다 */
   }
 }
 
