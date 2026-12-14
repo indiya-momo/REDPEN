@@ -293,6 +293,13 @@ export function findAdnominalDependentNounHits(text, opts = {}) {
   while ((m = re.exec(text)) !== null) {
     const surface = m[0];
     if (!looksLikeGluedAdnominalNnb(surface)) continue;
+    // 줄바꿈으로 갈린 어미 「-ㄹ수⏎록」(클수록·할수록)은 의존명사 수가 아니다.
+    if (
+      surface.endsWith('수') &&
+      /^[ \t]*[\r\n]+[ \t]*록/.test(text.slice(m.index + surface.length))
+    ) {
+      continue;
+    }
     // 게이트는 접두 비교라 Kiwi보다 앞에 둔다.
     if (matchDeHeadwordGate(surface)) continue;
     const analyzed = analyzeLine(surface, { kiwi });

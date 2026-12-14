@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { findPunctSpacingHits } from './punctSpacing.js';
+import {
+  findPunctSpacingHits,
+  findPunctSpacingHitsWith,
+} from './punctSpacing.js';
 
 describe('findPunctSpacingHits — 종결·쉼표 뒤 공백', () => {
   it('않네요.반가운 → 않네요. 반가운', () => {
@@ -116,8 +119,8 @@ describe('findPunctSpacingHits — 닫는 부호·가운뎃점·단위 점', () 
   it('내함· 사리병 → 내함·사리병 · 양쪽 띄운 가운뎃점은 KEEP', () => {
     expect(findPunctSpacingHits('사리 내함· 사리병')).toEqual([
       expect.objectContaining({
-        matchedText: '· ',
-        suggestedText: '·',
+        matchedText: '함· 사',
+        suggestedText: '함·사',
         kind: 'middot-space',
       }),
     ]);
@@ -155,11 +158,20 @@ describe('findPunctSpacingHits — 닫는 괄호·이다 · 여는 따옴표', (
   it('워진다는‘덕 → 워진다는 ‘덕 · 이미 띄 것은 KEEP', () => {
     expect(findPunctSpacingHits('워진다는‘덕업일신\'')).toEqual([
       expect.objectContaining({
-        matchedText: '‘',
-        suggestedText: ' ‘',
+        matchedText: '는‘덕',
+        suggestedText: '는 ‘덕',
         kind: 'open-quote-space',
       }),
     ]);
     expect(findPunctSpacingHits('워진다는 ‘덕업일신\'')).toEqual([]);
+  });
+});
+
+describe('공백만 바뀌는 행은 앞뒤 글자를 넣는다', () => {
+  it('「황남동· 출토지」는 「동· 출」→「동·출」로 보인다', () => {
+    const hits = findPunctSpacingHitsWith('경주 황남동· 출토지', () => null);
+    for (const hit of hits) {
+      expect(hit.matchedText.trim()).not.toBe(hit.suggestedText.trim());
+    }
   });
 });

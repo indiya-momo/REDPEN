@@ -87,6 +87,11 @@ import {
   JOSA_ATTACH_TIP,
   findJosaAttachSpacingHits,
 } from './josaAttachSpacing.js';
+import {
+  MOT_GAT_LABEL,
+  MOT_GAT_TIP,
+  findMotGatSpacingHits,
+} from './motGatSpacing.js';
 
 /**
  * @typedef {{
@@ -204,6 +209,12 @@ export const SPACING_CATEGORY_DEFS = [
     label: JOSA_ATTACH_LABEL,
     tip: JOSA_ATTACH_TIP,
     findHits: findJosaAttachSpacingHits,
+  },
+  {
+    id: 'mot-gat',
+    label: MOT_GAT_LABEL,
+    tip: MOT_GAT_TIP,
+    findHits: findMotGatSpacingHits,
   },
 ];
 

@@ -253,7 +253,9 @@ export function isInsideExcludedWord(text, matchIndex, matchLength, words) {
     if (!word) continue;
     let start = text.indexOf(word, Math.max(0, matchIndex - word.length + 1));
     while (start !== -1 && start <= matchIndex) {
+      // 찾은 말을 다 덮거나, 찾은 말이 낱말 안에서 시작하면(피곤+했 안의 「곤했」) 뺀다.
       if (start + word.length >= end) return true;
+      if (start < matchIndex && start + word.length > matchIndex) return true;
       start = text.indexOf(word, start + 1);
     }
   }

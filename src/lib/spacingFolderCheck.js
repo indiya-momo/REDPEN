@@ -7,6 +7,7 @@ import { collectAdnominalMorphSurfaces } from './adnominalDependentNoun.js';
 import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
 import { collectPunctMorphWindows } from './punctSpacing.js';
 import { JOSA_ATTACH_MODULE_ID } from './josaAttachSpacing.js';
+import { MOT_GAT_MODULE_ID } from './motGatSpacing.js';
 import { SPACING_CATEGORY_DEFS } from './spacingCategoryRegistry.js';
 import {
   isAnySpacingFolderEnabled,
@@ -203,7 +204,12 @@ const JOSA_ATTACH_CAUTION_IDS = new Set([
   'jubsa-attach-eseobuteo',
   'josa-attach-keonyeong',
   'josa-attach-cheoreom',
+  // mot-gat(-지 못하다·명사+같다)
+  'eogan-katten',
+  'eogan-eomi-motd',
+  'eogan-eomi-mot',
 ]);
+const JOSA_ATTACH_OWNER_MODULES = new Set([JOSA_ATTACH_MODULE_ID, MOT_GAT_MODULE_ID]);
 
 /**
  * @param {import('./ruleEngine.js').RuleResultGroup[]} sheetGroups
@@ -352,7 +358,7 @@ export function dropCautionOwnedByKeptJosaAttach(sheetGroups, spacingGroups) {
   /** @type {{ pageNum: number, start: number, end: number }[]} */
   const owned = [];
   for (const group of spacingGroups ?? []) {
-    if (String(group?.moduleId ?? '') !== JOSA_ATTACH_MODULE_ID) continue;
+    if (!JOSA_ATTACH_OWNER_MODULES.has(String(group?.moduleId ?? ''))) continue;
     for (const inst of group?.instances ?? []) {
       const pageNum = Number(inst?.pageNum);
       const start = Number(inst?.index);

@@ -18,6 +18,11 @@ import {
   resolveConsistencyGroupTailWord,
 } from './consistencyUnifyRegister.js';
 import { isAuxiliaryResultPatternKind } from './auxiliaryVerbPairUnify.js';
+import {
+  auxiliaryDictEntryLemma,
+  isAuxiliaryDictSolidInstance,
+  isAuxiliaryGluedDictSolidInstance,
+} from './auxiliaryDictSolid.js';
 import { formatAuxiliaryVerbResultLabel } from './patternDisplayLabels.js';
 import { groupPhraseSlotInstancesByFill } from './phraseSlotResultGroups.js';
 import { encodeSpacesVisible } from './spaceVisibleText.js';
@@ -1148,9 +1153,49 @@ function consistencyEntryLabel(group) {
  */
 
 /**
+ * 합성어 표제어와 뜻이 갈려, 띄어 쓴 형태에 붙임 수정안을 채우지 않는 것.
+ * 해보다는 사전에 「맞서 대들다」로만 올라 있어 「해 보다(시도)」와 다르다.
+ */
+const SPACED_COMPOUND_MEANING_CHECK = new Set(['해보다']);
+
+/**
+ * ④ 사전 등재 합성어 행의 엑셀 칸. 합성어가 아니면 null.
+ * - 붙여 쓴 합성어: 기준 「합성어(붙여 씀)」, 수정안 없음.
+ * - 띄어 쓴 합성어: 기준 「합성어일 수 있음(띄어 씀)」, 수정안은 붙인 꼴(뜻이 갈리는 표제어는 비움).
+ * @param {object} inst
+ * @returns {{ lemma: string, tip: string, suggested: string } | null}
+ */
+export function auxDictSolidExportFields(inst) {
+  if (!isAuxiliaryDictSolidInstance(inst)) return null;
+  const lemma = auxiliaryDictEntryLemma(inst?.tip);
+  const dictTip = String(inst?.tip ?? '').trim();
+  if (isAuxiliaryGluedDictSolidInstance(inst)) {
+    return {
+      lemma,
+      tip: ['합성어(붙여 씀)', dictTip].filter(Boolean).join(' · '),
+      suggested: '',
+    };
+  }
+  const check = SPACED_COMPOUND_MEANING_CHECK.has(lemma);
+  return {
+    lemma,
+    tip: [
+      check ? '합성어일 수 있음(띄어 씀 · 뜻 확인)' : '합성어일 수 있음(띄어 씀)',
+      dictTip,
+      '보조용언 뜻이면 띄어 쓴 그대로 둠',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    suggested: check ? '' : String(inst?.suggestedText ?? '').trim(),
+  };
+}
+
+/**
  * @param {object} inst
  */
 function auxVerbPairTextForExport(inst) {
+  const solid = auxDictSolidExportFields(inst);
+  if (solid?.lemma) return solid.lemma;
   if (String(inst?.auxPairStatus ?? '') !== '확인') return '';
   const main = String(inst?.auxMainLemma ?? '').trim();
   const pair = String(inst?.auxPairLemma ?? '').trim();
@@ -1362,14 +1407,11 @@ export function buildConsistencyExportModel(options) {
           {
             category,
             label: criteriaLabel,
-            tip: tipText,
+            tip: (isAuxiliary && auxDictSolidExportFields(inst)?.tip) || tipText,
             matchedText: String(inst.matchedText ?? '').trim(),
-            suggestedText: consistencySuggestedForExport(
-              tipText,
-              group,
-              inst,
-              customRules,
-            ),
+            suggestedText:
+              (isAuxiliary && auxDictSolidExportFields(inst)?.suggested) ||
+              consistencySuggestedForExport(tipText, group, inst, customRules),
             pageText: formatInstancePageText(
               inst,
               indexOnPage,

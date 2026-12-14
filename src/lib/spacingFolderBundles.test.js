@@ -76,6 +76,7 @@ describe('spacingFolderBundles', () => {
     });
     expect(getSpacingFolderBundle('josaAttach')?.moduleIds).toEqual([
       'josa-attach',
+      'mot-gat',
     ]);
     expect(getSpacingFolderBundle('josaAttach')?.label).toBe('붙여 쓰는 경우');
     expect(getSpacingFolderBundle('josaAttach')?.example).toEqual({
@@ -172,6 +173,7 @@ describe('spacingFolderBundles', () => {
       'non-aeo-aux',
       'unlisted-noun-noun',
       'josa-attach',
+      'mot-gat',
     ]);
     expect(refs[0].bundleId).toBe('dependentRieulKka');
     expect(
@@ -192,6 +194,7 @@ describe('spacingFolderBundles', () => {
       'non-aeo-aux',
       'unlisted-noun-noun',
       'josa-attach',
+      'mot-gat',
     ]);
   });
 

@@ -215,7 +215,11 @@ export function isKiwiCautionHit(mode, analyzed, surface, stemPos, stem) {
     );
   }
   if (mode === 'kiwi-verb') {
-    return hits.some((token) => VERB_TAGS.has(tagBase(token.tag)));
+    // 용언 토큰이 찾은 말 앞에서 시작하면(덩그렇+니 안의 「그러니」) 다른 낱말이다.
+    return hits.some(
+      (token) =>
+        VERB_TAGS.has(tagBase(token.tag)) && Number(token.position) >= stemPos,
+    );
   }
   if (mode === 'kiwi-nnb') {
     return hits.some(

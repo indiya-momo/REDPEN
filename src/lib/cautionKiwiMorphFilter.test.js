@@ -403,6 +403,27 @@ describe('isKiwiCautionHit', () => {
     ).toBe(false);
   });
 
+  it('용언 토큰이 찾은 말 앞에서 시작하면(덩그러니) 버린다', () => {
+    expect(
+      isKiwiCautionHit(
+        'kiwi-verb',
+        { tokens: [token('덩그렇', 'VA', 0, 3), token('니', 'EC', 3, 1)] },
+        '덩그러니',
+        1,
+        '그러니',
+      ),
+    ).toBe(false);
+    expect(
+      isKiwiCautionHit(
+        'kiwi-verb',
+        { tokens: [token('그러', 'VV', 0, 2), token('니', 'EC', 2, 1)] },
+        '그러니',
+        0,
+        '그러니',
+      ),
+    ).toBe(true);
+  });
+
   it('주기·주년은 NNB만 남긴다', () => {
     expect(
       isKiwiCautionHit(

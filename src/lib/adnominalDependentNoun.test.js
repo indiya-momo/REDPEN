@@ -186,6 +186,10 @@ describe.skipIf(!kiwiReady)('golden FIX · 실제 Kiwi', () => {
     expect(kiwi?.ready?.()).toBe(true);
   }, 60_000);
 
+  it('줄바꿈으로 갈린 클수⏎록·할수⏎록은 내지 않는다', () => {
+    expect(findAdnominalDependentNounHits('아기가 클수\n록 좋다. 할수\n록 쉽다.', { kiwi })).toEqual([]);
+  });
+
   it('F01 될수 있 → 될 수', () => {
     expect(findAdnominalDependentNounHits('될수 있', { kiwi })).toEqual([
       expect.objectContaining({

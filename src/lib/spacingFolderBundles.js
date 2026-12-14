@@ -98,13 +98,15 @@ export const SPACING_FOLDER_BUNDLES = Object.freeze([
     bundleId: 'josaAttach',
     label: '붙여 쓰는 경우',
     example: Object.freeze({ find: '일 투성이', replace: '일투성이' }),
-    moduleIds: Object.freeze(['josa-attach']),
+    moduleIds: Object.freeze(['josa-attach', 'mot-gat']),
     tipLines: Object.freeze([
       "접미사 '투성이'는 앞말에 붙여 쓴다",
       "보조사 '커녕'은 앞말에 붙여 쓴다",
       '"가량", "쯤"은 \'정도\'의 뜻을 더하는 접사로 수량을 나타내는 명사 뒤에 붙여 쓴다',
       "처럼'은 앞말과 비슷하거나 같음을 나타내는 격조사로, 앞말에 붙여 쓴다",
       '격조사 ‘에서’와 보조사 ‘부터’가 결합, 앞말에 붙여 쓴다.',
+      '-지 뒤 보조용언 「못하다」는 붙여 쓴다',
+      '형용사 「같다」는 앞말과 띄어 쓴다(등재어 제외)',
     ]),
   }),
 ]);

@@ -214,7 +214,25 @@ export function findPunctSpacingHitsWith(text, analyzeTokens) {
   }
 
   hits.sort((a, b) => a.index - b.index);
-  return hits;
+  return hits.map((hit) => withVisibleContext(text, hit));
+}
+
+/**
+ * 공백만 바뀌어 발견·수정안이 같아 보이면(「· 」→「·」) 앞뒤 한 글자씩 넣어 차이가 보이게 한다.
+ * @param {string} text
+ * @param {{ index: number, matchedText: string, suggestedText: string, kind: string }} hit
+ */
+function withVisibleContext(text, hit) {
+  if (hit.matchedText.trim() !== hit.suggestedText.trim()) return hit;
+  const end = hit.index + hit.matchedText.length;
+  const before = hit.index > 0 && !/\s/.test(text[hit.index - 1]) ? text[hit.index - 1] : '';
+  const after = end < text.length && !/\s/.test(text[end]) ? text[end] : '';
+  return {
+    ...hit,
+    index: hit.index - before.length,
+    matchedText: `${before}${hit.matchedText}${after}`,
+    suggestedText: `${before}${hit.suggestedText}${after}`,
+  };
 }
 
 /**
