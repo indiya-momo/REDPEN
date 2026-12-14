@@ -1,7 +1,9 @@
 /**
  * 명시적 「프로젝트 저장」시점의 기준 스냅샷.
  * autosave로 규칙이 바뀌면 checkpoint와 달라져 dirty=true.
+ * customRules는 ④ 기본 본·보조를 뺀 저장형으로 비교한다.
  */
+import { compactCustomRulesForStorage } from './defaultAuxiliaryVerbs.js';
 
 /**
  * @param {Pick<
@@ -19,7 +21,7 @@ export function buildCriteriaCheckpoint(set) {
     builtInEnabled: set?.builtInEnabled ?? {},
     cautionEnabled: set?.cautionEnabled ?? {},
     spacingFolderEnabled: set?.spacingFolderEnabled ?? {},
-    customRules: set?.customRules ?? [],
+    customRules: compactCustomRulesForStorage(set?.customRules ?? []),
     globalExcludePhrases: set?.globalExcludePhrases ?? [],
     consistencyDecisions: set?.consistencyDecisions ?? [],
   });

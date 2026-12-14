@@ -7,6 +7,7 @@ import {
 } from 'firebase/firestore';
 import { firebaseApp, isFirebaseAuthConfigured } from './firebaseAuth.js';
 import { omitUndefinedDeep } from './sharePackage.js';
+import { compactRuleSetForStorage } from './ruleSetNormalize.js';
 
 const COLLECTION = 'userCriteria';
 
@@ -131,7 +132,9 @@ export async function saveRuleSetsCloud(uid, ruleSets, activeSetId, deletedIds) 
   if (!isRuleSetsCloudEnabled() || !id) return false;
 
   const payload = {
-    ruleSets: omitUndefinedDeep(ruleSets),
+    ruleSets: omitUndefinedDeep(
+      (ruleSets ?? []).map((set) => compactRuleSetForStorage(set)),
+    ),
     activeSetId: activeSetId ?? null,
     updatedAt: serverTimestamp(),
   };

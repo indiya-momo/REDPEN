@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { planSaveCriteriaPreset } from './saveCriteriaPresetPlan.js';
+import { ensureDefaultAuxiliaryVerbs } from './defaultAuxiliaryVerbs.js';
 
 /** @param {Partial<import('./ruleSetsStorage.js').RuleSet>} patch */
 function set(patch) {
@@ -111,5 +112,25 @@ describe('planSaveCriteriaPreset', () => {
     expect(
       planSaveCriteriaPreset(sets, { ...baseParams, sourceId: 'a', name: '   ' }),
     ).toEqual({ ok: false, reason: 'empty_name' });
+  });
+
+  it('저장 직후 메모리 활성 세트 customRules에 auxiliary-verb find 규칙이 있다', () => {
+    const sets = [set({ id: 'a', name: 'A', savedAt: '2026-07-11' })];
+    const result = planSaveCriteriaPreset(sets, {
+      ...baseParams,
+      sourceId: 'a',
+      name: 'A',
+      config: {
+        builtInEnabled: {},
+        customRules: ensureDefaultAuxiliaryVerbs([]),
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const saved = result.next.find((s) => s.id === 'a');
+    const auxFinds = saved?.customRules?.filter(
+      (r) => r.patternKind === 'auxiliary-verb' && String(r.find ?? '').trim(),
+    );
+    expect(auxFinds?.length).toBeGreaterThan(0);
   });
 });

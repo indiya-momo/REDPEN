@@ -8,7 +8,10 @@ import {
   migrateBuiltInEnabled,
 } from './builtInRules.js';
 import { applyCompoundRuleMigrations } from './migrateCompoundRules.js';
-import { ensureDefaultAuxiliaryVerbs } from './defaultAuxiliaryVerbs.js';
+import {
+  compactCustomRulesForStorage,
+  ensureDefaultAuxiliaryVerbs,
+} from './defaultAuxiliaryVerbs.js';
 import {
   BON_BOJO_RULES_FP,
   BON_BOJO_ENABLED_POLICY_VERSION,
@@ -21,7 +24,6 @@ import {
 } from './projectMeta.js';
 import { normalizeWorkHistory } from './projectWorkHistory.js';
 import { normalizeConsistencyDecisions } from './consistencyDecisions.js';
-import { buildCriteriaCheckpoint } from './criteriaCheckpoint.js';
 import { normalizeSpacingFolderEnabled } from './spacingFolderBundles.js';
 import { normalizeManualFindings } from './manuscriptWorkbench/persistManualFindings.js';
 
@@ -57,19 +59,9 @@ export function normalizeRuleSet(set) {
   const consistencyDecisions = normalizeConsistencyDecisions(
     set.consistencyDecisions,
   );
-  const criteriaCheckpoint =
-    typeof set.criteriaCheckpoint === 'string' && set.criteriaCheckpoint
-      ? set.criteriaCheckpoint
-      : savedAt
-        ? buildCriteriaCheckpoint({
-            builtInEnabled,
-            cautionEnabled,
-            spacingFolderEnabled,
-            customRules: normalizedCustomRules,
-            globalExcludePhrases,
-            consistencyDecisions,
-          })
-        : undefined;
+  const criteriaCheckpoint = migrateStoredCriteriaCheckpoint(
+    set.criteriaCheckpoint,
+  );
   const workHistory = normalizeWorkHistory(set.workHistory);
 
   const normalized = {
@@ -117,4 +109,36 @@ export function normalizeRuleSet(set) {
     if (normalized[key] === undefined) delete normalized[key];
   }
   return normalized;
+}
+
+/**
+ * 옛 checkpoint JSON의 customRules만 저장형으로 바꿔 비교 형식을 이전한다.
+ * 저장된 스냅샷은 유지한다(현재 규칙으로 다시 만들지 않음).
+ * @param {unknown} checkpoint
+ * @returns {string | undefined}
+ */
+function migrateStoredCriteriaCheckpoint(checkpoint) {
+  if (typeof checkpoint !== 'string' || !checkpoint) return undefined;
+  try {
+    const parsed = JSON.parse(checkpoint);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return checkpoint;
+    }
+    return JSON.stringify({
+      ...parsed,
+      customRules: compactCustomRulesForStorage(parsed.customRules ?? []),
+    });
+  } catch {
+    return checkpoint;
+  }
+}
+
+/**
+ * 저장용 — ④ 기본 본·보조처럼 앱 기본값과 같은 customRules를 뺀다.
+ * @param {Record<string, unknown>} set
+ */
+export function compactRuleSetForStorage(set) {
+  if (!set || typeof set !== 'object') return set;
+  const customRules = compactCustomRulesForStorage(set.customRules ?? []);
+  return { ...set, customRules };
 }

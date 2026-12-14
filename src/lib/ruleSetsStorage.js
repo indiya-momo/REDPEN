@@ -1,4 +1,5 @@
 import { MAX_WORK_HISTORY_ENTRIES } from './projectWorkHistory.js';
+import { compactRuleSetForStorage } from './ruleSetNormalize.js';
 
 export const RULE_SETS_STORAGE_KEY = 'pdf-proofread-rule-sets';
 export const RULE_SETS_ACTIVE_KEY = 'pdf-proofread-active-set-id';
@@ -151,7 +152,7 @@ function capStoredList(list, max) {
 export function capRuleSetForStorage(set) {
   if (!set || typeof set !== 'object') return set;
   const workHistory = capStoredList(set.workHistory, MAX_WORK_HISTORY_ENTRIES);
-  const next = { ...set };
+  const next = compactRuleSetForStorage({ ...set });
   if (Array.isArray(workHistory)) next.workHistory = workHistory;
   else delete next.workHistory;
   return next;

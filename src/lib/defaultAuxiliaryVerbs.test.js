@@ -7,7 +7,10 @@ import {
   isBonBojoNonAeoAuxItem,
   isBonBojoRequiredItem,
 } from './bonBojoRules.js';
-import { ensureDefaultAuxiliaryVerbs } from './defaultAuxiliaryVerbs.js';
+import {
+  compactCustomRulesForStorage,
+  ensureDefaultAuxiliaryVerbs,
+} from './defaultAuxiliaryVerbs.js';
 import { enrichAuxiliaryGluedFromSpaced } from './auxiliaryGluedFromSpaced.js';
 
 import {
@@ -461,6 +464,54 @@ describe('ensureDefaultAuxiliaryVerbs', () => {
     expect(hit(enabledNow, '높이 날아 올라갔다.')).toBe(true);
   });
 
+});
+
+describe('compactCustomRulesForStorage', () => {
+  it('④ 기본 본·보조는 저장하지 않는다', () => {
+    const compact = compactCustomRulesForStorage(ensureDefaultAuxiliaryVerbs([]));
+    expect(
+      compact.filter((r) => r.patternKind === 'auxiliary-verb'),
+    ).toEqual([]);
+  });
+
+  it('사용자가 끈 본조만 남기고 불러오면 그대로다', () => {
+    const defaults = ensureDefaultAuxiliaryVerbs([]);
+    const gada = listAuxiliaryVerbEntries(defaults).find(
+      (e) => e.bonBojoItemId === 'verb-gada',
+    );
+    expect(gada).toBeTruthy();
+    const turnedOff = toggleAuxiliaryVerbEntry(defaults, gada, false);
+    const compact = compactCustomRulesForStorage(turnedOff);
+    expect(compact).toEqual([
+      {
+        enabled: false,
+        find: '',
+        replace: '',
+        patternKind: 'auxiliary-verb',
+        bonBojoItemId: 'verb-gada',
+      },
+    ]);
+    const restored = ensureDefaultAuxiliaryVerbs(compact);
+    expect(isAuxiliaryVerbEntryEnabled(restored, gada)).toBe(false);
+    expect(countAuxiliaryVerbBundlesActive(restored)).toBe(
+      countAuxiliaryVerbBundlesActive(turnedOff),
+    );
+  });
+
+  it('본조가 아닌 규칙은 그대로 둔다', () => {
+    const custom = {
+      enabled: true,
+      find: '제미니',
+      replace: '제미니',
+      patternKind: 'literal',
+      tailWord: '제미니',
+    };
+    const compact = compactCustomRulesForStorage([
+      ...ensureDefaultAuxiliaryVerbs([]),
+      custom,
+    ]);
+    expect(compact).toEqual([custom]);
+  });
 });
 
 

@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeRuleSet } from './ruleSetNormalize.js';
+import {
+  compactRuleSetForStorage,
+  normalizeRuleSet,
+} from './ruleSetNormalize.js';
 import { BON_BOJO_ENABLED_POLICY_VERSION } from './bonBojoRules.js';
+import { isRuleSetCriteriaDirty } from './criteriaCheckpoint.js';
 import { ensureDefaultAuxiliaryVerbs } from './defaultAuxiliaryVerbs.js';
 import {
   countAuxiliaryVerbBundlesActive,
+  listAuxiliaryVerbEntries,
   setAllAuxiliaryVerbBundles,
+  toggleAuxiliaryVerbEntry,
 } from './auxiliaryVerbRegister.js';
 
 describe('normalizeRuleSet project meta', () => {
@@ -171,5 +177,64 @@ describe('normalizeRuleSet project meta', () => {
         source: 'manual',
       },
     ]);
+  });
+
+  it('저장용으로 줄이면 문서가 1MB보다 훨씬 작다', () => {
+    const fat = normalizeRuleSet({
+      id: 'set_1',
+      name: '테스트',
+      builtInEnabled: {},
+      cautionEnabled: {},
+      customRules: ensureDefaultAuxiliaryVerbs([]),
+      savedAt: '2026-12-14T00:00:00.000Z',
+    });
+    const slim = compactRuleSetForStorage(fat);
+    const fatBytes = new TextEncoder().encode(
+      JSON.stringify({ ruleSets: [fat, fat, fat] }),
+    ).length;
+    const slimBytes = new TextEncoder().encode(
+      JSON.stringify({ ruleSets: [slim, slim, slim] }),
+    ).length;
+    expect(slim.customRules.filter((r) => r.patternKind === 'auxiliary-verb')).toEqual(
+      [],
+    );
+    expect(slimBytes).toBeLessThan(200_000);
+    expect(slimBytes).toBeLessThan(1024 * 1024);
+    expect(slimBytes).toBeLessThan(fatBytes / 5);
+  });
+
+  it('옛 큰 checkpoint를 가진 세트는 불러온 뒤 dirty=false, 규칙 하나를 끄면 dirty=true', () => {
+    const customRules = ensureDefaultAuxiliaryVerbs([]);
+    const skeleton = normalizeRuleSet({
+      id: 'set_1',
+      name: '테스트',
+      builtInEnabled: {},
+      cautionEnabled: {},
+      customRules,
+      savedAt: '2026-12-14T00:00:00.000Z',
+    });
+    const oldCheckpoint = JSON.stringify({
+      builtInEnabled: skeleton.builtInEnabled,
+      cautionEnabled: skeleton.cautionEnabled,
+      spacingFolderEnabled: skeleton.spacingFolderEnabled,
+      customRules,
+      globalExcludePhrases: skeleton.globalExcludePhrases,
+      consistencyDecisions: skeleton.consistencyDecisions,
+    });
+    const loaded = normalizeRuleSet({
+      ...skeleton,
+      criteriaCheckpoint: oldCheckpoint,
+    });
+    expect(isRuleSetCriteriaDirty(loaded)).toBe(false);
+
+    const gada = listAuxiliaryVerbEntries(loaded.customRules).find(
+      (e) => e.bonBojoItemId === 'verb-gada',
+    );
+    expect(gada).toBeTruthy();
+    const turnedOff = {
+      ...loaded,
+      customRules: toggleAuxiliaryVerbEntry(loaded.customRules, gada, false),
+    };
+    expect(isRuleSetCriteriaDirty(turnedOff)).toBe(true);
   });
 });

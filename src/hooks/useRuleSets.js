@@ -152,7 +152,9 @@ export function useRuleSets(authUid = '', authEmail = '', options = {}) {
     if (!uid || !isRuleSetsCloudEnabled()) return;
     try {
       const disk = loadRuleSets(uid);
-      const merged = mergeRuleSetsOnPersist(disk, ruleSetsRef.current);
+      const merged = mergeRuleSetsOnPersist(disk, ruleSetsRef.current).map(
+        normalizeRuleSet,
+      );
       ruleSetsRef.current = merged;
       const deletedIds = loadDeletedRuleSetIds(uid);
       await saveRuleSetsCloud(
@@ -186,7 +188,9 @@ export function useRuleSets(authUid = '', authEmail = '', options = {}) {
       intent = {},
     ) => {
       const disk = loadRuleSets(uid);
-      const merged = mergeRuleSetsOnPersist(disk, sets, intent);
+      const merged = mergeRuleSetsOnPersist(disk, sets, intent).map(
+        normalizeRuleSet,
+      );
       ruleSetsRef.current = merged;
       if (JSON.stringify(merged) !== JSON.stringify(sets)) {
         setRuleSets(merged);

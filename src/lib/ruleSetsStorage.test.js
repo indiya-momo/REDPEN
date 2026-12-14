@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAX_WORK_HISTORY_ENTRIES } from './projectWorkHistory.js';
+import { ensureDefaultAuxiliaryVerbs } from './defaultAuxiliaryVerbs.js';
 import {
   capRuleSetForStorage,
   duplicateRuleSet,
@@ -189,6 +190,16 @@ describe('capRuleSetForStorage', () => {
     });
     expect(capped.manualFindings).toHaveLength(201);
     expect(capped.workHistory).toHaveLength(MAX_WORK_HISTORY_ENTRIES);
+  });
+
+  it('④ 기본 본·보조 customRules는 저장하지 않는다', () => {
+    const capped = capRuleSetForStorage({
+      id: 'set_1',
+      customRules: ensureDefaultAuxiliaryVerbs([]),
+    });
+    expect(
+      capped.customRules.filter((r) => r.patternKind === 'auxiliary-verb'),
+    ).toEqual([]);
   });
 });
 

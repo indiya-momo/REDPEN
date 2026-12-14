@@ -171,6 +171,45 @@ export function ensureDefaultAuxiliaryVerbs(customRules, options = {}) {
 }
 
 /**
+ * ④ 시트 기본값과 같은 본조 규칙은 저장하지 않는다.
+ * 사용자가 켠·끈 항목만 남기고, 본조가 아닌 규칙은 그대로 둔다.
+ * @param {import('./ruleTypes.js').Rule[]} customRules
+ * @returns {import('./ruleTypes.js').Rule[]}
+ */
+export function compactCustomRulesForStorage(customRules) {
+  const rules = customRules ?? [];
+  /** @type {import('./ruleTypes.js').Rule[]} */
+  const kept = [];
+  for (const rule of rules) {
+    if (rule.patternKind !== 'auxiliary-verb') {
+      kept.push(rule);
+      continue;
+    }
+    if (!String(rule.bonBojoItemId ?? '').trim()) kept.push(rule);
+  }
+  const actualEnabled = enabledByItemIdFromRules(
+    ensureDefaultAuxiliaryVerbs(rules),
+  );
+  const defaultEnabled = enabledByItemIdFromRules(
+    ensureDefaultAuxiliaryVerbs([]),
+  );
+  const ids = new Set([...actualEnabled.keys(), ...defaultEnabled.keys()]);
+  for (const id of ids) {
+    const actual = actualEnabled.get(id) === true;
+    const fallback = defaultEnabled.get(id) === true;
+    if (actual === fallback) continue;
+    kept.push({
+      enabled: actual,
+      find: '',
+      replace: '',
+      patternKind: 'auxiliary-verb',
+      bonBojoItemId: id,
+    });
+  }
+  return kept;
+}
+
+/**
  * 비아/어 줄(말다·게이트)은 2026-11-19부터 본조 탭에서 검사하지 않는다.
  * 옛 저장에 켜져 있어도 끈다 — 맞춤법 탭 「띄어쓰기」 폴더가 대신 낸다.
  * @param {import('./ruleTypes.js').Rule[]} rules

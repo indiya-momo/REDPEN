@@ -77,7 +77,9 @@ export function planSaveCriteriaPreset(sets, params) {
   if (soleDraft) {
     const targetId = list[0].id;
     const next = list.map((s) =>
-      s.id === targetId ? normalizeRuleSet({ id: targetId, ...fields }) : s,
+      s.id === targetId
+        ? normalizeRuleSet({ id: targetId, ...fields })
+        : s,
     );
     return { ok: true, next, targetId, intent: {} };
   }
