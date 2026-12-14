@@ -389,9 +389,6 @@ export function useRuleCheck({
       if (!options.skipAfterAlert) {
         clearMorphConnectionFailure();
       }
-      if (!options.morphBareunRestart) {
-        await lockMorphEngineForCheck();
-      }
 
       const skipQuota =
         Boolean(options.skipQuota) ||
@@ -505,6 +502,9 @@ export function useRuleCheck({
       if (manageProcessing) {
         setIsProcessing(true);
         setProgress({ current: 0, total: pageTexts.length, phase: 'check' });
+      }
+      if (!options.morphBareunRestart) {
+        await lockMorphEngineForCheck();
       }
 
       try {
@@ -941,13 +941,6 @@ export function useRuleCheck({
 
     const pages = pageTexts.length;
     clearMorphConnectionFailure();
-    if (!opts.morphBareunRestart) {
-      await lockMorphEngineForCheck();
-    } else {
-      setMorphEngineLock('bareun');
-      clearRemoteAnalyzeCache();
-      clearKiwiAnalyzeCache();
-    }
     const timelineSteps = selectedAllCheckSteps({
       spelling:
         countSpellingRuleActiveRules({ builtInEnabled }) > 0 ||
@@ -983,6 +976,13 @@ export function useRuleCheck({
     });
     setIsProcessing(true);
     setProgress({ current: 0, total: pages, phase: 'check' });
+    if (!opts.morphBareunRestart) {
+      await lockMorphEngineForCheck();
+    } else {
+      setMorphEngineLock('bareun');
+      clearRemoteAnalyzeCache();
+      clearKiwiAnalyzeCache();
+    }
 
     let displayLive = true;
     const timers = [];
@@ -1212,7 +1212,7 @@ export function useRuleCheck({
         }
       }
 
-      if (takeMorphConnectionFailure()) {
+      if (takeMorphConnectionFailure() && !isMorphEngineRestartNeeded()) {
         alert(MORPH_CONNECTION_FAILED_MESSAGE);
         // 경계 OFF(배포 기본): 알림만 하고 결과·타임라인을 유지한다.
         if (isSpellingKiwiBoundaryEnabled()) {
@@ -1393,6 +1393,7 @@ export function useRuleCheck({
       setIsProcessing(true);
       setProgress({ current: 0, total: pageTexts.length, phase: 'check' });
       clearMorphConnectionFailure();
+      await lockMorphEngineForCheck();
 
       const abortIfMorphFailed = () => {
         if (!isSpellingKiwiBoundaryEnabled()) return false;

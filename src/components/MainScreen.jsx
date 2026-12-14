@@ -481,14 +481,22 @@ export default function MainScreen({
 
   useEffect(() => subscribeAuthSession(setAuthSession), []);
 
-  // 페이지 진입 시 키위 서버를 미리 깨운다(콜드 스타트).
+  // 검수 화면 진입 시 브라우저 Kiwi를 뒤에서 받고, 서버는 콜드 스타트만 깨운다.
   useEffect(() => {
-    const endpoint = resolveKiwiAnalyzeEndpoint();
-    if (!endpoint) return undefined;
     let cancelled = false;
-    void pingKiwiAnalyze(endpoint).catch(() => {
-      if (cancelled) return;
-    });
+    void import('../lib/kiwiMorph/loadBrowser.js')
+      .then((m) => {
+        if (cancelled) return;
+        if (m.shouldSkipBrowserKiwi()) return;
+        m.prefetchKiwiBrowser();
+      })
+      .catch(() => {});
+    const endpoint = resolveKiwiAnalyzeEndpoint();
+    if (endpoint) {
+      void pingKiwiAnalyze(endpoint).catch(() => {
+        if (cancelled) return;
+      });
+    }
     return () => {
       cancelled = true;
     };

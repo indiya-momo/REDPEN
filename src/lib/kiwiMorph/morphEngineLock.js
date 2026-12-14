@@ -51,7 +51,8 @@ export function clearMorphEngineRestart() {
 }
 
 /**
- * 로컬 Kiwi ready 또는 서버 GET ready면 kiwi, 아니면 bareun.
+ * 브라우저 Kiwi가 준비됐으면 그것을 쓴다.
+ * 받는 중이면 끝날 때까지 기다린다. 실패·미시작 실패 시에만 서버 Kiwi → 바른.
  * 원격 캐시를 비운다.
  * @returns {Promise<MorphEngineLock>}
  */
@@ -64,14 +65,35 @@ export async function lockMorphEngineForCheck() {
   } catch {
     localReady = false;
   }
-  let serverReady = false;
   if (!localReady) {
-    const endpoint = resolveKiwiAnalyzeEndpoint();
-    if (endpoint) {
-      serverReady = await pingKiwiAnalyze(endpoint);
+    try {
+      const { loadKiwiBrowser, shouldSkipBrowserKiwi } = await import(
+        './loadBrowser.js'
+      );
+      if (!shouldSkipBrowserKiwi()) {
+        await loadKiwiBrowser({ maxWaitMs: 0 });
+      }
+    } catch {
+      /* 서버·바른으로 */
+    }
+    try {
+      localReady = Boolean(getKiwiInstance()?.ready?.());
+    } catch {
+      localReady = false;
     }
   }
-  const engine = localReady || serverReady ? 'kiwi' : 'bareun';
+  if (localReady) {
+    setMorphEngineLock('kiwi');
+    clearRemoteAnalyzeCache();
+    clearKiwiAnalyzeCache();
+    return 'kiwi';
+  }
+  let serverReady = false;
+  const endpoint = resolveKiwiAnalyzeEndpoint();
+  if (endpoint) {
+    serverReady = await pingKiwiAnalyze(endpoint);
+  }
+  const engine = serverReady ? 'kiwi' : 'bareun';
   setMorphEngineLock(engine);
   clearRemoteAnalyzeCache();
   clearKiwiAnalyzeCache();

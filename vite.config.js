@@ -6,6 +6,11 @@ import react from '@vitejs/plugin-react';
 import { stdictDevProxyPlugin } from './scripts/stdictDevProxyPlugin.js';
 import { kornormsDevProxyPlugin } from './scripts/kornormsDevProxyPlugin.js';
 import { kiwiDevModelsPlugin } from './scripts/kiwiDevModelsPlugin.js';
+import { kiwiBrowserAssetsPlugin } from './scripts/kiwiBrowserAssetsPlugin.js';
+import {
+  KIWI_MODEL_ASSET_VERSION,
+  KIWI_NLP_WASM_VERSION,
+} from './src/lib/kiwiMorph/kiwiBrowserAssetMeta.js';
 import { kiwiAnalyzeDevPlugin } from './scripts/kiwiAnalyzeDevPlugin.js';
 import { bareunAnalyzeDevPlugin } from './scripts/bareunAnalyzeDevPlugin.js';
 
@@ -84,6 +89,12 @@ export default defineConfig(({ mode, command }) => {
     ? 'vercel'
     : buildEnv.VITE_DEPLOY_TARGET?.trim() || '';
   const posthog = pickPostHogBuildEnv(buildEnv);
+  const kiwiWasmUrl =
+    buildEnv.VITE_KIWI_WASM_URL?.trim() ||
+    `/kiwi/v${KIWI_NLP_WASM_VERSION}/kiwi-wasm.wasm`;
+  const kiwiModelBase =
+    buildEnv.VITE_KIWI_MODEL_BASE_URL?.trim() ||
+    `/kiwi/v${KIWI_MODEL_ASSET_VERSION}`;
 
   return {
   base: process.env.VITE_BASE || '/',
@@ -94,6 +105,14 @@ export default defineConfig(({ mode, command }) => {
     'import.meta.env.VITE_DEPLOY_TARGET': JSON.stringify(deployTarget),
     'import.meta.env.VITE_PUBLIC_POSTHOG_KEY': JSON.stringify(posthog.key),
     'import.meta.env.VITE_PUBLIC_POSTHOG_HOST': JSON.stringify(posthog.host),
+    ...(command === 'build'
+      ? {
+          'import.meta.env.VITE_KIWI_WASM_URL': JSON.stringify(kiwiWasmUrl),
+          'import.meta.env.VITE_KIWI_MODEL_BASE_URL': JSON.stringify(
+            kiwiModelBase,
+          ),
+        }
+      : {}),
   },
   plugins: [
     react(),
@@ -107,8 +126,9 @@ export default defineConfig(({ mode, command }) => {
         buildEnv.VITE_KORNORMS_SERVICE_KEY ||
         '',
     }),
-    // 로컬만: tmp/kiwi-models + wasm. 배포 번들에 모델 미포함.
+    // DEV: /@kiwi/* . 배포·미리보기: dist/kiwi/v<버전>/
     kiwiDevModelsPlugin(),
+    kiwiBrowserAssetsPlugin(),
     // 시나리오 C: POST /api/kiwi/analyze (Node Kiwi, 브라우저에 wasm 미전송)
     kiwiAnalyzeDevPlugin(),
     // Kiwi 폴백: POST /api/bareun/analyze (키는 BAREUN_API_KEY)

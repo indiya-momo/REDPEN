@@ -6,6 +6,7 @@ import { bootKiwiIfNeeded, shouldBootKiwi } from './bootLocal.js';
 
 vi.mock('./loadBrowser.js', () => ({
   loadKiwiBrowser: vi.fn(async () => ({ ready: () => true })),
+  shouldSkipBrowserKiwi: vi.fn(() => false),
 }));
 
 vi.mock('./serverRunner.js', () => ({

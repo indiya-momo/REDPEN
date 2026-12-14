@@ -1,28 +1,42 @@
 /**
- * 브라우저(로컬 DEV) Kiwi 로드 — /@kiwi/* 는 vite kiwiDevModelsPlugin 전용.
- * 프로덕션·모델 없음 → null (heuristic 유지).
+ * 브라우저 Kiwi 로드 — DEV는 /@kiwi/* (kiwiDevModelsPlugin),
+ * 배포·미리보기는 /kiwi/v<버전>/ (정적 파일).
  * 로드는 백그라운드에서 이어질 수 있고, 호출측은 maxWaitMs 후 null로 진행 가능.
  */
 import { KiwiBuilder } from 'kiwi-nlp';
 import { KIWI_MAX_WAIT_MS, KIWI_BROWSER_LOAD_MAX_MS } from './bootLocal.js';
+import {
+  KIWI_BROWSER_MODEL_FILES,
+  resolveKiwiBrowserModelBaseUrl,
+  resolveKiwiBrowserWasmUrl,
+} from './kiwiBrowserAssetMeta.js';
 import { KIWI_DEFAULT_USER_WORDS } from './userDict.js';
 import { setKiwiInstance, getKiwiInstance } from './runtime.js';
 
 export { KIWI_MAX_WAIT_MS, KIWI_BROWSER_LOAD_MAX_MS };
 
-const MODEL_FILES = [
-  'combiningRule.txt',
-  'default.dict',
-  'extract.mdl',
-  'multi.dict',
-  'sj.morph',
-  'cong.mdl',
-  'nounchr.mdl',
-  'dialect.dict',
-];
+const MODEL_FILES = KIWI_BROWSER_MODEL_FILES;
 
 /** @type {Promise<import('kiwi-nlp').Kiwi | null> | null} */
 let loadPromise = null;
+
+/**
+ * 휴대폰·데이터 절약이면 브라우저 wasm·모델(~92MB)을 받지 않는다.
+ * @param {{
+ *   userAgentData?: { mobile?: boolean },
+ *   userAgent?: string,
+ *   connection?: { saveData?: boolean },
+ * } | undefined} [nav]
+ */
+export function shouldSkipBrowserKiwi(nav) {
+  const n =
+    nav ??
+    (typeof navigator !== 'undefined' ? navigator : undefined);
+  if (!n) return false;
+  if (n.connection?.saveData === true) return true;
+  if (n.userAgentData?.mobile === true) return true;
+  return /Android|iPhone|iPad|Mobile/i.test(String(n.userAgent ?? ''));
+}
 
 /**
  * @param {string} url
@@ -76,6 +90,7 @@ function raceWithTimeout(promise, ms) {
  * @returns {Promise<import('kiwi-nlp').Kiwi | null>}
  */
 export async function loadKiwiBrowser(opts = {}) {
+  if (shouldSkipBrowserKiwi()) return null;
   if (!opts.force && getKiwiInstance()?.ready?.()) {
     return getKiwiInstance();
   }
@@ -98,12 +113,9 @@ export async function loadKiwiBrowser(opts = {}) {
   }
 
   loadPromise = (async () => {
-    const wasmUrl =
-      opts.wasmUrl || import.meta.env?.VITE_KIWI_WASM_URL || '/@kiwi/wasm';
+    const wasmUrl = opts.wasmUrl || resolveKiwiBrowserWasmUrl();
     const modelBase = (
-      opts.modelBaseUrl ||
-      import.meta.env?.VITE_KIWI_MODEL_BASE_URL ||
-      '/@kiwi/models'
+      opts.modelBaseUrl || resolveKiwiBrowserModelBaseUrl()
     ).replace(/\/$/, '');
 
     /** @type {Record<string, Uint8Array>} */
@@ -151,4 +163,10 @@ export async function loadKiwiBrowser(opts = {}) {
     loadPromise = null;
     return null;
   }
+}
+
+/** 화면을 막지 않고 뒤에서 받기. 이미 준비됐거나 받는 중이면 그대로 둔다. */
+export function prefetchKiwiBrowser() {
+  if (shouldSkipBrowserKiwi()) return;
+  void loadKiwiBrowser({ maxWaitMs: 1 });
 }

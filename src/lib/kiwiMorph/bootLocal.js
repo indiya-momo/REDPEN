@@ -1,5 +1,6 @@
 /**
- * Kiwi 부트 — 시나리오 C(서버) 우선, 실패 시 DEV만 브라우저 wasm(A).
+ * Kiwi 부트 — 브라우저 wasm이 이미 준비돼 있으면 그걸 쓰고,
+ * 아니면 서버 ping(C) 다음 브라우저 wasm. 검수 lock은 브라우저를 기다리지 않는다.
  * JOSA·BOUNDARY ON일 때만 앱/1차 찾기에서 boot.
  * NOISE_FILTER는 1차 핫패스에 안 넣음. 2차는 `opts.phase2`로만 허용.
  * 대량 prefetch는 BOUNDARY 전용.
@@ -117,7 +118,10 @@ async function bootKiwiLocalWasm(opts = {}) {
     /* load */
   }
   try {
-    const { loadKiwiBrowser } = await import('./loadBrowser.js');
+    const { loadKiwiBrowser, shouldSkipBrowserKiwi } = await import(
+      './loadBrowser.js'
+    );
+    if (shouldSkipBrowserKiwi()) return false;
     const kiwi = await loadKiwiBrowser({
       maxWaitMs: opts.maxWaitMs,
     });

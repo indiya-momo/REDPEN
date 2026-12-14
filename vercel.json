@@ -12,15 +12,38 @@
   },
   "env": {
     "VITE_FEATURE_UNIFY_CANDIDATE_FIND": "true",
-    "VITE_FEATURE_UNIFY_PHASE2_PATTERN": "true"
+    "VITE_FEATURE_UNIFY_PHASE2_PATTERN": "true",
+    "VITE_KIWI_WASM_URL": "/kiwi/v0.23.0/kiwi-wasm.wasm",
+    "VITE_KIWI_MODEL_BASE_URL": "/kiwi/v0.23.1"
   },
+  "headers": [
+    {
+      "source": "/kiwi/:version/kiwi-wasm.wasm",
+      "headers": [
+        { "key": "Content-Type", "value": "application/wasm" },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/kiwi/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ],
   "rewrites": [
     {
       "source": "/__/auth/:path*",
       "destination": "https://indiya-757ba.firebaseapp.com/__/auth/:path*"
     },
     {
-      "source": "/((?!api/).*)",
+      "source": "/((?!api/|kiwi/).*)",
       "destination": "/index.html"
     }
   ]
