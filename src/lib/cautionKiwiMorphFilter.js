@@ -21,6 +21,7 @@ import {
   KIWI_BROWSER_LOAD_MAX_MS,
 } from './kiwiMorph/bootLocal.js';
 import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
+import { noteEmptyMorphTokens } from './kiwiMorph/morphConnectionGate.js';
 import {
   ensureStdictPosIndexLoaded,
   lookupStdictPosHits,
@@ -167,6 +168,7 @@ function isRegisteredGatdaLemma(analyzed, stemPos, stem) {
 export function isKiwiCautionHit(mode, analyzed, surface, stemPos, stem) {
   const tokens = analyzed?.tokens ?? [];
   if (!Number.isFinite(stemPos) || stemPos < 0) return false;
+  if (!analyzed) noteEmptyMorphTokens();
   if (mode === 'kiwi-garyang' && !tokens.length) return true;
   if (!tokens.length) return false;
   const stemLen = Math.max(String(stem ?? '').length, 1);

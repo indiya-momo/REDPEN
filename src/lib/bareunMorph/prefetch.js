@@ -67,13 +67,14 @@ export async function prefetchBareunAnalyze(texts, opts = {}) {
     ...new Set(
       (texts ?? [])
         .map((t) => String(t ?? '').trim())
-        .filter((t) => t && shouldAnalyzeWithKiwi(t) && !getRemoteAnalyze(t)),
+        .filter(
+          (t) => t && shouldAnalyzeWithKiwi(t) && getRemoteAnalyze(t) == null,
+        ),
     ),
   ];
   if (!unique.length) return 0;
 
   const fetchImpl = opts.fetchImpl ?? fetch;
-  let authHeaders = await resolveAuthHeaders(opts, false);
   const timeoutMs = opts.timeoutMs ?? 8_000;
   const deadline = Number.isFinite(opts.maxMs)
     ? performance.now() + opts.maxMs
@@ -110,6 +111,7 @@ export async function prefetchBareunAnalyze(texts, opts = {}) {
 
     let failed = false;
     try {
+      let authHeaders = await resolveAuthHeaders(opts, false);
       let res = await postOnce(authHeaders);
       if (res.status === 401) {
         authHeaders = await resolveAuthHeaders(opts, true);

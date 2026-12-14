@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BAREUN_ANALYZE_MAX_BATCH } from './contract.js';
 import { prefetchBareunAnalyze } from './prefetch.js';
-import { clearRemoteAnalyzeCache } from '../kiwiMorph/remoteCache.js';
+import {
+  clearRemoteAnalyzeCache,
+  putRemoteAnalyze,
+} from '../kiwiMorph/remoteCache.js';
 
 function surfaces(count) {
   return Array.from({ length: count }, (_, i) => `살펴${i}`);
@@ -77,5 +80,35 @@ describe('prefetchBareunAnalyze', () => {
     expect(fetchImpl.mock.calls[1][1].headers.Authorization).toBe(
       'Bearer fresh',
     );
+  });
+
+  it('캐시에 빈 토큰이 있으면 바른을 다시 부르지 않는다', async () => {
+    clearRemoteAnalyzeCache();
+    putRemoteAnalyze('……', { tokens: [], surface1to1: false });
+    const fetchImpl = vi.fn(async () => ({ ok: false }));
+    const stored = await prefetchBareunAnalyze(['……'], {
+      fetchImpl,
+      getIdToken: async () => 'tok',
+      timeoutMs: 50,
+    });
+    expect(stored).toBe(0);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('묶음마다 getIdToken()을 다시 받는다', async () => {
+    clearRemoteAnalyzeCache();
+    const getIdToken = vi.fn(async () => 'tok');
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ ok: true, results: [] }),
+    }));
+    const count = BAREUN_ANALYZE_MAX_BATCH + 1;
+    await prefetchBareunAnalyze(surfaces(count), {
+      fetchImpl,
+      getIdToken,
+      timeoutMs: 50,
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(getIdToken.mock.calls.filter((c) => c[0] === false)).toHaveLength(2);
   });
 });

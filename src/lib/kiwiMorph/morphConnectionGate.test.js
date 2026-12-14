@@ -3,6 +3,7 @@ import {
   clearMorphConnectionFailure,
   isMorphConnectionFailed,
   markMorphConnectionFailure,
+  noteEmptyMorphTokens,
   takeMorphConnectionFailure,
 } from './morphConnectionGate.js';
 
@@ -17,5 +18,11 @@ describe('morphConnectionGate', () => {
     expect(takeMorphConnectionFailure()).toBe(true);
     expect(isMorphConnectionFailed()).toBe(false);
     expect(takeMorphConnectionFailure()).toBe(false);
+  });
+
+  it('토큰 없는 줄 표시도 같은 실패로 합산한다', () => {
+    noteEmptyMorphTokens();
+    expect(isMorphConnectionFailed()).toBe(true);
+    expect(takeMorphConnectionFailure()).toBe(true);
   });
 });

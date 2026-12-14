@@ -6,6 +6,10 @@ import {
   pruneKiwiCautionMorph,
 } from './cautionKiwiMorphFilter.js';
 import {
+  clearMorphConnectionFailure,
+  isMorphConnectionFailed,
+} from './kiwiMorph/morphConnectionGate.js';
+import {
   clearStdictPosIndexCache,
   setStdictPosIndexForTests,
 } from './stdictPosIndex.js';
@@ -278,6 +282,14 @@ describe('isKiwiCautionHit', () => {
     expect(isKiwiCautionHit('kiwi-garyang', { tokens: [] }, '일 년 쯤', 4, '쯤')).toBe(
       true,
     );
+    clearMorphConnectionFailure();
+    expect(isKiwiCautionHit('kiwi-bakke', null, '이것밖에', 2, '밖에')).toBe(false);
+    expect(isMorphConnectionFailed()).toBe(true);
+    clearMorphConnectionFailure();
+    expect(isKiwiCautionHit('kiwi-bakke', { tokens: [] }, '이것밖에', 2, '밖에')).toBe(
+      false,
+    );
+    expect(isMorphConnectionFailed()).toBe(false);
     expect(
       isKiwiCautionHit(
         'kiwi-garyang',

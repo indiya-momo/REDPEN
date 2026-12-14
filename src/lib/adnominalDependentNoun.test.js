@@ -22,6 +22,10 @@ import {
 import { resolveKiwiNodePaths, loadKiwiNode } from './kiwiMorph/loadNode.js';
 import { clearKiwiInstance } from './kiwiMorph/runtime.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
+import {
+  clearMorphConnectionFailure,
+  isMorphConnectionFailed,
+} from './kiwiMorph/morphConnectionGate.js';
 
 describe('decideAdnominalDependentSplit (목 토큰)', () => {
   it('ETM+NNB 수 → 띄어', () => {
@@ -350,6 +354,19 @@ describe('때 · 목 토큰', () => {
         tokens: [{ str: '그때', tag: 'NNG', position: 0, length: 2 }],
       }),
     ).toBeNull();
+  });
+
+  it('분석 없음만 실패로 세고, 토큰 1개는 세지 않는다', () => {
+    clearMorphConnectionFailure();
+    expect(decideAdnominalDependentSplit('그때', null)).toBeNull();
+    expect(isMorphConnectionFailed()).toBe(true);
+    clearMorphConnectionFailure();
+    expect(
+      decideAdnominalDependentSplit('그때', {
+        tokens: [{ str: '그때', tag: 'NNG', position: 0, length: 2 }],
+      }),
+    ).toBeNull();
+    expect(isMorphConnectionFailed()).toBe(false);
   });
 });
 

@@ -27,6 +27,11 @@ export function putRemoteAnalyze(text, result) {
   remoteCache.set(key, result);
 }
 
+/** @param {string} text */
+export function deleteRemoteAnalyze(text) {
+  remoteCache.delete(String(text ?? ''));
+}
+
 export function remoteAnalyzeCacheSize() {
   return remoteCache.size;
 }

@@ -1,6 +1,7 @@
 /**
  * 형태소 캐시 채우기 — 검수 1회 고정 엔진만 호출.
  * kiwi 도중 실패·시간 초과면 바른으로 채우지 않고 재시작 표시만 남긴다.
+ * kiwi 고정인데 응답 토큰이 빈 줄만 바른으로 한 번 더 채운다.
  * 고정이 없으면 예전처럼 Kiwi 서버 다음 바른.
  */
 import { prefetchBareunAnalyze } from '../bareunMorph/prefetch.js';
@@ -12,8 +13,10 @@ import {
   setMorphEngineLock,
 } from './morphEngineLock.js';
 import { markMorphConnectionFailure } from './morphConnectionGate.js';
+import { deleteRemoteAnalyze, getRemoteAnalyze } from './remoteCache.js';
 import { getKiwiInstance } from './runtime.js';
 import { prefetchKiwiAnalyze } from './serverRunner.js';
+import { shouldAnalyzeWithKiwi } from './shouldAnalyze.js';
 
 /**
  * @param {unknown} out
@@ -48,7 +51,7 @@ export async function fillMorphRemoteCache(texts, opts = {}) {
     ...new Set(
       (texts ?? [])
         .map((t) => String(t ?? '').trim())
-        .filter(Boolean),
+        .filter((t) => t && shouldAnalyzeWithKiwi(t)),
     ),
   ];
   if (!unique.length) return 0;
@@ -75,6 +78,9 @@ export async function fillMorphRemoteCache(texts, opts = {}) {
   const allowKiwi = engine !== 'bareun';
   const allowBareun = engine !== 'kiwi';
 
+  const cachedBefore = new Set(
+    unique.filter((t) => getRemoteAnalyze(t) != null),
+  );
   let missing = unique.filter((t) => !hasTokens(t));
   let stored = 0;
   if (missing.length && allowKiwi) {
@@ -95,11 +101,23 @@ export async function fillMorphRemoteCache(texts, opts = {}) {
     }
     missing = unique.filter((t) => !hasTokens(t));
   }
-  if (missing.length && allowBareun) {
-    stored += await prefetchBareun(missing, prefetchOpts).catch(() => 0);
+  // 이번 검수에서 Kiwi가 빈 응답을 준 줄만 바른으로 한 번 더. 캐시의 빈 토큰은 재요청하지 않는다.
+  if (missing.length && (allowBareun || engine === 'kiwi')) {
+    for (const t of missing) {
+      if (getRemoteAnalyze(t) != null && !cachedBefore.has(t)) {
+        deleteRemoteAnalyze(t);
+      }
+    }
+    const needBareun = missing.filter((t) => getRemoteAnalyze(t) == null);
+    if (needBareun.length) {
+      stored += await prefetchBareun(needBareun, prefetchOpts).catch(() => 0);
+    }
     missing = unique.filter((t) => !hasTokens(t));
   }
-  if (!localReady && missing.length > 0 && !isMorphEngineRestartNeeded()) {
+  const stillUnanswered = unique.some(
+    (t) => !hasTokens(t) && getRemoteAnalyze(t) == null,
+  );
+  if (!localReady && stillUnanswered && !isMorphEngineRestartNeeded()) {
     markMorphConnectionFailure();
   }
   return stored;

@@ -14,6 +14,7 @@ import {
   KIWI_BROWSER_LOAD_MAX_MS,
 } from './kiwiMorph/bootLocal.js';
 import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
+import { noteEmptyMorphTokens } from './kiwiMorph/morphConnectionGate.js';
 
 export const DOE_DWAE_CAUTION_ID = 'eogan-eomi-doei';
 export const DOE_DWAE_MATCH_MODE = 'kiwi-doe-dwae';
@@ -143,9 +144,13 @@ export function isKiwiDoeDwaeError(analyzed, _surface, stemPos, stem) {
   if (!KIWI_JUDGE_STEMS.has(s)) {
     return true;
   }
-  if (!analyzed) return null;
+  if (!analyzed) {
+    noteEmptyMorphTokens();
+    return null;
+  }
   const tokens = analyzed.tokens ?? [];
-  if (!tokens.length || !Number.isFinite(stemPos) || stemPos < 0) return null;
+  if (!tokens.length) return null;
+  if (!Number.isFinite(stemPos) || stemPos < 0) return null;
 
   const covering = coveringTokens(tokens, stemPos);
   if (!covering.length) return null;

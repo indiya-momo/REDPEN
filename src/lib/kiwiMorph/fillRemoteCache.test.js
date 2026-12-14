@@ -55,11 +55,13 @@ describe('fillMorphRemoteCache', () => {
     clearMorphEngineLock();
   });
 
-  it('kiwi로 고정하면 바른 prefetch를 호출하지 않는다', async () => {
+  it('kiwi로 고정해도 토큰이 있는 줄은 바른을 부르지 않는다', async () => {
     setMorphEngineLock('kiwi');
     setKiwiInstance({
       ready: () => true,
-      analyze: () => ({ tokens: [] }),
+      analyze: (text) => ({
+        tokens: [{ str: text, tag: 'NNG', position: 0, length: String(text).length }],
+      }),
     });
     const prefetchBareun = vi.fn(async (texts) => texts.length);
     const prefetchKiwi = vi.fn(async () => 0);
@@ -67,11 +69,73 @@ describe('fillMorphRemoteCache', () => {
       prefetchKiwi,
       prefetchBareun,
     });
-    expect(prefetchKiwi).toHaveBeenCalledWith(['살펴 줄'], {});
+    expect(prefetchKiwi).not.toHaveBeenCalled();
     expect(prefetchBareun).not.toHaveBeenCalled();
     expect(stored).toBe(0);
-    expect(getRemoteAnalyze('살펴 줄')).toBeNull();
     expect(isMorphEngineRestartNeeded()).toBe(false);
+  });
+
+  it('kiwi 고정 중 응답이 빈 줄만 바른으로 한 번 더 채운다', async () => {
+    setMorphEngineLock('kiwi');
+    const prefetchKiwi = vi.fn(async (texts) => {
+      putRemoteAnalyze(texts[0], { tokens: [], surface1to1: false });
+      return { stored: 1, abort: false };
+    });
+    const prefetchBareun = vi.fn(async (texts) => {
+      for (const t of texts) {
+        putRemoteAnalyze(t, {
+          tokens: [{ str: t, tag: 'VV', position: 0, length: t.length }],
+          surface1to1: true,
+        });
+      }
+      return texts.length;
+    });
+    const stored = await fillMorphRemoteCache(['빈줄이다'], {
+      prefetchKiwi,
+      prefetchBareun,
+    });
+    expect(prefetchBareun).toHaveBeenCalledWith(['빈줄이다'], {});
+    expect(stored).toBeGreaterThan(0);
+    expect(getRemoteAnalyze('빈줄이다')?.tokens?.[0]?.tag).toBe('VV');
+    expect(getMorphEngineLock()).toBe('kiwi');
+    expect(isMorphEngineRestartNeeded()).toBe(false);
+  });
+
+  it('한 글자 나열 줄은 실패로 세지 않는다', async () => {
+    setMorphEngineLock('bareun');
+    const prefetchBareun = vi.fn(async () => 0);
+    await fillMorphRemoteCache(['명 지 계 곡'], {
+      prefetchKiwi: vi.fn(async () => 0),
+      prefetchBareun,
+    });
+    expect(prefetchBareun).not.toHaveBeenCalled();
+    expect(isMorphConnectionFailed()).toBe(false);
+  });
+
+  it('캐시의 빈 토큰은 두 번째 검수에서 바른을 부르지 않는다', async () => {
+    setMorphEngineLock('kiwi');
+    putRemoteAnalyze('……', { tokens: [], surface1to1: false });
+    const prefetchBareun = vi.fn(async () => 0);
+    await fillMorphRemoteCache(['……'], {
+      prefetchKiwi: vi.fn(async () => 0),
+      prefetchBareun,
+    });
+    expect(prefetchBareun).not.toHaveBeenCalled();
+  });
+
+  it('응답은 왔으나 토큰이 빈 줄은 실패로 세지 않는다', async () => {
+    setMorphEngineLock('bareun');
+    const prefetchBareun = vi.fn(async (texts) => {
+      for (const t of texts) {
+        putRemoteAnalyze(t, { tokens: [], surface1to1: false });
+      }
+      return texts.length;
+    });
+    await fillMorphRemoteCache(['……'], {
+      prefetchKiwi: vi.fn(async () => 0),
+      prefetchBareun,
+    });
+    expect(isMorphConnectionFailed()).toBe(false);
   });
 
   it('로컬 Kiwi 없고 일부만 채우면 실패 표시를 남긴다', async () => {

@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import {
+  clearMorphConnectionFailure,
+  isMorphConnectionFailed,
+} from './kiwiMorph/morphConnectionGate.js';
 import { buildCautionCheckRules, CAUTION_RULES } from './cautionRules.js';
 import { runRuleCheck } from './ruleEngine.js';
 import {
@@ -72,8 +76,12 @@ describe('isGanuldaGaneMorph', () => {
   });
 
   it('분석 없음·애매 → null', () => {
+    clearMorphConnectionFailure();
     expect(isGanuldaGaneMorph(null)).toBe(null);
+    expect(isMorphConnectionFailed()).toBe(true);
+    clearMorphConnectionFailure();
     expect(isGanuldaGaneMorph({ tokens: [] })).toBe(null);
+    expect(isMorphConnectionFailed()).toBe(false);
     expect(
       isGanuldaGaneMorph({
         tokens: [{ str: '금실', tag: 'NNG' }],

@@ -7,6 +7,7 @@
  */
 
 import { analyzeLine } from './kiwiMorph/analyze.js';
+import { noteEmptyMorphTokens } from './kiwiMorph/morphConnectionGate.js';
 import { getKiwiInstance } from './kiwiMorph/runtime.js';
 import { N_BA_KEEP_GLUED } from './nBaDependentNoun.js';
 import { matchDeHeadwordGate } from './stdictDeHeadwords.js';
@@ -155,7 +156,11 @@ function deParticleAllowsSplit(tokens, etmIndex) {
  */
 export function decideAdnominalDependentSplit(surface, analyzed) {
   const s = String(surface ?? '');
-  if (!s || !analyzed) return null;
+  if (!s) return null;
+  if (!analyzed) {
+    noteEmptyMorphTokens();
+    return null;
+  }
   const tokens = analyzed.tokens ?? [];
   if (tokens.length < 2) return null;
 

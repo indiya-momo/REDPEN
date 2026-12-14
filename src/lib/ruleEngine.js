@@ -31,8 +31,8 @@ import {
 } from './spellingFindReplaces.js';
 import { analyzeLine } from './kiwiMorph/analyze.js';
 import {
-  clearMorphConnectionFailure,
   isMorphConnectionFailed,
+  markMorphConnectionFailure,
   MORPH_CONNECTION_FAILED_MESSAGE,
 } from './kiwiMorph/morphConnectionGate.js';
 import { isSpellingKiwiBoundaryEnabled } from './featureFlags.js';
@@ -788,7 +788,6 @@ async function prefetchKiwiBoundaryForRuleCheck(pages) {
         return { ok: false, error: MORPH_CONNECTION_FAILED_MESSAGE };
       }
       reportMorphFillIncomplete(pages, surfaces);
-      clearMorphConnectionFailure();
     }
     return { ok: true };
   } catch {
@@ -796,7 +795,7 @@ async function prefetchKiwiBoundaryForRuleCheck(pages) {
       return { ok: false, error: MORPH_CONNECTION_FAILED_MESSAGE };
     }
     reportMorphFillIncomplete(pages, surfaces);
-    clearMorphConnectionFailure();
+    markMorphConnectionFailure();
     return { ok: true };
   }
 }

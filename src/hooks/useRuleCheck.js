@@ -62,6 +62,8 @@ import {
 import { clearKiwiAnalyzeCache } from '../lib/kiwiMorph/analyze.js';
 import {
   clearMorphConnectionFailure,
+  isMorphConnectionFailed,
+  markMorphConnectionFailure,
   takeMorphConnectionFailure,
 } from '../lib/kiwiMorph/morphConnectionGate.js';
 import {
@@ -384,7 +386,9 @@ export function useRuleCheck({
         alert('먼저 PDF를 업로드하세요.');
         return;
       }
-      clearMorphConnectionFailure();
+      if (!options.skipAfterAlert) {
+        clearMorphConnectionFailure();
+      }
       if (!options.morphBareunRestart) {
         await lockMorphEngineForCheck();
       }
@@ -415,11 +419,11 @@ export function useRuleCheck({
         });
       };
 
-      /** @returns {boolean} true면 호출부가 return */
+      /** 경계 ON이면 차감 전에 끊는다. 경계 OFF는 끝 알림만. */
       const abortIfMorphFailed = () => {
-        if (!takeMorphConnectionFailure()) return false;
-        // 경계 OFF(배포 기본): ①과 같이 표시만 지우고 결과는 유지한다.
         if (!isSpellingKiwiBoundaryEnabled()) return false;
+        if (!isMorphConnectionFailed()) return false;
+        takeMorphConnectionFailure();
         if (manageProcessing) setIsProcessing(false);
         alert(MORPH_CONNECTION_FAILED_MESSAGE);
         return true;
@@ -538,19 +542,14 @@ export function useRuleCheck({
             },
           );
           if (errors.includes(MORPH_CONNECTION_FAILED_MESSAGE)) {
-            takeMorphConnectionFailure();
-            if (isSpellingKiwiBoundaryEnabled()) {
-              allErrors.push(...errors);
-              if (manageProcessing) setIsProcessing(false);
-              alert(MORPH_CONNECTION_FAILED_MESSAGE);
-              return { ok: false, abort: 'morph' };
-            }
+            markMorphConnectionFailure();
             allErrors.push(
               ...errors.filter((e) => e !== MORPH_CONNECTION_FAILED_MESSAGE),
             );
           } else {
             allErrors.push(...errors);
           }
+          if (abortIfMorphFailed()) return { ok: false, abort: 'morph' };
           let merged = grouped;
           if (spacingModulesMayRun) {
             if (spacingEnabledMap.nonAeoAux) {
@@ -685,19 +684,14 @@ export function useRuleCheck({
             },
           );
           if (errors.includes(MORPH_CONNECTION_FAILED_MESSAGE)) {
-            takeMorphConnectionFailure();
-            if (isSpellingKiwiBoundaryEnabled()) {
-              allErrors.push(...errors);
-              if (manageProcessing) setIsProcessing(false);
-              alert(MORPH_CONNECTION_FAILED_MESSAGE);
-              return { ok: false, abort: 'morph' };
-            }
+            markMorphConnectionFailure();
             allErrors.push(
               ...errors.filter((e) => e !== MORPH_CONNECTION_FAILED_MESSAGE),
             );
           } else {
             allErrors.push(...errors);
           }
+          if (abortIfMorphFailed()) return { ok: false, abort: 'morph' };
           const withZeroRows = finalizeConsistencyCheckResults(
             pruneAuxiliaryOverlappingNonAeoSpacing(
               pruneSpellingHitsOnNonBodyLines(
@@ -761,6 +755,9 @@ export function useRuleCheck({
           return next;
         });
 
+        if (!skipAfterAlert && takeMorphConnectionFailure()) {
+          alert(MORPH_CONNECTION_FAILED_MESSAGE);
+        }
         if (allErrors.length) {
           alert(allErrors.join('\n'));
         }
@@ -1020,6 +1017,14 @@ export function useRuleCheck({
       rememberAllCheckPaidKey(paidKey);
       return true;
     };
+    const abortAllCheckIfMorphFailed = () => {
+      if (!isSpellingKiwiBoundaryEnabled()) return false;
+      if (!isMorphConnectionFailed()) return false;
+      takeMorphConnectionFailure();
+      alert(MORPH_CONNECTION_FAILED_MESSAGE);
+      morphAborted = true;
+      return true;
+    };
     try {
       const bumpDisplay = (index) => {
         if (!displayLive) return;
@@ -1092,6 +1097,7 @@ export function useRuleCheck({
           return;
         } else {
           spellingGroups = (spellingOut.scopeResults ?? []).slice();
+          if (abortAllCheckIfMorphFailed()) return;
           if (!(await consumeAllCheckQuota())) {
             morphAborted = true;
             return;
@@ -1142,9 +1148,12 @@ export function useRuleCheck({
             consistencyGroups = (consistencyOut.scopeResults ?? []).slice();
             ranThisCheck.auxiliary = true;
             setLastAllCheckRan({ ...ranThisCheck });
-            if (!spellingMayRun && !(await consumeAllCheckQuota())) {
-              morphAborted = true;
-              return;
+            if (!spellingMayRun) {
+              if (abortAllCheckIfMorphFailed()) return;
+              if (!(await consumeAllCheckQuota())) {
+                morphAborted = true;
+                return;
+              }
             }
           }
         } catch (err) {
@@ -1195,6 +1204,7 @@ export function useRuleCheck({
         ranThisCheck.unify = Boolean(unifyOut?.ok);
         setLastAllCheckRan({ ...ranThisCheck });
         if (unifyOut?.ok && !quotaConsumed) {
+          if (abortAllCheckIfMorphFailed()) return;
           if (!(await consumeAllCheckQuota())) {
             morphAborted = true;
             return;
@@ -1203,10 +1213,10 @@ export function useRuleCheck({
       }
 
       if (takeMorphConnectionFailure()) {
-        // 경계 OFF(배포 기본): ①과 같이 결과·타임라인을 유지하고 폐기하지 않는다.
+        alert(MORPH_CONNECTION_FAILED_MESSAGE);
+        // 경계 OFF(배포 기본): 알림만 하고 결과·타임라인을 유지한다.
         if (isSpellingKiwiBoundaryEnabled()) {
           morphAborted = true;
-          alert(MORPH_CONNECTION_FAILED_MESSAGE);
           return;
         }
       }
@@ -1382,6 +1392,16 @@ export function useRuleCheck({
 
       setIsProcessing(true);
       setProgress({ current: 0, total: pageTexts.length, phase: 'check' });
+      clearMorphConnectionFailure();
+
+      const abortIfMorphFailed = () => {
+        if (!isSpellingKiwiBoundaryEnabled()) return false;
+        if (!isMorphConnectionFailed()) return false;
+        takeMorphConnectionFailure();
+        setIsProcessing(false);
+        alert(MORPH_CONNECTION_FAILED_MESSAGE);
+        return true;
+      };
 
       try {
         await bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS });
@@ -1396,15 +1416,12 @@ export function useRuleCheck({
           },
         );
         if (errors.includes(MORPH_CONNECTION_FAILED_MESSAGE)) {
-          if (isSpellingKiwiBoundaryEnabled()) {
-            setIsProcessing(false);
-            alert(MORPH_CONNECTION_FAILED_MESSAGE);
-            return;
-          }
+          markMorphConnectionFailure();
         }
-        const scopeErrors = isSpellingKiwiBoundaryEnabled()
-          ? errors
-          : errors.filter((e) => e !== MORPH_CONNECTION_FAILED_MESSAGE);
+        if (abortIfMorphFailed()) return;
+        const scopeErrors = errors.filter(
+          (e) => e !== MORPH_CONNECTION_FAILED_MESSAGE,
+        );
 
         const withZeroRows = finalizeConsistencyCheckResults(grouped, rules);
         const prevResults = consistencyResultsRef.current;
@@ -1458,6 +1475,7 @@ export function useRuleCheck({
           ),
           rules,
         );
+        if (abortIfMorphFailed()) return;
         if (subset !== 'literal-slot') {
           if (
             !(await assertBetaDailyCheckOrAlert(authUid, {
@@ -1487,6 +1505,9 @@ export function useRuleCheck({
           setConsistencySelected(inst);
         }
 
+        if (takeMorphConnectionFailure()) {
+          alert(MORPH_CONNECTION_FAILED_MESSAGE);
+        }
         if (scopeErrors.length) {
           alert(scopeErrors.join('\n'));
         }

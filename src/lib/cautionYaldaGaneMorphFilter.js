@@ -11,6 +11,7 @@ import {
   KIWI_BROWSER_LOAD_MAX_MS,
 } from './kiwiMorph/bootLocal.js';
 import { fillMorphRemoteCache } from './kiwiMorph/fillRemoteCache.js';
+import { noteEmptyMorphTokens } from './kiwiMorph/morphConnectionGate.js';
 
 export const YALDA_CAUTION_ID = 'verb-verb-yalda';
 export const GANE_STEM = '가는';
@@ -73,7 +74,10 @@ export function ganeAnalyzeSurface(pageText, inst) {
  * @returns {boolean | null} true=가늘다 유지, false=가다 DROP, null=판단 불가→DROP
  */
 export function isGanuldaGaneMorph(analyzed) {
-  if (!analyzed) return null;
+  if (!analyzed) {
+    noteEmptyMorphTokens();
+    return null;
+  }
   const tokens = analyzed.tokens ?? [];
   if (!tokens.length) return null;
 

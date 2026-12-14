@@ -4,7 +4,8 @@
  */
 
 /** 키위·바른 연결 실패 시 화면 문구(바이트 고정) */
-export const MORPH_CONNECTION_FAILED_MESSAGE = '형태소 분석 연결 실패';
+export const MORPH_CONNECTION_FAILED_MESSAGE =
+  '형태소 분석 일부 실패, 결과가 줄었을 수 있음';
 
 let failed = false;
 
@@ -13,6 +14,11 @@ export function clearMorphConnectionFailure() {
 }
 
 export function markMorphConnectionFailure() {
+  failed = true;
+}
+
+/** 토큰 없는 줄을 기능이 쓸 때 — 판정은 그대로 두고 알림만 합산한다. */
+export function noteEmptyMorphTokens() {
   failed = true;
 }
 

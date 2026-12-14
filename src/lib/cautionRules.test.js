@@ -29,6 +29,10 @@ import { analyzeLine } from './kiwiMorph/analyze.js';
 import { loadKiwiNode, resolveKiwiNodePaths } from './kiwiMorph/loadNode.js';
 import { runRuleCheck } from './ruleEngine.js';
 import { buildPageText } from './pdfService.js';
+import {
+  clearMorphConnectionFailure,
+  isMorphConnectionFailed,
+} from './kiwiMorph/morphConnectionGate.js';
 
 function matches(pattern, text) {
   return new RegExp(pattern, 'gu').test(text);
@@ -241,6 +245,15 @@ describe('kiwi-doe-dwae matchMode', () => {
   it('isKiwiDoeDwaeError: 돼고·됬은 표면 줄기라 morph 없이 유지', () => {
     expect(isKiwiDoeDwaeError(null, '돼고', 0, '돼고')).toBe(true);
     expect(isKiwiDoeDwaeError(null, '됬다', 0, '됬')).toBe(true);
+  });
+
+  it('isKiwiDoeDwaeError: 분석 없음만 실패로 세고, 빈 토큰은 세지 않는다', () => {
+    clearMorphConnectionFailure();
+    expect(isKiwiDoeDwaeError(null, '되다', 0, '되')).toBe(null);
+    expect(isMorphConnectionFailed()).toBe(true);
+    clearMorphConnectionFailure();
+    expect(isKiwiDoeDwaeError({ tokens: [] }, '되다', 0, '되')).toBe(null);
+    expect(isMorphConnectionFailed()).toBe(false);
   });
 
   it('isKiwiDoeDwaeError: 되/VV + SF는 지적, 되/VV + 요·고는 통과', () => {
