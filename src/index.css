@@ -5979,10 +5979,11 @@ html[data-build='prod'] .unify-candidate-find__list {
 }
 
 .criteria-hover-tip__bubble {
-  position: absolute;
+  /* 숨김 상태에서도 absolute면 스크롤 칸 높이·너비를 늘려, 호버 때 fixed 전환과 맞물려 화면이 떨린다. */
+  position: fixed;
   left: 0;
   right: auto;
-  top: calc(100% + 4px);
+  top: 0;
   bottom: auto;
   transform: none;
   font-size: 0.64rem;
