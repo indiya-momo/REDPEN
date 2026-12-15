@@ -35,6 +35,7 @@ describe('spacingFolderBundles', () => {
       'numeral',
       'man-eok-jo',
       'digit-unit',
+      'thousands-sep',
     ]);
     expect(getSpacingFolderBundle('dependentRieulKka')?.moduleIds).toEqual([
       'adnominal-dep',
@@ -200,6 +201,7 @@ describe('spacingFolderBundles', () => {
       'numeral',
       'man-eok-jo',
       'digit-unit',
+      'thousands-sep',
       'adnominal-dep',
       'n-ji',
       'n-ba',

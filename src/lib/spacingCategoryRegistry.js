@@ -20,6 +20,11 @@ import {
   findDigitUnitSpacingHits,
 } from './digitUnitSpacing.js';
 import {
+  THOUSANDS_SEPARATOR_LABEL,
+  THOUSANDS_SEPARATOR_TIP,
+  findThousandsSeparatorBookHits,
+} from './thousandsSeparatorMix.js';
+import {
   ADNOMINAL_DEP_LABEL,
   ADNOMINAL_DEP_TIP,
   findAdnominalDependentNounHits,
@@ -127,6 +132,13 @@ export const SPACING_CATEGORY_DEFS = [
     label: DIGIT_UNIT_LABEL,
     tip: DIGIT_UNIT_TIP,
     findHits: findDigitUnitSpacingHits,
+  },
+  {
+    id: 'thousands-sep',
+    label: THOUSANDS_SEPARATOR_LABEL,
+    tip: THOUSANDS_SEPARATOR_TIP,
+    findHits: () => [],
+    findBookHits: findThousandsSeparatorBookHits,
   },
   {
     id: 'adnominal-dep',

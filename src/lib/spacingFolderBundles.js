@@ -37,8 +37,11 @@ export const SPACING_FOLDER_BUNDLES = Object.freeze([
     bundleId: 'numberUnit',
     label: '수·단위 [43항]',
     example: Object.freeze({ find: '이억삼천만', replace: '이억˅삼천만' }),
-    moduleIds: Object.freeze(['numeral', 'man-eok-jo', 'digit-unit']),
-    tipLines: Object.freeze(['아라비아 숫자와 단위는 붙이고, 한글로 적은 수와 단위는 띄어 씀']),
+    moduleIds: Object.freeze(['numeral', 'man-eok-jo', 'digit-unit', 'thousands-sep']),
+    tipLines: Object.freeze([
+      '아라비아 숫자와 단위는 붙이고, 한글로 적은 수와 단위는 띄어 씀',
+      '같은 수는 천 단위 쉼표를 같게 쓴다',
+    ]),
   }),
   Object.freeze({
     bundleId: 'dependentRieulKka',

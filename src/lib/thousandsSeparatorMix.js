@@ -1,11 +1,9 @@
 /**
- * 편집자 검토 — 같은 수의 천 단위 쉼표 있는 꼴·없는 꼴이 한 문서에 섞이면 검토.
- * 토글 없이 항상 돌린다.
+ * 같은 수의 천 단위 쉼표 있는 꼴·없는 꼴이 한 문서에 섞이면 더 적게 쓴 꼴을 잡는다.
+ * 책 단위 판정(findBookHits).
  */
 
-export const THOUSANDS_SEPARATOR_CAUTION_ID = 'thousands-separator-mix';
-export const THOUSANDS_SEPARATOR_DIVIDER_GROUP = 'thousands-separator';
-export const THOUSANDS_SEPARATOR_DIVIDER_LABEL = '천 단위 쉼표';
+export const THOUSANDS_SEPARATOR_LABEL = '천 단위 쉼표';
 export const THOUSANDS_SEPARATOR_TIP = '같은 수는 천 단위 쉼표를 같게 쓴다';
 
 const NUMBER_PATTERN =
@@ -40,9 +38,9 @@ function findThousandsNumberHits(text) {
 
 /**
  * @param {{ pageNum?: number, text?: string }[]} pages
- * @returns {import('./ruleEngine.js').GroupedResult[]}
+ * @returns {{ pageNum: number, index: number, matchedText: string, suggestedText: string, tip: string }[]}
  */
-export function buildThousandsSeparatorCautionGroups(pages) {
+export function findThousandsSeparatorBookHits(pages) {
   /** @type {Map<string, { withComma: object[], withoutComma: object[] }>} */
   const byValue = new Map();
   for (const page of pages ?? []) {
@@ -61,8 +59,8 @@ export function buildThousandsSeparatorCautionGroups(pages) {
     }
   }
 
-  /** @type {import('./ruleEngine.js').GroupedResult[]} */
-  const groups = [];
+  /** @type {{ pageNum: number, index: number, matchedText: string, suggestedText: string, tip: string }[]} */
+  const out = [];
   for (const [value, bucket] of byValue) {
     if (!bucket.withComma.length || !bucket.withoutComma.length) continue;
     const commaForm = String(bucket.withComma[0].matchedText);
@@ -75,28 +73,15 @@ export function buildThousandsSeparatorCautionGroups(pages) {
           : bucket.withoutComma;
     const majorityForm =
       minority === bucket.withComma ? noCommaForm : commaForm;
-    const instances = minority.map((hit) => ({
-      dest: 'caution',
-      find: commaForm,
-      replace: '(검토)',
-      matchedText: hit.matchedText,
-      suggestedText: majorityForm,
-      pageNum: hit.pageNum,
-      index: hit.index,
-      highlightText: hit.matchedText,
-      highlightIndex: hit.index,
-    }));
-    groups.push({
-      find: commaForm,
-      replace: '(검토)',
-      label: `${commaForm}, ${noCommaForm}`,
-      category: 'caution',
-      cautionId: `${THOUSANDS_SEPARATOR_CAUTION_ID}:${value}`,
-      dividerGroup: THOUSANDS_SEPARATOR_DIVIDER_GROUP,
-      dividerLabel: THOUSANDS_SEPARATOR_DIVIDER_LABEL,
-      tip: THOUSANDS_SEPARATOR_TIP,
-      instances,
-    });
+    for (const hit of minority) {
+      out.push({
+        pageNum: hit.pageNum,
+        index: hit.index,
+        matchedText: hit.matchedText,
+        suggestedText: majorityForm,
+        tip: THOUSANDS_SEPARATOR_TIP,
+      });
+    }
   }
-  return groups;
+  return out;
 }

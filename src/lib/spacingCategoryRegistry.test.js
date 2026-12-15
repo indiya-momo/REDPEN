@@ -12,6 +12,7 @@ describe('spacingCategoryRegistry', () => {
       'numeral',
       'man-eok-jo',
       'digit-unit',
+      'thousands-sep',
       'adnominal-dep',
       'noun-pred',
       'rieul-kka',
