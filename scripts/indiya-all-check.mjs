@@ -234,6 +234,11 @@ async function runSpelling123(pages, outPath) {
     const compoundGroups = buildUnlistedCompoundNounCautionGroups(pages)
     if (compoundGroups.length) merged = [...merged, ...compoundGroups]
   }
+  const { buildThousandsSeparatorCautionGroups } = await import(
+    '../src/lib/thousandsSeparatorMix.js'
+  )
+  const thousandsGroups = buildThousandsSeparatorCautionGroups(pages)
+  if (thousandsGroups.length) merged = [...merged, ...thousandsGroups]
 
   const boidaRules = verbBoidaRulesForSpacingCheck(
     resolvedCustomRules,

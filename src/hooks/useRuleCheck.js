@@ -160,6 +160,7 @@ import {
   UNLISTED_COMPOUND_NOUN_CAUTION_ID,
   buildUnlistedCompoundNounCautionGroups,
 } from '../lib/unlistedCompoundNounCaution.js';
+import { buildThousandsSeparatorCautionGroups } from '../lib/thousandsSeparatorMix.js';
 
 const CHECK_RUNTIME_ERROR_MESSAGE = '검수 중 오류';
 
@@ -629,6 +630,10 @@ export function useRuleCheck({
             if (compoundGroups.length) {
               merged = [...merged, ...compoundGroups];
             }
+          }
+          const thousandsGroups = buildThousandsSeparatorCautionGroups(pageTexts);
+          if (thousandsGroups.length) {
+            merged = [...merged, ...thousandsGroups];
           }
           merged = await enrichCautionYaldaGaneMorph(merged, pageTexts);
           merged = await enrichCautionDoeDwaeMorph(merged, pageTexts);
