@@ -527,34 +527,10 @@ const UNIFY_PHASE2_LOADING_TEXT = '2차 표기 통일을 준비하고 있습니�
  * @param {{ text?: string }} [props]
  */
 function UnifyFindLoadingStatus({ text = UNIFY_FIND_LOADING_TEXT }) {
-  const [charCount, setCharCount] = useState(0);
-  const [penCount, setPenCount] = useState(0);
-
-  useEffect(() => {
-    const label = String(text ?? UNIFY_FIND_LOADING_TEXT);
-    const textLen = label.length;
-    let chars = 0;
-    let penTimer = 0;
-    setCharCount(0);
-    setPenCount(0);
-    const typeTimer = window.setInterval(() => {
-      chars += 1;
-      setCharCount(chars);
-      if (chars < textLen) return;
-      window.clearInterval(typeTimer);
-      let pens = 0;
-      penTimer = window.setInterval(() => {
-        pens = pens >= 3 ? 0 : pens + 1;
-        setPenCount(pens);
-      }, UNIFY_FIND_LOADING_STEP_MS);
-    }, UNIFY_FIND_LOADING_STEP_MS);
-    return () => {
-      window.clearInterval(typeTimer);
-      window.clearInterval(penTimer);
-    };
-  }, [text]);
-
   const label = String(text ?? UNIFY_FIND_LOADING_TEXT);
+  const chars = Math.max(1, label.length);
+  const typeMs = chars * UNIFY_FIND_LOADING_STEP_MS;
+  const penMs = UNIFY_FIND_LOADING_STEP_MS * 4;
   return (
     <div
       className="unify-candidate-find__loading"
@@ -563,21 +539,33 @@ function UnifyFindLoadingStatus({ text = UNIFY_FIND_LOADING_TEXT }) {
       aria-label={label}
     >
       <span className="unify-candidate-find__loading-text">
-        {label.slice(0, charCount)}
-      </span>
-      {penCount > 0 ? (
-        <span className="unify-candidate-find__loading-pens" aria-hidden>
-          {Array.from({ length: penCount }, (_, i) => (
-            <img
-              key={i}
-              className="unify-candidate-find__loading-pen"
-              src={unifyFindPenSrc}
-              alt=""
-              draggable={false}
-            />
-          ))}
+        <span className="unify-candidate-find__loading-type">
+          {label}
+          <span
+            className="unify-candidate-find__loading-veil"
+            aria-hidden
+            style={{
+              animationDuration: `${typeMs}ms`,
+              animationTimingFunction: `steps(${chars}, end)`,
+            }}
+          />
         </span>
-      ) : null}
+      </span>
+      <span className="unify-candidate-find__loading-pens" aria-hidden>
+        {[1, 2, 3].map((n) => (
+          <img
+            key={n}
+            className={`unify-candidate-find__loading-pen unify-candidate-find__loading-pen--${n}`}
+            src={unifyFindPenSrc}
+            alt=""
+            draggable={false}
+            style={{
+              animationDelay: `${typeMs}ms`,
+              animationDuration: `${penMs}ms`,
+            }}
+          />
+        ))}
+      </span>
     </div>
   );
 }
