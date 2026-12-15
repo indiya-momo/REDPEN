@@ -338,6 +338,10 @@ export function shouldSkipLongCompoundSplit(rule, match) {
     return true;
   }
   if (/^든가/.test(tail)) return true;
+  // `-는가와` — 종결 어미 `-ㄴ가/-은가/-는가/-던가` + 조사 「와」. 보조용언 오다 아님.
+  if (INTERROGATIVE_GA_BEFORE_BODA.test(head) && /^와/.test(tail)) {
+    return true;
+  }
   if (NOUN_WA_JOSA_ON_HEAD.test(head)) return true;
   if (NOUN_WA_JOSA_ON_HEAD.test(softWrapJoinedHeadForNounWa(head, match))) {
     return true;

@@ -408,6 +408,97 @@ describe('exportResults compose', () => {
     expect(JSON.parse(JSON.stringify(model))).toEqual(model);
   });
 
+  it('buildConsistencyExportModel: ④는 같은 발견·기준을 한 행으로 합친다', () => {
+    const auxGroup = {
+      patternKind: 'auxiliary-verb',
+      tailWord: '주다',
+      groupDisplayLabel: '(아/어) + 주다',
+      label: '(아/어) + 주다',
+      tip: '붙임 허용(제47항)',
+      instances: [
+        {
+          pageNum: 20,
+          matchedText: '보여준다',
+          suggestedText: '보여 준다',
+          start: 4,
+          end: 8,
+          index: 4,
+          auxPairStatus: '확인',
+          auxMainLemma: '보이다',
+          auxPairLemma: '주다',
+        },
+        {
+          pageNum: 22,
+          matchedText: '보여준다',
+          suggestedText: '보여 준다',
+          start: 0,
+          end: 4,
+          auxPairStatus: '확인',
+          auxMainLemma: '보이다',
+          auxPairLemma: '주다',
+        },
+        {
+          pageNum: 20,
+          matchedText: '보여준다',
+          suggestedText: '보여 준다',
+          start: 20,
+          end: 24,
+          auxPairStatus: '확인',
+          auxMainLemma: '보이다',
+          auxPairLemma: '주다',
+        },
+        {
+          pageNum: 34,
+          matchedText: '보여주는',
+          suggestedText: '보여 주는',
+          start: 0,
+          end: 4,
+          auxPairStatus: '확인',
+          auxMainLemma: '보이다',
+          auxPairLemma: '주다',
+        },
+      ],
+    };
+    const unifyGroup = {
+      patternKind: 'compound-find',
+      label: '시장경제',
+      find: '시장경제',
+      tip: '',
+      instances: [
+        { pageNum: 2, matchedText: '시장경제', start: 0, end: 4 },
+        { pageNum: 8, matchedText: '시장경제', start: 0, end: 4 },
+      ],
+    };
+    const model = buildConsistencyExportModel({
+      entries: [
+        { group: auxGroup, source: 'consistency' },
+        { group: unifyGroup, source: 'consistency' },
+      ],
+      formatPageLabel,
+      isInstanceVisible: alwaysVisible,
+      groupVisibilityMode: allVisibleMode,
+      visibleInstanceCount: visibleCount,
+      literalCriteriaCount: 1,
+      literalFindingsCount: 2,
+      commonStringCriteriaCount: 0,
+      commonStringFindingsCount: 0,
+      auxiliaryCriteriaCount: 1,
+      auxiliaryFindingsCount: 4,
+      totalFindings: 6,
+      pageTexts: [{ pageNum: 20, text: 'xxxx보여준다yyyy' }],
+    });
+    const 보여준다 = model.rows.filter((r) => r.matchedText === '보여준다');
+    const 보여주는 = model.rows.filter((r) => r.matchedText === '보여주는');
+    const unify = model.rows.filter((r) => r.matchedText === '시장경제');
+    expect(보여준다).toHaveLength(1);
+    expect(보여준다[0].pageText).toBe('20, 22 (3건)');
+    expect(보여준다[0].suggestedText).toBe('보여 준다');
+    expect(보여준다[0].verbPairText).toBe('보이다 + 주다');
+    expect(보여준다[0].contextText).toBe('xxxx보여준다yyyy');
+    expect(보여주는).toHaveLength(1);
+    expect(unify).toHaveLength(2);
+  });
+
   it('본용언+보조용언은 설명에 몰지 않고 건별 행으로 둔다', () => {
     const group = {
       patternKind: 'auxiliary-verb',
@@ -446,7 +537,11 @@ describe('exportResults compose', () => {
       '되어 간다는',
       '쉬어 가는',
     ]);
-    expect(model.rows.map((r) => r.pageText)).toEqual(['1P', '19P', '34P']);
+    expect(model.rows.map((r) => r.pageText)).toEqual([
+      '1 (1건)',
+      '19 (1건)',
+      '34 (1건)',
+    ]);
     expect(model.rows.every((r) => r.tip === '')).toBe(true);
   });
 

@@ -1530,8 +1530,7 @@ export function buildConsistencyExportModel(options) {
     const pills = buildInstancePills(group.instances ?? []);
     const criteriaLabel = consistencyEntryLabel(group);
     const sourceKey = `${category}|${criteriaLabel}`;
-    for (const { inst, indexOnPage, totalOnPage } of pills) {
-      if (isInstanceVisible && !isInstanceVisible(source, group, inst)) continue;
+    const pushConsistencyInstance = (inst, pageText) => {
       const machine = buildMachineExportFields({
         inst,
         sourceKey,
@@ -1539,22 +1538,25 @@ export function buildConsistencyExportModel(options) {
         pdfPages,
         pageFpByNum,
       });
+      const solid = isAuxiliary ? auxDictSolidExportFields(inst) : null;
       rows.push(
         withMachineFields(
           {
             category,
             label: criteriaLabel,
-            tip: (isAuxiliary && auxDictSolidExportFields(inst)?.tip) || tipText,
+            tip: solid?.tip || tipText,
             matchedText: String(inst.matchedText ?? '').trim(),
-            suggestedText:
-              (isAuxiliary && auxDictSolidExportFields(inst)?.suggested) ||
-              consistencySuggestedForExport(tipText, group, inst, customRules),
-            pageText: formatInstancePageText(
-              inst,
-              indexOnPage,
-              totalOnPage,
-              formatPageLabel,
-            ),
+            suggestedText: solid
+              ? solid.suggested
+              : isAuxiliary
+                ? String(inst.suggestedText ?? '').trim()
+                : consistencySuggestedForExport(
+                    tipText,
+                    group,
+                    inst,
+                    customRules,
+                  ),
+            pageText,
             contextText: buildExportContextSnippet(
               pageTextByNum.get(inst.pageNum),
               inst.index,
@@ -1569,6 +1571,43 @@ export function buildConsistencyExportModel(options) {
           },
           machine,
         ),
+      );
+    };
+
+    if (isAuxiliary) {
+      /** @type {Map<string, { inst: object, pageNums: unknown[] }>} */
+      const buckets = new Map();
+      for (const { inst } of pills) {
+        if (isInstanceVisible && !isInstanceVisible(source, group, inst)) {
+          continue;
+        }
+        const matchedText = String(inst.matchedText ?? '').trim();
+        const key = `${criteriaLabel}\0${matchedText}`;
+        const bucket = buckets.get(key);
+        if (!bucket) {
+          buckets.set(key, { inst, pageNums: [inst.pageNum] });
+        } else {
+          bucket.pageNums.push(inst.pageNum);
+        }
+      }
+      for (const bucket of buckets.values()) {
+        pushConsistencyInstance(
+          bucket.inst,
+          formatHomophoneCautionPageText(
+            bucket.pageNums,
+            bucket.pageNums.length,
+            formatPageLabel,
+          ),
+        );
+      }
+      continue;
+    }
+
+    for (const { inst, indexOnPage, totalOnPage } of pills) {
+      if (isInstanceVisible && !isInstanceVisible(source, group, inst)) continue;
+      pushConsistencyInstance(
+        inst,
+        formatInstancePageText(inst, indexOnPage, totalOnPage, formatPageLabel),
       );
     }
   }

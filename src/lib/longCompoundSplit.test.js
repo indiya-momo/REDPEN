@@ -100,6 +100,24 @@ describe('3음절 이상 복합어 띄어쓰기', () => {
     }
   });
 
+  it('종결 어미 -는가와는 조사 와이지 오다 보조가 아니다', () => {
+    const rules = ensureDefaultAuxiliaryVerbs([]).map((r) =>
+      r.bonBojoItemId === BON_BOJO_LONG_COMPOUND_SPLIT_ID
+        ? { ...r, enabled: true }
+        : { ...r, enabled: false },
+    );
+    const { results } = runRuleCheck(
+      [
+        {
+          pageNum: 288,
+          text: '방문을 준비하는가와 연결되는 방향으로',
+        },
+      ],
+      rules,
+    );
+    expect(results).toEqual([]);
+  });
+
   it('시트로 켠 규칙도 어루만져주세요를 찾는다', () => {
     const rules = ensureDefaultAuxiliaryVerbs([]).map((r) =>
       r.bonBojoItemId === BON_BOJO_LONG_COMPOUND_SPLIT_ID
