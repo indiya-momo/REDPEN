@@ -159,6 +159,21 @@ const CASE_PARTICLES = Object.freeze(
 );
 
 /**
+ * 화면 카드가 쓰는 줄기 — 어절 끝 조사만 벗긴다.
+ * @param {string} matchedText
+ */
+export function unlistedCompoundStemOf(matchedText) {
+  const word = String(matchedText ?? '').normalize('NFC');
+  for (const p of CASE_PARTICLES) {
+    if (!word.endsWith(p) || word.length <= p.length) continue;
+    const next = word.slice(0, -p.length);
+    if (next.length < 2) continue;
+    return next;
+  }
+  return word;
+}
+
+/**
  * @param {string} bare
  */
 function isHeadword(bare) {
@@ -233,16 +248,9 @@ export function suggestUnlistedCompoundSplit(eojeol, loc) {
 
   /** 조사가 붙으면 벗긴 줄기만 본다(조사를 오른쪽 명사로 쓰지 않음). */
   let particle = '';
-  let stem = word;
+  let stem = unlistedCompoundStemOf(word);
   const minStem = UNLISTED_COMPOUND_MIN_PART * 2;
-  for (const p of CASE_PARTICLES) {
-    if (!word.endsWith(p) || word.length <= p.length) continue;
-    const next = word.slice(0, -p.length);
-    if (next.length < 2) continue;
-    particle = p;
-    stem = next;
-    break;
-  }
+  if (stem !== word) particle = word.slice(stem.length);
   if (particle) {
     if (isHeadword(stem)) return null;
     if (stem.length < minStem) return null;

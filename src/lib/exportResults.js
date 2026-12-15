@@ -33,6 +33,12 @@ import {
   buildPageFingerprintMap,
   setExcelTextCell,
 } from './exportExcelRoundtrip.js';
+import {
+  UNLISTED_COMPOUND_NOUN_CAUTION_ID,
+  UNLISTED_COMPOUND_NOUN_CAUTION_TIP,
+  pickUnlistedCompoundSplit,
+  unlistedCompoundStemOf,
+} from './unlistedCompoundNounCaution.js';
 
 /** 구분 열 — 시트·결과 화면 묶음 이름(번호 없음). */
 const EXPORT_CATEGORY_CAUTION = '편집자 검토';
@@ -334,6 +340,35 @@ function isHomophoneCautionExportGroup(group) {
     group?.category === 'caution' &&
     String(group.dividerLabel ?? '').trim() === HOMOPHONE_CAUTION_EXPORT_FOLDER
   );
+}
+
+function isUnlistedCompoundCautionExportGroup(group) {
+  if (group?.category !== 'caution') return false;
+  if (group.unlistedCompoundNoun === true) return true;
+  if (String(group.dividerGroup ?? '') === 'unlisted-compound') return true;
+  const id = String(group.cautionId ?? '');
+  if (
+    id === UNLISTED_COMPOUND_NOUN_CAUTION_ID ||
+    id.startsWith(`${UNLISTED_COMPOUND_NOUN_CAUTION_ID}:`)
+  ) {
+    return true;
+  }
+  return String(group.tip ?? '').trim() === UNLISTED_COMPOUND_NOUN_CAUTION_TIP;
+}
+
+function unlistedCompoundExportSuggestion(inst, group, stem) {
+  const pairFind = String(inst?.pairFind ?? '').trim();
+  if (pairFind) return pairFind;
+  const find = String(group?.find ?? '').trim();
+  if (/\s/.test(find)) return find;
+  const label = String(group?.label ?? '');
+  const comma = label.lastIndexOf(', ');
+  if (comma > 0) {
+    const head = label.slice(0, comma).trim();
+    if (/\s/.test(head)) return head;
+  }
+  const split = pickUnlistedCompoundSplit(stem);
+  return split ? `${split.left} ${split.right}` : '';
 }
 
 /**
@@ -715,11 +750,16 @@ export function buildSpellingExportModel(options) {
     const pills = buildInstancePills(group.instances ?? []);
     const fallbackSuggested = String(group.replace ?? '').trim();
     const sourceKey = `${category}|${criteriaLabel}|${group.cautionId ?? group.find ?? ''}`;
-    const pushInstanceRow = (inst, pageText) => {
-      const matchedText = String(inst.matchedText ?? '').trim();
-      const suggestedText = isCaution
-        ? ''
-        : String(inst.suggestedText ?? fallbackSuggested).trim();
+    const pushInstanceRow = (inst, pageText, overrides = {}) => {
+      const matchedText =
+        overrides.matchedText ?? String(inst.matchedText ?? '').trim();
+      const suggestedText =
+        overrides.suggestedText !== undefined
+          ? overrides.suggestedText
+          : isCaution
+            ? ''
+            : String(inst.suggestedText ?? fallbackSuggested).trim();
+      const contextMatched = String(inst.matchedText ?? '').trim() || matchedText;
       const machine = buildMachineExportFields({
         inst,
         sourceKey,
@@ -741,7 +781,7 @@ export function buildSpellingExportModel(options) {
             contextText: buildExportContextSnippet(
               pageTextByNum.get(inst.pageNum),
               inst.index,
-              matchedText,
+              contextMatched,
             ),
             pageStrike: false,
             isCaution,
@@ -774,6 +814,40 @@ export function buildSpellingExportModel(options) {
             bucket.pageNums.length,
             formatPageLabel,
           ),
+        );
+      }
+      continue;
+    }
+
+    if (isUnlistedCompoundCautionExportGroup(group)) {
+      /** @type {Map<string, { inst: object, pageNums: unknown[], suggestedText: string }>} */
+      const buckets = new Map();
+      for (const { inst } of pills) {
+        if (isInstanceVisible && !isInstanceVisible(source, group, inst)) continue;
+        const stem =
+          String(inst.pairReplace ?? '').trim() ||
+          unlistedCompoundStemOf(inst.matchedText);
+        if (!stem) continue;
+        const bucket = buckets.get(stem);
+        if (!bucket) {
+          buckets.set(stem, {
+            inst,
+            pageNums: [inst.pageNum],
+            suggestedText: unlistedCompoundExportSuggestion(inst, group, stem),
+          });
+        } else {
+          bucket.pageNums.push(inst.pageNum);
+        }
+      }
+      for (const [stem, bucket] of buckets) {
+        pushInstanceRow(
+          bucket.inst,
+          formatHomophoneCautionPageText(
+            bucket.pageNums,
+            bucket.pageNums.length,
+            formatPageLabel,
+          ),
+          { matchedText: stem, suggestedText: bucket.suggestedText },
         );
       }
       continue;

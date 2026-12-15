@@ -298,6 +298,85 @@ describe('exportResults compose', () => {
     expect(명사).toHaveLength(2);
   });
 
+  it('buildSpellingExportModel: 사전에 없는 명사+명사는 줄기 기준으로 한 행으로 합친다', () => {
+    const unlisted = {
+      category: 'caution',
+      find: '박물관 교육',
+      replace: '(검토)',
+      label: '박물관 교육, 박물관교육',
+      tip: '「한글 맞춤법」 제2항: 사전에 없는 명사+명사는 띄어 씀을 원칙으로 검토. 제50항으로 붙여 써도 됨(전문용어).',
+      dividerGroup: 'unlisted-compound',
+      dividerLabel: '띄어 쓰는 경우',
+      unlistedCompoundNoun: true,
+      cautionId: 'unlisted-compound-noun-caution:박물관 교육',
+      instances: [
+        {
+          pageNum: 13,
+          matchedText: '박물관교육의',
+          index: 4,
+          start: 4,
+          end: 11,
+          pairFind: '박물관 교육',
+          pairReplace: '박물관교육',
+        },
+        {
+          pageNum: 15,
+          matchedText: '박물관교육',
+          index: 0,
+          start: 0,
+          end: 5,
+          pairFind: '박물관 교육',
+          pairReplace: '박물관교육',
+        },
+        {
+          pageNum: 13,
+          matchedText: '박물관교육은',
+          index: 20,
+          start: 20,
+          end: 27,
+          pairFind: '박물관 교육',
+          pairReplace: '박물관교육',
+        },
+      ],
+    };
+    const otherCaution = {
+      category: 'caution',
+      find: '명사명사',
+      replace: '',
+      label: '명사+명사 띄어 씀',
+      tip: '다른 ③',
+      dividerGroup: 'noun-space',
+      dividerLabel: '띄어 쓰는 경우',
+      instances: [
+        { pageNum: 1, matchedText: '명사명사', start: 0, end: 4 },
+        { pageNum: 2, matchedText: '명사명사', start: 0, end: 4 },
+      ],
+    };
+    const model = buildSpellingExportModel({
+      entries: [
+        { group: unlisted, source: 'spelling' },
+        { group: otherCaution, source: 'spelling' },
+      ],
+      formatPageLabel,
+      isInstanceVisible: alwaysVisible,
+      groupVisibilityMode: allVisibleMode,
+      visibleInstanceCount: visibleCount,
+      cautionCriteriaCount: 2,
+      cautionFindingsCount: 5,
+      builtinCriteriaCount: 0,
+      builtinFindingsCount: 0,
+      totalFindings: 5,
+      pageTexts: [{ pageNum: 13, text: 'xxxx박물관교육의yyyy' }],
+    });
+    const 박물관 = model.rows.filter((r) => r.matchedText === '박물관교육');
+    const 명사 = model.rows.filter((r) => r.matchedText === '명사명사');
+    expect(박물관).toHaveLength(1);
+    expect(박물관[0].suggestedText).toBe('박물관 교육');
+    expect(박물관[0].pageText).toBe('13, 15 (3건)');
+    expect(박물관[0].contextText).toBe('xxxx박물관교육의yyyy');
+    expect(명사).toHaveLength(2);
+  });
+
   it('buildConsistencyExportModel: 건별 행·요약 조판', () => {
     const group = {
       patternKind: 'literal',
