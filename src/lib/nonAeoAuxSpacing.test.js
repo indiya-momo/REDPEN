@@ -114,6 +114,12 @@ describe('nonAeoAuxSpacing 후보', () => {
     ).toContain('놀다 갔다');
   });
 
+  it('인명+조사 「나오시게가」는 가다로 보지 않는다', () => {
+    expect(
+      collectNonAeoAuxCandidates('나오시게가 귀국한').map((c) => c.matchedText),
+    ).not.toContain('나오시게가');
+  });
+
   it('띄어 쓴 것·-아/-어·제47항(듯하다·만하다) 붙임은 후보가 아니다', () => {
     const text =
       '먹지 마 먹다 보니 먹어보다 해봐 줘봐 공부하다 비가올듯하다 도울만하다 아는체하다 할법하다';
