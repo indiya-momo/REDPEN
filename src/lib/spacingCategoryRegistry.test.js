@@ -16,6 +16,7 @@ describe('spacingCategoryRegistry', () => {
       'noun-pred',
       'rieul-kka',
       'n-ji',
+      'latin-josa',
       'n-ba',
       'han-beon',
       'daeum-nal',
