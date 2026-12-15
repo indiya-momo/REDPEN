@@ -755,9 +755,8 @@ export function useRuleCheck({
           return next;
         });
 
-        if (!skipAfterAlert && takeMorphConnectionFailure()) {
-          alert(MORPH_CONNECTION_FAILED_MESSAGE);
-        }
+        // 검수 로딩(lockMorphEngineForCheck)에서 키위를 받는다. 끝 팝업은 내지 않는다.
+        if (!skipAfterAlert) takeMorphConnectionFailure();
         if (allErrors.length) {
           alert(allErrors.join('\n'));
         }
@@ -1212,13 +1211,15 @@ export function useRuleCheck({
         }
       }
 
-      if (takeMorphConnectionFailure() && !isMorphEngineRestartNeeded()) {
+      const morphFailed = takeMorphConnectionFailure();
+      if (
+        morphFailed &&
+        isSpellingKiwiBoundaryEnabled() &&
+        !isMorphEngineRestartNeeded()
+      ) {
         alert(MORPH_CONNECTION_FAILED_MESSAGE);
-        // 경계 OFF(배포 기본): 알림만 하고 결과·타임라인을 유지한다.
-        if (isSpellingKiwiBoundaryEnabled()) {
-          morphAborted = true;
-          return;
-        }
+        morphAborted = true;
+        return;
       }
 
       goToStep(
@@ -1506,9 +1507,7 @@ export function useRuleCheck({
           setConsistencySelected(inst);
         }
 
-        if (takeMorphConnectionFailure()) {
-          alert(MORPH_CONNECTION_FAILED_MESSAGE);
-        }
+        takeMorphConnectionFailure();
         if (scopeErrors.length) {
           alert(scopeErrors.join('\n'));
         }
