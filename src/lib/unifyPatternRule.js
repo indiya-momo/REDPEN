@@ -1966,3 +1966,18 @@ export function isPrimaryUnifyComplete(
     (k) => registeredVariants.has(k) || Boolean(preSelected?.has(k)),
   );
 }
+
+/**
+ * 2차 진입용 — 확정 등록 또는 soft 미리 찍기가 하나라도 있는지.
+ * @param {Map<string, string> | null | undefined} registeredVariants
+ * @param {Map<string, string> | null | undefined} preSelected
+ */
+export function hasPrimaryUnifySelection(registeredVariants, preSelected) {
+  for (const m of [registeredVariants, preSelected]) {
+    if (!m) continue;
+    for (const [k, v] of m) {
+      if (k && v != null && v !== '') return true;
+    }
+  }
+  return false;
+}

@@ -38,8 +38,6 @@ export default function CheckAllTimeline({
   const [barPercent, setBarPercent] = useState(() =>
     progress.total > 0 ? (runningIndex / progress.total) * 100 : 0,
   );
-  const privacyChars = Math.max(1, PRIVACY_TEXT.length);
-  const privacyTypeMs = privacyChars * UNIFY_FIND_LOADING_STEP_MS;
 
   useEffect(() => {
     if (allDone) {
@@ -84,14 +82,17 @@ export default function CheckAllTimeline({
       <p className="check-all-timeline__title">모모는 검수중</p>
       <p className="check-all-timeline__privacy" aria-label={PRIVACY_TEXT}>
         <span className="check-all-timeline__privacy-type" aria-hidden="true">
-          {PRIVACY_TEXT}
-          <span
-            className="check-all-timeline__privacy-veil"
-            style={{
-              animationDuration: `${privacyTypeMs}ms`,
-              animationTimingFunction: `steps(${privacyChars}, end)`,
-            }}
-          />
+          {Array.from(PRIVACY_TEXT).map((ch, i) => (
+            <span
+              key={i}
+              className="check-all-timeline__privacy-ch"
+              style={{
+                animationDelay: `${i * UNIFY_FIND_LOADING_STEP_MS}ms`,
+              }}
+            >
+              {ch}
+            </span>
+          ))}
         </span>
       </p>
       <p className="check-all-timeline__eta">

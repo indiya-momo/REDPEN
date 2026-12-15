@@ -36,6 +36,7 @@ import {
   formatPhase2SeriesCriterionModel,
   groupPatternConditionLabelsByDirection,
   isPrimaryUnifyComplete,
+  hasPrimaryUnifySelection,
   PHASE2_COMPLIANT_FORMS_PREVIEW,
 } from '../../lib/unifyPatternRule.js';
 import { showAppAlert } from '../../lib/appDialog.js';
@@ -540,15 +541,17 @@ function UnifyFindLoadingStatus({ text = UNIFY_FIND_LOADING_TEXT }) {
     >
       <span className="unify-candidate-find__loading-text">
         <span className="unify-candidate-find__loading-type">
-          {label}
-          <span
-            className="unify-candidate-find__loading-veil"
-            aria-hidden
-            style={{
-              animationDuration: `${typeMs}ms`,
-              animationTimingFunction: `steps(${chars}, end)`,
-            }}
-          />
+          {Array.from(label).map((ch, i) => (
+            <span
+              key={i}
+              className="unify-candidate-find__loading-ch"
+              style={{
+                animationDelay: `${i * UNIFY_FIND_LOADING_STEP_MS}ms`,
+              }}
+            >
+              {ch}
+            </span>
+          ))}
         </span>
       </span>
       <span className="unify-candidate-find__loading-pens" aria-hidden>
@@ -1346,6 +1349,13 @@ export default function UnifyCandidateFindPanel({
       isPrimaryUnifyComplete(grouped, registeredVariants, preSelected),
     [searched, listClusters.length, grouped, registeredVariants, preSelected],
   );
+  const hasPhase2Seed = useMemo(
+    () =>
+      searched &&
+      listClusters.length > 0 &&
+      hasPrimaryUnifySelection(registeredVariants, preSelected),
+    [searched, listClusters.length, registeredVariants, preSelected],
+  );
 
   useEffect(() => {
     onPrimaryCompleteChange?.(primaryUnifyComplete);
@@ -1599,9 +1609,12 @@ export default function UnifyCandidateFindPanel({
           if (c?.key) primaryByKey.set(String(c.key), c);
         }
       }
+      const chosenKeys = new Set(chosen.keys());
       nextGroups = mergePrimaryConflictsIntoSecondaryGroups(
         nextGroups,
-        [...primaryByKey.values()],
+        [...primaryByKey.values()].filter((c) =>
+          chosenKeys.has(String(c.key)),
+        ),
       );
 
       const nextClusters = nextGroups.flatMap((g) => g.clusters ?? []);
@@ -1778,11 +1791,11 @@ export default function UnifyCandidateFindPanel({
   }, [primaryUnifyComplete]);
 
   const handlePhase2EntryClick = useCallback(async () => {
-    if (!primaryUnifyComplete || !isUnifyPhase2PatternEnabled()) return;
+    if (!hasPhase2Seed || !isUnifyPhase2PatternEnabled()) return;
     if (isGuestBrowseActive() && !guestBrowseAllowsUnifyPhase2Local()) return;
     if (phase2EnteringRef.current) return;
     await enterPhase2();
-  }, [primaryUnifyComplete, enterPhase2]);
+  }, [hasPhase2Seed, enterPhase2]);
 
   /** 2차 목록 → 1차로 되돌림 (2차 선택·미리보기 폐기) */
   const returnToPrimaryFromPhase2 = useCallback(() => {
@@ -2515,17 +2528,11 @@ export default function UnifyCandidateFindPanel({
                       </CriteriaHoverTip>
                     )}
                     {phase2PatternEnabled ? (
-                      <CriteriaHoverTip
-                        tip={
-                          primaryUnifyComplete
-                            ? '1차 선택을 반영해 2차로 진행'
-                            : '모든 단어 세트를 선택한 뒤 누를 수 있습니다'
-                        }
-                      >
+                      <CriteriaHoverTip tip="1차 선택을 반영해 2차로 진행">
                         <button
                           type="button"
                           className="consistency-register-add-btn consistency-register-add-btn--label unify-candidate-find__submit"
-                          disabled={!primaryUnifyComplete || phase2Entering}
+                          disabled={!hasPhase2Seed || phase2Entering}
                           aria-busy={phase2Entering}
                           onClick={() => {
                             void handlePhase2EntryClick();

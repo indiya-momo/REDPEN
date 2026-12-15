@@ -28,6 +28,7 @@ import {
   glueSpacedPrefixMatch,
   isPatternRuleHeadBlacklisted,
   isPrimaryUnifyComplete,
+  hasPrimaryUnifySelection,
   meetsPatternSupportThreshold,
   passesPatternRuleUnifyFilter,
   shouldRejectPatternMismatchByNoiseAndCompound,
@@ -368,6 +369,16 @@ describe('unifyPatternRule', () => {
           ['c', 'C'],
         ]),
       ),
+    ).toBe(true);
+  });
+
+  it('일부만 골라도 2차 시드가 있다', () => {
+    expect(hasPrimaryUnifySelection(new Map(), new Map())).toBe(false);
+    expect(
+      hasPrimaryUnifySelection(new Map([['a', 'A']]), new Map()),
+    ).toBe(true);
+    expect(
+      hasPrimaryUnifySelection(new Map(), new Map([['b', 'B']])),
     ).toBe(true);
   });
 
