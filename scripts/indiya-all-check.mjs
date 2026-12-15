@@ -413,6 +413,9 @@ async function runBonBojo4(pages, outPath) {
   const { formatAuxVerbPairCell } = await import(
     '../src/lib/auxiliaryMorphFilter.js'
   )
+  const { auxDictSolidExportFields } = await import(
+    '../src/lib/exportResults.js'
+  )
   const { AUX_VERB_PAIR_UNIFY_PATTERN_KIND } = await import(
     '../src/lib/auxiliaryVerbPairUnify.js'
   )
@@ -458,14 +461,19 @@ async function runBonBojo4(pages, outPath) {
     for (const inst of group.instances || []) {
       const matched = String(inst.matchedText ?? '').trim()
       if (!matched) continue
+      const solid = auxDictSolidExportFields(inst)
       lines.push(
         [
           '④',
           inst.pageNum ?? '',
           tsvEscape(matched),
-          tsvEscape(formatAuxVerbPairCell(inst)),
-          tsvEscape(String(inst.suggestedText ?? fallbackReplace).trim()),
-          tsvEscape(tip),
+          tsvEscape(solid ? solid.lemma : formatAuxVerbPairCell(inst)),
+          tsvEscape(
+            solid
+              ? solid.suggested
+              : String(inst.suggestedText ?? fallbackReplace).trim(),
+          ),
+          tsvEscape(solid ? solid.tip : tip),
           tsvEscape(label),
         ].join('\t'),
       )
