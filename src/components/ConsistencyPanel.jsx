@@ -100,6 +100,7 @@ import DetailsChevron, { detailsOpenOnceRef } from './DetailsChevron.jsx';
  *   onApplyUnifyChosenToManualList?: (
  *     manuals: import('../lib/manuscriptWorkbench/types.js').ManualFinding[],
  *   ) => void,
+ *   manualListCount?: number,
  *   onUnifyPreviewClear?: () => void,
  *   onUnifyPreviewHiddenChange?: (hiddenKeys: Set<string>) => void,
  *   onUnifyPrimaryCompleteChange?: (complete: boolean) => void,
@@ -172,6 +173,7 @@ export default function ConsistencyPanel({
   onUnifyListReady,
   onUnifyChosenChange,
   onApplyUnifyChosenToManualList,
+  manualListCount = 0,
   onUnifyPreviewClear,
   onUnifyPreviewHiddenChange,
   onUnifyPrimaryCompleteChange,
@@ -382,6 +384,7 @@ export default function ConsistencyPanel({
           onListReady={onUnifyListReady}
           onChosenChange={onUnifyChosenChange}
           onApplyChosenToManualList={onApplyUnifyChosenToManualList}
+          manualListCount={manualListCount}
           onPreviewClear={onUnifyPreviewClear}
           onPreviewHiddenChange={onUnifyPreviewHiddenChange}
           onPrimaryCompleteChange={onUnifyPrimaryCompleteChange}

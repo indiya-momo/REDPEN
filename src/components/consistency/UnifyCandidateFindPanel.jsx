@@ -855,12 +855,12 @@ function Phase2ConditionSummary({
  *     hiddenKeys: Set<string>,
  *     focusInst?: import('../../lib/ruleEngine.js').MatchInstance | null,
  *     previewOnly?: boolean,
- *     skipDraw?: boolean,
  *   }) => void,
  *   onChosenChange?: (chosenByKey: Map<string, string>) => void,
  *   onApplyChosenToManualList?: (
  *     manuals: import('../../lib/manuscriptWorkbench/types.js').ManualFinding[],
  *   ) => void,
+ *   manualListCount?: number,
  *   onPreviewClear?: () => void,
  *   onPreviewHiddenChange?: (hiddenKeys: Set<string>) => void,
  *   onPrimaryCompleteChange?: (complete: boolean) => void,
@@ -901,6 +901,7 @@ export default function UnifyCandidateFindPanel({
   onListReady,
   onChosenChange,
   onApplyChosenToManualList,
+  manualListCount = 0,
   onPreviewClear,
   onPreviewHiddenChange,
   onPrimaryCompleteChange,
@@ -940,6 +941,18 @@ export default function UnifyCandidateFindPanel({
   const appliedChosenToManualListRef = useRef(false);
   const [appliedChosenToManualList, setAppliedChosenToManualList] =
     useState(false);
+  const prevManualListCountRef = useRef(manualListCount);
+
+  function unlockApplyToManualList() {
+    appliedChosenToManualListRef.current = false;
+    setAppliedChosenToManualList(false);
+  }
+
+  useEffect(() => {
+    const prev = prevManualListCountRef.current;
+    prevManualListCountRef.current = manualListCount;
+    if (prev > 0 && manualListCount === 0) unlockApplyToManualList();
+  }, [manualListCount]);
 
   const [slmDroppedCount, setSlmDroppedCount] = useState(0);
   const [slmReviewedByKey, setSlmReviewedByKey] = useState(
@@ -1152,8 +1165,7 @@ export default function UnifyCandidateFindPanel({
       onPreviewClear?.();
       setOpenUnifySectionIds(new Set());
       setListEpoch((n) => n + 1);
-      appliedChosenToManualListRef.current = false;
-      setAppliedChosenToManualList(false);
+      unlockApplyToManualList();
       await new Promise((r) => setTimeout(r, 0));
       setMorphFilterInactive(false);
       setFindListGroups(null);
@@ -1576,6 +1588,7 @@ export default function UnifyCandidateFindPanel({
     if (phase2EnteringRef.current) return;
     phase2EnteringRef.current = true;
     setPhase2Entering(true);
+    unlockApplyToManualList();
     phase2EnrichEpochRef.current += 1;
     const enrichEpoch = phase2EnrichEpochRef.current;
     // 로딩 모션이 무거운 동기 작업보다 먼저 그려지게
@@ -1692,14 +1705,13 @@ export default function UnifyCandidateFindPanel({
         findings: sumClusterFindings(nextClusters),
       });
       setUnifyPhase('secondary_pairs');
-      // 2차 클릭은 Preview를 다시 그리지 않는다. 세션만 받고 그리기는 pageChange.
+      // 2차 진입은 현재 쪽 Preview 1회. 맞춤법 omit·작업 이력은 1차 listReady만.
       onListReady?.({
         clusters: nextClusters,
         chosenByKey,
         hiddenKeys: new Set(),
         focusInst: null,
         previewOnly: true,
-        skipDraw: true,
       });
 
       // await 하면 모달이 requestIdleCallback(쪽 칩)을 막아「처음에 칩이 안 보임」.
@@ -1856,15 +1868,6 @@ export default function UnifyCandidateFindPanel({
     appliedChosenToManualListRef.current = true;
     setAppliedChosenToManualList(true);
     onApplyChosenToManualList?.(manuals);
-    if (unifyPhase === 'secondary_pairs') {
-      restorePrimaryListAfterPhase2(
-        collectPhase2DoneLabels(
-          secondaryGroups,
-          registeredVariants,
-          preSelected,
-        ),
-      );
-    }
   }, [
     authUid,
     authEmail,
@@ -1876,8 +1879,6 @@ export default function UnifyCandidateFindPanel({
     hiddenPdfKeys,
     pageTexts,
     onApplyChosenToManualList,
-    unifyPhase,
-    restorePrimaryListAfterPhase2,
   ]);
 
   /**

@@ -589,7 +589,6 @@ export default function MainScreen({
   const unifyPreviewOnPageChange = unifyPdfPreview.onPageChange;
   const unifyPreviewClear = unifyPdfPreview.clear;
   const unifyPreviewPublish = unifyPdfPreview.publish;
-  const unifyPreviewHold = unifyPdfPreview.holdSession;
   const unifyPreviewRemap = unifyPdfPreview.remap;
   const unifyPreviewSetHidden = unifyPdfPreview.setHiddenKeys;
 
@@ -3403,7 +3402,6 @@ export default function MainScreen({
                       hiddenKeys,
                       focusInst,
                       previewOnly,
-                      skipDraw,
                     }) => {
                       if (!previewOnly) {
                         setUnifyListClusters(
@@ -3414,16 +3412,12 @@ export default function MainScreen({
                         focusInst?.pageNum != null
                           ? Number(focusInst.pageNum)
                           : pdf.currentPage;
-                      if (skipDraw) {
-                        unifyPreviewHold(clusters, chosenByKey, hiddenKeys);
-                      } else {
-                        unifyPreviewPublish(
-                          page,
-                          clusters,
-                          chosenByKey,
-                          hiddenKeys,
-                        );
-                      }
+                      unifyPreviewPublish(
+                        page,
+                        clusters,
+                        chosenByKey,
+                        hiddenKeys,
+                      );
                       if (focusInst) {
                         setConsistencyFocus('rules');
                         setLastConsistencyPane('rules');
@@ -3468,6 +3462,7 @@ export default function MainScreen({
                     onApplyChosenToManualList={
                       manuscript.addUnifyChosenToManualList
                     }
+                    manualListCount={manuscript.manualGroups.length}
                     onPreviewClear={unifyPreviewClear}
                     onPreviewHiddenChange={unifyPreviewSetHidden}
                     formatPageLabel={formatMatchLabel}
@@ -3731,22 +3726,17 @@ export default function MainScreen({
                     hiddenKeys,
                     focusInst,
                     previewOnly,
-                    skipDraw,
                   }) => {
                     const page =
                       focusInst?.pageNum != null
                         ? Number(focusInst.pageNum)
                         : pdf.currentPage;
-                    if (skipDraw) {
-                      unifyPreviewHold(clusters, chosenByKey, hiddenKeys);
-                    } else {
-                      unifyPreviewPublish(
-                        page,
-                        clusters,
-                        chosenByKey,
-                        hiddenKeys,
-                      );
-                    }
+                    unifyPreviewPublish(
+                      page,
+                      clusters,
+                      chosenByKey,
+                      hiddenKeys,
+                    );
                     if (focusInst) {
                       setConsistencyFocus('rules');
                       setLastConsistencyPane('rules');

@@ -84,22 +84,6 @@ export function useUnifyPdfPreview({ pageTexts = [] } = {}) {
   const pageTextsRef = useRef(pageTexts);
   pageTextsRef.current = pageTexts;
 
-  /**
-   * 세션 클러스터만 받는다. setGroups(그리기)는 하지 않는다.
-   * @param {UnifySpacingCluster[]} [clusters]
-   * @param {Map<string, string>} [chosenByKey]
-   * @param {Set<string>} [hiddenKeys]
-   */
-  const holdSession = useCallback((clusters, chosenByKey, hiddenKeys) => {
-    snapshotRef.current = {
-      clusters: clusters ?? [],
-      chosenByKey: chosenByKey ?? new Map(),
-      hiddenKeys: hiddenKeys ?? new Set(),
-      active: true,
-    };
-    setSessionActive((clusters ?? []).length > 0);
-  }, []);
-
   const clear = useCallback(() => {
     snapshotRef.current = {
       clusters: [],
@@ -267,7 +251,6 @@ export function useUnifyPdfPreview({ pageTexts = [] } = {}) {
     buildSessionExportGroups,
     clear,
     publish,
-    holdSession,
     remap,
     setHiddenKeys,
     onPageChange,
