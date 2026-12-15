@@ -315,7 +315,9 @@ export default function PdfCenterStage({
                     </p>
                     <p className="pdf-dropzone__scan-note">
                       <span className="pdf-support-msg__scan">
-                        스캔 PDF는 읽을 수 없어요ㅠ
+                        원고를 서버에 저장하지 않습니다
+                        <br />
+                        스캔 PDF는 읽을 수 없습니다
                       </span>
                     </p>
                   </footer>
@@ -359,7 +361,11 @@ export default function PdfCenterStage({
                 100MB 이하 권장 · 신국판 300페이지 내외
               </p>
               <p className="pdf-dropzone__scan-note">
-                <span className="pdf-support-msg__scan">스캔 PDF는 읽을 수 없어요ㅠ</span>
+                <span className="pdf-support-msg__scan">
+                  원고를 서버에 저장하지 않습니다
+                  <br />
+                  스캔 PDF는 읽을 수 없습니다
+                </span>
               </p>
             </footer>
             </div>

@@ -17,7 +17,10 @@ import {
 describe('isDictLinkableHighlight', () => {
   it('맞춤법 탭 결과 카드와 같은 범위에만 사전 링크를 붙인다', () => {
     expect(isDictLinkableHighlight('spelling', 'spelling')).toBe(true);
-    expect(isDictLinkableHighlight('spelling', 'spacing-folder')).toBe(true);
+    expect(isDictLinkableHighlight('spelling', 'spacing-folder')).toBe(false);
+    expect(isDictLinkableHighlight('spelling', 'spacing:latinAcronymJosa')).toBe(
+      false,
+    );
     expect(isDictLinkableHighlight('spelling', 'caution')).toBe(false);
     expect(isDictLinkableHighlight('spelling', 'loanword')).toBe(false);
     expect(isDictLinkableHighlight('spelling', 'manual')).toBe(false);
@@ -478,6 +481,36 @@ describe('stripListGrammarHyphen', () => {
 
   it('말풍선 후보의 띄움 기호는 공백으로 바꾼 뒤 어미를 뗀다', () => {
     expect(stripListGrammarHyphen('놓아\u2228주다', '놓아주다')).toBe('놓아 주');
+  });
+});
+
+describe('spellingSuggestedReplace 영문 약어 조사', () => {
+  it('→ 오버레이가 없어도 고칠 말을 상자용 수정안에 넣는다', () => {
+    expect(
+      spellingSuggestedReplace(
+        { matchedText: 'SNS을' },
+        null,
+        { suggestedText: 'SNS를', matchedText: 'SNS을' },
+      ),
+    ).toBe('SNS를');
+    const payload = highlightToManualEditPayload(
+      {
+        start: 0,
+        end: 5,
+        matchedText: 'SNS을',
+        category: 'spacing:latinAcronymJosa',
+        editPayload: {
+          pageNum: 1,
+          index: 0,
+          find: 'SNS을',
+          matchedText: 'SNS을',
+          suggestedText: 'SNS를',
+          replace: 'SNS를',
+        },
+      },
+      { pageNum: 1, text: 'SNS을 쓴다' },
+    );
+    expect(payload.replace).toBe('SNS를');
   });
 });
 

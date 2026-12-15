@@ -128,7 +128,13 @@ export function spellingSuggestedReplace(highlight, layer, base) {
     );
   }
   const overlay = String(highlight?.overlayReplace ?? '').trim();
-  if (!overlay.startsWith('→')) return '';
+  if (!overlay.startsWith('→')) {
+    const fromBase = String(base?.suggestedText ?? base?.replace ?? '').trim();
+    if (fromBase && !fromBase.includes(',')) {
+      return stripListGrammarHyphen(fromBase, matched);
+    }
+    return '';
+  }
   return stripListGrammarHyphen(
     overlayDictLookupWord(
       overlay,
@@ -140,12 +146,13 @@ export function spellingSuggestedReplace(highlight, layer, base) {
 
 /**
  * 말풍선에 사전 링크를 붙일 강조인가. 결과 카드(맞춤법 탭)와 같은 범위다.
- * 일관성·편집자 검토·외래어·직접 입력은 카드에서도 링크가 없으므로 말풍선에도 붙이지 않는다.
+ * 일관성·편집자 검토·외래어·직접 입력·띄어쓰기 폴더는 카드에서도 링크가 없으므로 말풍선에도 붙이지 않는다.
  * @param {string | undefined} source 'spelling' | 'consistency'
  * @param {string | undefined} category 결과 그룹의 category
  */
 export function isDictLinkableHighlight(source, category) {
   if (source !== 'spelling') return false;
+  if (String(category ?? '').startsWith('spacing')) return false;
   return category !== 'caution' && category !== 'loanword' && category !== 'manual';
 }
 

@@ -19,7 +19,7 @@ import {
 export const ADNOMINAL_DEP_CATEGORY = '관형사형+의존명사';
 export const ADNOMINAL_DEP_LABEL = '관형사형+의존명사';
 export const ADNOMINAL_DEP_TIP =
-  '「한글 맞춤법」 제42항: 관형사형 어미 뒤 의존명사(수·것·거·줄·만큼·지·데·무렵·녘·때문·동안)는 띄어 씀. 무렵·녘·때문·동안은 붙여 쓴 전체가 『표준국어대사전』 표제어이면 잡지 않음. 조사가 붙은 하는데다·좋은데가는 잡고, 연결어미로 쓰인 하는데·없는데·없는데도는 잡지 않는다.';
+  '「한글 맞춤법」 제42항: 관형사형 어미 뒤 의존명사(수·것·거·줄·만큼·지·데·무렵·녘·때문·동안)는 띄어 씀. 무렵·녘·때문·동안은 붙여 쓴 전체가 『표준국어대사전』 표제어이면 잡지 않음.';
 /** 「때」는 사전 품사 명사. 제42항 이름·안내문을 쓰지 않는다. */
 export const ADNOMINAL_TTAE_LABEL = '때(명사)';
 export const ADNOMINAL_TTAE_TIP =
