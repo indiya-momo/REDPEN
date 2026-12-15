@@ -40,6 +40,11 @@ import {
   findNJiDurationSpacingHits,
 } from './nJiDurationSpacing.js';
 import {
+  LATIN_ACRONYM_JOSA_LABEL,
+  LATIN_ACRONYM_JOSA_TIP,
+  findLatinAcronymJosaHits,
+} from './latinAcronymJosa.js';
+import {
   N_BA_LABEL,
   N_BA_TIP,
   findNBaDependentNounHits,
@@ -146,6 +151,12 @@ export const SPACING_CATEGORY_DEFS = [
     label: N_JI_DURATION_LABEL,
     tip: N_JI_DURATION_TIP,
     findHits: findNJiDurationSpacingHits,
+  },
+  {
+    id: 'latin-josa',
+    label: LATIN_ACRONYM_JOSA_LABEL,
+    tip: LATIN_ACRONYM_JOSA_TIP,
+    findHits: findLatinAcronymJosaHits,
   },
   {
     id: 'n-ba',
