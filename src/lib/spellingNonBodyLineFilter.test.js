@@ -145,6 +145,20 @@ describe('pruneSpellingHitsOnNonBodyLines', () => {
     expect(next[0].instances).toEqual([bodyNum]);
   });
 
+  it('글꼴이 깨진 줄 안의 지적을 뺀다', () => {
+    const garbled =
+      '穗捿랍락!;릅!❺빞차⃝!빘빓빘빟뼒!빟뼒!㉣㉣뼒!빖빓뾎빜빖';
+    const page = {
+      pageNum: 11,
+      text: `${garbled}\n16세기 후반 근세 군사혁신의 일례로서\n`,
+    };
+    const onGarbled = hit(11, page.text, '!빟');
+    const body = hit(11, page.text, '군사');
+    const groups = [{ find: 'x', replace: 'y', instances: [onGarbled, body] }];
+    const next = pruneSpellingHitsOnNonBodyLines(groups, [page]);
+    expect(next[0].instances).toEqual([body]);
+  });
+
   it('page.text를 바꾸지 않는다', () => {
     const before = p1.text;
     pruneSpellingHitsOnNonBodyLines(

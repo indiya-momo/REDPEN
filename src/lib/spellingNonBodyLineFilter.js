@@ -1,5 +1,5 @@
 /**
- * 맞춤법 검수가 끝난 결과에서 쪽번호·머리말·바닥글 줄 안의 지적을 뺀다.
+ * 맞춤법 검수가 끝난 결과에서 쪽번호·머리말·바닥글·글꼴 깨진 줄 안의 지적을 뺀다.
  * 줄 분류는 페이지 경계 이음과 같은 것을 쓴다(pageBoundaryWordJoin). page.text·오프셋은 바꾸지 않는다.
  * 매칭 로직(ruleEngine·cautionRules)은 건드리지 않는다.
  * @see project-docs/page-boundary-word-join-2026-11-30.md
@@ -14,6 +14,24 @@ import {
 import { normalizeTxtLineKey } from './pdfTxtBodyClean.js';
 
 const NON_BODY_KINDS = new Set(['page-number', 'chrome']);
+
+/** 「!」+한글 음절이 한 줄에 2번 이상. */
+const BANG_HANGUL_RE = /![가-힣]/g;
+/** ❶~❿ · ㉠~㉻ · 합용 원(U+20DD) — PDF 글꼴 깨짐 표지. */
+const GARBLED_MARK_RE = /[❶-❿㉠-㉻\u20DD]/u;
+
+/**
+ * PDF 글꼴이 깨져 읽히는 줄인가. 지우지 않고 검수 결과에서만 건너뛴다.
+ * @param {string} line
+ */
+export function isGarbledProofreadLine(line) {
+  const s = String(line ?? '');
+  if (!s) return false;
+  BANG_HANGUL_RE.lastIndex = 0;
+  const bangHangul = s.match(BANG_HANGUL_RE);
+  if ((bangHangul?.length ?? 0) >= 2) return true;
+  return GARBLED_MARK_RE.test(s);
+}
 
 /**
  * @param {import('./pdfService.js').PageData[]} pages
@@ -79,7 +97,25 @@ function nonBodyRanges(text, keys) {
   let start = 0;
   for (const part of String(text ?? '').split('\n')) {
     const end = start + part.length;
-    if (isNonBodyPart(part, keys)) ranges.push({ start, end });
+    if (isNonBodyPart(part, keys) || isGarbledProofreadLine(part)) {
+      ranges.push({ start, end });
+    }
+    start = end + 1;
+  }
+  return ranges;
+}
+
+/**
+ * TXT처럼 줄 y·fontH가 없어도 글꼴 깨진 줄 구간을 모은다.
+ * @param {string} text
+ * @returns {{ start: number, end: number }[]}
+ */
+function garbledRanges(text) {
+  const ranges = [];
+  let start = 0;
+  for (const part of String(text ?? '').split('\n')) {
+    const end = start + part.length;
+    if (isGarbledProofreadLine(part)) ranges.push({ start, end });
     start = end + 1;
   }
   return ranges;
@@ -128,7 +164,6 @@ export function pruneSpellingHitsOnNonBodyLines(groups, pages) {
   const list = Array.isArray(groups) ? groups : [];
   if (!list.some((g) => g?.instances?.length)) return list;
   const keysByPage = collectNonBodyLineKeysByPage(pages);
-  if (!keysByPage.size) return list;
   const pageByNum = new Map((pages ?? []).map((p) => [p.pageNum, p]));
   /** @type {Map<number, { start: number, end: number }[]>} */
   const rangeCache = new Map();
@@ -136,7 +171,11 @@ export function pruneSpellingHitsOnNonBodyLines(groups, pages) {
     if (rangeCache.has(pageNum)) return rangeCache.get(pageNum);
     const keys = keysByPage.get(pageNum);
     const page = pageByNum.get(pageNum);
-    const ranges = keys && page ? nonBodyRanges(page.text, keys) : [];
+    const ranges = page
+      ? keys
+        ? nonBodyRanges(page.text, keys)
+        : garbledRanges(page.text)
+      : [];
     rangeCache.set(pageNum, ranges);
     return ranges;
   };
