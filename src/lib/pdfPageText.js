@@ -472,6 +472,8 @@ const LINE_X_RIGHTWARD_GAP_EM = 0.5;
 const WIDTH_ESTIMATE_EM = 1;
 /** 보고 width가 추정의 이 배 초과면 과장으로 보고 추정 사용 */
 const WIDTH_INFLATE_RATIO = 1.75;
+/** 공백만 있는 항목: 앞 끝·뒤 시작이 이 배수 이내면 글에 넣지 않음(폭 0 맞닿은 공백) */
+const TOUCHING_WHITESPACE_EM = 0.1;
 /** 조판 PDF 검색·출력 이중 레이어 — 좌표 양자화(한컴 등 x·y 1~2pt 흔들림) */
 const OVERLAY_POS_BUCKET_PT = 2;
 
@@ -649,6 +651,22 @@ function shouldStartNewTextLine(prev, item) {
   return false;
 }
 
+function isTouchingWhitespaceItem(entries, i) {
+  if (i <= 0 || i >= entries.length - 1) return false;
+  const item = entries[i].item;
+  if (!/^\s+$/.test(item.str ?? '')) return false;
+  const prev = entries[i - 1].item;
+  const next = entries[i + 1].item;
+  const prevEnd = pdfItemXEnd(prev);
+  const nextStart = next.transform?.[4] ?? 0;
+  const fs = Math.max(
+    pdfItemFontSize(prev),
+    pdfItemFontSize(item),
+    pdfItemFontSize(next),
+  );
+  return Math.abs(nextStart - prevEnd) <= fs * TOUCHING_WHITESPACE_EM;
+}
+
 /**
  * @param {{ item: import('pdfjs-dist').TextItem, itemIndex: number }[]} entries
  * @param {string} text
@@ -666,6 +684,7 @@ function appendBuiltLine(entries, text, itemRefs, shouldGapSpace, opts = {}) {
 
   for (let i = 0; i < entries.length; i++) {
     const { item, itemIndex } = entries[i];
+    if (isTouchingWhitespaceItem(entries, i)) continue;
     const start = text.length;
     // �(U+FFFD) → 공백: 길이 동일해 itemRefs 오프셋 유지
     text += sanitizePdfTextFragment(item.str);
