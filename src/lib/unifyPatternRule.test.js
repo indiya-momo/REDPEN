@@ -515,6 +515,36 @@ describe('unifyPatternRule', () => {
     expect(rules.some((r) => r.confirmedKey === '알아내고')).toBe(true);
   });
 
+  it('1차 계열 세트면 그 접미/접두만 2차 시드한다', () => {
+    const marketing = {
+      key: '마케팅업계',
+      variants: ['마케팅업계', '마케팅 업계'],
+    };
+    const finance = {
+      key: '금융업계',
+      variants: ['금융업계', '금융 업계'],
+    };
+    const rules = collectPatternRulesFromRegistrations(
+      new Map([
+        ['마케팅업계', '마케팅업계'],
+        ['금융업계', '금융업계'],
+      ]),
+      [marketing, finance],
+      {
+        groups: [
+          {
+            type: 'series',
+            affixType: 'suffix',
+            affix: '업계',
+            clusters: [marketing, finance],
+          },
+        ],
+      },
+    );
+    expect(rules.map((r) => r.template)).toEqual(['@업계']);
+    expect(rules.some((r) => r.template === '마케팅@')).toBe(false);
+  });
+
   it('다 head면 @성장 후보와 score를 만든다', () => {
     const candidates = collectPatternRuleCandidates(
       new Map([['경제성장', '경제성장']]),

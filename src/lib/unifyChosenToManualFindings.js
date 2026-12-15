@@ -30,7 +30,7 @@ export function unifySeriesLabelFromGroup(group) {
 }
 
 /**
- * 계열(2개 이상 클러스터)만 클러스터 키 → 라벨. 나중에 온 그룹이 덮는다.
+ * 표기 통일 계열 그룹 → 클러스터 키 라벨. 나중에 온 그룹이 덮는다.
  * @param {readonly { type?: string, clusters?: readonly { key?: string }[] }[] | null | undefined} groups
  * @returns {Map<string, string>}
  */
@@ -40,11 +40,49 @@ export function seriesLabelByClusterKey(groups) {
   for (const group of groups ?? []) {
     const label = unifySeriesLabelFromGroup(group);
     if (!label) continue;
-    const clusters = group.clusters ?? [];
-    if (clusters.length < 2) continue;
-    for (const cluster of clusters) {
+    for (const cluster of group.clusters ?? []) {
       const key = String(cluster?.key ?? '');
       if (key) map.set(key, label);
+    }
+  }
+  return map;
+}
+
+/**
+ * 1·2차 계열 세트에 들어 있거나, 그 접두/접미에 속하는 키에 라벨을 붙인다.
+ * 접미 세트가 접두보다 나중(덮음).
+ * @param {Iterable<string> | null | undefined} keys
+ * @param {readonly { type?: string, affixType?: string, affix?: string, clusters?: readonly { key?: string }[] }[] | null | undefined} groups
+ * @returns {Map<string, string>}
+ */
+export function fillUnifySeriesLabels(keys, groups) {
+  const map = seriesLabelByClusterKey(groups);
+  /** @type {{ affixType: 'prefix' | 'suffix', affix: string, label: string }[]} */
+  const series = [];
+  for (const group of groups ?? []) {
+    const label = unifySeriesLabelFromGroup(group);
+    const affix = String(group?.affix ?? '').trim();
+    if (!label || !affix) continue;
+    series.push({
+      affixType: group.affixType === 'prefix' ? 'prefix' : 'suffix',
+      affix,
+      label,
+    });
+  }
+  series.sort((a, b) => {
+    if (a.affixType === b.affixType) return 0;
+    return a.affixType === 'suffix' ? 1 : -1;
+  });
+  for (const key of keys ?? []) {
+    const k = String(key ?? '');
+    if (!k || map.has(k)) continue;
+    for (const item of series) {
+      if (k.length <= item.affix.length) continue;
+      const hit =
+        item.affixType === 'prefix'
+          ? k.startsWith(item.affix)
+          : k.endsWith(item.affix);
+      if (hit) map.set(k, item.label);
     }
   }
   return map;

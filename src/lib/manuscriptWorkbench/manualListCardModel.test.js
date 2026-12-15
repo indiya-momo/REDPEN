@@ -446,7 +446,7 @@ describe('groupManualListRows', () => {
     expect(groups.find((g) => g.type === 'phrase')?.find).toBe('도쿄 신오쿠보');
   });
 
-  it('계열 라벨이 하나뿐이면 대분류를 만들지 않는다', () => {
+  it('계열 라벨이 하나여도 대분류로 둔다', () => {
     const rows = buildManualListRows({
       manualGroups: [
         {
@@ -468,7 +468,11 @@ describe('groupManualListRows', () => {
     });
     const groups = groupManualListRows(rows);
     expect(groups).toHaveLength(1);
-    expect(groups[0].type).toBe('phrase');
+    expect(groups[0]).toMatchObject({
+      type: 'series',
+      seriesLabel: '@업계',
+      count: 1,
+    });
   });
 });
 

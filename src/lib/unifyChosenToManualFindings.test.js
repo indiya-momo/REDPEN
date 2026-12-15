@@ -3,6 +3,7 @@ import { discoverSpacingUnifyCandidates } from './unifyCandidateDiscover.js';
 import {
   addUnifyChosenManualFindings,
   collectUnifyChosenManualFindings,
+  fillUnifySeriesLabels,
   seriesLabelByClusterKey,
 } from './unifyChosenToManualFindings.js';
 
@@ -217,6 +218,39 @@ describe('seriesLabelByClusterKey', () => {
     expect(map.get('마케팅업계')).toBe('@업계');
     expect(map.get('마케팅회사')).toBe('마케팅@');
     expect(map.get('택시업계')).toBe('@업계');
+    expect(map.has('도쿄신오쿠보')).toBe(false);
+  });
+
+  it('계열 한 클러스터도 라벨을 붙인다', () => {
+    const map = seriesLabelByClusterKey([
+      {
+        type: 'series',
+        affixType: 'suffix',
+        affix: '업계',
+        label: '@업계',
+        clusters: [{ key: '마케팅업계' }],
+      },
+    ]);
+    expect(map.get('마케팅업계')).toBe('@업계');
+  });
+});
+
+describe('fillUnifySeriesLabels', () => {
+  it('1차 @업계 세트에 속하는 2차 키에도 라벨을 붙인다', () => {
+    const map = fillUnifySeriesLabels(
+      ['마케팅업계', '보험업계', '도쿄신오쿠보'],
+      [
+        {
+          type: 'series',
+          affixType: 'suffix',
+          affix: '업계',
+          label: '@업계',
+          clusters: [{ key: '마케팅업계' }, { key: '택시업계' }],
+        },
+      ],
+    );
+    expect(map.get('마케팅업계')).toBe('@업계');
+    expect(map.get('보험업계')).toBe('@업계');
     expect(map.has('도쿄신오쿠보')).toBe(false);
   });
 });

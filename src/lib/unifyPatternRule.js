@@ -1511,17 +1511,42 @@ export function isUnifyPatternSeedEligibleCluster(cluster) {
 }
 
 /**
+ * 1차 계열(2클러스터 이상)에 속한 키 → 그 세트 접두/접미만.
+ * @param {readonly { type?: string, affixType?: string, clusters?: readonly { key?: string }[] }[] | null | undefined} groups
+ * @returns {Map<string, 'prefix' | 'suffix'>}
+ */
+function seriesAffixTypeByClusterKey(groups) {
+  /** @type {Map<string, 'prefix' | 'suffix'>} */
+  const map = new Map();
+  for (const group of groups ?? []) {
+    if (group?.type !== 'series') continue;
+    const clusters = group.clusters ?? [];
+    if (clusters.length < 2) continue;
+    const affixType = group.affixType === 'prefix' ? 'prefix' : 'suffix';
+    for (const cluster of clusters) {
+      const key = String(cluster?.key ?? '');
+      if (key) map.set(key, affixType);
+    }
+  }
+  return map;
+}
+
+/**
  * 1차 등록(및 soft 미리찍기 병합 chosen)에서 접두·접미 패턴 규칙만 모은다 (매칭 전).
+ * 1차 표기 통일 세트(계열)에 들어 있으면 그 접두/접미만 시드한다.
  * soft 80%는 사용자가 안 건드린 채택이므로 확정 등록과 동일하게 시드한다.
  * @param {Map<string, string> | Iterable<[string, string]>} registeredVariants
  * @param {import('./unifyCandidateDiscover.js').UnifySpacingCluster[]} clusters
+ * @param {{ groups?: readonly { type?: string, affixType?: string, clusters?: readonly { key?: string }[] }[] | null }} [opts]
  * @returns {UnifyPatternRule[]}
  */
 export function collectPatternRulesFromRegistrations(
   registeredVariants,
   clusters,
+  opts = {},
 ) {
   const clusterByKey = new Map((clusters ?? []).map((c) => [c.key, c]));
+  const seriesAffixByKey = seriesAffixTypeByClusterKey(opts.groups);
   const entries =
     registeredVariants instanceof Map
       ? [...registeredVariants.entries()]
@@ -1532,10 +1557,17 @@ export function collectPatternRulesFromRegistrations(
   for (const [key, chosen] of entries) {
     const cluster = clusterByKey.get(key);
     if (!isUnifyPatternSeedEligibleCluster(cluster)) continue;
-    for (const builder of [
-      buildSuffixPatternRuleFromChoice,
-      buildPrefixPatternRuleFromChoice,
-    ]) {
+    const seriesAffix = seriesAffixByKey.get(key);
+    const builders =
+      seriesAffix === 'suffix'
+        ? [buildSuffixPatternRuleFromChoice]
+        : seriesAffix === 'prefix'
+          ? [buildPrefixPatternRuleFromChoice]
+          : [
+              buildSuffixPatternRuleFromChoice,
+              buildPrefixPatternRuleFromChoice,
+            ];
+    for (const builder of builders) {
       const rule = builder(cluster, chosen);
       if (!rule) continue;
       if (!rulesById.has(rule.id)) rulesById.set(rule.id, rule);
@@ -1606,10 +1638,12 @@ export function collectPatternRuleCandidates(
   registeredVariants,
   clusters,
   pageTexts,
+  opts = {},
 ) {
   const rules = collectPatternRulesFromRegistrations(
     registeredVariants,
     clusters,
+    opts,
   );
 
   // 1차 soft/등록 키를 skip하지 않음 — 시드 confirmedKey도 mismatch에서 빼지 않음.
@@ -1628,7 +1662,7 @@ export function collectPatternRuleCandidates(
  * @param {Map<string, string> | Iterable<[string, string]>} registeredVariants
  * @param {import('./unifyCandidateDiscover.js').UnifySpacingCluster[]} clusters
  * @param {{ pageNum?: number, text?: string, textLayout?: string }[]} pageTexts
- * @param {{ yieldMs?: number }} [opts]
+ * @param {{ yieldMs?: number, groups?: readonly { type?: string, affixType?: string, clusters?: readonly { key?: string }[] }[] | null }} [opts]
  * @returns {Promise<PatternRuleCandidate[]>}
  */
 export async function collectPatternRuleCandidatesAsync(
@@ -1641,6 +1675,7 @@ export async function collectPatternRuleCandidatesAsync(
   const rules = collectPatternRulesFromRegistrations(
     registeredVariants,
     clusters,
+    opts,
   );
   /** @type {PatternRuleCandidate[]} */
   const out = [];

@@ -1920,17 +1920,23 @@ details[open] > summary .details-chevron::before {
 .check-all-timeline__privacy-type {
   display: inline;
   max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .check-all-timeline__privacy-ch {
+  display: inline-block;
   opacity: 0;
   animation-name: loading-ch-in;
-  animation-duration: 1ms;
-  animation-fill-mode: forwards;
-  animation-timing-function: step-end;
+  animation-duration: 250ms;
+  animation-fill-mode: both;
+  animation-timing-function: step-start;
 }
 
 @keyframes loading-ch-in {
+  from {
+    opacity: 0;
+  }
   to {
     opacity: 1;
   }

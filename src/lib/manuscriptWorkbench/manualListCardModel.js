@@ -495,10 +495,6 @@ function nestUnifySeriesPhrases(phraseGroups) {
   /** @type {object[]} */
   const out = [];
   for (const [label, kids] of bySeries) {
-    if (kids.length < 2) {
-      out.push(...kids);
-      continue;
-    }
     const children = kids.toSorted((a, b) => {
       if (a.pageNum !== b.pageNum) return a.pageNum - b.pageNum;
       return String(a.find ?? '').localeCompare(String(b.find ?? ''), 'ko');
@@ -522,7 +518,7 @@ function nestUnifySeriesPhrases(phraseGroups) {
 
 /**
  * 본보조 결과처럼 같은 말은 한 줄. 펼침용 쪽은 rows에 남긴다.
- * 표기 통일 계열(2말 이상)은 `@업계` 아래로 모은다.
+ * 표기 통일 계열은 `@업계` 아래로 모은다.
  * 조판(줄바꿈·행갈이·들여쓰기)만 쪽 단위로 둔다.
  * @param {object[]} rows
  * @returns {{

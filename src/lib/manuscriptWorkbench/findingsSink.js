@@ -139,6 +139,9 @@ export function addManualFindingToGroups(groups, manual) {
     if (already) return groups ?? [];
     next[at].instances.push(inst);
     if (manual.fromUnify === true) next[at].fromUnify = true;
+    if (inst.unifySeriesLabel) {
+      next[at].unifySeriesLabel = inst.unifySeriesLabel;
+    }
     if (inst.unifyGroupCount) {
       const prev = Number(next[at].unifyGroupCount) || 0;
       if (inst.unifyGroupCount > prev) {
@@ -157,6 +160,9 @@ export function addManualFindingToGroups(groups, manual) {
     tip: String(manual.tip ?? '').trim(),
     instances: [inst],
     ...(manual.fromUnify === true ? { fromUnify: true } : {}),
+    ...(inst.unifySeriesLabel
+      ? { unifySeriesLabel: inst.unifySeriesLabel }
+      : {}),
     ...(inst.unifyGroupCount
       ? { unifyGroupCount: inst.unifyGroupCount }
       : {}),

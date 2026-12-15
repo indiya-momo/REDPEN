@@ -398,11 +398,17 @@ export function useManuscriptWorkbench({
   }, [draft, replace, tip, pageTexts, editingTarget]);
 
   const removeManual = useCallback((inst) => {
-    setManualGroups((groups) =>
-      inst?.unifyBundle
-        ? removeManualUnifyBundle(groups, inst)
-        : removeManualInstance(groups, inst),
-    );
+    const list = Array.isArray(inst) ? inst : inst ? [inst] : [];
+    if (!list.length) return;
+    setManualGroups((groups) => {
+      let next = groups;
+      for (const row of list) {
+        next = row?.unifyBundle
+          ? removeManualUnifyBundle(next, row)
+          : removeManualInstance(next, row);
+      }
+      return next;
+    });
   }, []);
 
   const searchGroups = useMemo(
@@ -456,7 +462,13 @@ export function useManuscriptWorkbench({
   }, [draft, currentPage, layoutMarks]);
 
   const removeLayoutMark = useCallback((id) => {
-    setLayoutMarks((prev) => removeLayoutMarkById(prev, id));
+    const ids = Array.isArray(id) ? id : id ? [id] : [];
+    if (!ids.length) return;
+    setLayoutMarks((prev) => {
+      let next = prev;
+      for (const one of ids) next = removeLayoutMarkById(next, one);
+      return next;
+    });
   }, []);
 
   const currentPageHasText = useMemo(() => {

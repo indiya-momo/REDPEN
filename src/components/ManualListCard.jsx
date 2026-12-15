@@ -90,17 +90,30 @@ function PagePreview({ row }) {
   );
 }
 
-function ChipButton({ selected, label, count, onClick }) {
+function ChipButton({ selected, label, count, onClick, onClear, canClear }) {
   return (
-    <button
-      type="button"
-      className={`page-chip${selected ? ' page-chip--current' : ''}`}
-      aria-pressed={selected}
-      onClick={onClick}
-    >
-      <span className="page-chip__page">{label}</span>
-      <span className="page-chip__bundle">{count}</span>
-    </button>
+    <span className="manual-list-card__chip-wrap">
+      <button
+        type="button"
+        className={`page-chip${selected ? ' page-chip--current' : ''}`}
+        aria-pressed={selected}
+        onClick={onClick}
+      >
+        <span className="page-chip__page">{label}</span>
+        <span className="page-chip__bundle">{count}</span>
+      </button>
+      {onClear ? (
+        <button
+          type="button"
+          className="manual-list-card__remove"
+          onClick={onClear}
+          disabled={!canClear}
+          aria-label={`${label} 지우기`}
+        >
+          <X size={14} strokeWidth={2.25} aria-hidden />
+        </button>
+      ) : null}
+    </span>
   );
 }
 
@@ -240,6 +253,22 @@ export default function ManualListCard({
     for (const row of group.rows) rowRemove(row);
   }
 
+  function removeKind(kindId) {
+    /** @type {object[]} */
+    const manuals = [];
+    /** @type {string[]} */
+    const layoutIds = [];
+    for (const row of rows) {
+      if (row.kindId !== kindId) continue;
+      if (row.source === 'manual') manuals.push(row.payload);
+      else if (row.source === 'layout' && row.payload?.id) {
+        layoutIds.push(row.payload.id);
+      }
+    }
+    if (manuals.length) onRemoveManualInstance?.(manuals);
+    if (layoutIds.length) onRemoveLayoutMark?.(layoutIds);
+  }
+
   function highlightRow(row) {
     if (row?.source === 'manual') {
       (onHighlightInstance ?? onSelectInstance)?.(row.payload);
@@ -345,15 +374,24 @@ export default function ManualListCard({
           aria-label="낱말 또는 쪽수"
         />
         <div className="manual-list-card__chips" aria-label="유형">
-          {MANUAL_LIST_KIND_CHIPS.map((item) => (
-            <ChipButton
-              key={item.id}
-              selected={kindIds.includes(item.id)}
-              label={item.label}
-              count={kindCounts[item.id] ?? 0}
-              onClick={() => toggleKind(item.id)}
-            />
-          ))}
+          {MANUAL_LIST_KIND_CHIPS.map((item) => {
+            const count = kindCounts[item.id] ?? 0;
+            const canClear =
+              count > 0 &&
+              ((item.id === 'manual-add' && !!onRemoveManualInstance) ||
+                (item.id !== 'manual-add' && !!onRemoveLayoutMark));
+            return (
+              <ChipButton
+                key={item.id}
+                selected={kindIds.includes(item.id)}
+                label={item.label}
+                count={count}
+                onClick={() => toggleKind(item.id)}
+                onClear={() => removeKind(item.id)}
+                canClear={canClear}
+              />
+            );
+          })}
         </div>
       </div>
       {rows.length === 0 ? (

@@ -42,7 +42,7 @@ import {
 import { showAppAlert } from '../../lib/appDialog.js';
 import { isGuestBrowseActive, guestBrowseAllowsUnifyPhase2Local } from '../../lib/guestBrowsePolicy.js';
 import { isUnifyPhase2PatternEnabled } from '../../lib/featureFlags.js';
-import { buildSeriesMajoritySoftPreselect, buildPatternDirectionSoftPreselect } from '../../lib/unifySeriesMajorityPreselect.js';
+import { buildPatternDirectionSoftPreselect } from '../../lib/unifySeriesMajorityPreselect.js';
 import {
   mergeUnifyChosenMaps,
   resolveGlobalChosenSpacing,
@@ -59,7 +59,7 @@ import { confirmUnifyCandidateFindBeforeRun, alertUnifyCandidateFindAfterRun, al
 import { filterGroupsByDocSuffixOrphan } from '../../lib/unifyNoiseDocSuffixOrphan.js';
 import {
   collectUnifyChosenManualFindings,
-  seriesLabelByClusterKey,
+  fillUnifySeriesLabels,
 } from '../../lib/unifyChosenToManualFindings.js';
 import {
   buildUnifyFindSessionSnapshot,
@@ -148,6 +148,27 @@ function afterPaint() {
     }
     setTimeout(resolve, 0);
   });
+}
+
+/**
+ * 2차 완료 후 1차 배너에 남기는 조건형 라벨.
+ * @param {import('../../lib/unifyCandidateGrouping.js').ClusterGroup[] | null | undefined} groups
+ * @param {Map<string, string>} registered
+ * @param {Map<string, string>} pre
+ * @returns {string[]}
+ */
+function collectPhase2DoneLabels(groups, registered, pre) {
+  const doneLabels = [];
+  for (const group of groups ?? []) {
+    const direction = resolveSeriesChosenSpacing(group, registered, pre);
+    if (!direction) continue;
+    const label = formatPatternRuleConditionLabel({
+      template: group.template || group.label,
+      direction,
+    });
+    if (label) doneLabels.push(label);
+  }
+  return doneLabels;
 }
 
 /**
@@ -1031,6 +1052,11 @@ export default function UnifyCandidateFindPanel({
   const [phase2PrimaryChosen, setPhase2PrimaryChosen] = useState(
     () => /** @type {Map<string, string>} */ (new Map()),
   );
+  /** 2차 진입 직전 1차 등록·미리찍기 — 담기·종료 후 같은 모양으로 복귀 */
+  const phase2PrimaryUiRef = useRef({
+    registered: /** @type {Map<string, string>} */ (new Map()),
+    pre: /** @type {Map<string, string>} */ (new Map()),
+  });
   const secondaryClusters = useMemo(
     () => secondaryGroups.flatMap((g) => g.clusters),
     [secondaryGroups],
@@ -1562,6 +1588,7 @@ export default function UnifyCandidateFindPanel({
         chosen,
         clusters,
         pageTexts,
+        { groups: findListGroups },
       );
 
       // 후보 없음 → 안내 후 1차 유지 (1차 목록·phase는 건드리지 않음)
@@ -1647,6 +1674,10 @@ export default function UnifyCandidateFindPanel({
         );
       }
       // 목록·phase를 한 번에 (빈 secondary_pairs 중간 상태 금지 → 팝업/칩 레이스 방지)
+      phase2PrimaryUiRef.current = {
+        registered: new Map(registeredVariants),
+        pre: new Map(preSelected),
+      };
       setPhase2PrimaryChosen(new Map(chosen));
       setPreSelected(phase2Soft);
       setPhase2DoneLabels([]);
@@ -1675,8 +1706,10 @@ export default function UnifyCandidateFindPanel({
         clusters: nextClusters,
       });
     } finally {
-      phase2EnteringRef.current = false;
       setPhase2Entering(false);
+      if (!groupsForBackgroundEnrich?.length) {
+        phase2EnteringRef.current = false;
+      }
     }
 
     // bbox·쪽 칩 enrich — listReady·로딩 해제 이후 비차단 (1차 discover/enrich와 동일 층)
@@ -1712,72 +1745,56 @@ export default function UnifyCandidateFindPanel({
     onListReady,
   ]);
 
+  /** 2차 목록을 접고 1차 카드·선택을 그대로 다시 연다. listReady는 현재 쪽 1회. */
+  const restorePrimaryListAfterPhase2 = useCallback(
+    (doneLabels) => {
+      const snap = phase2PrimaryUiRef.current;
+      const primaryReg = new Map(snap.registered);
+      const primaryPre = new Map(snap.pre);
+      phase2EnteringRef.current = false;
+      phase2EnrichEpochRef.current += 1;
+      setPhase2Entering(false);
+      setRegisteredVariants(primaryReg);
+      setPreSelected(primaryPre);
+      setSecondaryGroups([]);
+      setPhase2DoneLabels(Array.isArray(doneLabels) ? doneLabels : []);
+      setPhase2ResultSummary(null);
+      setPhase2ConditionsExpanded(false);
+      setCompliantFormsExpandedKeys(new Set());
+      setPhase2PrimaryChosen(new Map());
+      setUnifyPhase('primary');
+      setHiddenPdfKeys(new Set());
+      onListReady?.({
+        clusters: listClusters,
+        chosenByKey: mergeUnifyChosenMaps(primaryReg, primaryPre),
+        hiddenKeys: new Set(),
+        focusInst: null,
+      });
+    },
+    [listClusters, onListReady],
+  );
+
   /** 2차 후보 없음 등 — 팝업 없이 1차 목록으로만 복귀 */
   const finishSecondary = useCallback(() => {
-    phase2EnteringRef.current = false;
-    setPhase2Entering(false);
-    const doneLabels = [];
-    for (const group of secondaryGroups) {
-      const direction = resolveSeriesChosenSpacing(
-        group,
+    restorePrimaryListAfterPhase2(
+      collectPhase2DoneLabels(
+        secondaryGroups,
         registeredVariants,
         preSelected,
-      );
-      if (!direction) continue;
-      const label = formatPatternRuleConditionLabel({
-        template: group.template || group.label,
-        direction,
-      });
-      if (label) doneLabels.push(label);
-    }
-    setPhase2DoneLabels(doneLabels);
-    setUnifyPhase('primary');
-    setSecondaryGroups([]);
-    setPhase2ConditionsExpanded(false);
-    setPhase2PrimaryChosen(new Map());
-    onListReady?.({
-      clusters: listClusters,
-      chosenByKey: mergeUnifyChosenMaps(registeredVariants, preSelected),
-      hiddenKeys: new Set(),
-      focusInst: null,
-    });
+      ),
+    );
   }, [
+    restorePrimaryListAfterPhase2,
     secondaryGroups,
     registeredVariants,
     preSelected,
-    listClusters,
-    onListReady,
   ]);
 
-  /** 「표기 통일 종료」— 확인·완료 팝업 없이 최초 UI로 */
-  const endUnifyToInitialUi = useCallback(() => {
-    setSearched(false);
-    setFinding(false);
-    setUnifyPhase('primary');
-    setSecondaryGroups([]);
-    setPhase2DoneLabels([]);
-    setPhase2ResultSummary(null);
-    setPhase2ConditionsExpanded(false);
-    setCompliantFormsExpandedKeys(new Set());
-    setPhase2PrimaryChosen(new Map());
-    setHiddenPdfKeys(new Set());
-    setClusters([]);
-    setFindListGroups(null);
-    setRawByKey(null);
-    setRegisteredVariants(new Map());
-    setPreSelected(new Map());
-    setListEpoch((n) => n + 1);
-    appliedChosenToManualListRef.current = false;
-    setAppliedChosenToManualList(false);
-    setOpenUnifySectionIds(new Set());
-    phase2PromptedRef.current = false;
+  useLayoutEffect(() => {
+    if (unifyPhase !== 'secondary_pairs') return;
+    if (!secondaryGroups.length) return;
     phase2EnteringRef.current = false;
-    phase2EnrichEpochRef.current += 1;
-    setPhase2Entering(false);
-    sessionHydrateKeyRef.current = '';
-    onResultSnapshot?.(null);
-    onPreviewClear?.();
-  }, [onPreviewClear, onResultSnapshot]);
+  }, [unifyPhase, secondaryGroups]);
 
   useEffect(() => {
     if (!primaryUnifyComplete) {
@@ -1794,41 +1811,24 @@ export default function UnifyCandidateFindPanel({
 
   /** 2차 목록 → 1차로 되돌림 (2차 선택·미리보기 폐기) */
   const returnToPrimaryFromPhase2 = useCallback(() => {
-    phase2EnteringRef.current = false;
-    phase2EnrichEpochRef.current += 1;
-    const primaryKeys = new Set(listClusters.map((c) => c.key));
-    const primaryReg = new Map();
-    for (const [k, v] of registeredVariants) {
-      if (primaryKeys.has(k)) primaryReg.set(k, v);
-    }
-    setRegisteredVariants(primaryReg);
-    const soft = buildSeriesMajoritySoftPreselect(grouped);
-    setPreSelected(soft);
-    setSecondaryGroups([]);
-    setPhase2DoneLabels([]);
-    setPhase2ResultSummary(null);
-    setPhase2ConditionsExpanded(false);
-    setCompliantFormsExpandedKeys(new Set());
-    setPhase2PrimaryChosen(new Map());
-    setUnifyPhase('primary');
-    setHiddenPdfKeys(new Set());
-    onListReady?.({
-      clusters: listClusters,
-      chosenByKey: mergeUnifyChosenMaps(primaryReg, soft),
-      hiddenKeys: new Set(),
-      focusInst: null,
-    });
-  }, [
-    listClusters,
-    grouped,
-    registeredVariants,
-    onListReady,
-  ]);
+    restorePrimaryListAfterPhase2([]);
+  }, [restorePrimaryListAfterPhase2]);
 
   const handleEndUnifyClick = useCallback(() => {
     if (isGuestBrowseActive() && !guestBrowseAllowsUnifyPhase2Local()) return;
-    void endUnifyToInitialUi();
-  }, [endUnifyToInitialUi]);
+    restorePrimaryListAfterPhase2(
+      collectPhase2DoneLabels(
+        secondaryGroups,
+        registeredVariants,
+        preSelected,
+      ),
+    );
+  }, [
+    restorePrimaryListAfterPhase2,
+    secondaryGroups,
+    registeredVariants,
+    preSelected,
+  ]);
 
   const handleApplyChosenToManualList = useCallback(async () => {
     if (isGuestBrowseActive() && !guestBrowseAllowsUnifyPhase2Local()) return;
@@ -1845,8 +1845,12 @@ export default function UnifyCandidateFindPanel({
         if (c?.key && !hiddenPdfKeys.has(c.key)) byKey.set(c.key, c);
       }
     }
-    const seriesByKey = seriesLabelByClusterKey(grouped);
-    for (const [key, label] of seriesLabelByClusterKey(secondaryGroups)) {
+    const seriesKeys = [...byKey.keys()];
+    const seriesByKey = fillUnifySeriesLabels(seriesKeys, grouped);
+    for (const [key, label] of fillUnifySeriesLabels(
+      seriesKeys,
+      secondaryGroups,
+    )) {
       seriesByKey.set(key, label);
     }
     const manuals = collectUnifyChosenManualFindings(
@@ -1865,6 +1869,15 @@ export default function UnifyCandidateFindPanel({
     appliedChosenToManualListRef.current = true;
     setAppliedChosenToManualList(true);
     onApplyChosenToManualList?.(manuals);
+    if (unifyPhase === 'secondary_pairs') {
+      restorePrimaryListAfterPhase2(
+        collectPhase2DoneLabels(
+          secondaryGroups,
+          registeredVariants,
+          preSelected,
+        ),
+      );
+    }
   }, [
     authUid,
     authEmail,
@@ -1876,16 +1889,18 @@ export default function UnifyCandidateFindPanel({
     hiddenPdfKeys,
     pageTexts,
     onApplyChosenToManualList,
+    unifyPhase,
+    restorePrimaryListAfterPhase2,
   ]);
 
   /** 2차 계열 자체가 없을 때만 자동 종료 (진입 중 빈 목록 레이스는 제외) */
   useEffect(() => {
     if (!isUnifyPhase2PatternEnabled()) return;
     if (unifyPhase !== 'secondary_pairs') return;
-    if (phase2EnteringRef.current) return;
+    if (phase2EnteringRef.current || phase2Entering) return;
     if (secondaryGroups.length > 0) return;
     finishSecondary();
-  }, [unifyPhase, secondaryGroups, finishSecondary]);
+  }, [unifyPhase, secondaryGroups, finishSecondary, phase2Entering]);
 
   /**
    * 계열 헤더 붙여쓰기/띄어쓰기 — 같은 계열 전부 표기 통일.
@@ -2046,7 +2061,7 @@ export default function UnifyCandidateFindPanel({
               ) : null}
               <div
                 className="results-accordion"
-                key={`unify-acc-${listEpoch}-${unifyPhase}`}
+                key={`unify-acc-${listEpoch}`}
               >
                 <div className="unify-candidate-find__phase-banner">
                   {unifyPhase === 'secondary_pairs' ? (
