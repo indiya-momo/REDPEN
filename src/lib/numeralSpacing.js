@@ -57,7 +57,9 @@ function readChunk(text, index) {
 /** @param {string} token */
 function parseChunk(token) {
   const chunk = readChunk(token, 0);
-  if (!chunk || chunk.end !== token.length) return null;
+  if (!chunk) return null;
+  if (isJoManFollowedByHangul(token, chunk.end)) return null;
+  if (chunk.end !== token.length) return null;
   return chunk;
 }
 
@@ -79,6 +81,30 @@ export function isWellFormedNumeral(text) {
 /** @param {string} ch */
 function isHangulSyllable(ch) {
   return ch >= '가' && ch <= '힣';
+}
+
+/** @param {string} ch */
+function isAsciiDigit(ch) {
+  return ch >= '0' && ch <= '9';
+}
+
+/**
+ * 날짜 「4일」처럼 앞이 숫자면 「일」은 수사(1)가 아니다.
+ * @param {string} text
+ * @param {number} index
+ */
+function isIlAfterAsciiDigit(text, index) {
+  return text[index] === '일' && index > 0 && isAsciiDigit(text[index - 1]);
+}
+
+/**
+ * 「조명」「조선」「만에」처럼 만·조 뒤에 한글이 이어지면 큰 수 단위가 아니다.
+ * @param {string} token
+ * @param {number} unitEnd
+ */
+function isJoManFollowedByHangul(token, unitEnd) {
+  const unitCh = token[unitEnd - 1];
+  return (unitCh === '조' || unitCh === '만') && isHangulSyllable(token[unitEnd]);
 }
 
 /**
@@ -171,6 +197,10 @@ export function findNumeralSpacingHits(text) {
       const wordStart = j;
       while (j < len && isHangulSyllable(text[j])) j += 1;
       const word = text.slice(wordStart, j);
+      if (isIlAfterAsciiDigit(text, wordStart)) {
+        if (tokens.length === 0) i = j;
+        break;
+      }
       const chunk = parseChunk(word);
       if (!chunk) {
         if (tokens.length === 0) i = j;

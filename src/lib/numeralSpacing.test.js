@@ -121,6 +121,24 @@ describe('numeralSpacing', () => {
     expect(findNumeralSpacingHits('천오백')).toEqual([]);
   });
 
+  it('날짜 일 뒤의 조명·조선·만에는 수사로 보지 않고, 진짜 일 조는 잡는다', () => {
+    expect(findNumeralSpacingHits('10월 4일 조명')).toEqual([]);
+    expect(findNumeralSpacingHits('6월 1일 조선체')).toEqual([]);
+    expect(findNumeralSpacingHits('2일 만에')).toEqual([]);
+    expect(findNumeralSpacingHits('5월 3일 조,')).toEqual([]);
+    expect(findNumeralSpacingHits('4월 10일 조\n선')).toEqual([]);
+    expect(findNumeralSpacingHits('13일 만\n오')).toEqual([]);
+    expect(findNumeralSpacingHits('일 조')).toEqual([
+      expect.objectContaining({ matchedText: '일 조', suggestedText: '일조' }),
+    ]);
+    expect(findNumeralSpacingHits('일 만 이천')).toEqual([
+      expect.objectContaining({
+        matchedText: '일 만 이천',
+        suggestedText: '일만 이천',
+      }),
+    ]);
+  });
+
   it('의존명사·단위·지시·나열·범위·고유명처럼 보이면 짚지 않는다', () => {
     const keep = [
       '천 년',
