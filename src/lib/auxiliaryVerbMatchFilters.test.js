@@ -342,5 +342,56 @@ describe('auxiliaryVerbMatchFilters', () => {
     expect(ruleMatches(eoBo, '먹어 보기만 했다')).toBe(true);
     expect(ruleMatches(eoBo, '먹어 보았다')).toBe(true);
   });
+
+  it('짓다 활용 지었은 verb-jida를 건너뛰고, 지다 져·졌은 건너뛰지 않음', () => {
+    const jidaJi = {
+      patternKind: 'auxiliary-verb',
+      tailWord: '아 지',
+      bonBojoItemId: 'verb-jida',
+    };
+    const jiteotInput = '담아 지었다고';
+    const jiteotIdx = jiteotInput.indexOf('담아 지');
+    /** @type {RegExpExecArray} */
+    const jiteot = Object.assign(['담아 지', '담아', '지'], {
+      index: jiteotIdx,
+      input: jiteotInput,
+      groups: undefined,
+    });
+    expect(shouldSkipAuxiliaryVerbMatch(jidaJi, jiteot)).toBe(true);
+
+    const aJi = {
+      ...buildAuxiliaryVerbFindRules('아 지')[0],
+      bonBojoItemId: 'verb-jida',
+    };
+    expect(ruleMatches(aJi, '담아 지었다고')).toBe(false);
+
+    const jidaJyeo = {
+      patternKind: 'auxiliary-verb',
+      tailWord: '아 져',
+      bonBojoItemId: 'verb-jida',
+    };
+    /** @type {RegExpExecArray} */
+    const kkae = Object.assign(['깨져', '깨', '져'], {
+      index: 0,
+      input: '깨져',
+      groups: undefined,
+    });
+    expect(shouldSkipAuxiliaryVerbMatch(jidaJyeo, kkae)).toBe(false);
+
+    const jidaJyeot = {
+      patternKind: 'auxiliary-verb',
+      tailWord: '어 졌',
+      bonBojoItemId: 'verb-jida',
+    };
+    const mandInput = '만들어졌다';
+    const mandIdx = mandInput.indexOf('들어졌');
+    /** @type {RegExpExecArray} */
+    const mand = Object.assign(['들어졌', '들어', '졌'], {
+      index: mandIdx,
+      input: mandInput,
+      groups: undefined,
+    });
+    expect(shouldSkipAuxiliaryVerbMatch(jidaJyeot, mand)).toBe(false);
+  });
 });
 

@@ -457,6 +457,16 @@ export function shouldSkipAuxiliaryVerbMatch(rule, match) {
 
   // 띄움·ZWSP 공통
   if (isNounJulWithJosa(stemHead, stemTail, match)) return true;
+  // 짓다 활용(지었·지은·지어·지을·지으). 지다 활용은 졌·진·져·질이라 겹치지 않음.
+  if (rule.bonBojoItemId === 'verb-jida' && stemTail === '지') {
+    const afterMatch = String(match.input ?? '').slice(
+      (match.index ?? 0) + String(match[0] ?? '').length,
+    );
+    const afterJi = String(match[2] ?? '').slice(stemTail.length);
+    if (/^[었은어을으]/.test(afterMatch) || /^[었은어을으]/.test(afterJi)) {
+      return true;
+    }
+  }
   if (isHaeJilMuryeop(stemHead, headCapture, match)) return true;
 
   if (NOUN_WA_JOSA_ON_HEAD.test(headCapture)) return true;
