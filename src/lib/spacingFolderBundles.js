@@ -11,8 +11,9 @@ import {
   PUNCT_SHAPE_LABEL,
   PUNCT_SHAPE_TIP,
 } from './punctuationPairSpacing.js';
+import { LATIN_ACRONYM_JOSA_TIP } from './latinAcronymJosa.js';
 
-/** @typedef {'numberUnit' | 'dependentRieulKka' | 'punct' | 'punctShape' | 'punctPair' | 'nonAeoAux' | 'unlistedNounNoun' | 'josaAttach'} SpacingFolderBundleId */
+/** @typedef {'numberUnit' | 'dependentRieulKka' | 'punct' | 'punctShape' | 'punctPair' | 'nonAeoAux' | 'unlistedNounNoun' | 'latinAcronymJosa' | 'josaAttach'} SpacingFolderBundleId */
 
 /** 기본 끔. 나머지는 기본 켬. 저장값이 있으면 그걸 따른다. */
 const SPACING_FOLDER_OPTIONAL_IDS = new Set(['punctShape', 'punctPair']);
@@ -93,6 +94,13 @@ export const SPACING_FOLDER_BUNDLES = Object.freeze([
     tipLines: Object.freeze([
       '「한글 맞춤법」 제2항: 사전에 없는 명사+명사는 띄어 씀',
     ]),
+  }),
+  Object.freeze({
+    bundleId: 'latinAcronymJosa',
+    label: '영문 약어 뒤 조사',
+    example: Object.freeze({ find: 'SNS을', replace: 'SNS를' }),
+    moduleIds: Object.freeze(['latin-josa']),
+    tipLines: Object.freeze([LATIN_ACRONYM_JOSA_TIP]),
   }),
   Object.freeze({
     bundleId: 'josaAttach',

@@ -28,6 +28,7 @@ describe('spacingFolderBundles', () => {
       'punctPair',
       'nonAeoAux',
       'unlistedNounNoun',
+      'latinAcronymJosa',
       'josaAttach',
     ]);
     expect(getSpacingFolderBundle('numberUnit')?.moduleIds).toEqual([
@@ -74,6 +75,16 @@ describe('spacingFolderBundles', () => {
       find: '무릎위',
       replace: '무릎˅위',
     });
+    expect(getSpacingFolderBundle('latinAcronymJosa')?.moduleIds).toEqual([
+      'latin-josa',
+    ]);
+    expect(getSpacingFolderBundle('latinAcronymJosa')?.label).toBe(
+      '영문 약어 뒤 조사',
+    );
+    expect(getSpacingFolderBundle('latinAcronymJosa')?.example).toEqual({
+      find: 'SNS을',
+      replace: 'SNS를',
+    });
     expect(getSpacingFolderBundle('josaAttach')?.moduleIds).toEqual([
       'josa-attach',
       'mot-gat',
@@ -94,6 +105,7 @@ describe('spacingFolderBundles', () => {
       punctPair: false,
       nonAeoAux: true,
       unlistedNounNoun: true,
+      latinAcronymJosa: true,
       josaAttach: true,
     });
     expect(isSpacingFolderAlwaysOn('punct')).toBe(true);
@@ -111,6 +123,7 @@ describe('spacingFolderBundles', () => {
         punctPair: false,
         nonAeoAux: false,
         unlistedNounNoun: false,
+        latinAcronymJosa: false,
         josaAttach: false,
         futureKey: true,
       }),
@@ -122,6 +135,7 @@ describe('spacingFolderBundles', () => {
       punctPair: false,
       nonAeoAux: false,
       unlistedNounNoun: false,
+      latinAcronymJosa: false,
       josaAttach: false,
     });
     expect(normalizeSpacingFolderEnabled({ numberUnit: false })).toEqual({
@@ -132,6 +146,7 @@ describe('spacingFolderBundles', () => {
       punctPair: false,
       nonAeoAux: true,
       unlistedNounNoun: true,
+      latinAcronymJosa: true,
       josaAttach: true,
     });
     expect(normalizeSpacingFolderEnabled(null)).toEqual(
@@ -172,6 +187,7 @@ describe('spacingFolderBundles', () => {
       'rieul-kka',
       'non-aeo-aux',
       'unlisted-noun-noun',
+      'latin-josa',
       'josa-attach',
       'mot-gat',
     ]);
@@ -193,6 +209,7 @@ describe('spacingFolderBundles', () => {
       'punct-pair',
       'non-aeo-aux',
       'unlisted-noun-noun',
+      'latin-josa',
       'josa-attach',
       'mot-gat',
     ]);

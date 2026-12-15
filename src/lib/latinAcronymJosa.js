@@ -5,7 +5,8 @@
  */
 
 export const LATIN_ACRONYM_JOSA_LABEL = '영문 약어 조사';
-export const LATIN_ACRONYM_JOSA_TIP = '';
+export const LATIN_ACRONYM_JOSA_TIP =
+  '영문 대문자 약어 뒤 조사는 약어를 글자별로 읽은 마지막 소리의 받침에 맞춘다';
 
 /** 낱말로 읽는 약어 — 글자별 이름이 아님 */
 const WORD_READING = new Set([
