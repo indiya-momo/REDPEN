@@ -854,6 +854,8 @@ function Phase2ConditionSummary({
  *     chosenByKey: Map<string, string>,
  *     hiddenKeys: Set<string>,
  *     focusInst?: import('../../lib/ruleEngine.js').MatchInstance | null,
+ *     previewOnly?: boolean,
+ *     skipDraw?: boolean,
  *   }) => void,
  *   onChosenChange?: (chosenByKey: Map<string, string>) => void,
  *   onApplyChosenToManualList?: (
@@ -1690,13 +1692,14 @@ export default function UnifyCandidateFindPanel({
         findings: sumClusterFindings(nextClusters),
       });
       setUnifyPhase('secondary_pairs');
-      setOpenUnifySectionIds(new Set());
-      // 2차 클릭은 현재 쪽 listReady 1회만. 첫 칸 jump·afterPaint 뒤 publish는 목록·PDF가 두 장 된다.
+      // 2차 클릭은 Preview를 다시 그리지 않는다. 세션만 받고 그리기는 pageChange.
       onListReady?.({
         clusters: nextClusters,
         chosenByKey,
         hiddenKeys: new Set(),
         focusInst: null,
+        previewOnly: true,
+        skipDraw: true,
       });
 
       // await 하면 모달이 requestIdleCallback(쪽 칩)을 막아「처음에 칩이 안 보임」.
@@ -1773,22 +1776,6 @@ export default function UnifyCandidateFindPanel({
     },
     [listClusters, onListReady],
   );
-
-  /** 2차 후보 없음 등 — 팝업 없이 1차 목록으로만 복귀 */
-  const finishSecondary = useCallback(() => {
-    restorePrimaryListAfterPhase2(
-      collectPhase2DoneLabels(
-        secondaryGroups,
-        registeredVariants,
-        preSelected,
-      ),
-    );
-  }, [
-    restorePrimaryListAfterPhase2,
-    secondaryGroups,
-    registeredVariants,
-    preSelected,
-  ]);
 
   useLayoutEffect(() => {
     if (unifyPhase !== 'secondary_pairs') return;
@@ -1892,15 +1879,6 @@ export default function UnifyCandidateFindPanel({
     unifyPhase,
     restorePrimaryListAfterPhase2,
   ]);
-
-  /** 2차 계열 자체가 없을 때만 자동 종료 (진입 중 빈 목록 레이스는 제외) */
-  useEffect(() => {
-    if (!isUnifyPhase2PatternEnabled()) return;
-    if (unifyPhase !== 'secondary_pairs') return;
-    if (phase2EnteringRef.current || phase2Entering) return;
-    if (secondaryGroups.length > 0) return;
-    finishSecondary();
-  }, [unifyPhase, secondaryGroups, finishSecondary, phase2Entering]);
 
   /**
    * 계열 헤더 붙여쓰기/띄어쓰기 — 같은 계열 전부 표기 통일.

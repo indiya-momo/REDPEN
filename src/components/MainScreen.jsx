@@ -589,6 +589,7 @@ export default function MainScreen({
   const unifyPreviewOnPageChange = unifyPdfPreview.onPageChange;
   const unifyPreviewClear = unifyPdfPreview.clear;
   const unifyPreviewPublish = unifyPdfPreview.publish;
+  const unifyPreviewHold = unifyPdfPreview.holdSession;
   const unifyPreviewRemap = unifyPdfPreview.remap;
   const unifyPreviewSetHidden = unifyPdfPreview.setHiddenKeys;
 
@@ -3401,20 +3402,28 @@ export default function MainScreen({
                       chosenByKey,
                       hiddenKeys,
                       focusInst,
+                      previewOnly,
+                      skipDraw,
                     }) => {
-                      setUnifyListClusters(
-                        Array.isArray(clusters) ? clusters : [],
-                      );
+                      if (!previewOnly) {
+                        setUnifyListClusters(
+                          Array.isArray(clusters) ? clusters : [],
+                        );
+                      }
                       const page =
                         focusInst?.pageNum != null
                           ? Number(focusInst.pageNum)
                           : pdf.currentPage;
-                      unifyPreviewPublish(
-                        page,
-                        clusters,
-                        chosenByKey,
-                        hiddenKeys,
-                      );
+                      if (skipDraw) {
+                        unifyPreviewHold(clusters, chosenByKey, hiddenKeys);
+                      } else {
+                        unifyPreviewPublish(
+                          page,
+                          clusters,
+                          chosenByKey,
+                          hiddenKeys,
+                        );
+                      }
                       if (focusInst) {
                         setConsistencyFocus('rules');
                         setLastConsistencyPane('rules');
@@ -3423,6 +3432,7 @@ export default function MainScreen({
                         });
                       }
                       if (
+                        !previewOnly &&
                         onTouchActiveProjectContext &&
                         activeRuleSet?.savedAt
                       ) {
@@ -3645,7 +3655,6 @@ export default function MainScreen({
                       formatPageLabel={formatMatchLabel}
                       currentPage={pdf.currentPage}
                       selectedInstance={ruleCheck.selectedInstance}
-                      reviewScope={`${activeSetId ?? ''}:${pdf.pdfFileName ?? ''}`}
                       onSelectInstance={(inst) => {
                         manuscript.beginEditManual(inst);
                         ruleCheck.selectInstance(inst, 'spelling');
@@ -3721,17 +3730,23 @@ export default function MainScreen({
                     chosenByKey,
                     hiddenKeys,
                     focusInst,
+                    previewOnly,
+                    skipDraw,
                   }) => {
                     const page =
                       focusInst?.pageNum != null
                         ? Number(focusInst.pageNum)
                         : pdf.currentPage;
-                    unifyPreviewPublish(
-                      page,
-                      clusters,
-                      chosenByKey,
-                      hiddenKeys,
-                    );
+                    if (skipDraw) {
+                      unifyPreviewHold(clusters, chosenByKey, hiddenKeys);
+                    } else {
+                      unifyPreviewPublish(
+                        page,
+                        clusters,
+                        chosenByKey,
+                        hiddenKeys,
+                      );
+                    }
                     if (focusInst) {
                       setConsistencyFocus('rules');
                       setLastConsistencyPane('rules');
@@ -3740,7 +3755,11 @@ export default function MainScreen({
                       });
                     }
                     // 표기 통일(추천 찾기) 버튼 완료도 작업 이력 1점
-                    if (onTouchActiveProjectContext && activeRuleSet?.savedAt) {
+                    if (
+                      !previewOnly &&
+                      onTouchActiveProjectContext &&
+                      activeRuleSet?.savedAt
+                    ) {
                       const unifyFindings = countUnifyClusterFindings(
                         clusters,
                         hiddenKeys,

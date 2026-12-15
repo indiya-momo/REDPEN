@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import DetailsChevron from './DetailsChevron.jsx';
 import ResultPageSummary from './ResultPageSummary.jsx';
@@ -13,8 +13,6 @@ import {
   countManualListKinds,
   filterManualListRows,
   groupManualListRows,
-  readReviewedMap,
-  writeReviewedMap,
 } from '../lib/manuscriptWorkbench/manualListCardModel.js';
 
 function joinOffsetsBetween(compact, spaced) {
@@ -127,7 +125,6 @@ function ChipButton({ selected, label, count, onClick, onClear, canClear }) {
  *   formatPageLabel?: (pageNum: number) => string,
  *   currentPage?: number,
  *   selectedInstance?: object | null,
- *   reviewScope?: string,
  *   onSelectInstance?: (inst: object) => void,
  *   onHighlightInstance?: (inst: object) => void,
  *   onSelectToc?: (inst: object) => void,
@@ -144,7 +141,6 @@ export default function ManualListCard({
   formatPageLabel,
   currentPage = 0,
   selectedInstance = null,
-  reviewScope = '',
   onSelectInstance,
   onHighlightInstance,
   onSelectToc,
@@ -154,13 +150,6 @@ export default function ManualListCard({
 }) {
   const [query, setQuery] = useState('');
   const [kindIds, setKindIds] = useState(/** @type {string[]} */ ([]));
-  const [reviewedMap, setReviewedMap] = useState(() =>
-    readReviewedMap(reviewScope),
-  );
-
-  useEffect(() => {
-    setReviewedMap(readReviewedMap(reviewScope));
-  }, [reviewScope]);
 
   const rows = useMemo(
     () =>
@@ -173,8 +162,8 @@ export default function ManualListCard({
     [manualGroups, layoutMarks, originGroups, formatPageLabel],
   );
   const kindCounts = useMemo(
-    () => countManualListKinds(rows, query, 'all', reviewedMap),
-    [rows, query, reviewedMap],
+    () => countManualListKinds(rows, query, 'all', {}),
+    [rows, query],
   );
   const visible = useMemo(
     () =>
@@ -183,26 +172,11 @@ export default function ManualListCard({
         query,
         tab: 'all',
         kindIds,
-        reviewedMap,
+        reviewedMap: {},
       }),
-    [rows, query, kindIds, reviewedMap],
+    [rows, query, kindIds],
   );
   const pages = useMemo(() => groupManualListRows(visible), [visible]);
-
-  function persistReviewed(next) {
-    setReviewedMap(next);
-    writeReviewedMap(reviewScope, next);
-  }
-
-  function toggleReviewed(key) {
-    persistReviewed(
-      reviewedMap[key]
-        ? Object.fromEntries(
-            Object.entries(reviewedMap).filter(([id]) => id !== key),
-          )
-        : { ...reviewedMap, [key]: true },
-    );
-  }
 
   function toggleKind(id) {
     setKindIds((prev) =>
@@ -230,23 +204,6 @@ export default function ManualListCard({
     if (row.source === 'layout') {
       onRemoveLayoutMark?.(row.payload.id);
     }
-  }
-
-  function groupReviewed(group) {
-    return (
-      group.rows.length > 0 &&
-      group.rows.every((row) => reviewedMap[row.key])
-    );
-  }
-
-  function toggleGroupReviewed(group) {
-    const allOn = groupReviewed(group);
-    const next = { ...reviewedMap };
-    for (const row of group.rows) {
-      if (allOn) delete next[row.key];
-      else next[row.key] = true;
-    }
-    persistReviewed(next);
   }
 
   function groupRemove(group) {
@@ -278,7 +235,6 @@ export default function ManualListCard({
   }
 
   function phraseAccordion(group, { initOpen = false, nested = false } = {}) {
-    const reviewed = groupReviewed(group);
     const canRemoveGroup = group.rows.some(
       (row) =>
         (row.source === 'manual' && onRemoveManualInstance) ||
@@ -301,20 +257,6 @@ export default function ManualListCard({
           {group.kind ? (
             <span className="manual-list-card__batch">{group.kind}</span>
           ) : null}
-          <button
-            type="button"
-            className={`manual-list-card__confirm${
-              reviewed ? ' manual-list-card__confirm--on' : ''
-            }`}
-            aria-pressed={reviewed}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              toggleGroupReviewed(group);
-            }}
-          >
-            {reviewed ? '확인함' : '확인'}
-          </button>
           {canRemoveGroup ? (
             <button
               type="button"
@@ -402,7 +344,6 @@ export default function ManualListCard({
         <ul className="manual-list-card__pages">
           {pages.map((page, pageIndex) => {
             if (page.type === 'series') {
-              const reviewed = groupReviewed(page);
               const canRemoveGroup = page.rows.some(
                 (row) =>
                   (row.source === 'manual' && onRemoveManualInstance) ||
@@ -431,20 +372,6 @@ export default function ManualListCard({
                           {page.kind}
                         </span>
                       ) : null}
-                      <button
-                        type="button"
-                        className={`manual-list-card__confirm${
-                          reviewed ? ' manual-list-card__confirm--on' : ''
-                        }`}
-                        aria-pressed={reviewed}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          toggleGroupReviewed(page);
-                        }}
-                      >
-                        {reviewed ? '확인함' : '확인'}
-                      </button>
                       {canRemoveGroup ? (
                         <button
                           type="button"
@@ -512,17 +439,11 @@ export default function ManualListCard({
                 </summary>
                 <ul className="manual-list-card__rows">
                   {page.rows.map((row) => {
-                    const rowReviewed = Boolean(reviewedMap[row.key]);
                     const canRemove =
                       (row.source === 'manual' && onRemoveManualInstance) ||
                       (row.source === 'layout' && onRemoveLayoutMark);
                     return (
-                      <li
-                        key={row.key}
-                        className={`manual-list-card__row${
-                          rowReviewed ? ' manual-list-card__row--reviewed' : ''
-                        }`}
-                      >
+                      <li key={row.key} className="manual-list-card__row">
                         <button
                           type="button"
                           className="manual-list-card__main"
@@ -548,16 +469,6 @@ export default function ManualListCard({
                               <SpaceMarks text={row.content} />
                             )}
                           </span>
-                        </button>
-                        <button
-                          type="button"
-                          className={`manual-list-card__confirm${
-                            rowReviewed ? ' manual-list-card__confirm--on' : ''
-                          }`}
-                          aria-pressed={rowReviewed}
-                          onClick={() => toggleReviewed(row.key)}
-                        >
-                          {rowReviewed ? '확인함' : '확인'}
                         </button>
                         {canRemove ? (
                           <button
