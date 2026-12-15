@@ -202,7 +202,7 @@ describe('exportResults compose', () => {
       label: '같이(조사 또는 부사)',
       tip: '설명',
       dividerGroup: 'josa-busa',
-      dividerLabel: '헷갈리기 쉬운 경우',
+      dividerLabel: '띄어 쓰는 경우',
       instances: [
         { pageNum: 6, matchedText: '천사같은', start: 0, end: 4 },
         { pageNum: 6, matchedText: '사람들과 같은', start: 10, end: 17 },
@@ -242,6 +242,60 @@ describe('exportResults compose', () => {
       '31P',
     ]);
     expect(model.rows.every((r) => r.label === '같이(조사 또는 부사)')).toBe(true);
+  });
+
+  it('buildSpellingExportModel: 동음어 주의는 같은 발견·기준을 한 행으로 합친다', () => {
+    const homophone = {
+      category: 'caution',
+      find: '개발',
+      replace: '',
+      label: '개발, 계발',
+      tip: '개발(開發) 설명',
+      dividerGroup: 'noun-noun-gue',
+      dividerLabel: '헷갈리기 쉬운 경우',
+      instances: [
+        { pageNum: 14, matchedText: '개발', index: 4, start: 4, end: 6 },
+        { pageNum: 28, matchedText: '개발', index: 0, start: 0, end: 2 },
+        { pageNum: 14, matchedText: '개발', index: 20, start: 20, end: 22 },
+        { pageNum: 31, matchedText: '개발', index: 0, start: 0, end: 2 },
+      ],
+    };
+    const otherCaution = {
+      category: 'caution',
+      find: '명사명사',
+      replace: '',
+      label: '명사+명사 띄어 씀',
+      tip: '다른 ③',
+      dividerGroup: 'noun-space',
+      dividerLabel: '띄어 쓰는 경우',
+      instances: [
+        { pageNum: 1, matchedText: '명사명사', start: 0, end: 4 },
+        { pageNum: 2, matchedText: '명사명사', start: 0, end: 4 },
+      ],
+    };
+    const model = buildSpellingExportModel({
+      entries: [
+        { group: homophone, source: 'spelling' },
+        { group: otherCaution, source: 'spelling' },
+      ],
+      formatPageLabel,
+      isInstanceVisible: alwaysVisible,
+      groupVisibilityMode: allVisibleMode,
+      visibleInstanceCount: visibleCount,
+      cautionCriteriaCount: 2,
+      cautionFindingsCount: 6,
+      builtinCriteriaCount: 0,
+      builtinFindingsCount: 0,
+      totalFindings: 6,
+      pageTexts: [{ pageNum: 14, text: 'xxxx개발yyyy' }],
+    });
+    const 개발 = model.rows.filter((r) => r.matchedText === '개발');
+    const 명사 = model.rows.filter((r) => r.matchedText === '명사명사');
+    expect(개발).toHaveLength(1);
+    expect(개발[0].label).toBe('개발, 계발');
+    expect(개발[0].pageText).toBe('14, 28, 31 (4건)');
+    expect(개발[0].contextText).toBe('xxxx개발yyyy');
+    expect(명사).toHaveLength(2);
   });
 
   it('buildConsistencyExportModel: 건별 행·요약 조판', () => {

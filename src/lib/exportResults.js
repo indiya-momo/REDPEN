@@ -36,6 +36,8 @@ import {
 
 /** 구분 열 — 시트·결과 화면 묶음 이름(번호 없음). */
 const EXPORT_CATEGORY_CAUTION = '편집자 검토';
+/** ③ 동음어 주의 — 엑셀만 같은 발견·기준을 한 행으로 합침 */
+const HOMOPHONE_CAUTION_EXPORT_FOLDER = '헷갈리기 쉬운 경우';
 const EXPORT_CATEGORY_AUXILIARY = '본용언·보조용언';
 const EXPORT_CATEGORY_UNIFY = '표기 통일';
 const AUXILIARY_EXPORT_CATEGORY = EXPORT_CATEGORY_AUXILIARY;
@@ -325,6 +327,39 @@ function getEntryLabel(group, source) {
     return first ? `${first.matchedText} → ${first.suggestedText}` : '';
   }
   return group.label;
+}
+
+function isHomophoneCautionExportGroup(group) {
+  return (
+    group?.category === 'caution' &&
+    String(group.dividerLabel ?? '').trim() === HOMOPHONE_CAUTION_EXPORT_FOLDER
+  );
+}
+
+/**
+ * @param {unknown[]} pageNums
+ * @param {number} count
+ * @param {(systemPage: number) => string} [formatPageLabel]
+ */
+function formatHomophoneCautionPageText(pageNums, count, formatPageLabel) {
+  const seen = new Set();
+  const unique = [];
+  for (const raw of pageNums) {
+    const n = Number(raw);
+    if (!Number.isFinite(n) || seen.has(n)) continue;
+    seen.add(n);
+    unique.push(n);
+  }
+  unique.sort((a, b) => a - b);
+  const labels = unique.map((n) => {
+    let label = formatPageLabel
+      ? String(formatPageLabel(n) ?? '').trim()
+      : String(n);
+    if (!label) label = String(n);
+    return label.replace(/P$/i, '');
+  });
+  const pages = labels.join(', ');
+  return pages ? `${pages} (${count}건)` : `(${count}건)`;
 }
 
 /**
@@ -680,9 +715,7 @@ export function buildSpellingExportModel(options) {
     const pills = buildInstancePills(group.instances ?? []);
     const fallbackSuggested = String(group.replace ?? '').trim();
     const sourceKey = `${category}|${criteriaLabel}|${group.cautionId ?? group.find ?? ''}`;
-
-    for (const { inst, indexOnPage, totalOnPage } of pills) {
-      if (isInstanceVisible && !isInstanceVisible(source, group, inst)) continue;
+    const pushInstanceRow = (inst, pageText) => {
       const matchedText = String(inst.matchedText ?? '').trim();
       const suggestedText = isCaution
         ? ''
@@ -704,12 +737,7 @@ export function buildSpellingExportModel(options) {
             tip: tipText,
             matchedText,
             suggestedText,
-            pageText: formatInstancePageText(
-              inst,
-              indexOnPage,
-              totalOnPage,
-              formatPageLabel,
-            ),
+            pageText,
             contextText: buildExportContextSnippet(
               pageTextByNum.get(inst.pageNum),
               inst.index,
@@ -721,6 +749,41 @@ export function buildSpellingExportModel(options) {
           },
           machine,
         ),
+      );
+    };
+
+    if (isHomophoneCautionExportGroup(group)) {
+      /** @type {Map<string, { inst: object, pageNums: unknown[] }>} */
+      const buckets = new Map();
+      for (const { inst } of pills) {
+        if (isInstanceVisible && !isInstanceVisible(source, group, inst)) continue;
+        const matchedText = String(inst.matchedText ?? '').trim();
+        const key = `${criteriaLabel}\0${matchedText}`;
+        const bucket = buckets.get(key);
+        if (!bucket) {
+          buckets.set(key, { inst, pageNums: [inst.pageNum] });
+        } else {
+          bucket.pageNums.push(inst.pageNum);
+        }
+      }
+      for (const bucket of buckets.values()) {
+        pushInstanceRow(
+          bucket.inst,
+          formatHomophoneCautionPageText(
+            bucket.pageNums,
+            bucket.pageNums.length,
+            formatPageLabel,
+          ),
+        );
+      }
+      continue;
+    }
+
+    for (const { inst, indexOnPage, totalOnPage } of pills) {
+      if (isInstanceVisible && !isInstanceVisible(source, group, inst)) continue;
+      pushInstanceRow(
+        inst,
+        formatInstancePageText(inst, indexOnPage, totalOnPage, formatPageLabel),
       );
     }
   }
