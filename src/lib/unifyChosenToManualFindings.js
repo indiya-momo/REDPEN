@@ -14,6 +14,43 @@ import { findPhraseInSpan } from './pdfHighlightRange.js';
 export const UNIFY_POS_NEED_CONFIRM = '위치 확인 필요';
 
 /**
+ * 표기 통일 계열 헤더 — 화면 라벨과 같다 (`@업계`, `미국@`).
+ * @param {{ type?: string, affixType?: string, affix?: string, label?: string, template?: string } | null | undefined} group
+ */
+export function unifySeriesLabelFromGroup(group) {
+  if (group?.type !== 'series') return '';
+  const affix = String(group.affix ?? '');
+  if (group.affixType === 'suffix') {
+    return String(group.label || group.template || (affix ? `@${affix}` : '')).trim();
+  }
+  if (group.affixType === 'prefix') {
+    return String(group.label || group.template || (affix ? `${affix}@` : '')).trim();
+  }
+  return String(group.label || group.template || '').trim();
+}
+
+/**
+ * 계열(2개 이상 클러스터)만 클러스터 키 → 라벨. 나중에 온 그룹이 덮는다.
+ * @param {readonly { type?: string, clusters?: readonly { key?: string }[] }[] | null | undefined} groups
+ * @returns {Map<string, string>}
+ */
+export function seriesLabelByClusterKey(groups) {
+  /** @type {Map<string, string>} */
+  const map = new Map();
+  for (const group of groups ?? []) {
+    const label = unifySeriesLabelFromGroup(group);
+    if (!label) continue;
+    const clusters = group.clusters ?? [];
+    if (clusters.length < 2) continue;
+    for (const cluster of clusters) {
+      const key = String(cluster?.key ?? '');
+      if (key) map.set(key, label);
+    }
+  }
+  return map;
+}
+
+/**
  * page.text 기준 위치로만 돌려준다. visualText 위치는 page.text로 다시 옮긴다.
  * 「쪽 어디든」은 찾지 않는다.
  * @param {import('./manuscriptWorkbench/types.js').ManualFinding} manual
@@ -100,12 +137,14 @@ export function countUnifyClusterOccurrences(cluster) {
  * @param {import('./unifyCandidateDiscover.js').UnifySpacingCluster[]} clusters
  * @param {Map<string, string> | null | undefined} chosenByKey
  * @param {{ pageNum?: number, text?: string, visualText?: string }[]} [pageTexts]
+ * @param {Map<string, string> | null | undefined} [seriesByKey] 클러스터 키 → 계열 라벨
  * @returns {import('./manuscriptWorkbench/types.js').ManualFinding[]}
  */
 export function collectUnifyChosenManualFindings(
   clusters,
   chosenByKey,
   pageTexts = [],
+  seriesByKey,
 ) {
   const pageByNum = new Map(
     (pageTexts ?? []).map((p) => [Number(p.pageNum), p]),
@@ -119,6 +158,7 @@ export function collectUnifyChosenManualFindings(
     const chosen = String(chosenByKey?.get(key) ?? '').trim();
     if (!key || !chosen) continue;
     const unifyGroupCount = countUnifyClusterOccurrences(cluster);
+    const unifySeriesLabel = String(seriesByKey?.get(key) ?? '').trim();
     /** @type {import('./manuscriptWorkbench/types.js').ManualFinding[]} */
     const clusterRows = [];
 
@@ -142,6 +182,7 @@ export function collectUnifyChosenManualFindings(
             fromUnify: true,
             checkId: 'unify',
             unifyGroupCount,
+            ...(unifySeriesLabel ? { unifySeriesLabel } : {}),
           },
           page,
         );

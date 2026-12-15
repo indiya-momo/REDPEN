@@ -5,6 +5,7 @@ import {
   countManualListKinds,
   countManualListTabs,
   filterManualListRows,
+  groupManualListRows,
   groupManualListRowsByPage,
   readReviewedMap,
   writeReviewedMap,
@@ -303,6 +304,171 @@ describe('countManualListTabs / kinds', () => {
       indent: 1,
       paraSplit: 0,
     });
+  });
+});
+
+describe('groupManualListRows', () => {
+  it('표기 통일은 같은 말로 묶고 쪽은 펼침용으로 둔다', () => {
+    const rows = buildManualListRows({
+      manualGroups: [
+        {
+          find: '전문회사',
+          replace: '전문 회사',
+          fromUnify: true,
+          instances: [
+            {
+              pageNum: 23,
+              index: 2,
+              matchedText: '전문회사',
+              suggestedText: '전문 회사',
+              fromUnify: true,
+            },
+            {
+              pageNum: 22,
+              index: 8,
+              matchedText: '전문회사',
+              suggestedText: '전문 회사',
+              fromUnify: true,
+            },
+          ],
+        },
+      ],
+      formatPageLabel: (n) => `${n}P`,
+    });
+    const groups = groupManualListRows(rows);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({
+      type: 'phrase',
+      find: '전문회사',
+      replace: '전문 회사',
+      count: 2,
+    });
+    expect(groups[0].rows.map((row) => row.pageNum)).toEqual([22, 23]);
+  });
+
+  it('띄운 자리가 다른 말은 따로 둔다', () => {
+    const rows = buildManualListRows({
+      manualGroups: [
+        {
+          find: '냉동 식품',
+          replace: '냉동식품',
+          fromUnify: true,
+          instances: [
+            {
+              pageNum: 382,
+              index: 0,
+              matchedText: '냉동 식품',
+              suggestedText: '냉동식품',
+              fromUnify: true,
+            },
+          ],
+        },
+        {
+          find: '냉 동식품',
+          replace: '냉동식품',
+          fromUnify: true,
+          instances: [
+            {
+              pageNum: 384,
+              index: 0,
+              matchedText: '냉 동식품',
+              suggestedText: '냉동식품',
+              fromUnify: true,
+            },
+          ],
+        },
+      ],
+    });
+    const groups = groupManualListRows(rows);
+    expect(groups.map((g) => g.find)).toEqual(['냉동 식품', '냉 동식품']);
+  });
+
+  it('표기 통일 계열은 두 말 이상일 때만 대분류로 묶는다', () => {
+    const rows = buildManualListRows({
+      manualGroups: [
+        {
+          find: '마케팅 업계',
+          replace: '마케팅업계',
+          fromUnify: true,
+          instances: [
+            {
+              pageNum: 10,
+              index: 0,
+              matchedText: '마케팅 업계',
+              suggestedText: '마케팅업계',
+              fromUnify: true,
+              unifySeriesLabel: '@업계',
+            },
+          ],
+        },
+        {
+          find: '택시 업계',
+          replace: '택시업계',
+          fromUnify: true,
+          instances: [
+            {
+              pageNum: 12,
+              index: 0,
+              matchedText: '택시 업계',
+              suggestedText: '택시업계',
+              fromUnify: true,
+              unifySeriesLabel: '@업계',
+            },
+          ],
+        },
+        {
+          find: '도쿄 신오쿠보',
+          replace: '도쿄신오쿠보',
+          fromUnify: true,
+          instances: [
+            {
+              pageNum: 8,
+              index: 0,
+              matchedText: '도쿄 신오쿠보',
+              suggestedText: '도쿄신오쿠보',
+              fromUnify: true,
+            },
+          ],
+        },
+      ],
+    });
+    const groups = groupManualListRows(rows);
+    expect(groups.map((g) => g.type)).toEqual(['phrase', 'series']);
+    const series = groups.find((g) => g.type === 'series');
+    expect(series).toMatchObject({
+      seriesLabel: '@업계',
+      count: 2,
+    });
+    expect(series.children.map((c) => c.find)).toEqual([
+      '마케팅 업계',
+      '택시 업계',
+    ]);
+    expect(groups.find((g) => g.type === 'phrase')?.find).toBe('도쿄 신오쿠보');
+  });
+
+  it('계열 라벨이 하나뿐이면 대분류를 만들지 않는다', () => {
+    const rows = buildManualListRows({
+      manualGroups: [
+        {
+          find: '마케팅 업계',
+          replace: '마케팅업계',
+          fromUnify: true,
+          instances: [
+            {
+              pageNum: 10,
+              index: 0,
+              matchedText: '마케팅 업계',
+              suggestedText: '마케팅업계',
+              fromUnify: true,
+              unifySeriesLabel: '@업계',
+            },
+          ],
+        },
+      ],
+    });
+    const groups = groupManualListRows(rows);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].type).toBe('phrase');
   });
 });
 

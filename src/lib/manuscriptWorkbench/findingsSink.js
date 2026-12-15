@@ -99,6 +99,9 @@ export function manualFindingToInstance(manual) {
       ? { unifyGroupCount: Math.floor(Number(manual.unifyGroupCount)) }
       : {}),
     ...(checkId ? { checkId } : {}),
+    ...(String(manual.unifySeriesLabel ?? '').trim()
+      ? { unifySeriesLabel: String(manual.unifySeriesLabel).trim() }
+      : {}),
   };
 }
 

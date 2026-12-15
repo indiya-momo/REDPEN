@@ -3,6 +3,7 @@ import { discoverSpacingUnifyCandidates } from './unifyCandidateDiscover.js';
 import {
   addUnifyChosenManualFindings,
   collectUnifyChosenManualFindings,
+  seriesLabelByClusterKey,
 } from './unifyChosenToManualFindings.js';
 
 describe('collectUnifyChosenManualFindings', () => {
@@ -166,6 +167,57 @@ describe('collectUnifyChosenManualFindings', () => {
     expect(
       collectUnifyChosenManualFindings([cluster], new Map(), [page]),
     ).toEqual([]);
+  });
+
+  it('표기 통일 계열 라벨을 수정 리스트 행에 붙인다', () => {
+    const cluster = {
+      key: '마케팅업계',
+      variants: ['마케팅업계', '마케팅 업계'],
+      occurrencesByVariant: {
+        '마케팅 업계': [
+          { pageNum: 1, index: 0, matchedText: '마케팅 업계' },
+        ],
+      },
+    };
+    const page = { pageNum: 1, text: '마케팅 업계' };
+    const chosen = new Map([['마케팅업계', '마케팅업계']]);
+    const seriesByKey = new Map([['마케팅업계', '@업계']]);
+    const rows = collectUnifyChosenManualFindings(
+      [cluster],
+      chosen,
+      [page],
+      seriesByKey,
+    );
+    expect(rows[0].unifySeriesLabel).toBe('@업계');
+  });
+});
+
+describe('seriesLabelByClusterKey', () => {
+  it('계열 두 클러스터만 라벨을 붙이고 2차가 1차를 덮는다', () => {
+    const map = seriesLabelByClusterKey([
+      {
+        type: 'series',
+        affixType: 'prefix',
+        affix: '마케팅',
+        label: '마케팅@',
+        clusters: [{ key: '마케팅업계' }, { key: '마케팅회사' }],
+      },
+      {
+        type: 'series',
+        affixType: 'suffix',
+        affix: '업계',
+        label: '@업계',
+        clusters: [{ key: '마케팅업계' }, { key: '택시업계' }],
+      },
+      {
+        type: 'single',
+        clusters: [{ key: '도쿄신오쿠보' }],
+      },
+    ]);
+    expect(map.get('마케팅업계')).toBe('@업계');
+    expect(map.get('마케팅회사')).toBe('마케팅@');
+    expect(map.get('택시업계')).toBe('@업계');
+    expect(map.has('도쿄신오쿠보')).toBe(false);
   });
 });
 

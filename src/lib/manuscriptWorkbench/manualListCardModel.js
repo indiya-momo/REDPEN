@@ -182,6 +182,9 @@ function manualListRow(
     source: 'manual',
     payload: unifyBundle ? { ...inst, unifyBundle: true } : inst,
     group,
+    unifySeriesLabel: String(
+      inst?.unifySeriesLabel ?? group?.unifySeriesLabel ?? '',
+    ).trim(),
   };
 }
 
@@ -414,6 +417,26 @@ export function manualListItemCount(row) {
 }
 
 /**
+ * @param {object} row
+ */
+function phraseGroupKey(row) {
+  const find = String(row?.find ?? '').replace(/\s+/g, ' ').trim();
+  const replace = String(row?.replace ?? '').replace(/\s+/g, ' ').trim();
+  return `${find}\0${replace}`;
+}
+
+function sortGroupRows(groupRows) {
+  return groupRows.toSorted((a, b) => {
+    if (a.pageNum !== b.pageNum) return a.pageNum - b.pageNum;
+    return Number(a.payload?.index ?? 0) - Number(b.payload?.index ?? 0);
+  });
+}
+
+function groupCount(sorted) {
+  return sorted.reduce((sum, row) => sum + manualListItemCount(row), 0);
+}
+
+/**
  * @param {object[]} rows
  * @returns {{ pageNum: number, pageLabel: string, rows: object[], count: number }[]}
  */
@@ -428,14 +451,131 @@ export function groupManualListRowsByPage(rows) {
   return [...byPage.entries()]
     .sort((a, b) => a[0] - b[0])
     .map(([pageNum, pageRows]) => {
-      const sorted = pageRows.toSorted(
-        (a, b) => Number(a.payload?.index ?? 0) - Number(b.payload?.index ?? 0),
-      );
+      const sorted = sortGroupRows(pageRows);
       return {
         pageNum,
         pageLabel: pageRows[0]?.pageLabel ?? formatSystemPageLabel(pageNum),
         rows: sorted,
-        count: sorted.reduce((sum, row) => sum + manualListItemCount(row), 0),
+        count: groupCount(sorted),
       };
     });
+}
+
+function makePhraseGroup(key, groupRows) {
+  const sorted = sortGroupRows(groupRows);
+  return {
+    type: /** @type {const} */ ('phrase'),
+    key: `phrase:${key}`,
+    pageNum: Number(sorted[0]?.pageNum) || 0,
+    pageLabel: String(sorted[0]?.pageLabel ?? ''),
+    find: sorted[0]?.find,
+    replace: sorted[0]?.replace,
+    kind: sorted[0]?.kind,
+    unifySeriesLabel: String(sorted[0]?.unifySeriesLabel ?? '').trim(),
+    rows: sorted,
+    count: groupCount(sorted),
+  };
+}
+
+function nestUnifySeriesPhrases(phraseGroups) {
+  /** @type {Map<string, ReturnType<typeof makePhraseGroup>[]>} */
+  const bySeries = new Map();
+  /** @type {ReturnType<typeof makePhraseGroup>[]} */
+  const leftover = [];
+  for (const group of phraseGroups) {
+    const label = String(group.unifySeriesLabel ?? '').trim();
+    if (!label) {
+      leftover.push(group);
+      continue;
+    }
+    const list = bySeries.get(label);
+    if (list) list.push(group);
+    else bySeries.set(label, [group]);
+  }
+  /** @type {object[]} */
+  const out = [];
+  for (const [label, kids] of bySeries) {
+    if (kids.length < 2) {
+      out.push(...kids);
+      continue;
+    }
+    const children = kids.toSorted((a, b) => {
+      if (a.pageNum !== b.pageNum) return a.pageNum - b.pageNum;
+      return String(a.find ?? '').localeCompare(String(b.find ?? ''), 'ko');
+    });
+    const rows = children.flatMap((child) => child.rows);
+    out.push({
+      type: 'series',
+      key: `series:${label}`,
+      pageNum: children[0].pageNum,
+      pageLabel: children[0].pageLabel,
+      seriesLabel: label,
+      kind: children[0].kind,
+      children,
+      rows,
+      count: groupCount(rows),
+    });
+  }
+  out.push(...leftover);
+  return out;
+}
+
+/**
+ * 본보조 결과처럼 같은 말은 한 줄. 펼침용 쪽은 rows에 남긴다.
+ * 표기 통일 계열(2말 이상)은 `@업계` 아래로 모은다.
+ * 조판(줄바꿈·행갈이·들여쓰기)만 쪽 단위로 둔다.
+ * @param {object[]} rows
+ * @returns {{
+ *   type: 'phrase' | 'page' | 'series',
+ *   key: string,
+ *   pageNum: number,
+ *   pageLabel: string,
+ *   rows: object[],
+ *   count: number,
+ *   find?: string,
+ *   replace?: string,
+ *   kind?: string,
+ *   seriesLabel?: string,
+ *   children?: object[],
+ * }[]}
+ */
+export function groupManualListRows(rows) {
+  /** @type {Map<string, object[]>} */
+  const phrases = new Map();
+  /** @type {object[]} */
+  const layout = [];
+  for (const row of rows ?? []) {
+    if (row?.source === 'layout') {
+      layout.push(row);
+      continue;
+    }
+    const key = phraseGroupKey(row);
+    const list = phrases.get(key);
+    if (list) list.push(row);
+    else phrases.set(key, [row]);
+  }
+
+  /** @type {ReturnType<typeof makePhraseGroup>[]} */
+  const phraseGroups = [];
+  for (const [key, groupRows] of phrases) {
+    phraseGroups.push(makePhraseGroup(key, groupRows));
+  }
+
+  /** @type {ReturnType<typeof groupManualListRows>} */
+  const groups = nestUnifySeriesPhrases(phraseGroups);
+  for (const page of groupManualListRowsByPage(layout)) {
+    groups.push({
+      type: 'page',
+      key: `page:${page.pageNum}`,
+      ...page,
+    });
+  }
+  return groups.toSorted((a, b) => {
+    if (a.pageNum !== b.pageNum) return a.pageNum - b.pageNum;
+    if (a.type !== b.type) {
+      const order = { page: 0, series: 1, phrase: 2 };
+      return (order[a.type] ?? 9) - (order[b.type] ?? 9);
+    }
+    return String(a.key).localeCompare(String(b.key), 'ko');
+  });
 }

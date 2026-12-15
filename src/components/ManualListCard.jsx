@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import DetailsChevron from './DetailsChevron.jsx';
+import ResultPageSummary from './ResultPageSummary.jsx';
 import {
   SPACE_VISIBLE_CHAR,
   encodeSpacesVisible,
@@ -11,7 +12,7 @@ import {
   buildManualListRows,
   countManualListKinds,
   filterManualListRows,
-  groupManualListRowsByPage,
+  groupManualListRows,
   readReviewedMap,
   writeReviewedMap,
 } from '../lib/manuscriptWorkbench/manualListCardModel.js';
@@ -111,6 +112,8 @@ function ChipButton({ selected, label, count, onClick }) {
  *   tocGroups?: object[],
  *   originGroups?: import('../lib/ruleEngine.js').GroupedResult[],
  *   formatPageLabel?: (pageNum: number) => string,
+ *   currentPage?: number,
+ *   selectedInstance?: object | null,
  *   reviewScope?: string,
  *   onSelectInstance?: (inst: object) => void,
  *   onHighlightInstance?: (inst: object) => void,
@@ -126,6 +129,8 @@ export default function ManualListCard({
   tocGroups = [],
   originGroups = [],
   formatPageLabel,
+  currentPage = 0,
+  selectedInstance = null,
   reviewScope = '',
   onSelectInstance,
   onHighlightInstance,
@@ -169,7 +174,7 @@ export default function ManualListCard({
       }),
     [rows, query, kindIds, reviewedMap],
   );
-  const pages = useMemo(() => groupManualListRowsByPage(visible), [visible]);
+  const pages = useMemo(() => groupManualListRows(visible), [visible]);
 
   function persistReviewed(next) {
     setReviewedMap(next);
@@ -214,6 +219,108 @@ export default function ManualListCard({
     }
   }
 
+  function groupReviewed(group) {
+    return (
+      group.rows.length > 0 &&
+      group.rows.every((row) => reviewedMap[row.key])
+    );
+  }
+
+  function toggleGroupReviewed(group) {
+    const allOn = groupReviewed(group);
+    const next = { ...reviewedMap };
+    for (const row of group.rows) {
+      if (allOn) delete next[row.key];
+      else next[row.key] = true;
+    }
+    persistReviewed(next);
+  }
+
+  function groupRemove(group) {
+    for (const row of group.rows) rowRemove(row);
+  }
+
+  function highlightRow(row) {
+    if (row?.source === 'manual') {
+      (onHighlightInstance ?? onSelectInstance)?.(row.payload);
+      return;
+    }
+    onGoToPage?.(row?.pageNum);
+  }
+
+  function phraseAccordion(group, { initOpen = false, nested = false } = {}) {
+    const reviewed = groupReviewed(group);
+    const canRemoveGroup = group.rows.some(
+      (row) =>
+        (row.source === 'manual' && onRemoveManualInstance) ||
+        (row.source === 'layout' && onRemoveLayoutMark),
+    );
+    return (
+      <details
+        className={nested ? 'manual-list-card__nested' : undefined}
+        ref={(el) => {
+          if (el && initOpen && !el.dataset.initOpen) {
+            el.dataset.initOpen = '1';
+            el.open = true;
+          }
+        }}
+      >
+        <summary className="manual-list-card__summary">
+          <DetailsChevron />
+          <PagePreview row={group.rows[0]} />
+          <span className="manual-list-card__page-count">{group.count}건</span>
+          {group.kind ? (
+            <span className="manual-list-card__batch">{group.kind}</span>
+          ) : null}
+          <button
+            type="button"
+            className={`manual-list-card__confirm${
+              reviewed ? ' manual-list-card__confirm--on' : ''
+            }`}
+            aria-pressed={reviewed}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              toggleGroupReviewed(group);
+            }}
+          >
+            {reviewed ? '확인함' : '확인'}
+          </button>
+          {canRemoveGroup ? (
+            <button
+              type="button"
+              className="manual-list-card__remove"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                groupRemove(group);
+              }}
+              aria-label={`${group.kind ?? ''} 지우기`}
+            >
+              <X size={14} strokeWidth={2.25} aria-hidden />
+            </button>
+          ) : null}
+        </summary>
+        <div className="manual-list-card__page-pills">
+          <ResultPageSummary
+            instances={group.rows.map((row) => row.payload)}
+            currentPage={currentPage}
+            selectedInstance={selectedInstance}
+            formatPageLabel={formatPageLabel}
+            onSelectPage={(pageNum) => {
+              const row = group.rows.find((item) => item.pageNum === pageNum);
+              if (row) highlightRow(row);
+              else onGoToPage?.(pageNum);
+            }}
+            onSelectInstance={(inst) => {
+              (onHighlightInstance ?? onSelectInstance)?.(inst);
+            }}
+          />
+        </div>
+      </details>
+    );
+  }
+
   return (
     <section
       className="consistency-unified-box consistency-unified-box--manual"
@@ -255,11 +362,86 @@ export default function ManualListCard({
         <p className="hint consistency-hint-block">해당하는 줄이 없습니다.</p>
       ) : (
         <ul className="manual-list-card__pages">
-          {pages.map((page, pageIndex) => (
-            <li key={page.pageNum} className="manual-list-card__page">
+          {pages.map((page, pageIndex) => {
+            if (page.type === 'series') {
+              const reviewed = groupReviewed(page);
+              const canRemoveGroup = page.rows.some(
+                (row) =>
+                  (row.source === 'manual' && onRemoveManualInstance) ||
+                  (row.source === 'layout' && onRemoveLayoutMark),
+              );
+              return (
+                <li key={page.key} className="manual-list-card__page">
+                  <details
+                    ref={(el) => {
+                      if (el && pageIndex === 0 && !el.dataset.initOpen) {
+                        el.dataset.initOpen = '1';
+                        el.open = true;
+                      }
+                    }}
+                  >
+                    <summary className="manual-list-card__summary">
+                      <DetailsChevron />
+                      <span className="manual-list-card__chapter">
+                        {page.seriesLabel}
+                      </span>
+                      <span className="manual-list-card__page-count">
+                        {page.count}건
+                      </span>
+                      {page.kind ? (
+                        <span className="manual-list-card__batch">
+                          {page.kind}
+                        </span>
+                      ) : null}
+                      <button
+                        type="button"
+                        className={`manual-list-card__confirm${
+                          reviewed ? ' manual-list-card__confirm--on' : ''
+                        }`}
+                        aria-pressed={reviewed}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          toggleGroupReviewed(page);
+                        }}
+                      >
+                        {reviewed ? '확인함' : '확인'}
+                      </button>
+                      {canRemoveGroup ? (
+                        <button
+                          type="button"
+                          className="manual-list-card__remove"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            groupRemove(page);
+                          }}
+                          aria-label={`${page.kind ?? ''} 지우기`}
+                        >
+                          <X size={14} strokeWidth={2.25} aria-hidden />
+                        </button>
+                      ) : null}
+                    </summary>
+                    <ul className="manual-list-card__series-children">
+                      {(page.children ?? []).map((child) => (
+                        <li key={child.key}>{phraseAccordion(child)}</li>
+                      ))}
+                    </ul>
+                  </details>
+                </li>
+              );
+            }
+            if (page.type === 'phrase') {
+              return (
+                <li key={page.key} className="manual-list-card__page">
+                  {phraseAccordion(page, { initOpen: pageIndex === 0 })}
+                </li>
+              );
+            }
+            return (
+            <li key={page.key} className="manual-list-card__page">
               <details
                 ref={(el) => {
-                  // 첫 쪽은 처음 그릴 때 한 번만 연다. open을 매 렌더 넣으면 칩·확인을 누를 때마다 접힘이 풀린다.
                   if (el && pageIndex === 0 && !el.dataset.initOpen) {
                     el.dataset.initOpen = '1';
                     el.open = true;
@@ -275,26 +457,15 @@ export default function ManualListCard({
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      const row = page.rows.find((item) => item.source === 'manual')
-                        ?? page.rows[0];
-                      if (row?.source === 'manual') {
-                        (onHighlightInstance ?? onSelectInstance)?.(row.payload);
-                        return;
-                      }
-                      onGoToPage?.(page.pageNum);
+                      highlightRow(page.rows[0]);
                     }}
                   >
                     <span className="page-chip__page">{page.pageLabel}</span>
                   </button>
+                  <PagePreview row={page.rows[0]} />
                   <span className="manual-list-card__page-count">
                     {page.count}건
                   </span>
-                  <PagePreview
-                    row={
-                      page.rows.find((item) => item.source === 'manual') ??
-                      page.rows[0]
-                    }
-                  />
                   {page.rows[0]?.kind ? (
                     <span className="manual-list-card__batch">
                       {page.rows[0].kind}
@@ -303,7 +474,7 @@ export default function ManualListCard({
                 </summary>
                 <ul className="manual-list-card__rows">
                   {page.rows.map((row) => {
-                    const reviewed = Boolean(reviewedMap[row.key]);
+                    const rowReviewed = Boolean(reviewedMap[row.key]);
                     const canRemove =
                       (row.source === 'manual' && onRemoveManualInstance) ||
                       (row.source === 'layout' && onRemoveLayoutMark);
@@ -311,7 +482,7 @@ export default function ManualListCard({
                       <li
                         key={row.key}
                         className={`manual-list-card__row${
-                          reviewed ? ' manual-list-card__row--reviewed' : ''
+                          rowReviewed ? ' manual-list-card__row--reviewed' : ''
                         }`}
                       >
                         <button
@@ -343,12 +514,12 @@ export default function ManualListCard({
                         <button
                           type="button"
                           className={`manual-list-card__confirm${
-                            reviewed ? ' manual-list-card__confirm--on' : ''
+                            rowReviewed ? ' manual-list-card__confirm--on' : ''
                           }`}
-                          aria-pressed={reviewed}
+                          aria-pressed={rowReviewed}
                           onClick={() => toggleReviewed(row.key)}
                         >
-                          {reviewed ? '확인함' : '확인'}
+                          {rowReviewed ? '확인함' : '확인'}
                         </button>
                         {canRemove ? (
                           <button
@@ -366,7 +537,8 @@ export default function ManualListCard({
                 </ul>
               </details>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </section>

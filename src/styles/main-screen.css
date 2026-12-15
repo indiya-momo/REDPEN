@@ -1118,6 +1118,23 @@
   font-weight: 700;
 }
 
+.manual-list-card__page-pills {
+  margin: 6px 0 0;
+}
+
+.manual-list-card__series-children {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0 0 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.manual-list-card__nested {
+  margin: 0;
+}
+
 .manual-list-card__rows {
   list-style: none;
   margin: 6px 0 0;

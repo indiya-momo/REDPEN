@@ -15,6 +15,7 @@ import { MANUAL_SOURCE } from './types.js';
  *   fromUnify?: true,
  *   checkId?: 'spelling' | 'loanword' | 'caution' | 'auxiliary' | 'unify',
  *   unifyGroupCount?: number,
+ *   unifySeriesLabel?: string,
  * }} StoredManualFinding
  * `manuscript`는 항목을 만든 원고(PDF 파일명). 없는 옛 항목은 어느 원고에도 불러오지 않는다.
  */
@@ -74,6 +75,10 @@ export function normalizeManualFindings(raw) {
     if (Number.isFinite(unifyGroupCount) && unifyGroupCount > 0) {
       next.unifyGroupCount = Math.floor(unifyGroupCount);
     }
+    const unifySeriesLabel = String(
+      /** @type {{ unifySeriesLabel?: unknown }} */ (row).unifySeriesLabel ?? '',
+    ).trim();
+    if (unifySeriesLabel) next.unifySeriesLabel = unifySeriesLabel;
     out.push(next);
   }
   return out;
@@ -125,6 +130,10 @@ export function serializeManualGroups(groups, manuscript = '') {
       if (Number.isFinite(unifyGroupCount) && unifyGroupCount > 0) {
         row.unifyGroupCount = Math.floor(unifyGroupCount);
       }
+      const unifySeriesLabel = String(
+        inst.unifySeriesLabel ?? group.unifySeriesLabel ?? '',
+      ).trim();
+      if (unifySeriesLabel) row.unifySeriesLabel = unifySeriesLabel;
       rows.push(row);
     }
   }

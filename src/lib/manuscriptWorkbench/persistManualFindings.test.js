@@ -100,6 +100,28 @@ describe('persistManualFindings', () => {
     expect(hydrateManualGroups(stored)[0].instances[0].checkId).toBe('spelling');
   });
 
+  it('표기 통일 계열 라벨을 저장한다', () => {
+    const groups = addManualFinding(
+      [],
+      {
+        pageNum: 3,
+        start: 2,
+        end: 4,
+        matchedText: '할때',
+        replace: '할 때',
+        source: 'manual',
+        fromUnify: true,
+        unifySeriesLabel: '@때',
+      },
+      page,
+    );
+    const stored = serializeManualGroups(groups);
+    expect(stored[0].unifySeriesLabel).toBe('@때');
+    expect(
+      hydrateManualGroups(stored)[0].instances[0].unifySeriesLabel,
+    ).toBe('@때');
+  });
+
   it('같은 구간은 한 줄만 남긴다', () => {
     const rows = normalizeManualFindings([
       { pageNum: 1, start: 2, matchedText: '할때', replace: '할 때' },

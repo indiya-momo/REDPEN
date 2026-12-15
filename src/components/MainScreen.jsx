@@ -3643,6 +3643,8 @@ export default function MainScreen({
                         ...(ruleCheck.consistencyResults ?? []),
                       ]}
                       formatPageLabel={formatMatchLabel}
+                      currentPage={pdf.currentPage}
+                      selectedInstance={ruleCheck.selectedInstance}
                       reviewScope={`${activeSetId ?? ''}:${pdf.pdfFileName ?? ''}`}
                       onSelectInstance={(inst) => {
                         manuscript.beginEditManual(inst);

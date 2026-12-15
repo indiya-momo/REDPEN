@@ -57,7 +57,10 @@ import {
 } from '../../lib/betaDailyQuota.js';
 import { confirmUnifyCandidateFindBeforeRun, alertUnifyCandidateFindAfterRun, alertUnifyCandidatePhase2AfterComplete } from '../../lib/consistencyCheckConfirm.js';
 import { filterGroupsByDocSuffixOrphan } from '../../lib/unifyNoiseDocSuffixOrphan.js';
-import { collectUnifyChosenManualFindings } from '../../lib/unifyChosenToManualFindings.js';
+import {
+  collectUnifyChosenManualFindings,
+  seriesLabelByClusterKey,
+} from '../../lib/unifyChosenToManualFindings.js';
 import {
   buildUnifyFindSessionSnapshot,
   normalizeUnifyFindSessionSnapshot,
@@ -1657,20 +1660,12 @@ export default function UnifyCandidateFindPanel({
       });
       setUnifyPhase('secondary_pairs');
       setOpenUnifySectionIds(new Set());
-      setListEpoch((n) => n + 1);
-
-      await afterPaint();
+      // 2차 클릭은 현재 쪽 listReady 1회만. 첫 칸 jump·afterPaint 뒤 publish는 목록·PDF가 두 장 된다.
       onListReady?.({
         clusters: nextClusters,
         chosenByKey,
         hiddenKeys: new Set(),
-        focusInst: firstUnifyListChipInstance(
-          nextGroups.length
-            ? nextGroups
-            : [{ type: 'single', clusters: nextClusters }],
-          chosenByKey,
-          new Set(),
-        ),
+        focusInst: null,
       });
 
       // await 하면 모달이 requestIdleCallback(쪽 칩)을 막아「처음에 칩이 안 보임」.
@@ -1850,10 +1845,15 @@ export default function UnifyCandidateFindPanel({
         if (c?.key && !hiddenPdfKeys.has(c.key)) byKey.set(c.key, c);
       }
     }
+    const seriesByKey = seriesLabelByClusterKey(grouped);
+    for (const [key, label] of seriesLabelByClusterKey(secondaryGroups)) {
+      seriesByKey.set(key, label);
+    }
     const manuals = collectUnifyChosenManualFindings(
       [...byKey.values()],
       chosen,
       pageTexts,
+      seriesByKey,
     );
     if (!manuals.length) {
       void showAppAlert({
@@ -1871,6 +1871,7 @@ export default function UnifyCandidateFindPanel({
     registeredVariants,
     preSelected,
     listClusters,
+    grouped,
     secondaryGroups,
     hiddenPdfKeys,
     pageTexts,
