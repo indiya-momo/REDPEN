@@ -1,309 +1,88 @@
 # 목차 · 본문 일치 확인 — 코드 구조 (다른 AI/리뷰용)
 
-작성 목적: `15개 중 7 일치 · 1 불일치 예상 · 7 누락` 등 결과가 나올 때, **어느 단계에서 끊기는지** 코드 기준으로 추적하기 위한 문서.
-
-워크스페이스: `pdf-publish-proofread` (PC worktree)
+작성 목적: 결과가 이상할 때 **어느 단계에서 끊기는지** 코드 기준으로 추적하기 위한 문서.
 
 ---
 
 ## 1. 한 줄 요약
 
-1. 사용자가 붙여 넣은 **TXT 목차**를 파싱 → `{ title, tocPage }[]` (쪽수는 **인쇄 쪽** 기준 숫자)
-2. PDF 전 페이지 텍스트(`pageTexts`)에서 **목차판 제외**·**인쇄 보정** 적용 후 `searchPages` 생성
-3. 항목마다 정규식으로 제목 검색 → **최대 1건** (`instances[0]`)
-4. `classifyTocTitle` → `match` | `missing` | `mismatch`
-5. UI에 일치 / 누락 / 불일치 예상 섹션으로 표시
+1. 사용자가 붙여 넣은 **TXT 목차**를 파싱 → `{ title, tocPage }[]` (쪽수는 **인쇄 쪽**)
+2. PDF 파일 쪽마다 **쪽 대장** 도장을 찍는다 → `{ pageNum, printStart, printEnd }` (펼침면이면 `24-25`)
+3. 쪽 대장으로 **목차판 제외**·**본문 시작 쪽** 적용 → `searchPages`
+4. 항목마다 **찾는 규칙 하나**(`locateTocTitle`)로 최대 1건
+5. `classifyTocTitle` → `match` | `missing` | `mismatch`, 목차 쪽이 아닌 곳에서만 찾았으면 `mismatch`(`page-differs`)
 
-**7개 누락**이 잘못된 대표 원인:
+## 2. 두 가지 기준 (2026-12-16 단순화)
 
-| 단계 | 증상 |
-|------|------|
-| 파싱 | TXT 줄이 `┃`/공백/`PART` 규칙과 안 맞아 `tocPage` 없음·제목 잘림·중복 제거 |
-| 제외 | `18-23` 인쇄 제외가 본문 페이지까지 적용 (`mapSystemPageToPrint`) |
-| 검색 | 인쇄 쪽 필터(`printPageReachesListedPrint`)에 안 걸림 (펼침면·보정) |
-| shadowed | `경제는 분위기다`처럼 긴 항목에 포함된 짧은 제목 → 앞쪽 fallback 금지 |
-| 분류 | regex는 맞는데 `classifyTocTitle`이 `missing` → `findFirstValidTitleOnPages`가 버림 |
+### 기준 ① 쪽 대장 하나 — 인쇄 쪽 기준
+- 모든 쪽 판단(제외, 찾기, 쪽수 다름 표시)은 `printPageIndex.js`의 쪽 대장만 본다.
+- 도장은 화면의 인쇄 쪽 표시(`usePrintedPageDisplay().formatPageText` → `"24-25"`)를 그대로 읽는다. 변환 방향은 **파일 쪽 → 인쇄 쪽** 하나뿐.
+- 목차판 제외: 장에 실린 인쇄 쪽 중 **하나라도** 제외 목록에 있으면 뺀다(목차 줄이 제목으로 잡히지 않게). 펼침면 23-24처럼 목차판과 본문이 한 장에 걸치면 그 장은 빠진다.
 
----
+### 기준 ② 찾는 규칙 하나
+> 목차에 적힌 쪽이 실린 장을 먼저 펼친다. 거기 없으면 그 쪽에서 가까운 장부터 한 장씩 넘겨 가며 찾는다. 거리가 같으면 뒤쪽을 먼저 본다.
 
-## 2. 파일 맵 (읽는 순서)
+- 목차 쪽이 실린 장이 아닌 곳에서만 찾았으면 → **불일치 예상 · 목차 쪽수와 다름** (`tocMismatchReason: 'page-differs'`, 허용 오차 0쪽).
+- 한 장 안에서 어느 줄을 고를지(큰 글씨 제목 줄 > 제목 후보 줄 > 본문)는 `findFirstValidTitleOnPages`가 정한다(변경 없음).
+- 한계: 목차 쪽 밖에서는 "가까운 장"이 "제목 줄"보다 우선한다. 가까운 장의 본문 언급이 먼 장의 진짜 제목보다 먼저 잡힐 수 있다(어차피 `page-differs`로 표시됨).
 
-| 순서 | 경로 | 역할 |
-|------|------|------|
-| 1 | `src/toc-body/lib/tocBodyCheck.js` | **핵심** — 파싱·검색·분류·`runTocBodyCheck` |
-| 2 | `src/toc-body/hooks/useTocBodyCheck.js` | 검수 버튼 → `runTocBodyCheck` 호출 |
-| 3 | `src/components/MainScreen.jsx` | `mapPrintPageToSystem` / `mapSystemPageToPrint` 연결 |
-| 4 | `src/hooks/usePrintedPageDisplay.js` | 보정 active, `toSystemPage`, `formatPage` |
-| 5 | `src/lib/printedPageDisplay.js` | 펼침면·shift·anchor 수식 |
-| 6 | `src/toc-body/components/TocBodySetupPanel.jsx` | TXT, 목차 페이지 범위(제외) 입력 |
-| 7 | `src/toc-body/components/TocBodyResultsPanel.jsx` | 결과 카드 (항목당 1곳) |
-| 8 | `src/toc-body/utils/toc-body-result-entries.js` | 일치→누락→불일치 섹션 |
-| 9 | `src/toc-body/lib/tocBodyCheck.test.js` | 단위 테스트 |
-| 10 | `src/App.jsx` | `tocBodyText`, `tocBodyExcludePages` 규칙 세트 저장 |
+### 기준 ③ 제목 판정 (2026-12-16 추가)
+- **제목 줄 떼기** (`titleLine.js`): 줄은 실제로 그 줄에 놓인 글자 조각만으로 만든다. 같은 높이라도 가로로 크게 떨어진 조각(펼침면 반대쪽·옆 단)은 다른 줄. 찾은 제목이 걸친 줄들에 제목 말고 다른 글자가 없으면 「제목 줄」, 있으면 「본문 언급만」. 같은 줄 판단은 작은 글씨 기준(큰 워터마크에 딸려 가지 않게). 공용 `getLineContextAtTextIndex`는 그대로 둔다.
+- **기호·로마 숫자 표기** (`titleNotation.js`): 콜론·마침표·쉼표·물음표·느낌표·말줄임·가운뎃점·줄표·물결·등호·따옴표·괄호류와 로마 숫자 Ⅰ/I는 찾을 때 「있어도 없어도 되는 표시」. 판정은 책 한 권 안에서 종류별로 「목차→본문」 표기 방식을 모아 다수는 일치, 소수만 `notation-inconsistent`. 방식이 하나뿐이거나 1위 동률이면 모두 일치. 제목 맨 앞·끝 기호는 목차에도 있을 때만 검색에 넣는다(본문 말줄임 등 끌어오지 않게). 띄어쓰기 차이는 계속 불일치.
+- **제목 속 숫자** (`tocBodyCheck.js` 파싱): 쪽 번호는 항목 끝 숫자만. `PART·CHAPTER·제` 바로 뒤 숫자는 제목의 일부. 한 줄 가운데서 항목을 나누는 숫자는 앞이 두 칸 이상 띄어졌을 때만.
+- **목차 줄바꿈 자동 잇기** (`parseTocBodyEntries`): 줄 끝 항목에 쪽 번호가 없으면 다음 줄과 잇는다. 다음 줄이 숫자로 시작하면 그 숫자가 앞 항목 쪽 번호. 붙여 쓴 것과 띄어 쓴 것(`titleAlts`)을 모두 찾아 본문과 맞는 쪽을 제목으로 쓴다. 장 제목 줄(PART·CHAPTER·제○장)은 잇지 않는다.
+- **제목 줄 우선** (`locateTocTitle`): 1차는 제목 줄로 나온 것만 목차 쪽 → 가까운 장 순으로, 책 전체에 제목 줄이 없을 때만 2차로 본문 언급까지 찾는다.
+- **대소문자**: 구분 없이 찾고 「일치」로 판정하되 `tocAdvice: 'case'`로 「통일 권장」 표시.
+- **자간 넓힌 제목** (`isLetterSpaced`): PDF에 「퍼 셉 션 의  정 체」처럼 글자마다 빈칸이 든 제목은 빈칸을 무시하고 비교해 일치. 숫자·영문이 섞인 낱말(5단계로)도 글자 사이 빈칸을 허용하고, 제목 끝 기호 앞 한 칸(할 까 ?)도 허용한다.
+- **머리말 낱말**: 통째로 못 찾으면 맨 앞 낱말(「대담」 등)을 떼고 다시 찾아, 찾으면 일치 + `tocAdvice: 'prefix'`(수정 권고).
+- **쪽 번호 기준 = 지면에 인쇄된 쪽 번호** (`folioIndex.js`): 각 장 맨 위·아래 줄의 숫자(「19」, 「24 • 25」, 펼침면 좌우 숫자)를 읽어 책 전체 규칙(단면 `파일+n`, 펼침면 `2×파일+n`)을 다수결로 정한다. 못 읽으면 「쪽 맞추기」 설정. 설정과 다르면 결과 위에 알림. 책 중간에 쪽 번호가 새로 시작하는 경우는 다수 규칙 하나로만 본다.
+- **펼침면 좌우**: 지면 번호로 구한 가운데 금(`splitX`) 기준으로 제목이 놓인 면의 쪽 번호와 비교한다. 한 쪽 오차도 「쪽수 다름」.
+- **찾기 단계**: 글자까지 같은 제목 줄 → 제목 줄 → 본문 언급. 줄바꿈 후보 선택은 제목 글자만으로 하고 쪽수는 그 뒤에 따진다.
+- 한계: 공용 PDF 글 추출에서 빠진 제목 글자(같은 쪽에 같은 말이 본문 굵은 글씨로도 있는 경우 등)는 찾을 수 없다.
 
----
+## 3. 파일 맵 (클린 아키텍처 층)
 
-## 3. 데이터 흐름
-
-```mermaid
-flowchart TD
-  A[TXT 목차] --> B[parseTocBodyEntries]
-  B --> C["entries: title + tocPage(인쇄)"]
-  D[PDF pageTexts] --> E[filterPagesForTocBodyCheck]
-  F[tocBodyExcludePages 예: 18-23] --> E
-  G[인쇄 보정 map] --> E
-  C --> H[runTocBodyCheck]
-  E --> H
-  H --> I[buildTitleSearchRegex]
-  I --> J[findInstancesForEntry]
-  J --> K[classifyTocTitle]
-  K --> L["instances 0 또는 1건"]
-  L --> M[TocBodyResultsPanel]
-```
-
----
+| 층 | 경로 | 역할 |
+|----|------|------|
+| 규칙 | `src/toc-body/lib/printPageIndex.js` | 쪽 대장 만들기·실림·거리·제외 판단 |
+| 규칙 | `src/toc-body/lib/locateTocTitle.js` | 찾는 규칙 하나 |
+| 규칙 | `src/toc-body/lib/titleLine.js` | 제목 줄 떼기·「제목만 있는 줄인가」 |
+| 규칙 | `src/toc-body/lib/titleNotation.js` | 기호·로마 숫자 표기 열쇠·책 단위 일관성 |
+| 규칙 | `src/toc-body/lib/tocBodyCheck.js` | TXT 파싱·제목 정규식·분류·`runTocBodyCheck` |
+| 규칙 | `src/toc-body/lib/pdfHeadingExtract.js` | 글자 크기로 제목 줄 추출(다른 검사도 사용) |
+| 연결 | `src/toc-body/hooks/useTocBodyCheck.js` | 검수 버튼 → `runTocBodyCheck(…, filePageToPrintLabel)` |
+| 화면 | `src/components/MainScreen.jsx` | `filePageToPrintLabel: pageDisplay.formatPageText` 전달 |
+| 화면 | `src/toc-body/components/TocBodyResultsPanel.jsx` | 결과 카드, 「목차 쪽수와 다름」 문구 |
+| 시험 | `printPageIndex.test.js`, `tocBodyCheck.test.js` | 단위 테스트 |
 
 ## 4. 엔트리: `runTocBodyCheck`
 
-**파일:** `src/toc-body/lib/tocBodyCheck.js`
-
 ```javascript
-export function runTocBodyCheck(
-  pages,              // pdf.pageTexts — { pageNum, text }[]
+runTocBodyCheck(
+  pages,                 // pdf.pageTexts
   tocBodyText,
-  bodyStartPage,      // 규칙 세트 (보통 null)
-  excludePdfTocPages, // 예: "18-23" 인쇄 쪽
-  mapPrintPageToSystem,  // 인쇄 → 파일
-  mapSystemPageToPrint,  // 파일 → 인쇄(왼쪽)
-) {
-  const entries = parseTocBodyEntries(tocBodyText);
-  const searchPages = filterPagesForTocBodyCheck(...);
-
-  entries.forEach(({ title, tocPage }, tocLineIndex) => {
-    const re = buildTitleSearchRegex(title);
-    const systemTocPage = resolveTocEntrySystemPage(tocPage, mapPrintPageToSystem);
-
-    const found = findInstancesForEntry(
-      searchPages, re, systemTocPage, title,
-      tocPage,              // listedPrintPage (인쇄)
-      mapSystemPageToPrint,
-      entries,              // shadowed 판단용
-    );
-
-    const status = classifyTocTitle(title, found);
-    const chosen = status === 'missing' ? null : pickTocInstance(title, found, status);
-    const instances = chosen ? [chosen] : [];
-
-    groups.push({ label: title, tocStatus: status, instances, ... });
-  });
-}
+  bodyStartPage,         // 본문 시작 인쇄 쪽(보통 null)
+  excludePdfTocPages,    // 목차판 인쇄 쪽 "18-23"
+  filePageToPrintLabel,  // 파일 쪽 → "24-25". 없으면 파일 쪽 = 인쇄 쪽
+)
 ```
 
----
+결과 그룹에 추가된 필드: `tocListedPage`(목차 쪽), `tocFoundPrintLabel`(쪽수 다름일 때 찾은 인쇄 쪽).
 
-## 5. TXT 파싱
-
-### 5.1 주요 함수
-
-| 함수 | 설명 |
-|------|------|
-| `preprocessTocTextLines` | 줄 합치기 (`다!` 등 이어 붙임) |
-| `expandTocRawLineEntries` | 한 줄 → 항목 배열 (`┃` 있으면 `expandBarTocLineEntries`) |
-| `expandPlainTocLineEntries` | `만들기 26 경제는 29` 내부 분할 (`isLikelyInternalTocSplit`) |
-| `parseTocBodyEntries` | 전체 TXT → `{ title, tocPage }[]`, **제목 중복 제거(`seen`)** |
-
-### 5.2 예시
-
-입력:
-
-```text
-경제왕국 만들기  28┃경제는 분위기다 30
-```
-
-파싱 결과 (테스트 기대값):
-
-```javascript
-[
-  { title: '경제왕국 만들기', tocPage: 28 },
-  { title: '경제는 분위기다', tocPage: 30 },
-]
-```
-
-### 5.3 로컬 확인
-
-```bash
-node -e "import { parseTocBodyEntries } from './src/toc-body/lib/tocBodyCheck.js'; console.log(parseTocBodyEntries(\`실제 TXT\`));"
-```
-
----
-
-## 6. 검색 대상 페이지 (목차판 제외)
-
-**함수:** `filterPagesForTocBodyCheck`, `isSystemPageInTocExcludePrintRange`
-
-- `tocBodyExcludePages`: `"18-23"` → 인쇄 쪽 Set `{18,19,...,23}`
-- `mapSystemPageToPrint(파일쪽)` 이 **18 또는 19** (펼침 오른쪽)이면 해당 **파일 페이지는 searchPages에서 제거**
-- 보정이 켜져 있을 때만 인쇄 기준 제외 (MainScreen에서 `mapSystemPageToPrint` 전달)
-
-**주의:** 본문이 있는 파일 페이지의 인쇄 라벨이 18–23에 들어가면, 그 페이지는 **검색 자체가 안 됨** → 무조건 `missing`.
-
----
-
-## 7. 항목당 1건 찾기 (`findInstancesForEntry`)
-
-가장 복잡한 구간. **현재 2단계:**
-
-### 7.1 1차: 인쇄 쪽 (`findInstancesOnPrintPages`)
-
-조건: `listedPrintPage`(목차 줄 끝) != null **且** `mapSystemPageToPrint` 있음.
-
-```javascript
-printPageReachesListedPrint(printLeft, listedPrintPage) {
-  // 펼침 6–7P + 목차 7쪽: left=6, listed=7 → true
-  if (left <= listed && listed <= left + 1) return true;
-  return left >= listed;
-}
-```
-
-- 위 조건을 만족하는 PDF 페이지만 순회
-- 페이지당 **첫 매칭 1건** (`findTitleInstances(..., maxCount=1)`)
-- `classifyTocTitle !== 'missing'` 인 것만 유효
-
-### 7.2 2차: 파일 쪽 fallback (`findInstancesOnFilePages`)
-
-1차에서 못 찾으면:
-
-1. `systemTocPage` 파일 페이지
-2. 그 **뒤** 파일 페이지 (`pageNum > systemTocPage`)
-3. (옵션) **앞** 파일 페이지 — `allowBefore = !shadowed`
-
-### 7.3 shadowed (짧은 제목 · 긴 제목 포함)
-
-```javascript
-isTitleShadowedByLongerTocEntry(title, entries) {
-  return entries.some(
-    (e) => e.title !== t && e.title.length > t.length && e.title.includes(t),
-  );
-}
-```
-
-예:
-
-- `PART Ⅰ. 경제는 분위기다` (긴 항목)
-- `경제는 분위기다` (짧은 항목) → **shadowed = true**
-
-→ 인쇄 검색 실패 시 **파일 24–25쪽(앞)은 보지 않음** (24–25에서 일치로 잡히는 것 방지).  
-→ 인쇄 검색도 실패하면 **누락** (의도: 30쪽 본문만).
-
-**사용자 케이스:**
-
-- `PART Ⅰ. 경제는 분위기다` → 24–25P **불일치 예상** (맞음)
-- `경제는 분위기다` → 24–25 **일치** (틀림, **30쪽**이어야 함)
-
----
-
-## 8. PDF 제목 정규식
-
-**함수:** `buildTitleSearchRegex` → `buildWordPattern` / `buildHangulWordPattern` / `buildLatinTokenPattern`
-
-- 어절 단위 split, 어절 사이 유연 공백·줄바꿈
-- 한글 4음절 이상: `경제왕국` ↔ `경제 왕국`
-- `PART Ⅰ` ↔ `PART I`, `CHAPTER 1.` 등
-
----
-
-## 9. 일치 / 누락 / 불일치 분류
-
-**함수:** `classifyTocTitle`
-
-| 상태 | 조건 (요약) |
-|------|-------------|
-| `match` | 정규화 후 완전 일치, 또는 줄바꿈만 다름 |
-| `mismatch` | 띄어쓰기만 다름, 또는 유사도 ≥ 0.9, 또는 후보는 있으나 유사도 낮음 |
-| `missing` | 후보 없음 |
-
-**함수:** `findFirstValidTitleOnPages`
-
-- regex 매칭은 됐는데 `classifyTocTitle === 'missing'` 이면 **그 페이지 결과를 버림**
-- → “PDF에 있는데 누락” 원인 후보
-
----
-
-## 10. 인쇄 보정 연결
-
-**MainScreen.jsx:**
-
-```javascript
-const mapTocPrintPageToSystem = (printPage) =>
-  pageDisplay.active ? pageDisplay.toSystemPage(printPage) : printPage;
-
-const mapTocSystemPageToPrint = (systemPage) =>
-  pageDisplay.active ? pageDisplay.formatPage(systemPage) : systemPage;
-```
-
-- `formatPage`: 펼침면 문자열 `"24-25"` → `parsed.start` → **24** (왼쪽 인쇄 쪽)
-- `toSystemPage`: 인쇄 입력 → 파일 페이지 (펼침·shift·anchor — `printedPageDisplay.js`)
-
-**useTocBodyCheck:** `printedPagesActive` 없으면 검수 자체를 막음 (보정 필수).
-
----
-
-## 11. UI · 저장
-
-| 항목 | 위치 |
-|------|------|
-| TXT / 제외 범위 입력 | `TocBodySetupPanel.jsx` |
-| 규칙 세트 필드 | `App.jsx` — `tocBodyText`, `tocBodyExcludePages` |
-| 결과 | `TocBodyResultsPanel.jsx` — 항목당 `1곳`, `instances[0]` |
-| 섹션 순서 | `toc-body-result-entries.js` — 일치 → 누락 → 불일치 예상 |
-
----
-
-## 12. 단위 테스트
-
-**파일:** `src/toc-body/lib/tocBodyCheck.test.js`
-
-| 테스트 | 내용 |
-|--------|------|
-| `┃` 분리 | `경제왕국 만들기  28┃경제는 분위기다 30` |
-| 인쇄 제외 | `18-23`, 28쪽 본문 유지 |
-| 짧은 제목 | 30쪽 이후만, 24–25 PART 블록 무시 |
-| 펼침면 | `6–7P`에 목차 `7쪽` |
-
-**한계:** 많은 테스트가 `map(n)=>n` (파일=인쇄) 단순 맵. **실제 보정+펼침면** 환경과 어긋날 수 있음.
-
----
-
-## 13. 다른 AI에게 줄 재설계 체크리스트
-
-1. **단일 진실:** 목차 줄 끝 숫자 = 인쇄 쪽? 파일 쪽? 검색·제외·UI 표시를 하나로 통일.
-2. **검색 단순화:** 인쇄 필터 → 파일 fallback → shadowed 금지 3층이 누락을 만듦. 규칙 재작성 제안.
-3. **파싱 검증:** 실제 15줄 TXT로 `parseTocBodyEntries` 덤프, 7 누락 항목별 `title`/`tocPage` 확인.
-4. **제외 검증:** 누락 항목 본문 파일쪽의 `formatPage`가 18–23에 포함되는지.
-5. **분류 검증:** `regex.test(text)` true인데 `findFirstValidTitleOnPages` empty인지.
-6. **shadowed:** `경제는 분위기다`에 대해 `findInstancesOnPrintPages`가 30쪽에서 hit 하는지.
-
----
-
-## 14. 디버그 시 수집할 정보 (항목 1개당)
+## 5. 디버그 시 수집할 정보 (항목 1개당)
 
 ```text
 - parse 결과: title, tocPage
-- systemTocPage = mapPrintPageToSystem(tocPage)
-- shadowed: isTitleShadowedByLongerTocEntry
-- searchPages 개수 / 제외된 pageNum 목록
-- findInstancesOnPrintPages 시도: 각 pageNum → printLeft
-- 최종 found: pageNum, matchedText
-- classifyTocTitle 결과
+- 쪽 대장: 찾은 장의 printStart–printEnd
+- searchPages에서 빠진 pageNum 목록(목차판·본문 시작)
+- locateTocTitle 결과: found pageNum, onListedPage
+- classifyTocTitle 결과, tocMismatchReason
 ```
 
----
+## 6. 변경 이력
 
-## 15. 관련 대화·이슈 요약
-
-- 목차 페이지 범위: **인쇄 쪽** `18-23`만 PDF 검색 제외 (앞쪽 7·11·15쪽 본문은 검색)
-- `경제는 분위기다 30`: 24–25 PART 블록이 아닌 **30쪽 본문**에 매칭되어야 함
-- 항목당 **일치/누락/불일치 예상 각 1건**만 (`instances.length` 0 또는 1)
+- 2026-06: 최초 구현. 인쇄 쪽 필터 → 파일 쪽 fallback → 짧은 제목(shadowed) 예외의 3단 검색, 파일↔인쇄 변환 함수 2개, "왼쪽 쪽+1" 추정 제외. 실제 15항목 책에서 7 누락.
+- 2026-12-16: 쪽 대장 하나 + 찾는 규칙 하나로 단순화. 옛 함수(`findInstancesForEntry`, `findInstancesOnPrintPages`, `findInstancesOnFilePages`, `printPageReachesListedPrint`, `printPageCoversListedPrint`, `isTitleShadowedByLongerTocEntry`, `resolveTocEntrySystemPage`, `resolveTocBodyExcludeSystemPages`, `isSystemPageInTocExcludePrintRange`) 삭제.
 
 ---
 

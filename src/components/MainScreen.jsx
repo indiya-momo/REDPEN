@@ -505,24 +505,6 @@ export default function MainScreen({
     numPages: pdf.pdf?.numPages ?? 0,
     currentPage: pdf.currentPage,
   });
-  const mapTocPrintPageToSystem = useCallback(
-    (printPage) => {
-      if (pageDisplay.active) {
-        return pageDisplay.toSystemPage(printPage);
-      }
-      return printPage;
-    },
-    [pageDisplay.active, pageDisplay.toSystemPage],
-  );
-  const mapTocSystemPageToPrint = useCallback(
-    (systemPage) => {
-      if (pageDisplay.active) {
-        return pageDisplay.formatPage(systemPage);
-      }
-      return systemPage;
-    },
-    [pageDisplay.active, pageDisplay.formatPage],
-  );
   const betaQuota = useBetaDailyQuota(authUid, authEmail, userPlan);
   const rewardNotice = useRewardNotice(authUid, rewardNoticeTick);
 
@@ -640,8 +622,7 @@ export default function MainScreen({
     tocBodyText,
     tocBodyStartPage,
     tocBodyExcludePages,
-    mapPrintPageToSystem: mapTocPrintPageToSystem,
-    mapSystemPageToPrint: mapTocSystemPageToPrint,
+    filePageToPrintLabel: pageDisplay.formatPageText,
     printedPagesActive: pageDisplay.active,
     pageTexts: pdf.pageTexts,
     currentPage: pdf.currentPage,

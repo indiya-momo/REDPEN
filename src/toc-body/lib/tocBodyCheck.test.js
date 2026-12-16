@@ -1,16 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import {
-  displayPageNumber,
-  systemPageFromDisplay,
-} from '../../lib/printedPageDisplay.js';
+import { formatPrintedPageText } from '../../lib/printedPageDisplay.js';
+import { buildPrintPageIndex } from './printPageIndex.js';
 import {
   classifyTocTitle,
   expandTocRawLine,
   filterPagesForTocBodyCheck,
-  isSystemPageInTocExcludePrintRange,
   parseTocBodyExcludePages,
-  printPageReachesListedPrint,
-  resolveTocBodyExcludeSystemPages,
   isTocHangulSpacingMismatch,
   normalizeTocLine,
   parseTocBodyEntries,
@@ -122,7 +117,7 @@ describe('tocBodyCheck', () => {
     expect(groups[0]?.instances[0]?.pageNum).toBe(27);
   });
 
-  it('로마 숫자 Ⅰ(I)·마침표·줄바꿈 차이는 찾되 불일치로 표시한다', () => {
+  it('로마 숫자 Ⅰ(I)·마침표·줄바꿈 차이는 표기 차이 — 비교할 다른 항목이 없으면 일치', () => {
     const pages = [
       {
         pageNum: 25,
@@ -130,7 +125,7 @@ describe('tocBodyCheck', () => {
       },
     ];
     const groups = runTocBodyCheck(pages, 'PART Ⅰ. 경제는 분위기다 25');
-    expect(groups[0]?.tocStatus).toBe('mismatch');
+    expect(groups[0]?.tocStatus).toBe('match');
     expect(groups[0]?.instances[0]?.pageNum).toBe(25);
     expect(groups[0]?.instances[0]?.matchedText).toContain('PART I');
   });
@@ -152,16 +147,14 @@ describe('tocBodyCheck', () => {
   });
 
   it('펼침면 왼쪽 6·오른쪽 7쪽 — 목차 7쪽도 검색 대상', () => {
-    const mapToPrint = (s) => displayPageNumber(s, 0, true, 1, true);
-    const mapToSystem = (p) => systemPageFromDisplay(p, 0, true, 1, true);
-    expect(printPageReachesListedPrint(6, 7)).toBe(true);
+    const label = (s) => formatPrintedPageText(s, 0, true, 999, 1, true);
+    expect(label(4)).toBe('6-7');
     const groups = runTocBodyCheck(
       [{ pageNum: 4, text: '추천의 글\n본문' }],
       '추천의 글 7',
       null,
       null,
-      mapToSystem,
-      mapToPrint,
+      label,
     );
     expect(groups[0]?.tocStatus).toBe('match');
     expect(groups[0]?.instances[0]?.pageNum).toBe(4);
@@ -174,7 +167,6 @@ describe('tocBodyCheck', () => {
 PART 1 경제는 분위기다 24
 CHAPTER 1  경제왕국 27
 경제왕국 만들기  28┃경제는 분위기다 30`;
-    const map = (n) => n;
     const pages = [
       { pageNum: 7, text: '추천의 글\n본문' },
       { pageNum: 11, text: '여는 글\n본문' },
@@ -184,7 +176,7 @@ CHAPTER 1  경제왕국 27
       { pageNum: 28, text: '경제왕국 만들기' },
       { pageNum: 30, text: '경제는 분위기다\n본문' },
     ];
-    const groups = runTocBodyCheck(pages, toc, null, '18-23', map, map);
+    const groups = runTocBodyCheck(pages, toc, null, '18-23');
     const byLabel = Object.fromEntries(groups.map((g) => [g.label, g]));
     expect(byLabel['추천의 글']?.tocStatus).toBe('match');
     expect(byLabel['여는 글']?.tocStatus).toBe('match');
@@ -205,8 +197,7 @@ CHAPTER 1  경제왕국 27
       { pageNum: 24, text: 'PART I\n경제는 분위기다\n앞쪽' },
       { pageNum: 30, text: '경제는 분위기다\n본문 시작' },
     ];
-    const map = (n) => n;
-    const groups = runTocBodyCheck(pages, toc, null, '18-23', map, map);
+    const groups = runTocBodyCheck(pages, toc, null, '18-23');
     const econ = groups.find((g) => g.label === '경제는 분위기다');
     expect(econ?.tocStatus).toBe('match');
     expect(econ?.instances).toHaveLength(1);
@@ -268,7 +259,9 @@ CHAPTER 1  경제왕국 27
     const groups = runTocBodyCheck(pages, '제1장 서론', 10);
     expect(groups[0]?.tocStatus).toBe('match');
     expect(groups[0]?.instances[0]?.pageNum).toBe(10);
-    expect(filterPagesForTocBodyCheck(pages, 10)).toHaveLength(1);
+    expect(
+      filterPagesForTocBodyCheck(pages, 10, null, buildPrintPageIndex([1, 10])),
+    ).toHaveLength(1);
   });
 
   it('parseTocBodyExcludePages — 단일·범위·목록', () => {
@@ -280,56 +273,83 @@ CHAPTER 1  경제왕국 27
     ]);
   });
 
-  it('인쇄 쪽 보정 시 제외 범위를 파일 페이지로 변환한다', () => {
-    const map = (d) => d + 6;
+  it('목차판 제외는 쪽 대장 기준 — 목차 인쇄 쪽이 하나라도 실린 장만 뺀다', () => {
+    // 파일 9→18-19, 10→20-21, 11→22-23, 12→24-25
+    const label = (s) => `${s * 2}-${s * 2 + 1}`;
+    const pages = [8, 9, 10, 11, 12].map((pageNum) => ({ pageNum, text: '' }));
+    const index = buildPrintPageIndex(
+      pages.map((p) => p.pageNum),
+      label,
+    );
     expect(
-      [...resolveTocBodyExcludeSystemPages('18-20', map)].sort((a, b) => a - b),
-    ).toEqual([24, 25, 26]);
+      filterPagesForTocBodyCheck(pages, null, '18-23', index).map(
+        (p) => p.pageNum,
+      ),
+    ).toEqual([8, 12]);
   });
 
   it('목차 제외는 인쇄 쪽 번호 기준 — 28쪽 본문 파일 페이지는 남긴다', () => {
     const shift = 8;
     const anchor = 11;
-    const mapToPrint = (s) =>
-      displayPageNumber(s, shift, true, anchor, true);
-    const mapToSystem = (d) =>
-      systemPageFromDisplay(d, shift, true, anchor, true);
-    const exclude = parseTocBodyExcludePages('18-23');
-    expect(mapToPrint(11)).toBe(28);
-    expect(
-      isSystemPageInTocExcludePrintRange(11, exclude, mapToPrint),
-    ).toBe(false);
+    const label = (s) => formatPrintedPageText(s, shift, true, 999, anchor, true);
+    expect(label(10)).toBe('18-19');
+    expect(label(11)).toBe('28-29');
+    expect(label(12)).toBe('30-31');
+    const pages = [10, 11].map((pageNum) => ({ pageNum, text: '' }));
     expect(
       filterPagesForTocBodyCheck(
-        [
-          { pageNum: 10, text: '목차' },
-          { pageNum: 11, text: '경제왕국 만들기' },
-        ],
+        pages,
         null,
         '18-23',
-        mapToSystem,
-        mapToPrint,
+        buildPrintPageIndex([10, 11], label),
       ).map((p) => p.pageNum),
     ).toEqual([11]);
 
     const toc = '경제왕국 만들기  28┃경제는 분위기다 30';
     const groups = runTocBodyCheck(
       [
+        { pageNum: 10, text: '경제왕국 만들기 28 경제는 분위기다 30' },
         { pageNum: 11, text: '경제왕국 만들기' },
-        { pageNum: 13, text: '경제는 분위기다' },
+        { pageNum: 12, text: '경제는 분위기다' },
       ],
       toc,
       null,
       '18-23',
-      mapToSystem,
-      mapToPrint,
+      label,
     );
     expect(groups.find((g) => g.label === '경제왕국 만들기')?.tocStatus).toBe(
       'match',
     );
-    expect(groups.find((g) => g.label === '경제는 분위기다')?.tocStatus).toBe(
-      'match',
+    const econ = groups.find((g) => g.label === '경제는 분위기다');
+    expect(econ?.tocStatus).toBe('match');
+    expect(econ?.instances[0]?.pageNum).toBe(12);
+  });
+
+  it('목차 쪽이 아닌 곳에서만 찾으면 불일치 예상(쪽수 다름)', () => {
+    const groups = runTocBodyCheck(
+      [
+        { pageNum: 30, text: '다른 글\n본문' },
+        { pageNum: 34, text: '경제는 분위기다\n본문' },
+      ],
+      '경제는 분위기다 30',
     );
+    expect(groups[0]?.tocStatus).toBe('mismatch');
+    expect(groups[0]?.tocMismatchReason).toBe('page-differs');
+    expect(groups[0]?.tocListedPage).toBe(30);
+    expect(groups[0]?.tocFoundPrintLabel).toBe('34');
+    expect(groups[0]?.instances[0]?.pageNum).toBe(34);
+  });
+
+  it('목차 쪽 밖에서는 가까운 장부터 — 거리가 같으면 뒤쪽 먼저', () => {
+    const groups = runTocBodyCheck(
+      [
+        { pageNum: 10, text: '서론\n앞' },
+        { pageNum: 18, text: '서론\n뒤' },
+        { pageNum: 22, text: '서론\n먼 뒤' },
+      ],
+      '서론 14',
+    );
+    expect(groups[0]?.instances[0]?.pageNum).toBe(18);
   });
 
   it('PDF 목차 페이지 범위는 검색에서 제외하고 본문 쪽만 검증한다', () => {
@@ -352,10 +372,9 @@ CHAPTER 1  경제왕국 27
       null,
       '18',
     );
-    expect(withExclude[0]?.tocStatus).toBe('mismatch');
+    expect(withExclude[0]?.tocStatus).toBe('match');
     expect(withExclude[0]?.instances[0]?.pageNum).toBe(24);
 
-    const map = (n) => n;
     const withPrintExclude = runTocBodyCheck(
       [
         { pageNum: 24, text: 'PART Ⅰ. 경제는 분위기다' },
@@ -364,8 +383,6 @@ CHAPTER 1  경제왕국 27
       'PART Ⅰ. 경제는 분위기다 30',
       null,
       '18',
-      map,
-      map,
     );
     expect(withPrintExclude[0]?.instances[0]?.pageNum).toBe(30);
 
@@ -458,8 +475,7 @@ PART Ⅰ. 경제는 분위기다 30`,
       '감수의 글 경제 왕국의 성문 앞에서 15',
       null,
       null,
-      (print) => print - 6,
-      (file) => file + 6,
+      (file) => String(file + 6),
     );
     expect(fallback[0].tocStatus).toBe('match');
     expect(fallback[0].instances[0]?.pageNum).toBe(9);
@@ -619,5 +635,255 @@ CHAPTER 1  경제 왕국
     const groups = runTocBodyCheck(pages, '제1장 서론');
     expect(groups[0]?.tocStatus).toBe('match');
     expect(groups[0]?.instances[0]?.matchedText).toContain('제1장 서론');
+  });
+
+  // ③ 제목 속 숫자는 제목의 일부
+  it('Chapter 10 — 장 번호는 쪽 번호가 아니라 제목의 일부', () => {
+    expect(
+      parseTocBodyEntries('Chapter 10 돌아온 불황 경제학 265').map((e) => [
+        e.title,
+        e.tocPage,
+      ]),
+    ).toEqual([['Chapter 10 돌아온 불황 경제학', 265]]);
+    expect(
+      parseTocBodyEntries('PART 2  돈의 세계  45').map((e) => [e.title, e.tocPage]),
+    ).toEqual([['PART 2 돈의 세계', 45]]);
+    expect(parseTocBodyEntries('CHAPTER 3').map((e) => e.tocPage)).toEqual([null]);
+  });
+
+  // ② 기호·로마 숫자 표기
+  it('콜론이 본문에서 줄바꿈으로 바뀌어도 같은 제목으로 찾는다', () => {
+    const groups = runTocBodyCheck(
+      [{ pageNum: 50, text: 'Chapter\n2\n경고를 무시하다\n라틴아메리카의 위기\n본문' }],
+      'Chapter 2 경고를 무시하다: 라틴아메리카의 위기 50',
+    );
+    expect(groups[0]?.tocStatus).toBe('match');
+    expect(groups[0]?.instances[0]?.pageNum).toBe(50);
+  });
+
+  it('기호 표기가 책 안에서 일관되면 모두 일치, 섞이면 소수 쪽만 불일치 예상', () => {
+    const pages = [
+      { pageNum: 10, text: '하나 둘\n본문' },
+      { pageNum: 20, text: '셋 넷\n본문' },
+      { pageNum: 30, text: '다섯: 여섯\n본문' },
+    ];
+    const consistent = runTocBodyCheck(pages, '하나: 둘 10\n셋: 넷 20');
+    expect(consistent.map((g) => g.tocStatus)).toEqual(['match', 'match']);
+
+    const mixed = runTocBodyCheck(pages, '하나: 둘 10\n셋: 넷 20\n다섯: 여섯 30');
+    const byLabel = Object.fromEntries(mixed.map((g) => [g.label, g]));
+    expect(byLabel['하나: 둘']?.tocStatus).toBe('match');
+    expect(byLabel['셋: 넷']?.tocStatus).toBe('match');
+    expect(byLabel['다섯: 여섯']?.tocStatus).toBe('mismatch');
+    expect(byLabel['다섯: 여섯']?.tocMismatchReason).toBe('notation-inconsistent');
+    expect(byLabel['다섯: 여섯']?.tocNotationLabel).toBe('콜론');
+  });
+
+  it('로마 숫자 Ⅰ/I 표기도 책 안에서 섞이면 소수 쪽만 불일치 예상', () => {
+    const pages = [
+      { pageNum: 10, text: 'PART I\n하나\n본문' },
+      { pageNum: 20, text: 'PART II\n둘\n본문' },
+      { pageNum: 30, text: 'PART Ⅲ\n셋\n본문' },
+    ];
+    const groups = runTocBodyCheck(
+      pages,
+      'PART Ⅰ 하나 10\nPART Ⅱ 둘 20\nPART Ⅲ 셋 30',
+    );
+    const byLabel = Object.fromEntries(groups.map((g) => [g.label, g]));
+    expect(byLabel['PART Ⅰ 하나']?.tocStatus).toBe('match');
+    expect(byLabel['PART Ⅱ 둘']?.tocStatus).toBe('match');
+    expect(byLabel['PART Ⅲ 셋']?.tocStatus).toBe('mismatch');
+    expect(byLabel['PART Ⅲ 셋']?.tocNotationLabel).toBe('로마 숫자');
+  });
+
+  it('제목 바깥 문장부호(말줄임 등)는 찾은 글자에 넣지 않는다', () => {
+    const groups = runTocBodyCheck([{ pageNum: 10, text: '…보여 준다…' }], '보여 준다 10');
+    expect(groups[0]?.instances[0]?.matchedText).toBe('보여 준다');
+  });
+
+  // ① 제목 줄 떼기 — 펼침면 반대쪽 같은 높이 본문과 묶지 않는다
+  it('펼침면 — 왼쪽 쪽 제목 줄은 오른쪽 쪽 같은 높이 본문과 따로 뗀다', () => {
+    const items = [
+      { str: '경제 왕국 만들기', width: 78, transform: [11.5, 0, 0, 11.5, 91, 550] },
+      { str: '통화정책 성을 책임지는 곳은', width: 260, transform: [10.5, 0, 0, 10.5, 105, 526] },
+      { str: '성 가까이에 대포를 발사한다.', width: 128, transform: [10.5, 0, 0, 10.5, 544, 547] },
+      { str: '반대로 포탄이 성문 앞에서', width: 300, transform: [10.5, 0, 0, 10.5, 544, 610] },
+    ];
+    const text = '경제 왕국 만들기\n통화정책 성을 책임지는 곳은\n반대로 포탄이 성문 앞에서\n성 가까이에 대포를 발사한다.';
+    const starts = [0, 10, 41, 26];
+    const itemRefs = items.map((it, itemIndex) => ({
+      itemIndex,
+      start: starts[itemIndex],
+      end: starts[itemIndex] + it.str.length,
+    }));
+    const groups = runTocBodyCheck(
+      [{ pageNum: 24, text, items, itemRefs }],
+      '경제 왕국 만들기 24',
+    );
+    expect(groups[0]?.tocStatus).toBe('match');
+    expect(groups[0]?.tocMismatchReason).toBeUndefined();
+  });
+
+  it('두 줄 큰 글씨 장 제목(Chapter 2 / 제목)은 한 제목으로 본다', () => {
+    const items = [
+      { str: 'Chapter', width: 35, transform: [11, 0, 0, 11, 113, 545] },
+      { str: '2', width: 8, transform: [16, 0, 0, 16, 151, 544] },
+      { str: '경고를 무시하다', width: 123, transform: [20, 0, 0, 20, 111, 512] },
+      { str: '라틴아메리카의 위기', width: 110, transform: [14, 0, 0, 14, 111, 492] },
+      { str: '낱말연상놀이를 한다고 가정해보자.', width: 300, transform: [10.5, 0, 0, 10.5, 111, 450] },
+      { str: '상대는 머릿속에 첫 번째로 떠오르는 것을 말하는 놀이다.', width: 300, transform: [10.5, 0, 0, 10.5, 111, 430] },
+    ];
+    let pos = 0;
+    const itemRefs = items.map((it, itemIndex) => {
+      const ref = { itemIndex, start: pos, end: pos + it.str.length };
+      pos += it.str.length + 1;
+      return ref;
+    });
+    const text = items.map((it) => it.str).join('\n');
+    const groups = runTocBodyCheck(
+      [{ pageNum: 50, text, items, itemRefs }],
+      'Chapter 2 경고를 무시하다: 라틴아메리카의 위기 50',
+    );
+    expect(groups[0]?.tocStatus).toBe('match');
+  });
+});
+
+describe('목차 줄바꿈·제목 줄 우선·대소문자', () => {
+  it('줄바꿈으로 끊긴 항목은 이어 붙이고, 줄 맨 앞 숫자는 앞 항목 쪽 번호', () => {
+    const toc = '서론 10┃내가 그럴\n줄 알았다! 34┃미\n국 화폐의 역사 49┃하나 더\n92┃끝 95';
+    const entries = parseTocBodyEntries(toc);
+    expect(entries.map((e) => [e.title, e.tocPage])).toEqual([
+      ['서론', 10],
+      ['내가 그럴줄 알았다!', 34],
+      ['미국 화폐의 역사', 49],
+      ['하나 더', 92],
+      ['끝', 95],
+    ]);
+    expect(entries[1].titleAlts).toEqual(['내가 그럴 줄 알았다!']);
+  });
+
+  it('장 제목 줄은 앞뒤 항목과 잇지 않는다', () => {
+    const entries = parseTocBodyEntries('CHAPTER 1. 경제 왕국\n왕국의 주인 24');
+    expect(entries.map((e) => e.title)).toEqual(['CHAPTER 1. 경제 왕국', '왕국의 주인']);
+  });
+
+  it('이은 항목은 붙여 쓴 것·띄어 쓴 것 중 본문과 맞는 쪽으로 찾는다', () => {
+    const groups = runTocBodyCheck(
+      [{ pageNum: 34, text: '내가 그럴 줄 알았다!\n본문' }],
+      '서론 10┃내가 그럴\n줄 알았다! 34',
+    );
+    const g = groups.find((x) => x.tocListedPage === 34);
+    expect(g?.label).toBe('내가 그럴 줄 알았다!');
+    expect(g?.tocStatus).toBe('match');
+  });
+
+  it('제목 줄로 나온 것을 목차 쪽 본문 언급보다 먼저 잡는다', () => {
+    const mk = (str, y, fs, x = 91) => ({ str, width: str.length * fs, transform: [fs, 0, 0, fs, x, y] });
+    const page = (pageNum, items) => {
+      let pos = 0;
+      const itemRefs = items.map((it, itemIndex) => {
+        const r = { itemIndex, start: pos, end: pos + it.str.length };
+        pos += it.str.length + 1;
+        return r;
+      });
+      return { pageNum, text: items.map((i) => i.str).join('\n'), items, itemRefs };
+    };
+    const groups = runTocBodyCheck(
+      [
+        page(10, [mk('여기서 인구구조를 말한다.', 500, 10)]),
+        page(11, [mk('인구구조', 600, 16), mk('본문이 이어진다.', 560, 10)]),
+      ],
+      '인구구조 10',
+    );
+    expect(groups[0]?.instances[0]?.pageNum).toBe(11);
+    expect(groups[0]?.tocMismatchReason).toBe('page-differs');
+  });
+
+  it('대문자·소문자만 다르면 일치 + 통일 권장', () => {
+    const groups = runTocBodyCheck(
+      [{ pageNum: 100, text: 'CHAPTER 6\nGDP와 경제\n본문' }],
+      'chapter 6. GDP와 경제 100',
+    );
+    expect(groups[0]?.tocStatus).toBe('match');
+    expect(groups[0]?.tocAdvice).toBe('case');
+    expect(groups[0]?.tocAdviceDetail).toEqual({ toc: 'chapter', body: 'CHAPTER' });
+  });
+});
+
+describe('자간 넓힌 제목·머리말', () => {
+  it('글자마다 한 칸 띄운 제목(자간 효과)은 일치', () => {
+    const groups = runTocBodyCheck(
+      [{ pageNum: 47, text: '안내편\n5 단 계 로  익 히 는  퍼 셉 션  활 용 법\n본문' }],
+      '5단계로 익히는 퍼셉션 활용법',
+    );
+    expect(groups[0]?.tocStatus).toBe('match');
+  });
+
+  it('보통 띄어쓰기 차이는 계속 불일치', () => {
+    const groups = runTocBodyCheck([{ pageNum: 10, text: '보여준다\n본문' }], '보여 준다 10');
+    expect(groups[0]?.tocStatus).toBe('mismatch');
+  });
+
+  it('목차 맨 앞 머리말(대담)이 본문 제목에 없으면 일치 + 수정 권고', () => {
+    const groups = runTocBodyCheck(
+      [{ pageNum: 252, text: '대담\n혼다 데쓰야\n인지도가 높은데\n팔리지 않는 건 왜일까?\n본문' }],
+      '대담 인지도가 높은데 팔리지 않는 건 왜일까? 252',
+    );
+    expect(groups[0]?.label).toBe('대담 인지도가 높은데 팔리지 않는 건 왜일까?');
+    expect(groups[0]?.tocStatus).toBe('match');
+    expect(groups[0]?.tocAdvice).toBe('prefix');
+    expect(groups[0]?.tocAdviceDetail?.toc).toBe('대담');
+  });
+});
+
+it('자간 넓힌 제목 끝 물음표(할 까 ?)도 제목에 넣는다', () => {
+  const groups = runTocBodyCheck([{ pageNum: 19, text: '왜  퍼 셉 션 에  주 목 해 야  할 까 ?\n본문' }], '왜 퍼셉션에 주목해야 할까?');
+  expect(groups[0]?.instances[0]?.matchedText.endsWith('?')).toBe(true);
+  expect(groups[0]?.tocStatus).toBe('match');
+});
+
+describe('지면 쪽 번호 기준', () => {
+  const mk = (str, x, y, fs = 10) => ({ str, width: str.length * fs * 0.6, transform: [fs, 0, 0, fs, x, y] });
+  const page = (pageNum, items) => {
+    let pos = 0;
+    const itemRefs = items.map((it, itemIndex) => {
+      const r = { itemIndex, start: pos, end: pos + it.str.length };
+      pos += it.str.length + 1;
+      return r;
+    });
+    return { pageNum, text: items.map((i) => i.str).join('\n'), items, itemRefs };
+  };
+
+  it('단면 — 지면 쪽 번호(파일 쪽 −2)로 비교하고, 한 쪽 틀리면 쪽수 다름', () => {
+    const pages = [1, 2, 3, 4, 5, 6].map((n) =>
+      page(n, [
+        mk(n === 4 ? '경고를 무시하다' : '본문 글', 100, 500, n === 4 ? 20 : 10),
+        mk('본문 이어짐', 100, 300),
+        mk(String(n - 2), 200, 80),
+      ]),
+    );
+    // 「쪽 맞추기」 설정이 틀려도(파일 쪽 그대로) 지면 번호가 이긴다
+    const ok = runTocBodyCheck(pages, '경고를 무시하다 2', null, undefined, (p) => String(p));
+    expect(ok[0]?.tocStatus).toBe('match');
+    expect(ok[0]?.tocPageBasis).toBe('folio');
+    expect(ok[0]?.tocPageBasisDiffers).toBe(true);
+    const off = runTocBodyCheck(pages, '경고를 무시하다 3');
+    expect(off[0]?.tocMismatchReason).toBe('page-differs');
+    expect(off[0]?.tocFoundPrintLabel).toBe('2');
+  });
+
+  it('펼침면 — 제목이 오른쪽 면에 있으면 왼쪽 쪽수와 다르다', () => {
+    const pages = [1, 2, 3, 4].map((n) =>
+      page(n, [
+        mk(n === 3 ? '분위기 경제' : '본문 글', n === 3 ? 600 : 100, 500, n === 3 ? 20 : 10),
+        mk('본문 이어짐', 100, 300),
+        mk(String(2 * n), 200, 80),
+        mk(String(2 * n + 1), 700, 80),
+      ]),
+    );
+    expect(runTocBodyCheck(pages, '분위기 경제 7')[0]?.tocStatus).toBe('match');
+    const off = runTocBodyCheck(pages, '분위기 경제 6');
+    expect(off[0]?.tocMismatchReason).toBe('page-differs');
+    expect(off[0]?.tocFoundPrintLabel).toBe('7');
   });
 });

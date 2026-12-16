@@ -56,6 +56,11 @@ export default function TocBodyResultsPanel({
               {totalFindings}
             </span>
           </div>
+          {entries.find((e) => e.kind === 'entry')?.group?.tocPageBasisDiffers ? (
+            <p className="toc-result-missing-hint">
+              지면에 인쇄된 쪽 번호로 비교했습니다. 「쪽 맞추기」 설정과 쪽 번호 기준이 다릅니다.
+            </p>
+          ) : null}
           <ul className="results-list results-list--toc-body">
             {entries.map((entry) => {
               if (entry.kind === 'section') {
@@ -170,6 +175,29 @@ export default function TocBodyResultsPanel({
                             PDF에 소제목 줄 텍스트가 없거나, 본문·그림 라벨
                             인용만 잡혔습니다. 빨간 동그라미 소제목이 벡터·
                             이미지면 검수로는 확인할 수 없습니다.
+                          </p>
+                        ) : null}
+                        {group.tocMismatchReason === 'page-differs' ? (
+                          <p className="toc-result-missing-hint">
+                            목차 쪽수와 다릅니다. 목차 {group.tocListedPage}쪽 ·
+                            본문 {group.tocFoundPrintLabel}쪽에서 찾았습니다.
+                          </p>
+                        ) : null}
+                        {group.tocMismatchReason === 'notation-inconsistent' ? (
+                          <p className="toc-result-missing-hint">
+                            {group.tocNotationLabel} 표기가 다른 항목과 다릅니다.
+                          </p>
+                        ) : null}
+                        {group.tocAdvice === 'case' && group.tocAdviceDetail ? (
+                          <p className="toc-result-missing-hint">
+                            통일 권장 · 대소문자 (목차 {group.tocAdviceDetail.toc} / 본문{' '}
+                            {group.tocAdviceDetail.body})
+                          </p>
+                        ) : null}
+                        {group.tocAdvice === 'prefix' && group.tocAdviceDetail ? (
+                          <p className="toc-result-missing-hint">
+                            수정 권고 · 목차 머리말 「{group.tocAdviceDetail.toc}」이(가) 본문
+                            제목에는 없습니다.
                           </p>
                         ) : null}
                         <ResultPageSummary
