@@ -13,7 +13,6 @@ import {
   stampCoversPrint,
   stampTouchesPrintSet,
 } from './printPageIndex.js';
-import { buildFolioPrintIndex } from './folioIndex.js';
 import { buildLineChains, isStandaloneTitleAt } from './titleLine.js';
 import {
   TITLE_SYMBOL_CLASS,
@@ -423,9 +422,53 @@ function joinWrappedTocTitle(left, right) {
     hangulCount >= 2 &&
     !TOC_WRAP_PARTICLE_HEAD.test(right.trim()) &&
     (TOC_WRAP_FINISHED_TAIL.test(lastTok) || firstCount >= 3);
+  // 제목은 붙임, 띄움은 후보. 본문과 맞는 쪽은 찾을 때 고른다.
+  const glued = `${left}${right}`;
+  const spaced = `${left} ${right}`;
   return space
-    ? { title: `${left} ${right}`, titleAlts: [`${left}${right}`] }
-    : { title: `${left}${right}`, titleAlts: [`${left} ${right}`] };
+    ? { title: spaced, titleAlts: [glued] }
+    : { title: glued, titleAlts: [spaced] };
+}
+
+/**
+ * 줄바꿈 이음 후보 — 붙임(공백 적은 쪽)을 먼저.
+ * @param {string} title
+ * @param {string[]} [titleAlts]
+ */
+function wrapTitleCandidates(title, titleAlts = []) {
+  /** @type {string[]} */
+  const out = [];
+  const seen = new Set();
+  for (const t of [title, ...titleAlts]) {
+    const s = String(t ?? '').trim();
+    if (!s || seen.has(s)) continue;
+    seen.add(s);
+    out.push(s);
+  }
+  out.sort(
+    (a, b) => (a.match(/\s+/g) || []).length - (b.match(/\s+/g) || []).length,
+  );
+  return out;
+}
+
+/**
+ * 본문에 나온 띄움·붙임에 더 가까운 줄바꿈 이음.
+ * @param {string} title
+ * @param {string} matchedText
+ */
+function wrapSpacingFit(title, matchedText) {
+  const a = String(title ?? '')
+    .replace(/[^\uAC00-\uD7A3\s]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const b = String(matchedText ?? '')
+    .replace(/[^\uAC00-\uD7A3\s]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const dist = levenshteinDistance(a, b);
+  return 1 - dist / Math.max(a.length, b.length);
 }
 
 /**
@@ -448,10 +491,15 @@ function looksLikeNewTocHeading(line) {
   if (new RegExp(`^${TOC_PAGE_NUM}$`).test(t)) return false;
   if (parseTrailingTocPage(t) != null) return false;
   if (TOC_HEADING_LINE_RE.test(t)) return true;
-  if (/^(?:들어가며|마치며|차례|목차|contents)$/i.test(t)) return true;
+  if (
+    /^(?:들어가며|마치며|차례|목차|contents|프롤로그|에필로그|주)$/i.test(t)
+  ) {
+    return true;
+  }
   if (/(?:편|장)\s*$/u.test(t) && t.length <= 8) return true;
   // 입문편 퍼셉션의 정체 — 앞 항목(들어가며 10) 줄바꿈이 아님
   if (/^\S{1,8}(?:편|장)(?:\s|$)/u.test(t)) return true;
+  if (/^(?:제\s*)?\d+\s*부(?:\s|$)/u.test(t)) return true;
   return false;
 }
 
@@ -481,18 +529,27 @@ function joinPagelessContinuation(entries) {
     if (
       cur.tocPage == null &&
       prev?.tocPage != null &&
-      next?.tocPage != null &&
       !isTocBoardLabelTitle(prev.title) &&
       !isTocBoardLabelTitle(cur.title) &&
       !looksLikeNewTocHeading(cur.title)
     ) {
-      const joined = joinWrappedTocTitle(prev.title, cur.title);
-      out[out.length - 1] = {
-        title: joined.title,
-        tocPage: prev.tocPage,
-        titleAlts: joined.titleAlts,
-      };
-      continue;
+      if (next?.tocPage != null) {
+        if (looksLikeNewTocHeading(prev.title)) {
+          out.push({ ...cur, tocPage: prev.tocPage });
+          continue;
+        }
+        const joined = joinWrappedTocTitle(prev.title, cur.title);
+        out[out.length - 1] = {
+          title: joined.title,
+          tocPage: prev.tocPage,
+          titleAlts: joined.titleAlts,
+        };
+        continue;
+      }
+      if (next == null || looksLikeNewTocHeading(next.title)) {
+        out.push({ ...cur, tocPage: prev.tocPage });
+        continue;
+      }
     }
     out.push(cur);
   }
@@ -587,6 +644,9 @@ export function parseTocBodyEntries(text) {
         pushWithPage({ ...last, tocPage: n });
         continue;
       }
+      // 앞 항목에 이미 쪽수가 있으면(추천사 7 다음 줄 11) 다음 제목(프롤로그) 쪽수
+      heldLonePage = n;
+      continue;
     }
     if (pending && !heading) {
       const lead = line.match(TOC_LEADING_PAGE_RE);
@@ -1604,19 +1664,19 @@ export function filterPagesForTocBodyCheck(pages, startPage, excludePages, index
 }
 
 /**
- * 결과 카드에 붙일 쪽수 — 목차에 적힌 쪽, 없으면 본문에서 찾은 쪽
+ * 결과 카드에 붙일 쪽수 — 목차에 적힌 숫자만. 파일 쪽·쪽 맞추기 값으로 바꾸지 않는다.
  * @param {TocBodyGroup} group
  */
 export function tocResultPageNumber(group) {
   if (group?.tocListedPage != null) return Math.floor(group.tocListedPage);
-  const n = group?.instances?.[0]?.pageNum;
-  return n != null ? n : null;
+  return null;
 }
 
 /**
  * @param {TocBodyGroup} group
+ * @returns {number | null}
  */
-function tocGroupEffectivePage(group) {
+function tocListedPageOnly(group) {
   return tocResultPageNumber(group);
 }
 
@@ -1654,7 +1714,41 @@ function joinSamePageTocLabels(prev, next) {
 }
 
 /**
- * 같은 쪽수인 연속 항목을 「제목 / 제목」 한 줄로 묶는다
+ * @param {TocBodyGroup} group
+ * @returns {TocBodyGroup}
+ */
+function copyTocGroup(group) {
+  return { ...group, instances: [...group.instances] };
+}
+
+/**
+ * @param {TocBodyGroup} prev
+ * @param {TocBodyGroup} group
+ */
+function mergeTocGroupInto(prev, group) {
+  prev.label = joinSamePageTocLabels(prev.label, group.label);
+  prev.replace = prev.label;
+  prev.find = `${prev.find}+${group.find}`;
+  appendUniqueTocInstances(prev.instances, group.instances);
+  if (prev.tocListedPage == null && group.tocListedPage != null) {
+    prev.tocListedPage = group.tocListedPage;
+  }
+  const prevRank = TOC_STATUS_ORDER[prev.tocStatus] ?? 0;
+  const nextRank = TOC_STATUS_ORDER[group.tocStatus] ?? 0;
+  if (nextRank > prevRank) {
+    prev.tocStatus = group.tocStatus;
+    prev.groupDisplayLabel = group.groupDisplayLabel;
+    prev.tocMismatchReason = group.tocMismatchReason;
+    prev.tocFoundPrintLabel = group.tocFoundPrintLabel;
+    prev.outlineHint = group.outlineHint;
+    prev.tocAdvice = group.tocAdvice;
+    prev.tocAdviceDetail = group.tocAdviceDetail;
+  }
+}
+
+/**
+ * 같은 목차 쪽수인 연속 항목을 「제목 / 제목」 한 줄로 묶는다.
+ * 쪽수 없는 앞 제목은 다음 목차 쪽수를 따른다. 파일 쪽으로는 묶지 않는다.
  * @param {TocBodyGroup[]} groups
  * @returns {TocBodyGroup[]}
  */
@@ -1662,43 +1756,82 @@ function mergeConsecutiveSamePageTocGroups(groups) {
   const ordered = groups.toSorted((a, b) => a.tocLineIndex - b.tocLineIndex);
   /** @type {TocBodyGroup[]} */
   const out = [];
+  /** @type {TocBodyGroup[]} */
+  let pending = [];
+
+  const flushPending = () => {
+    for (const group of pending) out.push(group);
+    pending = [];
+  };
+
   for (const group of ordered) {
     if (group.tocStatus === 'outline-extra') {
+      flushPending();
       out.push(group);
       continue;
     }
-    const page = tocGroupEffectivePage(group);
+    const listed = tocListedPageOnly(group);
+    if (listed == null) {
+      pending.push(copyTocGroup(group));
+      continue;
+    }
+    const nextIsHeading = looksLikeNewTocHeading(group.label);
+    if (nextIsHeading) flushPending();
+    let dest = copyTocGroup(group);
+    if (!nextIsHeading && pending.length) {
+      const head = pending[0];
+      for (let i = 1; i < pending.length; i++) mergeTocGroupInto(head, pending[i]);
+      mergeTocGroupInto(head, dest);
+      head.tocListedPage = listed;
+      dest = head;
+      pending = [];
+    } else {
+      pending = [];
+    }
     const prev = out[out.length - 1];
     if (
       prev &&
       prev.tocStatus !== 'outline-extra' &&
-      page != null &&
-      tocGroupEffectivePage(prev) === page
+      tocListedPageOnly(prev) === listed
     ) {
-      prev.label = joinSamePageTocLabels(prev.label, group.label);
-      prev.replace = prev.label;
-      prev.find = `${prev.find}+${group.find}`;
-      appendUniqueTocInstances(prev.instances, group.instances);
-      if (prev.tocListedPage == null) prev.tocListedPage = group.tocListedPage ?? page;
-      const prevRank = TOC_STATUS_ORDER[prev.tocStatus] ?? 0;
-      const nextRank = TOC_STATUS_ORDER[group.tocStatus] ?? 0;
-      if (nextRank > prevRank) {
-        prev.tocStatus = group.tocStatus;
-        prev.groupDisplayLabel = group.groupDisplayLabel;
-        prev.tocMismatchReason = group.tocMismatchReason;
-        prev.tocFoundPrintLabel = group.tocFoundPrintLabel;
-        prev.outlineHint = group.outlineHint;
-        prev.tocAdvice = group.tocAdvice;
-        prev.tocAdviceDetail = group.tocAdviceDetail;
-      }
+      mergeTocGroupInto(prev, dest);
       continue;
     }
-    out.push({
-      ...group,
-      instances: [...group.instances],
-    });
+    out.push(dest);
   }
+  flushPending();
   return out;
+}
+
+function instanceItemX(page, inst) {
+  const ref = page?.itemRefs?.find((r) => r.start <= inst.index && inst.index < r.end);
+  const x = page?.items?.[ref?.itemIndex]?.transform?.[4];
+  return Number.isFinite(x) ? x : null;
+}
+
+function pageMidX(page) {
+  const xs = (page?.items ?? [])
+    .map((it) => it.transform?.[4])
+    .filter((n) => Number.isFinite(n));
+  if (xs.length < 2) return null;
+  return (Math.min(...xs) + Math.max(...xs)) / 2;
+}
+
+/**
+ * 제목이 있는 그 장 아래 인쇄 쪽(동그라미 친 숫자).
+ * 한 장이 펼침면(6-7)이면 제목 가로 위치로 왼쪽·오른쪽을 고른다. 모르면 null.
+ * @param {import('./printPageIndex.js').PrintPageStamp} stamp
+ * @param {import('./pdfService.js').PageData | undefined} page
+ * @param {import('./ruleEngine.js').MatchInstance} inst
+ * @returns {number | null}
+ */
+function printedLeafOfTitle(stamp, page, inst) {
+  if (stamp.printStart === stamp.printEnd) return stamp.printStart;
+  const x = instanceItemX(page, inst);
+  if (x == null) return null;
+  const split = stamp.splitX ?? pageMidX(page);
+  if (split == null) return null;
+  return printPageAtX({ ...stamp, splitX: split }, x);
 }
 
 /**
@@ -1725,37 +1858,13 @@ export function runTocBodyCheck(
   ).filter((e) => !isTocBoardLabelTitle(e.title));
   if (!entries.length) return [];
 
-  // 쪽 대장 — 지면에 인쇄된 쪽 번호가 1순위, 못 읽으면 「쪽 맞추기」 설정
-  const settingIndex = buildPrintPageIndex(
+  // 쪽 대장 — 「쪽 맞추기」 그 장 인쇄 쪽. 파일 쪽·면주 OCR로 바꾸지 않는다.
+  const index = buildPrintPageIndex(
     pages.map((p) => p.pageNum),
     filePageToPrintLabel,
   );
-  const folio = buildFolioPrintIndex(pages);
-  const index = folio?.index ?? settingIndex;
-  /** @type {'folio' | 'setting'} */
-  const tocPageBasis = folio ? 'folio' : 'setting';
-  const tocPageBasisDiffers = Boolean(
-    folio &&
-      filePageToPrintLabel &&
-      pages.some((p) => {
-        const f = getPrintStamp(folio.index, p.pageNum);
-        const s = getPrintStamp(settingIndex, p.pageNum);
-        return !stampCoversPrint(s, f.printStart) || !stampCoversPrint(s, f.printEnd);
-      }),
-  );
-
-  /**
-   * 찾은 제목이 실린 정확한 인쇄 쪽 — 펼침면이면 제목이 놓인 쪽(왼쪽·오른쪽)
-   * @param {import('./ruleEngine.js').MatchInstance} inst
-   */
-  const exactPrintPage = (inst) => {
-    const stamp = getPrintStamp(index, inst.pageNum);
-    if (stamp.printStart === stamp.printEnd) return stamp.printStart;
-    const page = pages.find((p) => p.pageNum === inst.pageNum);
-    const ref = page?.itemRefs?.find((r) => r.start <= inst.index && inst.index < r.end);
-    const x = ref ? page?.items?.[ref.itemIndex]?.transform?.[4] : undefined;
-    return x == null ? null : printPageAtX(stamp, x);
-  };
+  const tocPageBasis = /** @type {const} */ ('setting');
+  const tocPageBasisDiffers = false;
   const tocSourcePages = pagesMatchingTocRange(
     pages,
     excludePdfTocPages,
@@ -1785,7 +1894,7 @@ export function runTocBodyCheck(
   const evaluate = (title, tocPage) => {
     const re = buildTitleSearchRegex(title);
     if (!re) return null;
-    const { found, onListedPage, onTitleLine } = locateTocTitle(
+    const { found, onTitleLine } = locateTocTitle(
       searchPages,
       index,
       tocPage,
@@ -1812,43 +1921,53 @@ export function runTocBodyCheck(
     let tocFoundPrintLabel;
     if ((status === 'match' || (status === 'mismatch' && !tocMismatchReason)) && tocPage != null) {
       const listed = Math.floor(tocPage);
-      const exact = exactPrintPage(found[0]);
-      // 목차에 적힌 쪽 = 이 제목이 있는 파일 쪽(05→파일 5, 들어가며 10→파일 10)
-      const fileMatch = found[0].pageNum === listed;
-      // 펼침면 — 같은 장이라도 반대쪽 면에 있으면 쪽수 다름
-      const printMatch =
-        onListedPage !== false && (exact == null || exact === listed);
-      if (!fileMatch && !printMatch) {
+      const inst = found[0];
+      const stamp = getPrintStamp(index, inst.pageNum);
+      const page = pages.find((p) => p.pageNum === inst.pageNum);
+      const leaf = printedLeafOfTitle(stamp, page, inst);
+      // 목차 숫자 = 그 장 아래 인쇄 쪽. 펼침면 한 장에서 좌우를 모르면 범위에 있으면 일치.
+      if (leaf != null ? leaf !== listed : !stampCoversPrint(stamp, listed)) {
         status = 'mismatch';
         tocMismatchReason = 'page-differs';
-        tocFoundPrintLabel =
-          exact != null
-            ? String(exact)
-            : formatPrintStamp(getPrintStamp(index, found[0].pageNum));
+        tocFoundPrintLabel = leaf != null ? String(leaf) : formatPrintStamp(stamp);
       }
     }
     return { title, found, status, tocMismatchReason, tocFoundPrintLabel, score, onTitleLine };
   };
 
   entries.forEach(({ title: tocTitle, tocPage, titleAlts = [] }, tocLineIndex) => {
-    // 줄바꿈을 이은 항목은 붙여 쓴 것·띄어 쓴 것 중 본문과 맞는 쪽을 고른다
+    // 줄바꿈을 이은 항목은 붙여서 본문과 맞으면 붙임, 아니면 띄움
+    const candidates = wrapTitleCandidates(tocTitle, titleAlts);
     let best = null;
-    for (const candidate of [tocTitle, ...titleAlts]) {
+    for (const candidate of candidates) {
       const r = evaluate(candidate, tocPage);
-      if (r && (!best || r.score > best.score)) best = r;
+      if (!r) continue;
+      if (!best || r.score > best.score) {
+        best = r;
+        continue;
+      }
+      if (r.score < best.score) continue;
+      const rFit = wrapSpacingFit(r.title, r.found?.[0]?.matchedText ?? '');
+      const bFit = wrapSpacingFit(best.title, best.found?.[0]?.matchedText ?? '');
+      if (rFit > bFit) best = r;
     }
     if (!best) return;
     // 통째로 못 찾으면 맨 앞 낱말(「대담」 같은 머리말)을 떼고 다시 — 찾으면 일치 + 수정 권고
     /** @type {string | null} */
     let droppedPrefix = null;
-    const words = tocTitle.trim().split(/\s+/);
-    if (best.status === 'missing' && words.length >= 2) {
-      const r = evaluate(words.slice(1).join(' '), tocPage);
-      if (r && (r.status === 'match' || r.tocMismatchReason === 'page-differs')) {
-        best = { ...r, title: tocTitle };
-        droppedPrefix = words[0];
+    if (best.status === 'missing') {
+      for (const candidate of candidates) {
+        const words = candidate.trim().split(/\s+/);
+        if (words.length < 2) continue;
+        const r = evaluate(words.slice(1).join(' '), tocPage);
+        if (r && (r.status === 'match' || r.tocMismatchReason === 'page-differs')) {
+          best = { ...r, title: candidate };
+          droppedPrefix = words[0];
+          break;
+        }
       }
     }
+    const words = (best.title ?? tocTitle).trim().split(/\s+/);
     // 그래도 못 찾으면 「제목 + 덧붙은 말」(예: 글 제목 + 유물 이름)로 나눠 본다.
     // 제목은 제목 줄로 찾고, 덧붙은 말은 같은 쪽 어디에 있으면 일치 / 없으면 일치 + 수정 권고
     /** @type {string | null} */

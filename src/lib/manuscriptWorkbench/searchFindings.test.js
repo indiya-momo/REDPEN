@@ -21,6 +21,11 @@ describe('searchHitsToGroups', () => {
     });
     expect(groups[0].instances).toHaveLength(3);
     expect(groups[0].instances.map((row) => row.pageNum)).toEqual([53, 58, 92]);
+    expect(groups[0].instances.map((row) => [row.index, row.end])).toEqual([
+      [10, 12],
+      [4, 6],
+      [0, 2],
+    ]);
     expect(SEARCH_BADGE_LABEL).toBe('찾기');
   });
 

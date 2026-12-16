@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { highlightResultSources } from './useHighlights.js';
+import {
+  highlightResultSources,
+  highlightUsesRoundOval,
+} from './useHighlights.js';
 
 describe('highlightResultSources', () => {
   const spelling = [{ category: 'spelling' }];
@@ -31,6 +34,14 @@ describe('highlightResultSources', () => {
       ['spelling', [{ category: 'manual' }, { category: 'manuscript-search' }]],
       ['consistency', consistency],
     ]);
+  });
+
+  it('찾기 발견은 동그란 하이라이트를 쓴다', () => {
+    expect(highlightUsesRoundOval({ category: 'manuscript-search' })).toBe(
+      true,
+    );
+    expect(highlightUsesRoundOval({ category: 'spelling' })).toBe(false);
+    expect(highlightUsesRoundOval({ category: 'manual' })).toBe(false);
   });
 
   it('맞춤법만 돌려도 all 탭에 맞춤법 하이라이트가 남는다', () => {

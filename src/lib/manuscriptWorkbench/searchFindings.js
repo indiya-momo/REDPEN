@@ -29,6 +29,7 @@ export function searchHitsToGroups(hits, query) {
         suggestedText: '',
         pageNum: hit.pageNum,
         index: hit.start,
+        ...(Number.isFinite(hit.end) ? { end: hit.end } : {}),
         search: true,
       })),
     },

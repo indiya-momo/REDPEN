@@ -400,6 +400,7 @@ export default function PdfViewer({
               allBoxes.push({
                 ...box,
                 primary: Boolean(h.primary),
+                round: Boolean(h.round),
                 highlightId: h.id,
                 tip: h.tip ?? '',
                 matchedText: h.matchedText ?? '',
@@ -883,6 +884,7 @@ export default function PdfViewer({
                     'pdf-highlight',
                     r.pillarClass || '',
                     r.primary ? 'pdf-highlight--primary' : '',
+                    r.round ? 'pdf-highlight--round' : '',
                     strikeReplace ? 'pdf-highlight--strike' : '',
                     openTip?.id === r.highlightId ? 'pdf-highlight--tip-open' : '',
                     hasTip || hasChoices ? 'pdf-highlight--has-tip' : '',
@@ -914,7 +916,7 @@ export default function PdfViewer({
                     handleHighlightClick(r, e);
                   }}
                 >
-                  {r.primary ? (
+                  {r.primary || r.round ? (
                     <span className="pdf-highlight__oval" aria-hidden />
                   ) : null}
                   {r.layoutKind && r.layoutKind !== 'indent' ? (

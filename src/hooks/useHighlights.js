@@ -65,6 +65,11 @@ function isWorkbenchSpellingGroup(group) {
   );
 }
 
+/** 찾기 발견 — 선택 여부와 관계없이 동그란 하이라이트 */
+export function highlightUsesRoundOval(group) {
+  return group?.category === SEARCH_CATEGORY;
+}
+
 export function highlightResultSources(
   highlightTab,
   spellingResults,
@@ -160,6 +165,7 @@ function buildRulePageHighlights({
         selectedInstance != null &&
           instancesHighlightTogether(inst, selectedInstance),
       );
+      const round = highlightUsesRoundOval(group);
       const overlayReplace =
         group.category === 'manuscript-search'
           ? null
@@ -194,9 +200,11 @@ function buildRulePageHighlights({
         pillarClass: [
           pdfHighlightPillarClass(pillarTone),
           pdfHighlightHasOutline(badgeTone) ? 'pdf-highlight--outline' : '',
+          round ? 'pdf-highlight--round' : '',
         ]
           .filter(Boolean)
           .join(' '),
+        round,
         category: group.category,
         ...(overlayReplace ? { overlayReplace } : {}),
         ...(shouldStrikeReplaceOverlay(

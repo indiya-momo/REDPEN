@@ -4904,7 +4904,8 @@ html[data-build='prod'] .unify-candidate-find__list {
   z-index: auto;
 }
 
-.pdf-highlight--primary .pdf-highlight__oval {
+.pdf-highlight--primary .pdf-highlight__oval,
+.pdf-highlight--round .pdf-highlight__oval {
   position: absolute;
   inset: calc(var(--pdf-highlight-oval-inset-y) - var(--pdf-highlight-selected-pad))
     calc(var(--pdf-highlight-oval-inset-x) - var(--pdf-highlight-selected-pad));
@@ -4913,6 +4914,22 @@ html[data-build='prod'] .unify-candidate-find__list {
   box-shadow: none;
   pointer-events: none;
   z-index: -1;
+}
+
+.pdf-highlight--round {
+  background: transparent;
+  border-bottom: none;
+  box-shadow: none;
+  outline: none;
+  overflow: visible;
+}
+
+.pdf-highlight--pillar-spelling.pdf-highlight--round,
+.pdf-highlight--pillar-loanword.pdf-highlight--round,
+.pdf-highlight--pillar-consistency.pdf-highlight--round,
+.pdf-highlight--pillar-auxiliary.pdf-highlight--round,
+.pdf-highlight--pillar-caution.pdf-highlight--round {
+  background: transparent;
 }
 
 .pdf-highlight--pillar-spelling.pdf-highlight--primary {

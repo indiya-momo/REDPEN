@@ -934,6 +934,21 @@ Chapter 10
     expect(michelin[0].tocStatus).toBe('match');
   });
 
+  it('줄바꿈으로 떨어진 말은 붙여서 본문과 맞으면 붙인다', () => {
+    const groups = runTocBodyCheck(
+      [
+        { pageNum: 88, text: '안나 카레니나의 법칙\n본문' },
+        { pageNum: 99, text: '참고한 책\n본문' },
+      ],
+      `역 안나 카레니 88
+나의 법칙
+참고한 책 99`,
+    );
+    const g = groups.find((x) => x.tocListedPage === 88);
+    expect(g?.tocStatus).toBe('match');
+    expect(g?.label).toBe('역 안나 카레니나의 법칙');
+  });
+
   it('같은 쪽수 항목은 / 로 한 줄이고 제목 옆에 쪽수가 있다', () => {
     const groups = runTocBodyCheck(
       [
@@ -956,6 +971,80 @@ Chapter 10
       ['입문편 퍼셉션의 정체 / 왜 퍼셉션에 주목해야 할까?', 19, 'match'],
       ['인지도 중심 마케팅의 한계', 23, 'match'],
     ]);
+  });
+
+  it('에필로그 288 · 주 292 · 참고한 책 297은 각각 따로 둔다', () => {
+    const toc = `288
+에필로그
+새천년 즈믄둥이가 성인이 된 날
+292
+주
+지금의 세대를 보면 지금의 시대가 보인다
+참고한 책  297`;
+    expect(parseTocBodyEntries(toc).map((e) => [e.title, e.tocPage])).toEqual([
+      ['에필로그', 288],
+      ['새천년 즈믄둥이가 성인이 된 날', 288],
+      ['주', 292],
+      ['지금의 세대를 보면 지금의 시대가 보인다', 292],
+      ['참고한 책', 297],
+    ]);
+    const groups = runTocBodyCheck([{ pageNum: 1, text: '본문만' }], toc);
+    expect(
+      groups.map((g) => [g.label, tocResultPageNumber(g)]),
+    ).toEqual([
+      ['에필로그 / 새천년 즈믄둥이가 성인이 된 날', 288],
+      ['주 / 지금의 세대를 보면 지금의 시대가 보인다', 292],
+      ['참고한 책', 297],
+    ]);
+  });
+
+  it('추천사 7 다음 줄 11은 프롤로그 쪽수이고, 누락이어도 그 숫자가 남는다', () => {
+    const toc = `추천사  7
+11
+프롤로그
+일이 1이 되는 순간
+1부
+2000년대생의 등장
+23
+1장 시작`;
+    expect(parseTocBodyEntries(toc).map((e) => [e.title, e.tocPage])).toEqual([
+      ['추천사', 7],
+      ['프롤로그', 11],
+      ['일이 1이 되는 순간', 11],
+      ['1부', null],
+      ['2000년대생의 등장', null],
+      ['1장 시작', 23],
+    ]);
+    const groups = runTocBodyCheck(
+      [{ pageNum: 4, text: '본문만 있고 제목은 없다' }],
+      toc,
+    );
+    const prolog = groups.find((g) => g.label.includes('프롤로그'));
+    expect(prolog?.tocStatus).toBe('missing');
+    expect(prolog?.label).toBe('프롤로그 / 일이 1이 되는 순간');
+    expect(tocResultPageNumber(prolog)).toBe(11);
+  });
+
+  it('제목 옆 쪽수는 목차 숫자이고, 쪽 맞추기 펼침면에 있으면 일치한다', () => {
+    const groups = runTocBodyCheck(
+      [
+        {
+          pageNum: 6,
+          text: '프롤로그\n일이 1이 되는 순간\n본문',
+        },
+      ],
+      `프롤로그
+일이 1이 되는 순간 11`,
+      null,
+      undefined,
+      (p) => (p === 6 ? '10-11' : String(p)),
+    );
+    expect(groups).toHaveLength(1);
+    expect(groups[0].label).toBe('프롤로그 / 일이 1이 되는 순간');
+    expect(tocResultPageNumber(groups[0])).toBe(11);
+    expect(groups[0].tocListedPage).toBe(11);
+    expect(groups[0].tocStatus).toBe('match');
+    expect(groups[0].tocMismatchReason).toBeUndefined();
   });
 
   it('저자 서문 / 한국의 독자들에게는 한 항목으로 잇고 5쪽에서 일치한다', () => {
@@ -1394,7 +1483,7 @@ describe('지면 쪽 번호 기준', () => {
     return { pageNum, text: items.map((i) => i.str).join('\n'), items, itemRefs };
   };
 
-  it('단면 — 지면 쪽 번호(파일 쪽 −2)로 비교하고, 한 쪽 틀리면 쪽수 다름', () => {
+  it('쪽 맞추기 펼침면으로 비교한다 — 목차 쪽이 그 장에 있으면 일치', () => {
     const pages = [1, 2, 3, 4, 5, 6].map((n) =>
       page(n, [
         mk(n === 4 ? '경고를 무시하다' : '본문 글', 100, 500, n === 4 ? 20 : 10),
@@ -1402,12 +1491,22 @@ describe('지면 쪽 번호 기준', () => {
         mk(String(n - 2), 200, 80),
       ]),
     );
-    // 「쪽 맞추기」 설정이 틀려도(파일 쪽 그대로) 지면 번호가 이긴다
-    const ok = runTocBodyCheck(pages, '경고를 무시하다 2', null, undefined, (p) => String(p));
+    const ok = runTocBodyCheck(
+      pages,
+      '경고를 무시하다 2',
+      null,
+      undefined,
+      (p) => (p === 4 ? '2' : String(p)),
+    );
     expect(ok[0]?.tocStatus).toBe('match');
-    expect(ok[0]?.tocPageBasis).toBe('folio');
-    expect(ok[0]?.tocPageBasisDiffers).toBe(true);
-    const off = runTocBodyCheck(pages, '경고를 무시하다 1');
+    expect(tocResultPageNumber(ok[0])).toBe(2);
+    const off = runTocBodyCheck(
+      pages,
+      '경고를 무시하다 1',
+      null,
+      undefined,
+      (p) => (p === 4 ? '2' : String(p)),
+    );
     expect(off[0]?.tocMismatchReason).toBe('page-differs');
     expect(off[0]?.tocFoundPrintLabel).toBe('2');
   });
@@ -1444,17 +1543,63 @@ describe('지면 쪽 번호 기준', () => {
     expect(intro?.tocMismatchReason).toBeUndefined();
   });
 
-  it('펼침면 — 제목이 오른쪽 면에 있으면 왼쪽 쪽수와 다르다', () => {
-    const pages = [1, 2, 3, 4].map((n) =>
-      page(n, [
-        mk(n === 3 ? '분위기 경제' : '본문 글', n === 3 ? 600 : 100, 500, n === 3 ? 20 : 10),
-        mk('본문 이어짐', 100, 300),
-        mk(String(2 * n), 200, 80),
-        mk(String(2 * n + 1), 700, 80),
-      ]),
-    );
-    expect(runTocBodyCheck(pages, '분위기 경제 7')[0]?.tocStatus).toBe('match');
-    const off = runTocBodyCheck(pages, '분위기 경제 6');
+  it('쪽 맞추기 펼침면 10-11이면 목차 10과 11 모두 그 장에서 일치한다', () => {
+    const label = (p) => (p === 6 ? '10-11' : String(p));
+    const pages = [{ pageNum: 6, text: '분위기 경제\n본문' }];
+    expect(
+      runTocBodyCheck(pages, '분위기 경제 11', null, undefined, label)[0]?.tocStatus,
+    ).toBe('match');
+    expect(
+      runTocBodyCheck(pages, '분위기 경제 10', null, undefined, label)[0]?.tocStatus,
+    ).toBe('match');
+    expect(
+      runTocBodyCheck(pages, '분위기 경제 9', null, undefined, label)[0]
+        ?.tocMismatchReason,
+    ).toBe('page-differs');
+  });
+
+  it('목차 추천사 7은 그 장 아래 인쇄 쪽 7과 같으면 일치한다', () => {
+    const pages = [
+      { pageNum: 4, text: '빈 면' },
+      { pageNum: 5, text: '추천사\n『2000년생이 온다』에서 가장 인상 깊은 것은\n7' },
+    ];
+    const label = (p) => (p === 4 ? '6P' : p === 5 ? '7P' : `${p}P`);
+    const ok = runTocBodyCheck(pages, '추천사 7', null, undefined, label);
+    expect(ok[0]?.tocStatus).toBe('match');
+    expect(tocResultPageNumber(ok[0])).toBe(7);
+    expect(ok[0]?.tocMismatchReason).toBeUndefined();
+    const off = runTocBodyCheck(pages, '추천사 6', null, undefined, label);
+    expect(off[0]?.tocMismatchReason).toBe('page-differs');
+    expect(off[0]?.tocFoundPrintLabel).toBe('7');
+  });
+
+  it('펼침면 6-7에서 추천사가 오른쪽이면 목차 7만 일치한다', () => {
+    const mk = (str, x, y, fs = 10) => ({
+      str,
+      width: str.length * fs * 0.6,
+      transform: [fs, 0, 0, fs, x, y],
+    });
+    const items = [
+      mk('빈 면', 40, 500),
+      mk('추천사', 420, 500, 20),
+      mk('본문', 420, 300),
+      mk('6', 80, 40),
+      mk('7', 520, 40),
+    ];
+    let pos = 0;
+    const itemRefs = items.map((it, itemIndex) => {
+      const r = { itemIndex, start: pos, end: pos + it.str.length };
+      pos += it.str.length + 1;
+      return r;
+    });
+    const pages = [
+      { pageNum: 4, text: items.map((i) => i.str).join('\n'), items, itemRefs },
+    ];
+    const label = () => '6-7';
+    expect(
+      runTocBodyCheck(pages, '추천사 7', null, undefined, label)[0]?.tocStatus,
+    ).toBe('match');
+    const off = runTocBodyCheck(pages, '추천사 6', null, undefined, label);
     expect(off[0]?.tocMismatchReason).toBe('page-differs');
     expect(off[0]?.tocFoundPrintLabel).toBe('7');
   });

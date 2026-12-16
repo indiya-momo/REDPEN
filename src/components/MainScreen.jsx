@@ -864,7 +864,7 @@ export default function MainScreen({
     tocBodyText,
     tocBodyStartPage,
     tocBodyExcludePages,
-    filePageToPrintLabel: formatJumpText,
+    filePageToPrintLabel: formatMatchLabel,
     printedPagesActive: pageDisplay.active,
     pageTexts: pdf.pageTexts,
     currentPage: pdf.currentPage,
@@ -1113,7 +1113,20 @@ export default function MainScreen({
     workTab === 'consistency' &&
     consistencyFocus === 'toc' &&
     tocCheck.checkDone
-      ? tocHighlights
+      ? {
+          pageHighlights: [
+            ...tocHighlights.pageHighlights,
+            ...(ruleHighlights.pageHighlights ?? []).filter(
+              (h) => h.category === SEARCH_CATEGORY,
+            ),
+          ],
+          alsoPageHighlights: [
+            ...(tocHighlights.alsoPageHighlights ?? []),
+            ...(ruleHighlights.alsoPageHighlights ?? []).filter(
+              (h) => h.category === SEARCH_CATEGORY,
+            ),
+          ],
+        }
       : ruleHighlights;
 
   const highlightsForViewerPage = (pageNum) => {
@@ -3561,7 +3574,7 @@ export default function MainScreen({
                           setLastConsistencyPane('toc');
                           tocCheck.selectPageInGroup(pageNum, instances);
                         }}
-                        formatPageLabel={formatMatchLabel}
+                        formatPageLabel={pageDisplay.formatInstanceLabel}
                       />
                     ) : null
                   }
