@@ -23,4 +23,9 @@ describe('PR #3 -ㄴ지 기간', () => {
   it('어떤지 몰라 KEEP', () => {
     expect(findNJiDurationSpacingHits('어떤지 몰라')).toEqual([]);
   });
+
+  it('인지 9%·인지 단계는 기간 「지」가 아님', () => {
+    expect(findNJiDurationSpacingHits('인지 9%')).toEqual([]);
+    expect(findNJiDurationSpacingHits('인지 단계')).toEqual([]);
+  });
 });

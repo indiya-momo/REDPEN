@@ -25,7 +25,7 @@ export function findNJiDurationSpacingHits(text) {
 
   // 관형 어미성 끝 + 지 + 기간 힌트
   const re =
-    /((?:떠난|온|간|된|한|인|난|지난|도착한|시작한|끝난|태어난)지)(?=\s*(?:오래|오래되|오래됐|됐|되었|지났|만|쯤|정도|\d))/g;
+    /((?:떠난|온|간|된|한|난|지난|도착한|시작한|끝난|태어난)지)(?=\s*(?:오래|오래되|오래됐|됐|되었|지났|만|쯤|정도|\d))/g;
   let m;
   while ((m = re.exec(text)) !== null) {
     const matchedText = m[1];
