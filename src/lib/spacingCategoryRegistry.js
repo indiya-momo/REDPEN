@@ -98,6 +98,11 @@ import {
   findTitleBracketMixBookHits,
 } from './titleBracketMix.js';
 import {
+  MIDDLE_DOT_MIX_LABEL,
+  MIDDLE_DOT_MIX_TIP,
+  findMiddleDotMixBookHits,
+} from './middleDotMix.js';
+import {
   UNLISTED_POS_NOUN_LABEL,
   UNLISTED_POS_NOUN_TIP,
   findUnlistedPosNounSpacingHits,
@@ -231,6 +236,13 @@ export const SPACING_CATEGORY_DEFS = [
     tip: TITLE_BRACKET_MIX_TIP,
     findHits: () => [],
     findBookHits: findTitleBracketMixBookHits,
+  },
+  {
+    id: 'middle-dot-mix',
+    label: MIDDLE_DOT_MIX_LABEL,
+    tip: MIDDLE_DOT_MIX_TIP,
+    findHits: () => [],
+    findBookHits: findMiddleDotMixBookHits,
   },
   {
     id: 'non-aeo-aux',

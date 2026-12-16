@@ -90,6 +90,7 @@ describe('spacingFolderBundles', () => {
     });
     expect(getSpacingFolderBundle('titleBracketMix')?.moduleIds).toEqual([
       'title-bracket-mix',
+      'middle-dot-mix',
     ]);
     expect(getSpacingFolderBundle('titleBracketMix')?.label).toBe(
       '같은 항목 기호 모양',
@@ -203,6 +204,7 @@ describe('spacingFolderBundles', () => {
       'unlisted-noun-noun',
       'latin-josa',
       'title-bracket-mix',
+      'middle-dot-mix',
       'josa-attach',
       'mot-gat',
     ]);
@@ -228,6 +230,7 @@ describe('spacingFolderBundles', () => {
       'unlisted-noun-noun',
       'latin-josa',
       'title-bracket-mix',
+      'middle-dot-mix',
       'josa-attach',
       'mot-gat',
     ]);

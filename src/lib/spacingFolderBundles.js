@@ -13,6 +13,7 @@ import {
 } from './punctuationPairSpacing.js';
 import { LATIN_ACRONYM_JOSA_TIP } from './latinAcronymJosa.js';
 import { TITLE_BRACKET_MIX_TIP } from './titleBracketMix.js';
+import { MIDDLE_DOT_MIX_TIP } from './middleDotMix.js';
 
 /** @typedef {'numberUnit' | 'dependentRieulKka' | 'punct' | 'punctShape' | 'punctPair' | 'nonAeoAux' | 'unlistedNounNoun' | 'latinAcronymJosa' | 'titleBracketMix' | 'josaAttach'} SpacingFolderBundleId */
 
@@ -108,8 +109,8 @@ export const SPACING_FOLDER_BUNDLES = Object.freeze([
   Object.freeze({
     bundleId: 'titleBracketMix',
     label: '같은 항목 기호 모양',
-    moduleIds: Object.freeze(['title-bracket-mix']),
-    tipLines: Object.freeze([TITLE_BRACKET_MIX_TIP]),
+    moduleIds: Object.freeze(['title-bracket-mix', 'middle-dot-mix']),
+    tipLines: Object.freeze([TITLE_BRACKET_MIX_TIP, MIDDLE_DOT_MIX_TIP]),
   }),
   Object.freeze({
     bundleId: 'josaAttach',

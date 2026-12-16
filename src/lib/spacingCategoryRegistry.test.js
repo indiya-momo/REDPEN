@@ -26,6 +26,7 @@ describe('spacingCategoryRegistry', () => {
       'punct-pair',
       'punct-shape',
       'title-bracket-mix',
+      'middle-dot-mix',
       'non-aeo-aux',
       'ji-anha',
       'unlisted-noun-noun',
