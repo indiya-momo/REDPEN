@@ -441,8 +441,6 @@ export default function ConsistencyPanel({
           </div>
         </section>
       )}
-      {manualList}
-
       <section
         className="consistency-unified-box"
         aria-label="여러 항목 · 공통 항목 찾기"
@@ -544,6 +542,8 @@ export default function ConsistencyPanel({
           {findResults}
         </div>
       </section>
+
+      {manualList}
 
       {showAuxiliaryPanel ? (
         <AuxiliaryVerbCriteriaSection
