@@ -7,7 +7,8 @@ import {
   countTocBodyTabFindings,
   tocAdviceChipLabel,
 } from '../utils/toc-body-result-entries.js';
-import { tocResultPageNumber } from '../lib/tocBodyCheck.js';
+import { appendPageLabelSuffix } from '../../lib/printedPageDisplay.js';
+import { tocResultDisplayPage, tocResultPageNumber } from '../lib/tocBodyCheck.js';
 
 /**
  * @param {{
@@ -145,7 +146,12 @@ function TocBodyResultCard({
             instances={group.instances}
             currentPage={currentPage}
             selectedInstance={selectedInstance}
-            formatPageLabel={pageLabel}
+            formatPageLabel={(systemPage) => {
+              const shown = tocResultDisplayPage(group);
+              return shown != null
+                ? appendPageLabelSuffix(shown)
+                : pageLabel(systemPage);
+            }}
             onSelectPage={(pageNum) =>
               onSelectPageInGroup(pageNum, group.instances)
             }

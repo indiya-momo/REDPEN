@@ -3574,7 +3574,7 @@ export default function MainScreen({
                           setLastConsistencyPane('toc');
                           tocCheck.selectPageInGroup(pageNum, instances);
                         }}
-                        formatPageLabel={pageDisplay.formatInstanceLabel}
+                        formatPageLabel={formatMatchLabel}
                       />
                     ) : null
                   }

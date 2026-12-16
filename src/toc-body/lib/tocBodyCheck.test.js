@@ -15,6 +15,7 @@ import {
   parseTrailingTocPage,
   diffTocWithPdfOutline,
   runTocBodyCheck,
+  tocResultDisplayPage,
   tocResultPageNumber,
   tocTitleSimilarity,
 } from './tocBodyCheck.js';
@@ -390,6 +391,19 @@ CHAPTER 1  경제왕국 27
     expect(groups.map((g) => g.label)).toEqual(['들어가는 말', '추천의 글']);
   });
 
+  it('목차 제목은 뒤따르는 쪽수가 없어도 결과 목록에 남는다', () => {
+    const groups = runTocBodyCheck(
+      [{ pageNum: 7, text: '본문만' }],
+      `들어가는 말 7
+추천의 글
+에필로그`,
+      null,
+      '1-2',
+    );
+    expect(groups.some((g) => g.label.includes('추천의 글'))).toBe(true);
+    expect(groups.some((g) => g.label.includes('에필로그'))).toBe(true);
+  });
+
   it('제목에 붙은 쪽수·다음 줄 쪽수·런닝헤더를 가린다', () => {
     expect(parseTrailingTocPage('바꾸다35')).toBe(35);
     expect(parseTrailingTocPage('있다!214')).toBe(214);
@@ -526,8 +540,7 @@ A RK E T I N G`;
     ).toEqual([
       '저자 서문 한국의 독자들에게',
       '들어가며',
-      '입문편',
-      '퍼셉션의 정체',
+      '입문편 퍼셉션의 정체',
       '왜 퍼셉션에 주목해야 할까?',
       '인지도 중심 마케팅의 한계',
       '퍼셉션은 무엇일까?',
@@ -536,8 +549,7 @@ A RK E T I N G`;
       '최고 매출을 달성한 스웨덴 생협의 비결',
       '코로나19, 마스크에 대한 인식을 바꾸다',
       '왜 지금 퍼셉션에 주목해야 할까?',
-      '안내편',
-      '퍼셉션의 활용',
+      '안내편 퍼셉션의 활용',
       '5단계로 익히는 퍼셉션 활용법',
       '퍼셉션을 관찰하라',
       '세제는 세균을 제거해야 한다',
@@ -593,8 +605,7 @@ A RK E T I N G`;
       '기꼬만이 인도에 간장을 파는 방법은?',
       '차이에 기회가 숨어있다',
       '일본이 역수입하는 말차',
-      '응용편',
-      '퍼셉션의 영향력',
+      '응용편 퍼셉션의 영향력',
       '기업과 비즈니스에 미치는 영향',
       '기업과 비즈니스를 보는 4가지 관점',
       '소파의 개념을 바꾼 요기보',
@@ -855,26 +866,16 @@ Chapter 10
 돌아온 불황 경제학 265`;
     expect(parseTocBodyEntries(toc).map((e) => [e.title, e.tocPage])).toEqual([
       ['들어가는 말', 7],
-      ['Chapter 1', null],
-      ['핵심 문제는 해결되었습니다 !', 19],
-      ['Chapter 2', null],
-      ['경고를 무시하다: 라틴아메리카의 위기', 50],
-      ['Chapter 3', null],
-      ['일본의 함정', 89],
-      ['Chapter 4', null],
-      ['아시아의 붕괴', 121],
-      ['Chapter 5', null],
-      ['부적절한 정책', 153],
-      ['Chapter 6', null],
-      ['세계를 움직이는 세력: 헤지펀드의 실체', 177],
-      ['Chapter 7', null],
-      ['그린스펀의 거품', 206],
-      ['Chapter 8', null],
-      ['그림자 금융', 225],
-      ['Chapter 9', null],
-      ['공포의 총합', 242],
-      ['Chapter 10', null],
-      ['돌아온 불황 경제학', 265],
+      ['Chapter 1 핵심 문제는 해결되었습니다 !', 19],
+      ['Chapter 2 경고를 무시하다: 라틴아메리카의 위기', 50],
+      ['Chapter 3 일본의 함정', 89],
+      ['Chapter 4 아시아의 붕괴', 121],
+      ['Chapter 5 부적절한 정책', 153],
+      ['Chapter 6 세계를 움직이는 세력: 헤지펀드의 실체', 177],
+      ['Chapter 7 그린스펀의 거품', 206],
+      ['Chapter 8 그림자 금융', 225],
+      ['Chapter 9 공포의 총합', 242],
+      ['Chapter 10 돌아온 불황 경제학', 265],
     ]);
     expect(parseTrailingTocPage('위기 5 0')).toBe(50);
     expect(parseTrailingTocPage('실체 1 77')).toBe(177);
@@ -949,6 +950,157 @@ Chapter 10
     expect(g?.label).toBe('역 안나 카레니나의 법칙');
   });
 
+  it('목차와 본문 제목이 60% 이상 같으면 누락이 아니라 불일치 예상이다', () => {
+    expect(
+      tocTitleSimilarity('온갖 게 논쟁이 되는 사회', '온갖 게 논란이 되는 사회'),
+    ).toBeGreaterThanOrEqual(0.6);
+    expect(
+      tocTitleSimilarity('역 안나 카레니나의 법칙', '역 안나 카레니나 법칙'),
+    ).toBeGreaterThanOrEqual(0.6);
+    const debate = runTocBodyCheck(
+      [{ pageNum: 120, text: '온갖 게 논란이 되는 사회\n본문' }],
+      '온갖 게 논쟁이 되는 사회 120',
+    );
+    expect(debate[0]?.tocStatus).toBe('mismatch');
+    expect(debate[0]?.tocMismatchReason).toBeUndefined();
+    expect(debate[0]?.instances[0]?.matchedText).toBe('온갖 게 논란이 되는 사회');
+    const anna = runTocBodyCheck(
+      [{ pageNum: 88, text: '역 안나 카레니나 법칙\n본문' }],
+      '역 안나 카레니나의 법칙 88',
+    );
+    expect(anna[0]?.tocStatus).toBe('mismatch');
+    expect(anna[0]?.tocMismatchReason).toBeUndefined();
+    expect(anna[0]?.instances[0]?.matchedText).toBe('역 안나 카레니나 법칙');
+  });
+
+  it('목차에 있는 2부 제목은 쪽수가 없어도 결과 목록에 남는다', () => {
+    const toc = `들어가는 말 7
+2부 무엇이 우리를 변하게 만들었는가`;
+    const groups = runTocBodyCheck(
+      [{ pageNum: 80, text: '본문만' }],
+      toc,
+      null,
+      '1-2',
+    );
+    expect(groups.map((g) => g.label)).toEqual([
+      '들어가는 말',
+      '2부 무엇이 우리를 변하게 만들었는가',
+    ]);
+    expect(
+      groups.find((g) => g.label === '2부 무엇이 우리를 변하게 만들었는가')
+        ?.tocStatus,
+    ).toBe('missing');
+    const twoLine = runTocBodyCheck(
+      [{ pageNum: 80, text: '본문만' }],
+      `들어가는 말 7
+2부
+무엇이 우리를 변하게 만들었는가`,
+      null,
+      '1-2',
+    );
+    expect(
+      twoLine.some((g) => g.label === '2부 무엇이 우리를 변하게 만들었는가'),
+    ).toBe(true);
+  });
+
+  it('2부만 찾고 나머지 제목은 못 찾으면 한 줄 전체가 누락이다', () => {
+    const oneLine = runTocBodyCheck(
+      [{ pageNum: 80, text: '2부\n본문' }],
+      '2부 무엇이 우리를 변하게 만들었는가 80',
+    );
+    expect(oneLine).toHaveLength(1);
+    expect(oneLine[0].label).toBe('2부 무엇이 우리를 변하게 만들었는가');
+    expect(oneLine[0].tocStatus).toBe('missing');
+    expect(oneLine[0].tocAdvice).toBeUndefined();
+    expect(oneLine[0].instances).toEqual([]);
+    const twoLine = runTocBodyCheck(
+      [{ pageNum: 79, text: '2부\n본문' }],
+      '2부\n무엇이 우리를 변하게 만들었는가 80',
+    );
+    expect(twoLine).toHaveLength(1);
+    expect(twoLine[0].label).toBe('2부 무엇이 우리를 변하게 만들었는가');
+    expect(twoLine[0].tocStatus).toBe('missing');
+    expect(twoLine[0].tocAdvice).toBeUndefined();
+    const both = runTocBodyCheck(
+      [{ pageNum: 80, text: '2부\n무엇이 우리를 변하게 만들었는가\n본문' }],
+      '2부 무엇이 우리를 변하게 만들었는가 80',
+    );
+    expect(both[0]?.tocStatus).toBe('match');
+  });
+
+  it('1부·1장·part 1·chapter1 뒤 제목도 한 세트이고, 이름표만 있으면 누락이다', () => {
+    const cases = [
+      ['1부', '1부 무엇이 우리를 변하게 만들었는가 80'],
+      ['1장', '1장 무엇이 우리를 변하게 만들었는가 80'],
+      ['part 1', 'part 1 무엇이 우리를 변하게 만들었는가 80'],
+      ['chapter1', 'chapter1 무엇이 우리를 변하게 만들었는가 80'],
+    ];
+    for (const [label, toc] of cases) {
+      const missing = runTocBodyCheck([{ pageNum: 80, text: `${label}\n본문` }], toc);
+      expect(missing, toc).toHaveLength(1);
+      expect(missing[0].label, toc).toBe(`${label} 무엇이 우리를 변하게 만들었는가`);
+      expect(missing[0].tocStatus, toc).toBe('missing');
+      expect(missing[0].tocAdvice, toc).toBeUndefined();
+      expect(missing[0].instances, toc).toEqual([]);
+    }
+    const twoLine = runTocBodyCheck(
+      [{ pageNum: 79, text: 'CHAPTER 1\n본문' }],
+      'CHAPTER 1\n무엇이 우리를 변하게 만들었는가 80',
+    );
+    expect(twoLine).toHaveLength(1);
+    expect(twoLine[0].label).toBe('CHAPTER 1 무엇이 우리를 변하게 만들었는가');
+    expect(twoLine[0].tocStatus).toBe('missing');
+    const both = runTocBodyCheck(
+      [{ pageNum: 80, text: '1장\n무엇이 우리를 변하게 만들었는가\n본문' }],
+      '1장\n무엇이 우리를 변하게 만들었는가 80',
+    );
+    expect(both).toHaveLength(1);
+    expect(both[0].label).toBe('1장 무엇이 우리를 변하게 만들었는가');
+    expect(both[0].tocStatus).toBe('match');
+  });
+
+  it('3부만 찾고 뒤 제목은 못 찾으면 한 세트로 누락이다', () => {
+    const groups = runTocBodyCheck(
+      [
+        { pageNum: 10, text: '1장 시작\n본문' },
+        { pageNum: 40, text: '3부\n본문' },
+        { pageNum: 90, text: '4부 세대 갈등을 어떻게 조율할 것인가\n본문' },
+      ],
+      `1장 시작 10
+3부
+2000년대생의 세대적 특징 3가지
+4부 세대 갈등을 어떻게 조율할 것인가 90`,
+      null,
+      '1-2',
+    );
+    expect(groups.some((g) => g.label === '3부')).toBe(false);
+    const set = groups.find((g) =>
+      g.label.includes('2000년대생의 세대적 특징 3가지'),
+    );
+    expect(set?.label).toBe('3부 2000년대생의 세대적 특징 3가지');
+    expect(set?.tocStatus).toBe('missing');
+    expect(set?.instances).toEqual([]);
+    const withBu = runTocBodyCheck(
+      [
+        { pageNum: 10, text: '1장 시작\n본문' },
+        { pageNum: 30, text: '2부\n본문' },
+        { pageNum: 90, text: '4부 세대 갈등을 어떻게 조율할 것인가\n본문' },
+      ],
+      `1장 시작 10
+2부
+무엇이 우리를 변하게 만들었는가
+4부 세대 갈등을 어떻게 조율할 것인가 90`,
+      null,
+      '1-2',
+    );
+    expect(withBu.some((g) => g.label === '2부')).toBe(false);
+    const bu = withBu.find((g) =>
+      g.label.includes('무엇이 우리를 변하게 만들었는가'),
+    );
+    expect(bu?.label).toBe('2부 무엇이 우리를 변하게 만들었는가');
+    expect(bu?.tocStatus).toBe('missing');
+  });
+
   it('같은 쪽수 항목은 / 로 한 줄이고 제목 옆에 쪽수가 있다', () => {
     const groups = runTocBodyCheck(
       [
@@ -982,18 +1134,16 @@ Chapter 10
 지금의 세대를 보면 지금의 시대가 보인다
 참고한 책  297`;
     expect(parseTocBodyEntries(toc).map((e) => [e.title, e.tocPage])).toEqual([
-      ['에필로그', 288],
-      ['새천년 즈믄둥이가 성인이 된 날', 288],
-      ['주', 292],
-      ['지금의 세대를 보면 지금의 시대가 보인다', 292],
+      ['에필로그 새천년 즈믄둥이가 성인이 된 날', 288],
+      ['주 지금의 세대를 보면 지금의 시대가 보인다', 292],
       ['참고한 책', 297],
     ]);
     const groups = runTocBodyCheck([{ pageNum: 1, text: '본문만' }], toc);
     expect(
       groups.map((g) => [g.label, tocResultPageNumber(g)]),
     ).toEqual([
-      ['에필로그 / 새천년 즈믄둥이가 성인이 된 날', 288],
-      ['주 / 지금의 세대를 보면 지금의 시대가 보인다', 292],
+      ['에필로그 새천년 즈믄둥이가 성인이 된 날', 288],
+      ['주 지금의 세대를 보면 지금의 시대가 보인다', 292],
       ['참고한 책', 297],
     ]);
   });
@@ -1009,10 +1159,8 @@ Chapter 10
 1장 시작`;
     expect(parseTocBodyEntries(toc).map((e) => [e.title, e.tocPage])).toEqual([
       ['추천사', 7],
-      ['프롤로그', 11],
-      ['일이 1이 되는 순간', 11],
-      ['1부', null],
-      ['2000년대생의 등장', null],
+      ['프롤로그 일이 1이 되는 순간', 11],
+      ['1부 2000년대생의 등장', null],
       ['1장 시작', 23],
     ]);
     const groups = runTocBodyCheck(
@@ -1021,7 +1169,7 @@ Chapter 10
     );
     const prolog = groups.find((g) => g.label.includes('프롤로그'));
     expect(prolog?.tocStatus).toBe('missing');
-    expect(prolog?.label).toBe('프롤로그 / 일이 1이 되는 순간');
+    expect(prolog?.label).toBe('프롤로그 일이 1이 되는 순간');
     expect(tocResultPageNumber(prolog)).toBe(11);
   });
 
@@ -1040,11 +1188,28 @@ Chapter 10
       (p) => (p === 6 ? '10-11' : String(p)),
     );
     expect(groups).toHaveLength(1);
-    expect(groups[0].label).toBe('프롤로그 / 일이 1이 되는 순간');
+    expect(groups[0].label).toBe('프롤로그 일이 1이 되는 순간');
     expect(tocResultPageNumber(groups[0])).toBe(11);
     expect(groups[0].tocListedPage).toBe(11);
     expect(groups[0].tocStatus).toBe('match');
     expect(groups[0].tocMismatchReason).toBeUndefined();
+  });
+
+  it('프롤로그만 찾고 뒤 제목은 못 찾으면 한 세트로 누락이다', () => {
+    const groups = runTocBodyCheck(
+      [{ pageNum: 6, text: '프롤로그\n본문' }],
+      `추천사  7
+프롤로그
+일이 1이 되는 순간 11
+참고한 책  297`,
+    );
+    expect(groups.some((g) => g.label === '프롤로그')).toBe(false);
+    const prolog = groups.find((g) => g.label.includes('프롤로그'));
+    expect(prolog?.label).toBe('프롤로그 일이 1이 되는 순간');
+    expect(prolog?.tocStatus).toBe('missing');
+    expect(prolog?.instances).toEqual([]);
+    expect(groups.find((g) => g.label === '추천사')).toBeTruthy();
+    expect(groups.find((g) => g.label === '참고한 책')).toBeTruthy();
   });
 
   it('저자 서문 / 한국의 독자들에게는 한 항목으로 잇고 5쪽에서 일치한다', () => {
@@ -1571,6 +1736,16 @@ describe('지면 쪽 번호 기준', () => {
     const off = runTocBodyCheck(pages, '추천사 6', null, undefined, label);
     expect(off[0]?.tocMismatchReason).toBe('page-differs');
     expect(off[0]?.tocFoundPrintLabel).toBe('7');
+  });
+
+  it('쪽 맞추기 펼침면 6-7P에서 추천사 7은 일치하고 알약은 7이다', () => {
+    const pages = [{ pageNum: 4, text: '추천사\n본문\n7' }];
+    const label = (p) => (p === 4 ? '6-7P' : `${p}P`);
+    const groups = runTocBodyCheck(pages, '추천사 7', null, undefined, label);
+    expect(groups[0]?.tocStatus).toBe('match');
+    expect(groups[0]?.tocMismatchReason).toBeUndefined();
+    expect(tocResultPageNumber(groups[0])).toBe(7);
+    expect(tocResultDisplayPage(groups[0])).toBe('7');
   });
 
   it('펼침면 6-7에서 추천사가 오른쪽이면 목차 7만 일치한다', () => {
