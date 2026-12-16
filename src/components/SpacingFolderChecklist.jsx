@@ -37,7 +37,7 @@ export default function SpacingFolderChecklist({
             📁
           </span>
           <span className="builtin-rule-bundle-title-wrap">
-            <span className="builtin-rule-bundle-title">띄어쓰기</span>
+            <span className="builtin-rule-bundle-title">기타</span>
           </span>
           <span className="builtin-rule-bundle-meta">{`${activeCount}/${total}`}</span>
         </summary>

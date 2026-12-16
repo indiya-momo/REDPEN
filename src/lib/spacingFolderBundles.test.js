@@ -92,7 +92,7 @@ describe('spacingFolderBundles', () => {
       'title-bracket-mix',
     ]);
     expect(getSpacingFolderBundle('titleBracketMix')?.label).toBe(
-      '작품명 괄호 모양',
+      '같은 항목 기호 모양',
     );
     expect(getSpacingFolderBundle('josaAttach')?.moduleIds).toEqual([
       'josa-attach',

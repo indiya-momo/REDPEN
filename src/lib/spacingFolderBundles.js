@@ -107,7 +107,7 @@ export const SPACING_FOLDER_BUNDLES = Object.freeze([
   }),
   Object.freeze({
     bundleId: 'titleBracketMix',
-    label: '작품명 괄호 모양',
+    label: '같은 항목 기호 모양',
     moduleIds: Object.freeze(['title-bracket-mix']),
     tipLines: Object.freeze([TITLE_BRACKET_MIX_TIP]),
   }),
