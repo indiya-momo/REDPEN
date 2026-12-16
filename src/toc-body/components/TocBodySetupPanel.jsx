@@ -51,7 +51,7 @@ export default function TocBodySetupPanel({
       </div>
 
       <p className="hint consistency-toc-section__hint">
-        목차와 본문 제목, 페이지 일치를 확인합니다. 본문에서 목차에 해당 페이지와, 전체 페이지를 입력한 뒤 검수를 누르세요
+        「페이지 맞추기」 를 먼저 진행해 주세요. 이를 바탕으로 목차와 본문,페이지가 일치하는지 확인합니다.
       </p>
 
       <div className="consistency-toc-section__page-fields">

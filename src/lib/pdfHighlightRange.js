@@ -296,10 +296,20 @@ export function highlightRangeForSpelling(pageData, instance) {
     }
   }
 
+  const givenEnd = Number(instance.end);
+  const givenStart = instance.index ?? 0;
+  if (
+    Number.isFinite(givenEnd) &&
+    givenEnd > givenStart &&
+    pageData.text.slice(givenStart, givenEnd) === instance.matchedText
+  ) {
+    return { start: givenStart, end: givenEnd };
+  }
+
   const exact = relocateMatchedTextRange(
     pageData.text,
     instance.matchedText,
-    instance.index ?? 0,
+    givenStart,
   );
   if (exact) return exact;
 

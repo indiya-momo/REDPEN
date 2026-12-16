@@ -57,9 +57,11 @@ function buildTocPageHighlights({
       return {
         ...range,
         primary,
+        round: true,
         id: `${inst.pageNum}-${inst.index}-${inst.find}`,
         tip,
         matchedText: inst.matchedText,
+        pillarClass: 'pdf-highlight--round',
       };
     })
     .filter(Boolean);
