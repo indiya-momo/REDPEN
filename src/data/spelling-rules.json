@@ -507,13 +507,23 @@
     "finds": [
       "별 것",
       "옛 것",
-      "헛 것"
+      "헛 것",
+      "단 것"
     ],
     "enabled": true,
-    "tip": "표준국어대사전 '별것,옛것,헛것' 등재 참고: '요즘것' 미등재",
+    "tip": "표준국어대사전 '별것,옛것,헛것,단것' 등재 참고: '요즘것' 미등재",
     "dividerGroup": "A1",
     "dividerLabel": "표준국어대사전 등재(명사)",
     "displayLabel": "^것"
+  },
+  {
+    "find": "입 안",
+    "replace": "입안",
+    "enabled": true,
+    "tip": "표준국어대사전 '입안' 등재",
+    "dividerGroup": "A1",
+    "dividerLabel": "표준국어대사전 등재(명사)",
+    "displayLabel": "^안"
   },
   {
     "find": "봄 날",
