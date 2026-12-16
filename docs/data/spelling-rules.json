@@ -87,7 +87,8 @@
       "뼈 속",
       "핏 속",
       "피 속",
-      "품 속"
+      "품 속",
+      "뱃 속"
     ],
     "findReplaces": {
       "맘 속": "맘속",
@@ -102,7 +103,8 @@
       "뼈 속": "뼛속",
       "핏 속": "핏속",
       "피 속": "핏속",
-      "품 속": "품속"
+      "품 속": "품속",
+      "뱃 속": "뱃속"
     },
     "enabled": true,
     "tip": "표준국어대사전 '마음속,맘속,머릿속,귓속,입속,콧속,뼛속,핏속,품속 …' 등재",
@@ -1440,6 +1442,11 @@
       "오래 되",
       "오래 됨"
     ],
+    "findReplaces": {
+      "오래 될": "오래될",
+      "오래 되": "오래되",
+      "오래 됨": "오래됨"
+    },
     "enabled": true,
     "tip": "표준국어대사전 '오래되다' 등재",
     "dividerGroup": "A",
@@ -1501,6 +1508,15 @@
       "마다 했",
       "마다 한",
       "마다 할"
+    ],
+    "excludeWords": [
+      "마다 하루",
+      "마다 하나",
+      "마다 하늘",
+      "마다 한 번",
+      "마다 한번",
+      "마다 한 사람",
+      "마다 할 일"
     ],
     "enabled": true,
     "tip": "표준국어대사전 '마다하다' 등재",
@@ -1647,7 +1663,15 @@
     "find": "깜박이",
     "replace": "깜빡이",
     "excludeWords": [
-      "깜박이다"
+      "깜박이다",
+      "깜박이고",
+      "깜박이는",
+      "깜박이며",
+      "깜박이면",
+      "깜박이지",
+      "깜박이게",
+      "깜박인",
+      "깜박일"
     ],
     "enabled": true,
     "tip": "깜빡이'의 잘못된 표현",
@@ -1757,19 +1781,13 @@
     "displayLabel": "율·률"
   },
   {
-    "find": "십왕",
-    "replace": "시왕",
-    "finds": [
-      "십왕",
-      "십월"
-    ],
-    "findReplaces": {
-      "십월": "시월"
-    },
+    "find": "십월",
+    "replace": "시월",
     "enabled": true,
     "tip": "十'을 속음 '시'로 적는 경우-한글 맞춤법 제52항",
     "dividerGroup": "B0",
     "dividerLabel": "잘못된 표현(명사)",
+    "overlayReplace": "→시월",
     "displayLabel": "속음 十(시)"
   },
   {
@@ -1791,16 +1809,6 @@
     "dividerLabel": "잘못된 표현(명사)",
     "overlayReplace": "→유월",
     "displayLabel": "속음 六(유)"
-  },
-  {
-    "find": "초팔일",
-    "replace": "초파일",
-    "enabled": true,
-    "tip": "八'의 속음 '파'를 따라 '초파일'로 적음-한글 맞춤법 제52항",
-    "dividerGroup": "B0",
-    "dividerLabel": "잘못된 표현(명사)",
-    "overlayReplace": "→초파일",
-    "displayLabel": "속음八(파)"
   },
   {
     "find": "여러가지",
@@ -2218,8 +2226,14 @@
     "dividerLabel": "잘못된 표현(동사 · 형용사)"
   },
   {
-    "find": "잊혀",
-    "replace": "잊힌",
+    "find": "잊혀지",
+    "replace": "잊히",
+    "finds": [
+      "잊혀지",
+      "잊혀진",
+      "잊혀졌",
+      "잊혀질"
+    ],
     "enabled": true,
     "tip": "이중피동, 과거형은 '잊혔다'",
     "dividerGroup": "B1",
@@ -2263,14 +2277,6 @@
     ],
     "enabled": true,
     "tip": "비비다'의 잘못된 표현",
-    "dividerGroup": "B1",
-    "dividerLabel": "잘못된 표현(동사 · 형용사)"
-  },
-  {
-    "find": "불려",
-    "replace": "불리",
-    "enabled": true,
-    "tip": "불리다'의 잘못된 표현, 과거형은 '불렸다'",
     "dividerGroup": "B1",
     "dividerLabel": "잘못된 표현(동사 · 형용사)"
   },
@@ -2361,18 +2367,6 @@
     "dividerLabel": "잘못된 표현(동사 · 형용사)"
   },
   {
-    "find": "치뤄",
-    "replace": "치러",
-    "finds": [
-      "치뤄",
-      "치뤘"
-    ],
-    "enabled": true,
-    "tip": "치르다'의 잘못된 표현, 과거형은 '치렀다'",
-    "dividerGroup": "B1",
-    "dividerLabel": "잘못된 표현(동사 · 형용사)"
-  },
-  {
     "find": "불리우",
     "replace": "불리",
     "finds": [
@@ -2402,13 +2396,18 @@
       "치루어",
       "치루었",
       "치룬",
-      "치룰"
+      "치룰",
+      "치뤄",
+      "치뤘"
     ],
+    "findReplaces": {
+      "치뤄": "치러",
+      "치뤘": "치렀"
+    },
     "enabled": true,
-    "tip": "치르다'의 잘못된 표현. 과거형은 '치렀다'(치뤄 계열과 별도 어간)",
+    "tip": "치르다'의 잘못된 표현. 과거형은 '치렀다'",
     "dividerGroup": "B1",
     "dividerLabel": "잘못된 표현(동사 · 형용사)",
-    "overlayReplace": "→치르",
     "ruleId": "sejong-chiru",
     "displayLabel": "치루 → 치르"
   },
@@ -2732,6 +2731,12 @@
       "가능성이 매우 적",
       "가능성은 매우 적"
     ],
+    "findReplaces": {
+      "가능성은 적": "가능성은 작",
+      "가능성도 적": "가능성도 작",
+      "가능성이 매우 적": "가능성이 매우 작",
+      "가능성은 매우 적": "가능성은 매우 작"
+    },
     "enabled": true,
     "tip": "가능성의 정도는 '작다/크다'('적다'는 수·양)",
     "dividerGroup": "B2",
@@ -3285,7 +3290,7 @@
   {
     "find": "브라더",
     "replace": "브러더",
-    "enabled": false,
+    "enabled": true,
     "tip": "영어 brother. 'o'는 [어]라 '브러더'",
     "dividerGroup": "C",
     "dividerLabel": "외래어 표기법(영어)",
@@ -3877,7 +3882,7 @@
     "excludeWords": [
       "한국맥킨지"
     ],
-    "enabled": true,
+    "enabled": false,
     "tip": "영어 McKinsey. 'Mc'는 '매'로 적음(외래어 표기 용례). 단 '한국맥킨지' 등 회사 고유명은 예외",
     "dividerGroup": "C",
     "dividerLabel": "외래어 표기법(영어)",
