@@ -97,6 +97,7 @@ import {
   TITLE_BRACKET_MIX_TIP,
   findTitleBracketMixBookHits,
 } from './titleBracketMix.js';
+import { QUOTE_GO_LABEL, QUOTE_GO_TIP, findQuoteGoHits } from './quoteGoRago.js';
 import {
   MIDDLE_DOT_MIX_LABEL,
   MIDDLE_DOT_MIX_TIP,
@@ -214,6 +215,12 @@ export const SPACING_CATEGORY_DEFS = [
     label: PUNCT_SPACING_LABEL,
     tip: PUNCT_SPACING_TIP,
     findHits: findPunctSpacingHits,
+  },
+  {
+    id: 'quote-go',
+    label: QUOTE_GO_LABEL,
+    tip: QUOTE_GO_TIP,
+    findHits: findQuoteGoHits,
   },
   // 책 단위 판정이라 쪽 텍스트마다 돌리지 않고 findBookHits로 전체 쪽을 받는다 (spacingFolderCheck).
   {

@@ -44,7 +44,7 @@ describe('spacingFolderBundles', () => {
       'n-ba',
       'rieul-kka',
     ]);
-    expect(getSpacingFolderBundle('punct')?.moduleIds).toEqual(['punct']);
+    expect(getSpacingFolderBundle('punct')?.moduleIds).toEqual(['punct', 'quote-go']);
     expect(getSpacingFolderBundle('punct')?.label).toBe(PUNCT_SPACING_LABEL);
     expect(getSpacingFolderBundle('punctShape')?.moduleIds).toEqual([
       'punct-shape',
@@ -223,6 +223,7 @@ describe('spacingFolderBundles', () => {
       'n-ba',
       'rieul-kka',
       'punct',
+      'quote-go',
       'punct-shape',
       'punct-pair',
       'non-aeo-aux',

@@ -23,6 +23,7 @@ describe('spacingCategoryRegistry', () => {
       'daeum-nal',
       'official-aux',
       'punct',
+      'quote-go',
       'punct-pair',
       'punct-shape',
       'title-bracket-mix',
