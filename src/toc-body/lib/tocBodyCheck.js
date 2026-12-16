@@ -5,6 +5,7 @@ import {
   getTextItemFontSize,
 } from './pdfHeadingExtract.js';
 import { locateTocTitle } from './locateTocTitle.js';
+import { findSameDateOtherFormat, splitTrailingDateBracket } from './dateNotation.js';
 import {
   buildPrintPageIndex,
   formatPrintStamp,
@@ -42,7 +43,7 @@ const TOC_SYLLABLE_GAP = String.raw`(?:[ \t\u00A0\u1680\u2000-\u200A\u202F\u205F
  *   tocAdvice?: 'case' | 'prefix' | 'suffix',
  *   tocPageBasis?: 'folio' | 'setting',
  *   tocPageBasisDiffers?: boolean,
- *   tocAdviceDetail?: { toc: string, body: string },
+ *   tocAdviceDetail?: { toc: string, body: string, kind?: 'date-format' },
  *   tocListedPage?: number | null,
  *   tocFoundPrintLabel?: string,
  * }} TocBodyGroup */
@@ -438,6 +439,50 @@ function isTocSectionLabelHeadFragment(head, fullTitle) {
   const label = tocSectionLabelPrefix(fullTitle);
   if (!label) return false;
   return label === h || label.startsWith(`${h} `);
+}
+
+/**
+ * 쪽수 없는 목차 줄의 본문 언급이 온전한 낱말인지 — 앞뒤에 다른 글자가 붙지 않고,
+ * 목차의 한 낱말이 줄바꿈으로 쪼개지지도 않아야 한다.
+ * @param {string} tocTitle
+ * @param {string} pageText
+ * @param {{ index: number, matchedText: string }} inst
+ */
+export function isWholeWordMention(tocTitle, pageText, inst) {
+  const text = String(pageText ?? '');
+  const matched = String(inst.matchedText ?? '');
+  const before = text.slice(0, inst.index).slice(-1);
+  const after = text.slice(inst.index + matched.length).slice(0, 1);
+  const word = /[\p{L}\p{N}]/u;
+  // 찾은 글 끝이 기호면(「진실게임(」) 거기서 낱말이 끝난 것
+  if (word.test(matched.slice(0, 1)) && word.test(before)) return false;
+  if (word.test(matched.slice(-1)) && word.test(after)) return false;
+  return !splitsTocWordAcrossLines(tocTitle, inst.matchedText);
+}
+
+/**
+ * 본문에서 찾은 글이 목차의 한 낱말(띄어 쓰지 않은 두 글자 이상)을 줄바꿈으로 쪼개고 있는지
+ * — 예: 목차 「마무리」 ↔ 본문 「마무\n리」. 목차에서 띄어 쓴 자리의 줄바꿈은 해당 없음.
+ * @param {string} tocTitle
+ * @param {string} matchedText
+ */
+export function splitsTocWordAcrossLines(tocTitle, matchedText) {
+  const text = String(matchedText ?? '');
+  if (!text.includes('\n')) return false;
+  const words = String(tocTitle ?? '')
+    .split(/\s+/u)
+    .map((w) => w.replace(/[^\p{L}\p{N}]/gu, ''))
+    .filter((w) => w.length >= 2);
+  const esc = (c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return words.some((w) => {
+    const chars = [...w];
+    for (let i = 1; i < chars.length; i++) {
+      const left = chars.slice(0, i).map(esc).join('[^\\p{L}\\p{N}\\n]*');
+      const right = chars.slice(i).map(esc).join('[^\\p{L}\\p{N}\\n]*');
+      if (new RegExp(`${left}[^\\p{L}\\p{N}]*\\n[^\\p{L}\\p{N}]*${right}`, 'u').test(text)) return true;
+    }
+    return false;
+  });
 }
 
 /** 장 제목 줄 — 원래 쪽 번호가 없으므로 줄 이어 붙이기 대상이 아니다 */
@@ -1219,6 +1264,8 @@ function findTitleInstancesOnHeadings(pages, re, headingLines, maxCount = 1) {
  * @param {'exact-title-line' | 'title-line'} [only] 제목 줄만(본문 속 언급 버림), exact는 글자까지 목차와 같은 것만
  * @param {'text' | 'visual' | 'both'} [source] 제목 줄을 글 순서에서만 / 눈에 보이는 줄에서만 / 둘 다
  * @param {string[]} [leadMarkers] 제목 줄 맨 앞에 붙어도 되는 글머리 표시
+ * @param {(page: import('../../lib/pdfService.js').PageData, inst: import('./ruleEngine.js').MatchInstance) => boolean} [acceptMention]
+ *   본문 속 언급(제목 줄이 아닌 곳)을 받아들일지 — 없으면 모두 받는다
  * @returns {import('./ruleEngine.js').MatchInstance[]}
  */
 function findFirstValidTitleOnPages(
@@ -1229,6 +1276,7 @@ function findFirstValidTitleOnPages(
   only = undefined,
   source = 'both',
   leadMarkers = [],
+  acceptMention = undefined,
 ) {
   if (!pages.length) return [];
 
@@ -1280,6 +1328,7 @@ function findFirstValidTitleOnPages(
       titleLines.push({ inst, score: scoreOf(inst, instanceFontSize(page, inst)) });
       continue;
     }
+    if (acceptMention && page && !acceptMention(page, inst)) continue;
     firstValid ??= inst;
   }
   // 글 순서로는 낱말이 흩어진 제목 — 눈에 보이는 줄 묶음에서도 찾는다
@@ -2168,7 +2217,19 @@ export function runTocBodyCheck(
         (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'exact-title-line', 'visual', leadMarkers),
         (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'title-line', 'text', leadMarkers),
         (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'title-line', 'visual', leadMarkers),
-        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, undefined, 'both', leadMarkers),
+        (page) =>
+          findFirstValidTitleOnPages(
+            [page],
+            re,
+            title,
+            headingLines,
+            undefined,
+            'both',
+            leadMarkers,
+            // 쪽수 없는 목차 줄(부 제목 등)은 본문 언급에서 온전한 낱말로 있는 곳만 —
+            // 「마무리」가 본문 「마무리될」·「마무 / 리 짓기를」을 잡지 않도록
+            tocPage == null ? (pg, inst) => isWholeWordMention(title, pg.text ?? '', inst) : undefined,
+          ),
       ],
     );
     const rawStatus = classifyTocTitle(title, found);
@@ -2229,10 +2290,18 @@ export function runTocBodyCheck(
     // 통째로 못 찾으면 맨 앞 낱말(「대담」 같은 머리말)을 떼고 다시 — 찾으면 일치 + 수정 권고
     /** @type {string | null} */
     let droppedPrefix = null;
+    // 제목 끝에 붙은 날짜 괄호(「미안하다(2008년 10월 11일)」)는 따로 떼어 덧붙은 말로 본다
+    /** @param {string} t */
+    const titleWordsOf = (t) => {
+      const ds = splitTrailingDateBracket(t);
+      return ds ? [...ds.head.trim().split(/\s+/), ds.tail] : t.trim().split(/\s+/);
+    };
     if (best.status === 'missing') {
       for (const candidate of candidates) {
-        const words = candidate.trim().split(/\s+/);
+        const words = titleWordsOf(candidate);
         if (words.length < 2) continue;
+        // 「제목(날짜)」 두 조각이면 머리말 떼기가 아니라 아래 덧붙은 말 나누기로
+        if (splitTrailingDateBracket(candidate) && words.length === 2) continue;
         if (isTocSectionLabelHeadFragment(words[0], candidate)) continue;
         const r = evaluate(words.slice(1).join(' '), tocPage, windowPages);
         if (r && (r.status === 'match' || r.tocMismatchReason === 'page-differs')) {
@@ -2242,11 +2311,14 @@ export function runTocBodyCheck(
         }
       }
     }
-    const words = (best.title ?? tocTitle).trim().split(/\s+/);
+    const words = titleWordsOf(best.title ?? tocTitle);
     // 그래도 못 찾으면 「제목 + 덧붙은 말」(예: 글 제목 + 유물 이름)로 나눠 본다.
     // 제목은 제목 줄로 찾고, 덧붙은 말은 같은 쪽 어디에 있으면 일치 / 없으면 일치 + 수정 권고
     /** @type {string | null} */
     let missingSuffix = null;
+    /** 덧붙은 말의 날짜가 본문에 형식만 다르게 있을 때 본문 표기 */
+    /** @type {string | null} */
+    let suffixBodyDate = null;
     if (best.status === 'missing' && !droppedPrefix && words.length >= 2) {
       for (let k = words.length - 1; k >= 1; k--) {
         const head = words.slice(0, k).join(' ');
@@ -2270,7 +2342,11 @@ export function runTocBodyCheck(
             ? findFirstValidTitleOnPages([page], tailRe, tail, headingLines, undefined, 'both', leadMarkers)
             : [];
         best = { ...r, title: tocTitle };
-        if (!tailFound.length) missingSuffix = tail;
+        if (!tailFound.length) {
+          missingSuffix = tail;
+          // 같은 날짜가 형식만 다르게 있으면(2008년 10월 11일 ↔ 2008. 10. 11.) 그렇게 안내
+          suffixBodyDate = page ? findSameDateOtherFormat(tail, page.text ?? '')?.body ?? null : null;
+        }
         break;
       }
     }
@@ -2365,7 +2441,9 @@ export function runTocBodyCheck(
       tocAdviceDetail: droppedPrefix
         ? { toc: droppedPrefix, body: '' }
         : missingSuffix
-          ? { toc: missingSuffix, body: '' }
+          ? suffixBodyDate
+            ? { toc: missingSuffix, body: suffixBodyDate, kind: 'date-format' }
+            : { toc: missingSuffix, body: '' }
           : caseAdvice ?? undefined,
     });
   });

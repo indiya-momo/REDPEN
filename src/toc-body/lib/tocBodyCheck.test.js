@@ -1936,3 +1936,61 @@ describe('세이노 — 글머리 표시·부록 이름표·같은 괄호', () =
     expect(sub?.instances[0]?.pageNum).toBe(90);
   });
 });
+
+describe('세이노 — 날짜 형식만 다른 목차 뒷부분', () => {
+  it('목차 「(2008년 10월 11일)」 ↔ 본문 「2008. 10. 11.」 — 일치 + 수정 권고(날짜 형식)', () => {
+    const g = runTocBodyCheck([{ pageNum: 10, text: '미안하다 2008. 10. 11.\n본문' }], '미안하다(2008년 10월 11일) 10')[0];
+    expect(g?.tocStatus).toBe('match');
+    expect(g?.tocAdvice).toBe('suffix');
+    expect(g?.tocAdviceDetail).toEqual({ toc: '(2008년 10월 11일)', body: '2008. 10. 11.', kind: 'date-format' });
+  });
+
+  it('날짜 말고 덧붙은 낱말(주간동아)도 본문에 있어야 날짜 형식 다름', () => {
+    const ok = runTocBodyCheck(
+      [{ pageNum: 10, text: '세이노의 성공담 2001. 1. 11. 주간동아\n본문' }],
+      '세이노의 성공담(2001년 1월 11일 주간동아) 10',
+    )[0];
+    expect(ok?.tocAdviceDetail?.kind).toBe('date-format');
+    const no = runTocBodyCheck(
+      [{ pageNum: 10, text: '세이노의 성공담 2001. 1. 11.\n본문' }],
+      '세이노의 성공담(2001년 1월 11일 주간동아) 10',
+    )[0];
+    expect(no?.tocAdvice).toBe('suffix');
+    expect(no?.tocAdviceDetail).toEqual({ toc: '(2001년 1월 11일 주간동아)', body: '' });
+  });
+
+  it('날짜 값이 다르면 형식 다름이 아니라 「본문 해당 쪽에 없음」', () => {
+    const g = runTocBodyCheck([{ pageNum: 10, text: '미안하다 2008. 10. 12.\n본문' }], '미안하다(2008년 10월 11일) 10')[0];
+    expect(g?.tocStatus).toBe('match');
+    expect(g?.tocAdvice).toBe('suffix');
+    expect(g?.tocAdviceDetail).toEqual({ toc: '(2008년 10월 11일)', body: '' });
+  });
+
+  it('형식까지 같으면 그냥 일치', () => {
+    const g = runTocBodyCheck([{ pageNum: 10, text: '미안하다(2008년 10월 11일)\n본문' }], '미안하다(2008년 10월 11일) 10')[0];
+    expect(g?.tocStatus).toBe('match');
+    expect(g?.tocAdvice).toBeUndefined();
+  });
+});
+
+describe('세이노 — 쪽수 없는 목차 줄은 본문에서 온전한 낱말로만', () => {
+  it('「마무리」가 본문 「마무 / 리 짓기를」(줄바꿈으로 쪼개진 낱말)을 잡지 않는다 → 누락', () => {
+    const g = runTocBodyCheck([{ pageNum: 10, text: '조사나 빨리 마무\r\n리 짓기를 바랍니다.' }], '마무리')[0];
+    expect(g?.tocStatus).toBe('missing');
+  });
+
+  it('「마무리」가 본문 「마무리될」(뒤에 글자가 붙은 낱말)을 잡지 않는다 → 누락', () => {
+    const g = runTocBodyCheck([{ pageNum: 10, text: '이 일도 마무리될 것입니다.' }], '마무리')[0];
+    expect(g?.tocStatus).toBe('missing');
+  });
+
+  it('온전한 낱말로 있으면 지금처럼 찾는다', () => {
+    const g = runTocBodyCheck([{ pageNum: 10, text: '앞글 마무리 뒤쪽 본문' }], '마무리')[0];
+    expect(g?.tocStatus).toBe('match');
+  });
+
+  it('쪽수 있는 목차 줄은 그대로(낱말 경계를 따지지 않는다)', () => {
+    const g = runTocBodyCheck([{ pageNum: 10, text: '이 일도 마무리될 것입니다.' }], '마무리 10')[0];
+    expect(g?.tocStatus).not.toBe('missing');
+  });
+});

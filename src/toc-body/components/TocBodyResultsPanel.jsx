@@ -145,6 +145,12 @@ function TocBodyResultCard({
               쪽에 없습니다.
             </p>
           ) : null}
+          {group.tocAdvice === 'suffix' &&
+          group.tocAdviceDetail?.kind === 'date-format' ? (
+            <p className="toc-result-missing-hint">
+              목차 「{group.tocAdviceDetail.toc}」 → 본문 「{group.tocAdviceDetail.body}」
+            </p>
+          ) : null}
           {group.instances.length > 0 ? (
             <ResultPageSummary
               instances={group.instances}
