@@ -37,6 +37,9 @@ jobs:
       - name: Test and validate data JSON
         run: npm test
 
+      - name: Fetch Kiwi model (빌드가 dist로 복사함)
+        run: node scripts/fetch-kiwi-model.mjs
+
       - name: Build
         run: npm run build
         env:
