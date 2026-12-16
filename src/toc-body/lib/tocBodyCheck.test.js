@@ -947,3 +947,28 @@ describe('눈에 보이는 줄·기호', () => {
     expect(runTocBodyCheck([{ pageNum: 27, text: '경제= ○○○\n본문' }], '경제= ○○○ 27')[0]?.tocStatus).toBe('match');
   });
 });
+
+describe('세이노 — 글머리 표시·부록 이름표·같은 괄호', () => {
+  it('여러 줄 앞에 반복되는 「2022」(• 가 글자로 뽑힌 것)는 지운다', () => {
+    const toc = ['가 제목 10', '나 제목 20', '다 제목 30', '라 제목 40', '마 제목 50'].map((t) => `2022 ${t}`).join('\n');
+    expect(parseTocBodyEntries(toc).map((e) => e.title)).toEqual(['가 제목', '나 제목', '다 제목', '라 제목', '마 제목']);
+  });
+
+  it('「부록 1 | 제목 · 724」는 한 항목, 쪽 724', () => {
+    const e = parseTocBodyEntries('부록 1 | 세이노를 만나다 · 724');
+    expect(e).toEqual([{ title: '부록 1 세이노를 만나다', tocPage: 724 }]);
+  });
+
+  it('본문에 통째로 없는 목차 뒷부분(날짜 괄호)은 괄호 표기 방식으로 세지 않는다', () => {
+    const pages = [];
+    const lines = [];
+    for (let i = 0; i < 4; i += 1) {
+      pages.push({ pageNum: 10 + i, text: `글 ${i}번\n본문 내용` });
+      lines.push(`글 ${i}번 (2001년) ${10 + i}`);
+    }
+    pages.push({ pageNum: 20, text: '영업 (1)\n본문' });
+    lines.push('영업 (1) 20');
+    const g = runTocBodyCheck(pages, lines.join('\n')).find((x) => x.label.startsWith('영업'));
+    expect(g?.tocStatus).toBe('match');
+  });
+});

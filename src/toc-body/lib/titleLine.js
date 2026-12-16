@@ -108,7 +108,7 @@ export function buildVisualLines(page) {
  * @param {number} index page.text 기준 시작 위치
  * @param {string} matchedText
  */
-export function isStandaloneTitleAt(page, index, matchedText) {
+export function isStandaloneTitleAt(page, index, matchedText, leadMarkers = []) {
   const want = titleLooseKey(matchedText);
   if (!want) return false;
   const end = index + matchedText.length;
@@ -121,7 +121,15 @@ export function isStandaloneTitleAt(page, index, matchedText) {
   const touched = buildVisualLines(page)
     .filter((l) => l.itemIndexes.some((i) => touchedItems.has(i)))
     .sort((a, b) => b.y - a.y || a.x0 - b.x0);
-  return titleLooseKey(touched.map((l) => l.text).join(' ')) === want;
+  let lineText = touched.map((l) => l.text).join(' ').trim();
+  // 목차에서 찾은 글머리 표시(• → 「2022」)가 본문 제목 줄 맨 앞에 붙어 있으면 뗀다
+  for (const marker of leadMarkers) {
+    if (lineText.startsWith(marker) && lineText.length > marker.length) {
+      lineText = lineText.slice(marker.length);
+      break;
+    }
+  }
+  return titleLooseKey(lineText) === want;
 }
 
 /** 줄 묶음에서 다음 줄로 보는 높이 차 — 글씨 크기 배수 */

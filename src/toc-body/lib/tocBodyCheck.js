@@ -150,7 +150,7 @@ function rawSegmentHasTrailingPage(rawSegment) {
   return parseTrailingTocPage(rawSegment) !== null;
 }
 
-/** @typedef {{ title: string, tocPage: number | null, titleAlts?: string[] }} TocBodyEntry
+/** @typedef {{ title: string, tocPage: number | null, titleAlts?: string[], tocLeadMarker?: string }} TocBodyEntry
  *  titleAlts — 줄바꿈을 이을 때 띄어 쓴 후보 (본문과 맞는 쪽을 고른다) */
 
 /**
@@ -197,7 +197,17 @@ function expandPlainTocLineEntries(line) {
  * @returns {TocBodyEntry[]}
  */
 function expandBarTocLineEntries(line) {
-  const rawParts = line.split(TOC_BAR_SPLIT);
+  /** @type {string[]} */
+  const rawParts = [];
+  for (const part of line.split(TOC_BAR_SPLIT)) {
+    const prev = rawParts[rawParts.length - 1];
+    // 앞 조각이 「부록 1」「2부」 같은 번호 이름표뿐이면 뒤 제목과 한 항목
+    if (prev != null && TOC_BAR_LABEL_RE.test(prev) && part.trim()) {
+      rawParts[rawParts.length - 1] = `${prev.trim()} ${part.trim()}`;
+    } else {
+      rawParts.push(part);
+    }
+  }
   /** @type {TocBodyEntry[]} */
   const out = [];
   for (const part of rawParts) {
@@ -220,6 +230,10 @@ function expandBarTocLineEntries(line) {
 
   return out;
 }
+
+/** 「부록 1」「2부」「PART 3」처럼 번호 이름표뿐인 조각 */
+const TOC_BAR_LABEL_RE =
+  /^\s*(?:(?:부록|PART|CHAPTER|CHAPER|APPENDIX)\s*[0-9０-９A-Z]{1,2}|(?:제\s*)?[0-9０-９]{1,2}\s*[장부편절권])\s*$/iu;
 
 /**
  * │·공백 목차 한 줄 → 검사 항목
@@ -343,8 +357,47 @@ export function parseTocBodyEntries(text) {
     lineEntries.forEach(push);
   }
   if (pending) push(pending);
-  return entries;
+  return stripRepeatedLeadMarker(entries);
 }
+
+/** 글머리 표시로 볼 머리 낱말 — 숫자만 또는 기호만 */
+const TOC_LEAD_MARKER_RE = /^(?:[0-9]+|[^\p{L}\p{N}\s]+)$/u;
+
+/**
+ * 여러 항목 맨 앞에 똑같이 반복되는 숫자·기호 낱말은 글머리 표시로 보고 지운다.
+ * (PDF에서 • 가 글자 「2022」로 뽑히는 경우) 뒤에 숫자가 오는 것(「2022 3분기」 등)은 내용이라 두지 않는다.
+ * @param {TocBodyEntry[]} entries
+ * @returns {TocBodyEntry[]}
+ */
+function stripRepeatedLeadMarker(entries) {
+  /** @type {Map<string, number>} */
+  const counts = new Map();
+  for (const e of entries) {
+    const [head, next] = e.title.split(/\s+/);
+    if (next && TOC_LEAD_MARKER_RE.test(head) && !/^[0-9]/.test(next)) {
+      counts.set(head, (counts.get(head) ?? 0) + 1);
+    }
+  }
+  const markers = [...counts.entries()]
+    .filter(([, n]) => n >= TOC_LEAD_MARKER_MIN && n >= entries.length * 0.3)
+    .map(([head]) => head);
+  if (!markers.length) return entries;
+  return entries.map((e) => {
+    const [head, ...rest] = e.title.split(/\s+/);
+    // 이 책의 글머리 표시로 정해졌으면 뒤에 숫자가 와도(「• 10분 이상…」) 뗀다
+    if (!markers.includes(head) || !rest.length) return e;
+    const strip = (/** @type {string} */ t) => t.replace(/^\S+\s+/, '');
+    return {
+      ...e,
+      title: rest.join(' '),
+      tocLeadMarker: head,
+      ...(e.titleAlts ? { titleAlts: e.titleAlts.map(strip) } : {}),
+    };
+  });
+}
+
+/** 글머리 표시로 보려면 최소 이만큼 반복 */
+const TOC_LEAD_MARKER_MIN = 5;
 
 /**
  * @param {string} text
@@ -676,6 +729,7 @@ function findTitleInstancesOnHeadings(pages, re, headingLines, maxCount = 1) {
  * @param {PdfHeadingLine[]} headingLines
  * @param {'exact-title-line' | 'title-line'} [only] 제목 줄만(본문 속 언급 버림), exact는 글자까지 목차와 같은 것만
  * @param {'text' | 'visual' | 'both'} [source] 제목 줄을 글 순서에서만 / 눈에 보이는 줄에서만 / 둘 다
+ * @param {string[]} [leadMarkers] 제목 줄 맨 앞에 붙어도 되는 글머리 표시
  * @returns {import('./ruleEngine.js').MatchInstance[]}
  */
 function findFirstValidTitleOnPages(
@@ -685,6 +739,7 @@ function findFirstValidTitleOnPages(
   headingLines,
   only = undefined,
   source = 'both',
+  leadMarkers = [],
 ) {
   if (!pages.length) return [];
 
@@ -732,7 +787,7 @@ function findFirstValidTitleOnPages(
     // 글자까지 같은 제목 줄 = 기호까지 목차와 똑같은 글
     if (only === 'exact-title-line' && normalizeCompareText(inst.matchedText) !== wantStrict) continue;
     const page = pages.find((p) => p.pageNum === inst.pageNum);
-    if (page && isStandaloneTitleAt(page, inst.index, inst.matchedText)) {
+    if (page && isStandaloneTitleAt(page, inst.index, inst.matchedText, leadMarkers)) {
       titleLines.push({ inst, score: scoreOf(inst, instanceFontSize(page, inst)) });
       continue;
     }
@@ -824,9 +879,10 @@ function findVisualTitleOnPage(page, re, title, only) {
  * @param {TocBodyStatus} status
  * @param {import('./ruleEngine.js').MatchInstance[]} found
  * @param {import('./pdfService.js').PageData[]} searchPages
+ * @param {string[]} [leadMarkers] 제목 줄 맨 앞에 붙어도 되는 글머리 표시
  * @returns {{ status: TocBodyStatus, tocMismatchReason?: 'body-mention-only' }}
  */
-export function resolveTocTitleStatus(title, status, found, searchPages) {
+export function resolveTocTitleStatus(title, status, found, searchPages, leadMarkers = []) {
   if (status !== 'match' || !found.length) {
     return { status };
   }
@@ -834,7 +890,8 @@ export function resolveTocTitleStatus(title, status, found, searchPages) {
   const page = searchPages.find((p) => p.pageNum === inst.pageNum);
   if (
     !page?.itemRefs?.length ||
-    (inst.tocVisualTitleLine || isStandaloneTitleAt(page, inst.index, inst.matchedText))
+    (inst.tocVisualTitleLine ||
+      isStandaloneTitleAt(page, inst.index, inst.matchedText, leadMarkers))
   ) {
     return { status };
   }
@@ -1158,6 +1215,8 @@ export function runTocBodyCheck(
   );
 
   const headingLines = extractPdfHeadingLines(searchPages);
+  /** 목차에서 지운 글머리 표시 — 본문 제목 줄 앞에 붙어 있어도 제목 줄로 본다 */
+  const leadMarkers = [...new Set(entries.map((e) => e.tocLeadMarker).filter((m) => m != null))];
   const { hints } = diffTocWithPdfOutline(entries, headingLines);
 
   /** @type {TocBodyGroup[]} */
@@ -1177,15 +1236,15 @@ export function runTocBodyCheck(
       tocPage,
       // 글자까지 같은 제목 줄(글 순서 → 눈에 보이는 줄) → 제목 줄(같은 순서) → 본문 언급
       [
-        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'exact-title-line', 'text'),
-        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'exact-title-line', 'visual'),
-        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'title-line', 'text'),
-        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'title-line', 'visual'),
-        (page) => findFirstValidTitleOnPages([page], re, title, headingLines),
+        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'exact-title-line', 'text', leadMarkers),
+        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'exact-title-line', 'visual', leadMarkers),
+        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'title-line', 'text', leadMarkers),
+        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'title-line', 'visual', leadMarkers),
+        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, undefined, 'both', leadMarkers),
       ],
     );
     const rawStatus = classifyTocTitle(title, found);
-    const resolved = resolveTocTitleStatus(title, rawStatus, found, searchPages);
+    const resolved = resolveTocTitleStatus(title, rawStatus, found, searchPages, leadMarkers);
     /** @type {TocBodyStatus} */
     let status = resolved.status;
     /** @type {TocBodyGroup['tocMismatchReason']} */
@@ -1251,7 +1310,7 @@ export function runTocBodyCheck(
         const page = searchPages.find((pg) => pg.pageNum === r.found[0]?.pageNum);
         const tailFound =
           tailRe && page
-            ? findFirstValidTitleOnPages([page], tailRe, tail, headingLines)
+            ? findFirstValidTitleOnPages([page], tailRe, tail, headingLines, undefined, 'both', leadMarkers)
             : [];
         best = { ...r, title: tocTitle };
         if (!tailFound.length) missingSuffix = tail;

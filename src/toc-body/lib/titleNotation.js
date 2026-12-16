@@ -128,6 +128,7 @@ export function notationSignature(s, kind) {
  *   instances: { matchedText: string }[],
  *   tocMismatchReason?: string,
  *   tocNotationLabel?: string,
+ *   tocAdvice?: string,
  * }} G
  * @param {G[]} groups
  * @returns {Map<G, NotationKind>} 불일치로 바꿔야 할 항목과 그 표기 종류
@@ -140,6 +141,8 @@ export function findNotationOutliers(groups) {
     const votes = [];
     for (const group of groups) {
       if (group.tocStatus !== 'match') continue;
+      // 목차 뒷부분(날짜 괄호 등)이 본문에 통째로 없는 항목은 표기 방식이 아니므로 세지 않는다
+      if (group.tocAdvice === 'suffix') continue;
       const body = group.instances[0]?.matchedText;
       if (body == null) continue;
       const toc = notationSignature(group.label, kind);
