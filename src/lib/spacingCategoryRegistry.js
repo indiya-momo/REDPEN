@@ -80,6 +80,11 @@ import {
   findNonAeoAuxSpacingHits,
 } from './nonAeoAuxSpacing.js';
 import {
+  JI_ANHA_SPACING_LABEL,
+  JI_ANHA_SPACING_TIP,
+  findJiAnhaSpacingHits,
+} from './jiAnhaSpacing.js';
+import {
   PUNCT_PAIR_LABEL,
   PUNCT_PAIR_TIP,
   PUNCT_SHAPE_LABEL,
@@ -232,6 +237,12 @@ export const SPACING_CATEGORY_DEFS = [
     label: NON_AEO_AUX_SPACING_LABEL,
     tip: NON_AEO_AUX_SPACING_TIP,
     findHits: (text) => findNonAeoAuxSpacingHits(text),
+  },
+  {
+    id: 'ji-anha',
+    label: JI_ANHA_SPACING_LABEL,
+    tip: JI_ANHA_SPACING_TIP,
+    findHits: findJiAnhaSpacingHits,
   },
   {
     id: 'unlisted-noun-noun',

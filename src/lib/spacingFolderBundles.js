@@ -83,7 +83,7 @@ export const SPACING_FOLDER_BUNDLES = Object.freeze([
     bundleId: 'nonAeoAux',
     label: '본(-아/-어) + 보조용언 아닌 경우 [47항]',
     example: Object.freeze({ find: '먹지마', replace: '먹지˅마' }),
-    moduleIds: Object.freeze(['non-aeo-aux']),
+    moduleIds: Object.freeze(['non-aeo-aux', 'ji-anha']),
     tipLines: Object.freeze([
       '보조용언은 본용언이 -아/-어일 때만 붙여 씀',
       '-다 뒤 보다를 붙인 살다보니·하다보면은 띄어 씀. 들여다보다처럼 사전에 한 단어인 경우는 잡지 않음.',

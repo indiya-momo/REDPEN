@@ -271,6 +271,7 @@ describe('띄어쓰기 폴더 등록', () => {
     expect(typeof def?.findHits).toBe('function');
     expect(getSpacingFolderBundle('nonAeoAux')?.moduleIds).toEqual([
       'non-aeo-aux',
+      'ji-anha',
     ]);
     expect(defaultSpacingFolderEnabled().nonAeoAux).toBe(true);
     expect(normalizeSpacingFolderEnabled({ numberUnit: true }).nonAeoAux).toBe(

@@ -56,6 +56,7 @@ describe('spacingFolderBundles', () => {
     expect(getSpacingFolderBundle('punctPair')?.label).toBe(PUNCT_PAIR_LABEL);
     expect(getSpacingFolderBundle('nonAeoAux')?.moduleIds).toEqual([
       'non-aeo-aux',
+      'ji-anha',
     ]);
     expect(getSpacingFolderBundle('unlistedNounNoun')?.moduleIds).toEqual([
       'unlisted-noun-noun',
@@ -198,6 +199,7 @@ describe('spacingFolderBundles', () => {
       'n-ba',
       'rieul-kka',
       'non-aeo-aux',
+      'ji-anha',
       'unlisted-noun-noun',
       'latin-josa',
       'title-bracket-mix',
@@ -222,6 +224,7 @@ describe('spacingFolderBundles', () => {
       'punct-shape',
       'punct-pair',
       'non-aeo-aux',
+      'ji-anha',
       'unlisted-noun-noun',
       'latin-josa',
       'title-bracket-mix',
