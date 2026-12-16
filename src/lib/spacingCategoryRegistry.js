@@ -104,6 +104,11 @@ import {
   findMiddleDotMixBookHits,
 } from './middleDotMix.js';
 import {
+  SENTENCE_END_PAREN_MIX_LABEL,
+  SENTENCE_END_PAREN_MIX_TIP,
+  findSentenceEndParenMixBookHits,
+} from './sentenceEndParenMix.js';
+import {
   UNLISTED_POS_NOUN_LABEL,
   UNLISTED_POS_NOUN_TIP,
   findUnlistedPosNounSpacingHits,
@@ -221,6 +226,13 @@ export const SPACING_CATEGORY_DEFS = [
     label: QUOTE_GO_LABEL,
     tip: QUOTE_GO_TIP,
     findHits: findQuoteGoHits,
+  },
+  {
+    id: 'sentence-end-paren-mix',
+    label: SENTENCE_END_PAREN_MIX_LABEL,
+    tip: SENTENCE_END_PAREN_MIX_TIP,
+    findHits: () => [],
+    findBookHits: findSentenceEndParenMixBookHits,
   },
   // 책 단위 판정이라 쪽 텍스트마다 돌리지 않고 findBookHits로 전체 쪽을 받는다 (spacingFolderCheck).
   {

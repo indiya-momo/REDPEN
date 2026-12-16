@@ -24,6 +24,7 @@ describe('spacingCategoryRegistry', () => {
       'official-aux',
       'punct',
       'quote-go',
+      'sentence-end-paren-mix',
       'punct-pair',
       'punct-shape',
       'title-bracket-mix',
