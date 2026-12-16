@@ -2,24 +2,41 @@
 /** @typedef {{ kind: 'section', label: string } | { kind: 'entry', group: TocBodyGroup }} TocBodyTabEntry */
 /** @typedef {{ id: string, label: string, groups: TocBodyGroup[] }} TocBodyResultSection */
 
-const DATE_FORM_RE =
-  /\d{2,4}\s*년|\d{2,4}\.\s*\d{1,2}\./;
-
 /**
+ * 「수정 권고」 묶음에 들어갈 항목
+ * - 판정이 불일치 예상인 것(쪽수·글자·표기가 목차와 다름)
+ * - 판정은 일치인데 목차 머리말·뒷부분이 본문 제목과 다른 것
+ * (대소문자 「통일 권장」은 일치 묶음에 그대로 둔다)
  * @param {TocBodyGroup} group
  */
 export function isTocAdviceGroup(group) {
-  return group.tocStatus === 'match' && Boolean(group.tocAdvice);
+  if (group.tocStatus === 'mismatch') return true;
+  return group.tocStatus === 'match' && (group.tocAdvice === 'prefix' || group.tocAdvice === 'suffix');
 }
 
+/** 불일치 예상 판정의 까닭 → 수정 권고 카드의 표시 */
+const TOC_MISMATCH_TAG_LABELS = {
+  'page-differs': '쪽수 다름',
+  'notation-inconsistent': '표기 다름',
+  'body-mention-only': '본문 언급만',
+};
+
 /**
+ * 수정 권고 카드의 작은 표시 — 까닭마다 하나씩
  * @param {TocBodyGroup} group
- * @returns {string | null}
+ * @returns {string[]}
  */
-export function tocAdviceChipLabel(group) {
-  const text = `${group.tocAdviceDetail?.toc ?? ''} ${group.tocAdviceDetail?.body ?? ''}`;
-  if (DATE_FORM_RE.test(text)) return '날짜 형식';
-  return null;
+export function tocAdviceTagLabels(group) {
+  /** @type {string[]} */
+  const tags = [];
+  if (group.tocStatus === 'mismatch') {
+    tags.push(TOC_MISMATCH_TAG_LABELS[group.tocMismatchReason ?? ''] ?? '글자 다름');
+  }
+  if (group.tocAdvice === 'prefix') tags.push('머리말');
+  if (group.tocAdvice === 'suffix') {
+    tags.push(group.tocAdviceDetail?.kind === 'date-format' ? '날짜 형식' : '뒷부분');
+  }
+  return tags;
 }
 
 function isHashiraGroup(group) {
@@ -27,7 +44,8 @@ function isHashiraGroup(group) {
 }
 
 /**
- * 목차 · 본문 결과 묶음 (일치 → 누락 → 수정 권고 → 불일치 예상 → 면주(하시라))
+ * 목차 · 본문 결과 묶음 (일치 → 누락 → 수정 권고 → 면주(하시라))
+ * 불일치 예상 판정은 따로 묶지 않고 「수정 권고」에 넣는다.
  * @param {TocBodyGroup[]} tocBodyResults
  * @returns {TocBodyResultSection[]}
  */
@@ -38,15 +56,10 @@ export function buildTocBodyResultSections(tocBodyResults) {
     [
       'match',
       '일치',
-      (g) => !isHashiraGroup(g) && g.tocStatus === 'match' && !g.tocAdvice,
+      (g) => !isHashiraGroup(g) && g.tocStatus === 'match' && !isTocAdviceGroup(g),
     ],
     ['missing', '누락', (g) => !isHashiraGroup(g) && g.tocStatus === 'missing'],
     ['advice', '수정 권고', (g) => !isHashiraGroup(g) && isTocAdviceGroup(g)],
-    [
-      'mismatch',
-      '불일치 예상',
-      (g) => !isHashiraGroup(g) && g.tocStatus === 'mismatch',
-    ],
     ['hashira', '면주(하시라)', isHashiraGroup],
   ];
   return specs
@@ -59,7 +72,7 @@ export function buildTocBodyResultSections(tocBodyResults) {
 }
 
 /**
- * 목차 · 본문 일관성 전용 결과 목록 (일치 → 누락 → 수정 권고 → 불일치 예상)
+ * 목차 · 본문 일관성 전용 결과 목록 (일치 → 누락 → 수정 권고)
  * @param {TocBodyGroup[]} tocBodyResults
  * @returns {TocBodyTabEntry[]}
  */
@@ -80,7 +93,7 @@ function isListedTocBodyGroup(group) {
 }
 
 /**
- * 결과 카드 수(일치·누락·수정 권고·불일치 예상). 면주(하시라)·본문 위치 개수 아님.
+ * 결과 카드 수(일치·누락·수정 권고). 면주(하시라)·본문 위치 개수 아님.
  * @param {TocBodyTabEntry[] | TocBodyResultSection[]} entriesOrSections
  */
 export function countTocBodyTabFindings(entriesOrSections) {

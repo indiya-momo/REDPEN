@@ -5,7 +5,7 @@ import ResultsCategoryFolder, {
 import { ResultFindingsCountCircle } from '../../components/CheckResultSummaryContent.jsx';
 import {
   countTocBodyTabFindings,
-  tocAdviceChipLabel,
+  tocAdviceTagLabels,
 } from '../utils/toc-body-result-entries.js';
 import { appendPageLabelSuffix } from '../../lib/printedPageDisplay.js';
 import { tocResultDisplayPage, tocResultPageNumber } from '../lib/tocBodyCheck.js';
@@ -48,9 +48,9 @@ function TocBodyResultCard({
   );
   const visible = isGroupVisible(group);
   const selected = isSameGroupAsSelected(group);
-  const adviceChip = sectionId === 'advice' ? tocAdviceChipLabel(group) : null;
+  const adviceTags = sectionId === 'advice' ? tocAdviceTagLabels(group) : [];
   const hideDateSuffixHint =
-    adviceChip === '날짜 형식' && group.tocAdvice === 'suffix';
+    group.tocAdvice === 'suffix' && group.tocAdviceDetail?.kind === 'date-format';
 
   return (
     <div
@@ -58,7 +58,7 @@ function TocBodyResultCard({
         selected ? 'result-card--active' : ''
       } ${hasOnCurrentPage ? 'result-card--on-page' : ''} ${
         !visible ? 'result-card--hidden' : ''
-      }`}
+      } ${sectionId === 'advice' ? 'result-card--toc-advice' : ''}`}
       role="button"
       tabIndex={0}
       onClick={() => onSelectGroup(group)}
@@ -76,9 +76,9 @@ function TocBodyResultCard({
               {group.label}
               {titlePage != null ? ` ${titlePage}` : ''}
             </span>
-            {adviceChip ? (
-              <span className="toc-advice-chip">{adviceChip}</span>
-            ) : null}
+            {adviceTags.map((tag) => (
+              <span key={tag} className="toc-advice-chip">{tag}</span>
+            ))}
           </span>
           {tocStatus === 'mismatch' && first && !group.tocHashira ? (
             <span className="result-card-tip-inline">
@@ -133,7 +133,7 @@ function TocBodyResultCard({
           ) : null}
           {group.tocAdvice === 'prefix' && group.tocAdviceDetail ? (
             <p className="toc-result-missing-hint">
-              수정 권고 · 목차 머리말 「{group.tocAdviceDetail.toc}」이(가) 본문
+              목차 머리말 「{group.tocAdviceDetail.toc}」이(가) 본문
               제목에는 없습니다.
             </p>
           ) : null}
@@ -141,7 +141,7 @@ function TocBodyResultCard({
           group.tocAdviceDetail &&
           !hideDateSuffixHint ? (
             <p className="toc-result-missing-hint">
-              수정 권고 · 목차 뒷부분 「{group.tocAdviceDetail.toc}」이(가) 본문 해당
+              목차 뒷부분 「{group.tocAdviceDetail.toc}」이(가) 본문 해당
               쪽에 없습니다.
             </p>
           ) : null}

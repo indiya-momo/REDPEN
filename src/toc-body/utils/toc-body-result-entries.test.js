@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   buildTocBodyResultSections,
   countTocBodyTabFindings,
-  tocAdviceChipLabel,
+  isTocAdviceGroup,
+  tocAdviceTagLabels,
 } from './toc-body-result-entries.js';
 
 function group(tocStatus, extra = {}) {
@@ -16,12 +17,13 @@ function group(tocStatus, extra = {}) {
 }
 
 describe('buildTocBodyResultSections', () => {
-  it('순서는 일치 · 누락 · 수정 권고 · 불일치 예상 · 면주(하시라)이다', () => {
+  it('순서는 일치 · 누락 · 수정 권고 · 면주(하시라)이고, 불일치 예상은 수정 권고에 든다', () => {
     const sections = buildTocBodyResultSections([
       group('mismatch', { label: '불일치' }),
       group('match', { label: '권고', tocAdvice: 'suffix' }),
       group('missing', { label: '없음' }),
       group('match', { label: '맞음' }),
+      group('match', { label: '대소문자', tocAdvice: 'case' }),
       group('missing', {
         label: '1장 제목',
         tocHashira: true,
@@ -29,53 +31,47 @@ describe('buildTocBodyResultSections', () => {
         instances: [],
       }),
     ]);
-    expect(sections.map((s) => s.id)).toEqual([
-      'match',
-      'missing',
-      'advice',
-      'mismatch',
-      'hashira',
-    ]);
     expect(sections.map((s) => s.label)).toEqual([
       '일치',
       '누락',
       '수정 권고',
-      '불일치 예상',
       '면주(하시라)',
     ]);
     expect(sections.find((s) => s.id === 'match')?.groups.map((g) => g.label)).toEqual([
       '맞음',
+      '대소문자',
     ]);
-    expect(sections.find((s) => s.id === 'advice')?.groups.map((g) => g.label)).toEqual([
-      '권고',
-    ]);
+    const advice = sections.find((s) => s.id === 'advice')?.groups ?? [];
+    expect(advice.map((g) => g.label)).toEqual(['불일치', '권고']);
+    expect(advice.map((g) => g.tocStatus)).toEqual(['mismatch', 'match']);
     expect(
       sections.find((s) => s.id === 'hashira')?.groups.map((g) => g.label),
     ).toEqual(['1장 제목']);
   });
+
+  it('불일치 예상은 까닭과 관계없이 수정 권고에 든다', () => {
+    expect(isTocAdviceGroup(group('mismatch'))).toBe(true);
+    expect(isTocAdviceGroup(group('mismatch', { tocMismatchReason: 'page-differs' }))).toBe(true);
+    expect(isTocAdviceGroup(group('match', { tocAdvice: 'case' }))).toBe(false);
+  });
 });
 
-describe('tocAdviceChipLabel', () => {
-  it('날짜 꼴 수정 권고는 「날짜 형식」이다', () => {
+describe('tocAdviceTagLabels', () => {
+  it('까닭마다 표시를 하나씩 붙인다', () => {
+    expect(tocAdviceTagLabels(group('mismatch', { tocMismatchReason: 'page-differs' }))).toEqual([
+      '쪽수 다름',
+    ]);
+    expect(tocAdviceTagLabels(group('mismatch'))).toEqual(['글자 다름']);
+    expect(tocAdviceTagLabels(group('match', { tocAdvice: 'prefix' }))).toEqual(['머리말']);
     expect(
-      tocAdviceChipLabel(
+      tocAdviceTagLabels(
         group('match', {
           tocAdvice: 'suffix',
-          tocAdviceDetail: { toc: '2008년 10월 11일', body: '' },
+          tocAdviceDetail: { toc: '(2008년 10월 11일)', body: '2008. 10. 11.', kind: 'date-format' },
         }),
       ),
-    ).toBe('날짜 형식');
-  });
-
-  it('날짜가 아니면 칩을 붙이지 않는다', () => {
-    expect(
-      tocAdviceChipLabel(
-        group('match', {
-          tocAdvice: 'prefix',
-          tocAdviceDetail: { toc: '대담', body: '' },
-        }),
-      ),
-    ).toBeNull();
+    ).toEqual(['날짜 형식']);
+    expect(tocAdviceTagLabels(group('match', { tocAdvice: 'suffix' }))).toEqual(['뒷부분']);
   });
 });
 

@@ -7944,6 +7944,11 @@
   border-left: 3px solid #b84d86;
 }
 
+/* 수정 권고 묶음 — 일치·불일치 예상 판정을 한 색 띠로 */
+.result-card--toc-advice {
+  border-left: 3px solid #ca8a04;
+}
+
 .toc-result-title {
   font-weight: 600;
 }

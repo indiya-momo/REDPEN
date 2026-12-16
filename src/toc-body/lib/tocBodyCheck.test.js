@@ -1994,3 +1994,20 @@ describe('세이노 — 쪽수 없는 목차 줄은 본문에서 온전한 낱�
     expect(g?.tocStatus).not.toBe('missing');
   });
 });
+
+describe('세이노 — 머리말을 떼고 남은 한 낱말은 본문 제목 줄에서만', () => {
+  it('「저자와의 만남」이 본문 문장 속 「만남 후기」의 「만남」을 잡지 않는다', () => {
+    const groups = runTocBodyCheck(
+      [{ pageNum: 732, text: '세이노 선생님 만남 후기(doordie, 2009. 11. 19.)\n본문' }],
+      '저자와의 만남 · 736',
+    );
+    expect(groups[0]?.tocStatus).toBe('missing');
+    expect(groups[0]?.tocAdvice).toBeUndefined();
+  });
+
+  it('남은 한 낱말이 본문 제목 줄에 있으면 그대로 일치 + 머리말 권고', () => {
+    const groups = runTocBodyCheck([{ pageNum: 736, text: '만남\n3년 후, 세이노를 만나다\n본문' }], '저자와의 만남 · 736');
+    expect(groups[0]?.tocStatus).toBe('match');
+    expect(groups[0]?.tocAdvice).toBe('prefix');
+  });
+});

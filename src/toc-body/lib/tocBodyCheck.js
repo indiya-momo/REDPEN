@@ -2199,6 +2199,23 @@ export function runTocBodyCheck(
   const groups = [];
 
   /**
+   * 찾은 곳이 제목 줄인가 — 글자 위치 정보가 있는 쪽은 눈에 보이는 줄로,
+   * 없는 쪽(글자만 있는 쪽)은 그 글줄이 찾은 말뿐인지로 본다
+   * @param {{ found: import('../../lib/ruleEngine.js').MatchInstance[], onTitleLine: boolean }} r
+   */
+  const isRestOnTitleLine = (r) => {
+    if (r.onTitleLine) return true;
+    const inst = r.found[0];
+    const page = inst ? searchPages.find((pg) => pg.pageNum === inst.pageNum) : null;
+    if (!inst || !page || page.itemRefs?.length) return false;
+    const text = String(page.text ?? '');
+    const from = text.lastIndexOf('\n', inst.index - 1) + 1;
+    const nl = text.indexOf('\n', inst.index + inst.matchedText.length);
+    const line = text.slice(from, nl < 0 ? text.length : nl);
+    return titleLooseKey(line) === titleLooseKey(inst.matchedText);
+  };
+
+  /**
    * 제목 후보 하나를 찾아 판정
    * @param {string} title
    * @param {number | null} tocPage
@@ -2303,8 +2320,12 @@ export function runTocBodyCheck(
         // 「제목(날짜)」 두 조각이면 머리말 떼기가 아니라 아래 덧붙은 말 나누기로
         if (splitTrailingDateBracket(candidate) && words.length === 2) continue;
         if (isTocSectionLabelHeadFragment(words[0], candidate)) continue;
-        const r = evaluate(words.slice(1).join(' '), tocPage, windowPages);
-        if (r && (r.status === 'match' || r.tocMismatchReason === 'page-differs')) {
+        const rest = words.slice(1);
+        const r = evaluate(rest.join(' '), tocPage, windowPages);
+        // 남은 말이 한 낱말뿐이면 본문 제목 줄에 있어야 한다 —
+        // 본문 문장 속 낱말(「저자와의 만남」→ 「만남 후기」의 「만남」)을 잡지 않도록
+        const restOk = rest.length >= 2 || (r != null && isRestOnTitleLine(r));
+        if (r && restOk && (r.status === 'match' || r.tocMismatchReason === 'page-differs')) {
           best = { ...r, title: candidate };
           droppedPrefix = words[0];
           break;
