@@ -45,7 +45,7 @@ import TocBodyResultsPanel from '../toc-body/components/TocBodyResultsPanel.jsx'
 import { useTocBodyCheck } from '../toc-body/hooks/useTocBodyCheck.js';
 import { useTocBodyHighlights } from '../toc-body/hooks/useTocBodyHighlights.js';
 import { useUnifyPdfPreview } from '../hooks/useUnifyPdfPreview.js';
-import { buildTocBodyTabEntries } from '../toc-body/utils/toc-body-result-entries.js';
+import { buildTocBodyResultSections } from '../toc-body/utils/toc-body-result-entries.js';
 import { exportCombinedResults } from '../lib/exportResults.js';
 import {
   STALE_DEPLOY_REFRESH_MESSAGE,
@@ -347,6 +347,8 @@ const WORK_GUIDE_3_ALIGN_CHAIN = [
  *   tocBodyStartPage?: number | null,
  *   tocBodyExcludePages?: string,
  *   onTocBodyExcludePagesChange?: (value: string) => void,
+ *   tocBodyTotalPages?: string,
+ *   onTocBodyTotalPagesChange?: (value: string) => void,
  *   onRuleSetNameChange: (name: string) => void,
  *   onBuiltInToggle: (find: string) => void,
  *   onBuiltInSetAll: (enabled: boolean) => void,
@@ -400,6 +402,8 @@ export default function MainScreen({
   tocBodyStartPage = null,
   tocBodyExcludePages = '',
   onTocBodyExcludePagesChange = () => {},
+  tocBodyTotalPages = '',
+  onTocBodyTotalPagesChange = () => {},
   onRuleSetNameChange,
   onBuiltInToggle,
   onBuiltInSetAll,
@@ -741,24 +745,6 @@ export default function MainScreen({
         : (pdf.pageTexts.find((p) => p.pageNum === facingPageNum) ?? null),
     [facingPageNum, pdf.pageTexts],
   );
-  const mapTocPrintPageToSystem = useCallback(
-    (printPage) => {
-      if (pageDisplay.active) {
-        return pageDisplay.toSystemPage(printPage);
-      }
-      return printPage;
-    },
-    [pageDisplay.active, pageDisplay.toSystemPage],
-  );
-  const mapTocSystemPageToPrint = useCallback(
-    (systemPage) => {
-      if (pageDisplay.active) {
-        return pageDisplay.formatPage(systemPage);
-      }
-      return systemPage;
-    },
-    [pageDisplay.active, pageDisplay.formatPage],
-  );
   const betaQuota = useBetaDailyQuota(authUid, authEmail, userPlan);
   const rewardNotice = useRewardNotice(authUid, rewardNoticeTick);
 
@@ -878,8 +864,7 @@ export default function MainScreen({
     tocBodyText,
     tocBodyStartPage,
     tocBodyExcludePages,
-    mapPrintPageToSystem: mapTocPrintPageToSystem,
-    mapSystemPageToPrint: mapTocSystemPageToPrint,
+    filePageToPrintLabel: formatJumpText,
     printedPagesActive: pageDisplay.active,
     pageTexts: pdf.pageTexts,
     currentPage: pdf.currentPage,
@@ -1260,8 +1245,8 @@ export default function MainScreen({
     ...consistencyResultParts.common,
   ];
 
-  const tocBodyTabEntries = useMemo(
-    () => buildTocBodyTabEntries(tocCheck.results),
+  const tocBodyResultSections = useMemo(
+    () => buildTocBodyResultSections(tocCheck.results),
     [tocCheck.results],
   );
 
@@ -1560,10 +1545,7 @@ export default function MainScreen({
     unifyBuildSessionExportGroups,
   ]);
 
-  const showTocResultsPanel =
-    tocBodyCheckEnabled &&
-    tocCheck.checkDone &&
-    (!ruleCheck.consistencyCheckDone || consistencyFocus === 'toc');
+  const showTocResultsPanel = tocBodyCheckEnabled && tocCheck.checkDone;
 
   const visibleOnCurrentPage =
     tocBodyCheckEnabled &&
@@ -3520,29 +3502,6 @@ export default function MainScreen({
                 </button>
               </nav>
             ) : null}
-            {showTocResultsPanel ? (
-              <TocBodyResultsPanel
-                entries={tocBodyTabEntries}
-                currentPage={pdf.currentPage}
-                isGroupVisible={tocCheck.isGroupVisible}
-                onToggleVisibility={tocCheck.toggleGroupVisibility}
-                {...tocInstanceVisibilityProps}
-                isSameGroupAsSelected={tocCheck.isGroupSelected}
-                selectedInstance={tocCheck.selected}
-                onSelectGroup={(group) => {
-                  setConsistencyFocus('toc');
-                  setLastConsistencyPane('toc');
-                  tocCheck.selectGroup(group);
-                }}
-                onSelectPageInGroup={(pageNum, instances) => {
-                  setConsistencyFocus('toc');
-                  setLastConsistencyPane('toc');
-                  tocCheck.selectPageInGroup(pageNum, instances);
-                }}
-                onBackToSetup={clearConsistencyTabWork}
-                formatPageLabel={formatMatchLabel}
-              />
-            ) : null}
             <div
               className="consistency-rules-scroll custom-scrollbar"
             >
@@ -3581,6 +3540,30 @@ export default function MainScreen({
                       formatPageLabel={formatMatchLabel}
                       customRules={customRules}
                     />
+                  }
+                  tocResults={
+                    showTocResultsPanel ? (
+                      <TocBodyResultsPanel
+                        sections={tocBodyResultSections}
+                        currentPage={pdf.currentPage}
+                        isGroupVisible={tocCheck.isGroupVisible}
+                        onToggleVisibility={tocCheck.toggleGroupVisibility}
+                        {...tocInstanceVisibilityProps}
+                        isSameGroupAsSelected={tocCheck.isGroupSelected}
+                        selectedInstance={tocCheck.selected}
+                        onSelectGroup={(group) => {
+                          setConsistencyFocus('toc');
+                          setLastConsistencyPane('toc');
+                          tocCheck.selectGroup(group);
+                        }}
+                        onSelectPageInGroup={(pageNum, instances) => {
+                          setConsistencyFocus('toc');
+                          setLastConsistencyPane('toc');
+                          tocCheck.selectPageInGroup(pageNum, instances);
+                        }}
+                        formatPageLabel={formatMatchLabel}
+                      />
+                    ) : null
                   }
                   findResults={
                     <CheckResultsPanel
@@ -3681,6 +3664,8 @@ export default function MainScreen({
                   onTocBodyTextChange={onTocBodyTextChange}
                   tocBodyExcludePages={tocBodyExcludePages}
                   onTocBodyExcludePagesChange={onTocBodyExcludePagesChange}
+                  tocBodyTotalPages={tocBodyTotalPages}
+                  onTocBodyTotalPagesChange={onTocBodyTotalPagesChange}
                   printedPagesActive={pageDisplay.active}
                   currentSystemPage={pdf.currentPage}
                   currentPrintedLabel={formatMatchLabel(pdf.currentPage)}

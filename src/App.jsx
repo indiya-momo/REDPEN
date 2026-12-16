@@ -623,6 +623,7 @@ export default function App() {
       tocBodyText={activeSet.tocBodyText ?? ''}
       tocBodyStartPage={activeSet.tocBodyStartPage ?? null}
       tocBodyExcludePages={activeSet.tocBodyExcludePages ?? ''}
+      tocBodyTotalPages={activeSet.tocBodyTotalPages ?? ''}
       onRuleSetNameChange={(name) => updateActiveSet({ name })}
       cautionEnabled={
         activeSet.cautionEnabled ?? defaultCautionEnabled()
@@ -648,6 +649,9 @@ export default function App() {
       onTocBodyTextChange={(tocBodyText) => updateActiveSet({ tocBodyText })}
       onTocBodyExcludePagesChange={(tocBodyExcludePages) =>
         updateActiveSet({ tocBodyExcludePages })
+      }
+      onTocBodyTotalPagesChange={(tocBodyTotalPages) =>
+        updateActiveSet({ tocBodyTotalPages })
       }
       onSaveRules={handleSaveRules}
       onSaveCriteriaPreset={handleSaveCriteriaPreset}

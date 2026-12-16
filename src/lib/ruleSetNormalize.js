@@ -94,6 +94,8 @@ export function normalizeRuleSet(set) {
         : null,
     tocBodyExcludePages:
       typeof set.tocBodyExcludePages === 'string' ? set.tocBodyExcludePages : '',
+    tocBodyTotalPages:
+      typeof set.tocBodyTotalPages === 'string' ? set.tocBodyTotalPages : '',
     tags: normalizeProjectTags(set.tags),
     memo: normalizeProjectMemo(set.memo),
     pillarMemos: normalizeProjectPillarMemos(set.pillarMemos),

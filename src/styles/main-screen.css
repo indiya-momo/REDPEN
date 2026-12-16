@@ -7290,6 +7290,31 @@
   border-color: var(--focus-border);
 }
 
+.consistency-toc-section__page-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 8px 0 0;
+}
+
+.consistency-toc-section .results-panel--toc-body {
+  margin-top: 0.75rem;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+}
+
+.consistency-toc-section__page-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--panel-guide-font-size);
+  line-height: var(--panel-guide-line-height);
+  color: var(--color-text);
+}
+
 .consistency-toc-section__page-range-clear {
   margin: 0 0 0 2px;
   padding: 2px 6px;
@@ -7687,6 +7712,93 @@
 
 .toc-result-title {
   font-weight: 600;
+}
+
+.toc-advice-chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  vertical-align: middle;
+  color: #7a5b00;
+  background: #ffe9a3;
+  border: 1px solid #e6c75a;
+}
+
+.panel-left .results-panel--toc-body .results-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 0 12px;
+}
+
+.panel-left .results-panel--toc-body .results-category--toc-match {
+  --results-category-rail: #3d9a62;
+}
+
+.panel-left .results-panel--toc-body .results-category--toc-missing {
+  --results-category-rail: #c9782e;
+}
+
+.panel-left .results-panel--toc-body .results-category--toc-mismatch {
+  --results-category-rail: #b84d86;
+}
+
+.panel-left .results-panel--toc-body .results-category--toc-advice {
+  --results-category-rail: #c9a227;
+}
+
+.panel-left
+  .results-panel--toc-body
+  .results-category[open]
+  > .results-category__summary
+  + * {
+  margin-top: 4px;
+  padding: 0 4px 4px;
+  box-sizing: border-box;
+}
+
+.panel-left .results-panel--toc-body .results-list--nested {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: transparent;
+}
+
+.panel-left .results-panel--toc-body .results-list--nested .result-card {
+  margin: 0;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  background: var(--panel-surface-sheet, #fff);
+  --result-card-divider-pad: var(--space-sm);
+  padding-block: var(--result-card-divider-pad);
+  padding-inline-start: calc(
+    var(--criteria-pad-inline, 10px) + var(--criteria-summary-rail, 23px)
+  );
+  padding-inline-end: calc(
+    var(--results-findings-pad-end, var(--space-sm)) -
+      var(--results-category-border, 1px)
+  );
+  gap: 0;
+}
+
+.panel-left
+  .results-panel--toc-body
+  .results-list--nested
+  > li:not(:last-child)
+  .result-card {
+  padding-bottom: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.panel-left .results-panel--toc-body .results-list--nested > li + li .result-card {
+  padding-top: 0;
 }
 
 .toc-result-missing-hint {
