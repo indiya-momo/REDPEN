@@ -200,6 +200,12 @@ export default function TocBodyResultsPanel({
                             제목에는 없습니다.
                           </p>
                         ) : null}
+                        {group.tocAdvice === 'suffix' && group.tocAdviceDetail ? (
+                          <p className="toc-result-missing-hint">
+                            수정 권고 · 목차 뒷부분 「{group.tocAdviceDetail.toc}」이(가) 본문 해당
+                            쪽에 없습니다.
+                          </p>
+                        ) : null}
                         <ResultPageSummary
                           instances={group.instances}
                           currentPage={currentPage}

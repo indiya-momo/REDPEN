@@ -1,7 +1,8 @@
 /**
  * 제목 표기(기호·로마 숫자) 규칙 — 목차와 본문 제목을 견줄 때
  *
- * - 찾을 때: 기호는 있어도 되고 없어도 되는 표시. 로마 숫자 Ⅰ(한 글자)와 I(영문)는 같은 것.
+ * - 찾을 때: 기호(글자·숫자·빈칸이 아닌 모든 문자 — ●, ★ 등 목록에 없는 것도)는 있어도 되고
+ *   없어도 되는 표시. 로마 숫자 Ⅰ(한 글자)와 I(영문)는 같은 것.
  * - 판정할 때: 책 한 권 안에서 표기 방식이 일관되면 일치, 섞여 있으면 소수 쪽만 불일치 예상.
  *
  * 순수 규칙(도메인) — React·화면 상태를 모른다.
@@ -30,12 +31,25 @@ export const ROMAN_KIND = { id: 'roman', label: '로마 숫자', chars: '' };
 
 const ALL_SYMBOL_CHARS = SYMBOL_KINDS.map((k) => k.chars).join('');
 
-/** 정규식 문자 집합 — 제목 기호 1글자 (집합 안 특수문자 `\ ] [ ^ -` 이스케이프) */
-export const TITLE_SYMBOL_CLASS = `[${[...ALL_SYMBOL_CHARS]
-  .map((c) => (/[\\\]\[^-]/.test(c) ? `\\${c}` : c))
-  .join('')}]`;
+/** 정규식 문자 집합 — 제목 기호 1글자: 글자·숫자·빈칸이 아닌 모든 문자 (u 플래그 필요) */
+export const TITLE_SYMBOL_CLASS = String.raw`[^\p{L}\p{N}\s]`;
+
+/** 목록에 없는 기호 — 책 안에서 섞일 때 「기호」로 묶어 알린다 */
+export const OTHER_SYMBOL_KIND = { id: 'other', label: '기호', chars: '' };
 
 const SYMBOL_RE = new RegExp(TITLE_SYMBOL_CLASS, 'gu');
+
+/** 같은 기호가 2개 이상 이어진 덩어리 */
+const SYMBOL_RUN_RE = /([^\p{L}\p{N}\s])\1+/gu;
+
+/**
+ * 내용으로 보는 기호 덩어리인가 — 목록에 없는 같은 기호 2개 이상(○○○, ★★).
+ * 문장부호 반복(…, --, ··)은 내용이 아니다.
+ * @param {string} run
+ */
+export function isContentSymbolRun(run) {
+  return /^([^\p{L}\p{N}\s])\1+$/u.test(run) && !ALL_SYMBOL_CHARS.includes(run[0]);
+}
 
 /** @type {Record<string, string>} */
 const UNICODE_ROMAN_TO_ASCII = {
@@ -60,7 +74,17 @@ export function romanToAscii(s) {
  * @param {string} s
  */
 export function titleNotationKey(s) {
-  return romanToAscii(String(s ?? '').replace(SYMBOL_RE, ' '))
+  const text = String(s ?? '');
+  // 내용 기호 덩어리(○○○)는 남기고 나머지 기호는 빈칸으로
+  let out = '';
+  let last = 0;
+  for (const m of text.matchAll(SYMBOL_RUN_RE)) {
+    if (!isContentSymbolRun(m[0])) continue;
+    out += `${text.slice(last, m.index).replace(SYMBOL_RE, ' ')} ${m[0]} `;
+    last = (m.index ?? 0) + m[0].length;
+  }
+  out += text.slice(last).replace(SYMBOL_RE, ' ');
+  return romanToAscii(out)
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -85,6 +109,11 @@ export function notationSignature(s, kind) {
       .map((m) => (/^[IVXLCDM]+$/.test(m[0]) ? 'A' : 'U'))
       .join('');
   }
+  if (kind.id === OTHER_SYMBOL_KIND.id) {
+    return [...text]
+      .filter((c) => /[^\p{L}\p{N}\s]/u.test(c) && !ALL_SYMBOL_CHARS.includes(c))
+      .join('');
+  }
   return [...text].filter((c) => kind.chars.includes(c)).join('');
 }
 
@@ -106,7 +135,7 @@ export function notationSignature(s, kind) {
 export function findNotationOutliers(groups) {
   /** @type {Map<G, NotationKind>} */
   const outliers = new Map();
-  for (const kind of [...SYMBOL_KINDS, ROMAN_KIND]) {
+  for (const kind of [...SYMBOL_KINDS, OTHER_SYMBOL_KIND, ROMAN_KIND]) {
     /** @type {{ group: G, way: string }[]} */
     const votes = [];
     for (const group of groups) {

@@ -18,13 +18,15 @@ const EDGE_LINE_SLACK = 3;
 /** 규칙으로 인정할 최소 표 수·비율 */
 const MIN_VOTES = 3;
 const MIN_SHARE = 0.6;
+/** 연속 번호 둘이 글줄 폭의 이 비율보다 가까우면 한 묶음(14 • 15), 멀면 펼침면 좌우 */
+const NEAR_PAIR_RATIO = 0.25;
 
 const SINGLE_RE = /^\s*(\d{1,4})\s*$/u;
 const PAIR_RE = /^\s*(\d{1,4})\s*[•·・∙\-–—|/]\s*(\d{1,4})\s*$/u;
 
 /**
  * @typedef {{ num: number, x: number }} FolioMark
- * @typedef {{ pageNum: number, marks: FolioMark[], pair: { left: number, right: number, x: number } | null, mid: number }} PageFolios
+ * @typedef {{ pageNum: number, marks: FolioMark[], pair: { left: number, right: number, x: number } | null, mid: number, span: number }} PageFolios
  */
 
 /**
@@ -46,9 +48,10 @@ function readPageFolios(page) {
   const ys = items.map((it) => it.transform?.[5] ?? 0);
   const yMin = Math.min(...ys);
   const yMax = Math.max(...ys);
+  // 글줄 시작 위치 기준 가운데 — 큰 워터마크 글자 폭에 끌려가지 않게
   const x0s = items.map((it) => it.transform?.[4] ?? 0);
-  const x1s = items.map((it) => (it.transform?.[4] ?? 0) + (it.width ?? 0));
-  const mid = (Math.min(...x0s) + Math.max(...x1s)) / 2;
+  const mid = (Math.min(...x0s) + Math.max(...x0s)) / 2;
+  const span = Math.max(...x0s) - Math.min(...x0s);
 
   /** @type {FolioMark[]} */
   const marks = [];
@@ -68,7 +71,7 @@ function readPageFolios(page) {
     }
   }
   if (!marks.length && !pair) return null;
-  return { pageNum: page.pageNum, marks, pair, mid };
+  return { pageNum: page.pageNum, marks, pair, mid, span };
 }
 
 /**
@@ -84,6 +87,11 @@ function findSpreadSplitX(read) {
         mids.push((sorted[i].x + sorted[i - 1].x) / 2);
       }
     }
+  }
+  // 좌우 번호가 뚜렷하지 않으면(몇 쪽뿐이면) 글줄 시작 위치의 가운데
+  if (mids.length < MIN_VOTES) {
+    mids.length = 0;
+    read.forEach((r) => mids.push(r.mid));
   }
   if (!mids.length) return null;
   mids.sort((a, b) => a - b);
@@ -104,8 +112,23 @@ function findSpreadSplitX(read) {
  * @returns {FolioIndexResult | null}
  */
 export function buildFolioPrintIndex(pages) {
-  const read = pages.map(readPageFolios).filter(Boolean);
+  const read = /** @type {PageFolios[]} */ (pages.map(readPageFolios).filter(Boolean));
   if (read.length < MIN_VOTES) return null;
+  // 「14」「•」「15」처럼 나란히 붙은 연속 번호는 한 묶음(14 • 15).
+  // 가깝다/멀다는 책 전체 글줄 폭(가운데 값)으로 잰다 — 그림만 있는 쪽은 폭이 좁아서
+  const spans = read.map((r) => r.span).sort((a, b) => a - b);
+  const bookSpan = spans[Math.floor(spans.length / 2)];
+  for (const r of read) {
+    r.marks.sort((a, b) => a.x - b.x);
+    for (let i = 1; i < r.marks.length && !r.pair; i++) {
+      const a = r.marks[i - 1];
+      const b = r.marks[i];
+      if (b.num === a.num + 1 && b.x - a.x < bookSpan * NEAR_PAIR_RATIO) {
+        r.pair = { left: a.num, right: b.num, x: (a.x + b.x) / 2 };
+        r.marks.splice(i - 1, 2);
+      }
+    }
+  }
   const splitX = findSpreadSplitX(/** @type {PageFolios[]} */ (read));
 
   /** @type {Map<string, number>} */

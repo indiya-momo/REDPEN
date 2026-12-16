@@ -17,7 +17,7 @@ const SAME_LINE_Y_RATIO = 0.45;
 /** 같은 줄 안에서 이 간격(글씨 크기 배수)보다 멀면 다른 단·다른 쪽 */
 const COLUMN_GAP_RATIO = 2.5;
 
-/** @typedef {{ itemIndexes: number[], text: string, x0: number, y: number }} VisualLine */
+/** @typedef {{ itemIndexes: number[], text: string, x0: number, x1: number, y: number, fs: number }} VisualLine */
 
 /** @type {WeakMap<object, VisualLine[]>} */
 const cache = new WeakMap();
@@ -43,7 +43,12 @@ export function buildVisualLines(page) {
 
   const boxes = (page.items ?? [])
     .map((item, index) => ({ index, item, ...itemBox(item) }))
-    .filter((b) => b.item.str);
+    .filter((b) => b.item.str)
+    // 기울어진 글자(워터마크·세로 장식)는 줄에서 뺀다
+    .filter((b) => {
+      const t = b.item.transform ?? [];
+      return Math.abs(t[1] ?? 0) < 0.01 * b.fs && Math.abs(t[2] ?? 0) < 0.01 * b.fs;
+    });
 
   // 1) 높이로 묶기
   boxes.sort((a, b) => b.y - a.y || a.x0 - b.x0);
@@ -75,7 +80,9 @@ export function buildVisualLines(page) {
           itemIndexes: run.map((b) => b.index),
           text: run.map((b) => b.item.str).join(''),
           x0: Math.min(...run.map((b) => b.x0)),
+          x1: Math.max(...run.map((b) => b.x1)),
           y: band.y,
+          fs: Math.max(...run.map((b) => b.fs)),
         });
       }
       run = [];
@@ -115,4 +122,83 @@ export function isStandaloneTitleAt(page, index, matchedText) {
     .filter((l) => l.itemIndexes.some((i) => touchedItems.has(i)))
     .sort((a, b) => b.y - a.y || a.x0 - b.x0);
   return titleLooseKey(touched.map((l) => l.text).join(' ')) === want;
+}
+
+/** 줄 묶음에서 다음 줄로 보는 높이 차 — 글씨 크기 배수 */
+const NEXT_LINE_GAP_RATIO = 2.2;
+/** 본문 글씨보다 이 배수 이상 크면 제목 글씨 */
+const TITLE_FONT_RATIO = 1.15;
+/** 한 묶음 최대 줄 수 */
+const MAX_CHAIN_LINES = 4;
+
+/**
+ * 쪽 본문 글씨 크기 — 글자 수가 가장 많은 크기
+ * @param {VisualLine[]} lines
+ */
+function bodyFontOf(lines) {
+  /** @type {Map<number, number>} */
+  const chars = new Map();
+  for (const l of lines) {
+    const k = Math.round(l.fs * 2) / 2;
+    chars.set(k, (chars.get(k) ?? 0) + l.text.length);
+  }
+  let best = 0;
+  let bestChars = -1;
+  for (const [k, n] of chars) {
+    if (n > bestChars) {
+      best = k;
+      bestChars = n;
+    }
+  }
+  return best;
+}
+
+/**
+ * 같은 단에서 바로 아래 줄
+ * @param {VisualLine[]} lines
+ * @param {VisualLine} line
+ */
+function nextLineInColumn(lines, line) {
+  let best = null;
+  for (const c of lines) {
+    if (c === line || c.y >= line.y) continue;
+    if (line.y - c.y > NEXT_LINE_GAP_RATIO * Math.max(line.fs, c.fs)) continue;
+    const overlap = Math.min(line.x1, c.x1) - Math.max(line.x0, c.x0);
+    const sameStart = Math.abs(line.x0 - c.x0) < 2 * line.fs;
+    if (overlap <= 0 && !sameStart) continue;
+    if (!best || c.y > best.y) best = c;
+  }
+  return best;
+}
+
+/**
+ * 눈에 보이는 줄 묶음 — 같은 단에서 위아래로 이어지는 1~4줄.
+ * PDF 글 순서에서 제목 낱말 사이에 본문이 끼어 있어도 제목을 찾을 수 있게 한다.
+ * @param {import('../../lib/pdfService.js').PageData} page
+ * @returns {{ text: string, firstItemIndex: number, large: boolean, fs: number }[]}
+ */
+export function buildLineChains(page) {
+  const lines = buildVisualLines(page);
+  if (!lines.length) return [];
+  const bodyFont = bodyFontOf(lines);
+  /** @type {{ text: string, firstItemIndex: number, large: boolean, fs: number }[]} */
+  const chains = [];
+  for (const start of lines) {
+    let cur = start;
+    const parts = [start];
+    for (;;) {
+      chains.push({
+        text: parts.map((l) => l.text.trim()).join(' '),
+        firstItemIndex: start.itemIndexes[0],
+        fs: Math.max(...parts.map((l) => l.fs)),
+        large: parts.every((l) => l.fs >= bodyFont * TITLE_FONT_RATIO),
+      });
+      if (parts.length >= MAX_CHAIN_LINES) break;
+      const next = nextLineInColumn(lines, cur);
+      if (!next) break;
+      parts.push(next);
+      cur = next;
+    }
+  }
+  return chains;
 }

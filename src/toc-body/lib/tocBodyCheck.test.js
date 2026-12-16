@@ -887,3 +887,63 @@ describe('지면 쪽 번호 기준', () => {
     expect(off[0]?.tocFoundPrintLabel).toBe('7');
   });
 });
+
+describe('목차 한 줄 = 제목 + 덧붙은 말', () => {
+  it('제목은 제목 줄, 덧붙은 말(유물 이름)은 같은 쪽 설명에 있으면 일치', () => {
+    const groups = runTocBodyCheck(
+      [{ pageNum: 18, text: '신라인의 텔레파시\n본문 글이 이어진다.\n토우 장식 항아리\n신라 5세기' }],
+      '신라인의 텔레파시 토우 장식 항아리 18',
+    );
+    expect(groups[0]?.tocStatus).toBe('match');
+    expect(groups[0]?.tocAdvice).toBeUndefined();
+    expect(groups[0]?.label).toBe('신라인의 텔레파시 토우 장식 항아리');
+  });
+
+  it('덧붙은 말이 그 쪽에 없으면 일치 + 수정 권고', () => {
+    const groups = runTocBodyCheck(
+      [{ pageNum: 58, text: '책임감의 무게\n본문 글이 이어진다.' }],
+      '책임감의 무게 금관 58',
+    );
+    expect(groups[0]?.tocStatus).toBe('match');
+    expect(groups[0]?.tocAdvice).toBe('suffix');
+    expect(groups[0]?.tocAdviceDetail?.toc).toBe('금관');
+  });
+});
+
+describe('눈에 보이는 줄·기호', () => {
+  const mk = (str, x, y, fs) => ({ str, width: str.length * fs, transform: [fs, 0, 0, fs, x, y] });
+  it('글 순서에서 흩어진 두 줄 제목도 눈에 보이는 줄로 찾는다', () => {
+    const items = [
+      mk('무화과말벌과', 181, 587, 17),
+      mk('본문 첫 줄이 이어진다.', 570, 590, 10),
+      mk('무화과나무', 181, 561, 17),
+      mk('본문 둘째 줄이 이어진다.', 570, 570, 10),
+      mk('본문 셋째 줄이 이어진다.', 570, 550, 10),
+    ];
+    // PDF 글 순서: 제목 낱말 사이에 본문이 끼어 있다
+    const order = [0, 1, 3, 2, 4];
+    let pos = 0;
+    const itemRefs = [];
+    const parts = [];
+    for (const i of order) {
+      itemRefs.push({ itemIndex: i, start: pos, end: pos + items[i].str.length });
+      parts.push(items[i].str);
+      pos += items[i].str.length + 1;
+    }
+    const groups = runTocBodyCheck([{ pageNum: 84, text: parts.join('\n'), items, itemRefs }], '무화과말벌과 무화과나무 84');
+    expect(groups[0]?.tocStatus).toBe('match');
+    expect(groups[0]?.tocAdvice).toBeUndefined();
+  });
+
+  it('목록에 없는 기호(●)도 있어도 없어도 되는 표시', () => {
+    const groups = runTocBodyCheck([{ pageNum: 10, text: '2장\n인류의 문명을 열다\n본문' }], '2장 ● 인류의 문명을 열다');
+    expect(groups[0]?.tocStatus).toBe('match');
+  });
+
+  it('○○○처럼 같은 기호가 이어진 덩어리는 내용 — 빠지면 수정 권고', () => {
+    const g = runTocBodyCheck([{ pageNum: 27, text: '경제\n본문' }], '경제= ○○○ 27')[0];
+    expect(g?.tocAdvice).toBe('suffix');
+    expect(g?.tocAdviceDetail?.toc).toBe('○○○');
+    expect(runTocBodyCheck([{ pageNum: 27, text: '경제= ○○○\n본문' }], '경제= ○○○ 27')[0]?.tocStatus).toBe('match');
+  });
+});

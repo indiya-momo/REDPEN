@@ -2,6 +2,7 @@ import { escapeRegex } from '../../lib/compoundPatternCommon.js';
 import {
   collectTitleLineCandidates,
   extractPdfHeadingLines,
+  getTextItemFontSize,
 } from './pdfHeadingExtract.js';
 import { locateTocTitle } from './locateTocTitle.js';
 import {
@@ -13,10 +14,11 @@ import {
   stampTouchesPrintSet,
 } from './printPageIndex.js';
 import { buildFolioPrintIndex } from './folioIndex.js';
-import { isStandaloneTitleAt } from './titleLine.js';
+import { buildLineChains, isStandaloneTitleAt } from './titleLine.js';
 import {
   TITLE_SYMBOL_CLASS,
   findNotationOutliers,
+  isContentSymbolRun,
   titleLooseKey,
   titleNotationKey,
 } from './titleNotation.js';
@@ -38,7 +40,7 @@ const TOC_SYLLABLE_GAP = String.raw`(?:[ \t\u00A0\u1680\u2000-\u200A\u202F\u205F
  *   outlineHint?: PdfHeadingLine | null,
  *   tocMismatchReason?: 'body-mention-only' | 'page-differs' | 'notation-inconsistent',
  *   tocNotationLabel?: string,
- *   tocAdvice?: 'case' | 'prefix',
+ *   tocAdvice?: 'case' | 'prefix' | 'suffix',
  *   tocPageBasis?: 'folio' | 'setting',
  *   tocPageBasisDiffers?: boolean,
  *   tocAdviceDetail?: { toc: string, body: string },
@@ -270,6 +272,10 @@ export function preprocessTocTextLines(text) {
   }
   return merged;
 }
+
+/** 번호뿐인 앞부분(1장, 제2부, PART 3) — 「제목 + 덧붙은 말」 나누기에서 제목으로 안 본다 */
+const TOC_NUMBER_ONLY_HEAD_RE =
+  /^\s*(?:제\s*)?[0-9０-９ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩIVX]+\s*[장부편절권]?\s*$|^\s*(?:PART|CHAPTER|CHAPER)\s*\S+\s*$/iu;
 
 /** 장 제목 줄 — 원래 쪽 번호가 없으므로 줄 이어 붙이기 대상이 아니다 */
 const TOC_HEADING_LINE_RE = /^\s*(?:PART|CHAPTER|CHAPER|제\s*\d+\s*[장부])\b/iu;
@@ -580,7 +586,10 @@ function buildTitleSearchRegex(title) {
   const edges = trimmed.match(TOC_SYMBOL_EDGE_RE);
   const cores = trimmed
     .split(/\s+/)
-    .map((token) => token.match(TOC_SYMBOL_EDGE_RE)?.[2] ?? token)
+    .map((token) =>
+      // ○○○처럼 같은 기호가 이어진 낱말은 내용 — 그대로 찾는다
+      isContentSymbolRun(token) ? token : token.match(TOC_SYMBOL_EDGE_RE)?.[2] ?? token,
+    )
     .filter(Boolean);
   if (!cores.length) return null;
   const patterns = cores.map((p) => buildWordPattern(p));
@@ -666,6 +675,7 @@ function findTitleInstancesOnHeadings(pages, re, headingLines, maxCount = 1) {
  * @param {string} title
  * @param {PdfHeadingLine[]} headingLines
  * @param {'exact-title-line' | 'title-line'} [only] 제목 줄만(본문 속 언급 버림), exact는 글자까지 목차와 같은 것만
+ * @param {'text' | 'visual' | 'both'} [source] 제목 줄을 글 순서에서만 / 눈에 보이는 줄에서만 / 둘 다
  * @returns {import('./ruleEngine.js').MatchInstance[]}
  */
 function findFirstValidTitleOnPages(
@@ -674,6 +684,7 @@ function findFirstValidTitleOnPages(
   title,
   headingLines,
   only = undefined,
+  source = 'both',
 ) {
   if (!pages.length) return [];
 
@@ -705,21 +716,107 @@ function findFirstValidTitleOnPages(
 
   pushUnique(findTitleInstances(pages, re, 8));
 
-  // 제목만 있는 줄을 본문 속 언급보다 먼저 고른다
+  // 제목만 있는 줄을 본문 속 언급보다 먼저 고른다.
+  // 제목 줄 후보가 여럿이면 글자까지 목차와 같은 것 → 글씨가 큰 것 (본문 속 소제목에 끌려가지 않게)
+  /** @type {{ inst: import('./ruleEngine.js').MatchInstance, score: number }[]} */
+  const titleLines = [];
   /** @type {import('./ruleEngine.js').MatchInstance | null} */
   let firstValid = null;
-  for (const inst of ordered) {
+  const wantStrict = normalizeCompareText(title);
+  /** @param {import('./ruleEngine.js').MatchInstance} inst @param {number} fs */
+  const scoreOf = (inst, fs) =>
+    (normalizeCompareText(inst.matchedText) === wantStrict ? 1000 : 0) + fs;
+  for (const inst of source === 'visual' ? [] : ordered) {
     const cls = classifyTocTitle(title, [inst]);
     if (cls === 'missing') continue;
-    if (only === 'exact-title-line' && cls !== 'match') continue;
+    // 글자까지 같은 제목 줄 = 기호까지 목차와 똑같은 글
+    if (only === 'exact-title-line' && normalizeCompareText(inst.matchedText) !== wantStrict) continue;
     const page = pages.find((p) => p.pageNum === inst.pageNum);
     if (page && isStandaloneTitleAt(page, inst.index, inst.matchedText)) {
-      return [inst];
+      titleLines.push({ inst, score: scoreOf(inst, instanceFontSize(page, inst)) });
+      continue;
     }
     firstValid ??= inst;
   }
+  // 글 순서로는 낱말이 흩어진 제목 — 눈에 보이는 줄 묶음에서도 찾는다
+  for (const page of source === 'text' ? [] : pages) {
+    const visual = findVisualTitleOnPage(page, re, title, only);
+    if (visual) titleLines.push({ inst: visual.inst, score: scoreOf(visual.inst, visual.fs) });
+  }
+  if (titleLines.length) {
+    titleLines.sort((a, b) => b.score - a.score);
+    return [titleLines[0].inst];
+  }
   if (only) return [];
   return firstValid ? [firstValid] : [];
+}
+
+/**
+ * 찾은 글자 첫 조각의 글씨 크기
+ * @param {import('../../lib/pdfService.js').PageData} page
+ * @param {import('./ruleEngine.js').MatchInstance} inst
+ */
+function instanceFontSize(page, inst) {
+  const ref = page.itemRefs?.find((r) => r.start <= inst.index && inst.index < r.end);
+  const item = ref ? page.items?.[ref.itemIndex] : null;
+  return item ? getTextItemFontSize(item) : 0;
+}
+
+/**
+ * 눈에 보이는 줄 묶음(같은 단 1~4줄)에서 제목 찾기.
+ * 1) 묶음 전체가 목차 제목과 같은 글(기호·띄어쓰기 차이 허용)
+ * 2) 그게 없으면 본문보다 큰 글씨 묶음 가운데 목차 제목과 가장 비슷한 것(불일치 예상용)
+ * @param {import('../../lib/pdfService.js').PageData} page
+ * @param {RegExp} re
+ * @param {string} title
+ * @param {'exact-title-line' | 'title-line'} [only]
+ * @returns {{ inst: import('./ruleEngine.js').MatchInstance, fs: number } | null}
+ */
+function findVisualTitleOnPage(page, re, title, only) {
+  if (!page.items?.length || !page.itemRefs?.length) return null;
+  /** @param {string} text @param {number} itemIndex */
+  const make = (text, itemIndex) => {
+    const ref = page.itemRefs.find((r) => r.itemIndex === itemIndex);
+    if (!ref) return null;
+    return {
+      find: `toc-body:${text}`,
+      replace: text,
+      matchedText: text,
+      suggestedText: text,
+      pageNum: page.pageNum,
+      index: ref.start,
+      tocVisualTitleLine: true,
+    };
+  };
+  const chains = buildLineChains(page);
+  // 본문보다 큰 글씨 묶음만 — 그림 설명 등 작은 글씨 줄에 끌려가지 않게
+  for (const chain of chains) {
+    if (!chain.large) continue;
+    const m = new RegExp(re.source, re.flags).exec(chain.text);
+    if (!m || titleLooseKey(m[0]) !== titleLooseKey(chain.text)) continue;
+    const inst = make(m[0], chain.firstItemIndex);
+    if (!inst) continue;
+    const cls = classifyTocTitle(title, [inst]);
+    if (cls === 'missing') continue;
+    if (only === 'exact-title-line' && normalizeCompareText(inst.matchedText) !== normalizeCompareText(title)) continue;
+    return { inst, fs: chain.fs };
+  }
+  if (only === 'exact-title-line') return null;
+  const want = titleLooseKey(title);
+  let best = null;
+  let bestSim = TOC_MISMATCH_SIMILARITY_THRESHOLD;
+  for (const chain of chains) {
+    if (!chain.large) continue;
+    const got = titleLooseKey(chain.text);
+    if (Math.abs(got.length - want.length) > want.length * 0.4) continue;
+    const sim = tocTitleSimilarity(title, chain.text);
+    if (sim >= bestSim) {
+      best = chain;
+      bestSim = sim;
+    }
+  }
+  const inst = best ? make(best.text, best.firstItemIndex) : null;
+  return inst && best ? { inst, fs: best.fs } : null;
 }
 
 /**
@@ -737,7 +834,7 @@ export function resolveTocTitleStatus(title, status, found, searchPages) {
   const page = searchPages.find((p) => p.pageNum === inst.pageNum);
   if (
     !page?.itemRefs?.length ||
-    isStandaloneTitleAt(page, inst.index, inst.matchedText)
+    (inst.tocVisualTitleLine || isStandaloneTitleAt(page, inst.index, inst.matchedText))
   ) {
     return { status };
   }
@@ -1074,13 +1171,16 @@ export function runTocBodyCheck(
   const evaluate = (title, tocPage) => {
     const re = buildTitleSearchRegex(title);
     if (!re) return null;
-    const { found, onListedPage } = locateTocTitle(
+    const { found, onListedPage, onTitleLine } = locateTocTitle(
       searchPages,
       index,
       tocPage,
+      // 글자까지 같은 제목 줄(글 순서 → 눈에 보이는 줄) → 제목 줄(같은 순서) → 본문 언급
       [
-        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'exact-title-line'),
-        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'title-line'),
+        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'exact-title-line', 'text'),
+        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'exact-title-line', 'visual'),
+        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'title-line', 'text'),
+        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'title-line', 'visual'),
         (page) => findFirstValidTitleOnPages([page], re, title, headingLines),
       ],
     );
@@ -1096,10 +1196,11 @@ export function runTocBodyCheck(
         : status === 'mismatch' ? 1 : 0;
     /** @type {string | undefined} */
     let tocFoundPrintLabel;
-    if (status === 'match' && tocPage != null) {
+    if ((status === 'match' || (status === 'mismatch' && !tocMismatchReason)) && tocPage != null) {
       const exact = exactPrintPage(found[0]);
       // 펼침면 — 같은 장이라도 반대쪽 면에 있으면 쪽수 다름
       if (onListedPage === false || (exact != null && exact !== Math.floor(tocPage))) {
+        // 글자도 다르고 쪽수도 다르면 쪽수 다름을 먼저 알린다
         status = 'mismatch';
         tocMismatchReason = 'page-differs';
         tocFoundPrintLabel =
@@ -1108,7 +1209,7 @@ export function runTocBodyCheck(
             : formatPrintStamp(getPrintStamp(index, found[0].pageNum));
       }
     }
-    return { title, found, status, tocMismatchReason, tocFoundPrintLabel, score };
+    return { title, found, status, tocMismatchReason, tocFoundPrintLabel, score, onTitleLine };
   };
 
   entries.forEach(({ title: tocTitle, tocPage, titleAlts = [] }, tocLineIndex) => {
@@ -1130,6 +1231,33 @@ export function runTocBodyCheck(
         droppedPrefix = words[0];
       }
     }
+    // 그래도 못 찾으면 「제목 + 덧붙은 말」(예: 글 제목 + 유물 이름)로 나눠 본다.
+    // 제목은 제목 줄로 찾고, 덧붙은 말은 같은 쪽 어디에 있으면 일치 / 없으면 일치 + 수정 권고
+    /** @type {string | null} */
+    let missingSuffix = null;
+    if (best.status === 'missing' && !droppedPrefix && words.length >= 2) {
+      for (let k = words.length - 1; k >= 1; k--) {
+        const head = words.slice(0, k).join(' ');
+        const tail = words.slice(k).join(' ');
+        if (titleLooseKey(head).length < 2) continue;
+        if (TOC_NUMBER_ONLY_HEAD_RE.test(titleNotationKey(head))) continue;
+        const r = evaluate(head, tocPage);
+        if (!r?.found.length) continue;
+        const headPage = searchPages.find((pg) => pg.pageNum === r.found[0].pageNum);
+        // 글자 위치 정보가 있는 쪽이면 제목 줄이어야 한다
+        if (!r.onTitleLine && headPage?.itemRefs?.length) continue;
+        if (r.status !== 'match' && r.tocMismatchReason !== 'page-differs') continue;
+        const tailRe = buildTitleSearchRegex(tail);
+        const page = searchPages.find((pg) => pg.pageNum === r.found[0]?.pageNum);
+        const tailFound =
+          tailRe && page
+            ? findFirstValidTitleOnPages([page], tailRe, tail, headingLines)
+            : [];
+        best = { ...r, title: tocTitle };
+        if (!tailFound.length) missingSuffix = tail;
+        break;
+      }
+    }
     const { title, found, status, tocMismatchReason, tocFoundPrintLabel } = best;
 
     const chosen =
@@ -1138,7 +1266,7 @@ export function runTocBodyCheck(
     const outlineHint =
       status === 'missing' ? hints.get(tocTitle) ?? null : null;
     const caseAdvice =
-      status === 'match' && chosen && !droppedPrefix
+      status === 'match' && chosen && !droppedPrefix && !missingSuffix
         ? findCaseDifference(title, chosen.matchedText)
         : null;
 
@@ -1158,10 +1286,18 @@ export function runTocBodyCheck(
       tocFoundPrintLabel,
       tocPageBasis,
       tocPageBasisDiffers,
-      tocAdvice: droppedPrefix ? 'prefix' : caseAdvice ? 'case' : undefined,
+      tocAdvice: droppedPrefix
+        ? 'prefix'
+        : missingSuffix
+          ? 'suffix'
+          : caseAdvice
+            ? 'case'
+            : undefined,
       tocAdviceDetail: droppedPrefix
         ? { toc: droppedPrefix, body: '' }
-        : caseAdvice ?? undefined,
+        : missingSuffix
+          ? { toc: missingSuffix, body: '' }
+          : caseAdvice ?? undefined,
     });
   });
 
