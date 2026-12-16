@@ -138,6 +138,7 @@ const NOUN_WA_JOSA_ON_HEAD = /[\uAC00-\uD7A3]{2,}와$/u;
 
 /**
  * 사우디아라비⏎아와 — 줄바꿈 앞 한글을 head에 이어 조사 「와」 판정.
+ * 「궁⏎금해 했다」처럼 「-해」 앞말이 줄에서 갈린 경우에도 쓴다.
  * @param {string} headCapture
  * @param {RegExpExecArray} match
  */
@@ -445,8 +446,25 @@ export function shouldSkipAuxiliaryVerbMatch(rule, match) {
   const glued = isGluedAuxiliaryMatch(match);
 
   if (stemHead === '해') {
-    if (isLexicalHaeCompoundHead(headCapture)) return true;
-    if (AUX_FALSE_HAE_HEAD_CAPTURES.has(headCapture)) return true;
+    // 「궁⏎금해 했다」— 줄에서 갈린 앞 조각을 이어 보면 3음절 본용언이라 남긴다.
+    // 「위⏎해 하던」— 이으면 관형·부사 「위해」라 뺀다.
+    const joinedHead = softWrapJoinedHeadForNounWa(headCapture, match);
+    if (isLexicalHaeCompoundHead(headCapture) || AUX_FALSE_HAE_HEAD_CAPTURES.has(headCapture)) {
+      if (
+        joinedHead === headCapture ||
+        isLexicalHaeCompoundHead(joinedHead) ||
+        AUX_FALSE_HAE_HEAD_CAPTURES.has(joinedHead) ||
+        isNounRootHaeHead(joinedHead)
+      ) {
+        return true;
+      }
+    } else if (
+      headCapture === '해' &&
+      joinedHead !== headCapture &&
+      (isLexicalHaeCompoundHead(joinedHead) || AUX_FALSE_HAE_HEAD_CAPTURES.has(joinedHead))
+    ) {
+      return true;
+    }
   }
 
   if (isBareAeoConnectiveHeadOnly(stemHead, headCapture, glued, match)) {
