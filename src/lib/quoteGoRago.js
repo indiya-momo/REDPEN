@@ -11,24 +11,37 @@
  * - 「”하고」 「”라고」는 「고」 앞에 다른 글자가 있으므로 애초에 걸리지 않는다.
  * - 곧은 " 는 여는·닫는 모양이 같아서, 바로 앞이 공백·줄 처음이 아닐 때만 닫는 따옴표로 본다.
  * - 쪽 단위로 본다. 따옴표가 한 쪽 끝, 「고」가 다음 쪽 처음에 오는 경우는 잡지 못한다.
+ *
+ * 같은 모듈에서 「.”는」도 잡는다. 「온다.”는 말」 → 「온다.”라는 말」.
+ * - 따옴표 바로 앞이 문장 끝 부호(. ? ! …)일 때만 본다. 따옴표로 묶은 낱말에 붙은 주제 조사
+ *   (「“안아주기”는」)는 바른 표기라 잡지 않는다.
+ * - 「고」와 같이 공백·줄바꿈 한 번, 뒤에 한글이 이어지면 제외(「.”는데」), 큰따옴표만.
+ * - 뒤에 꾸밀 말 없이 주제로 쓰였으면(「“스스로 먹는다.”는 어떤 의미인가」) 「라는 말은」처럼 고친다.
  */
 
 export const QUOTE_GO_LABEL = '직접 인용 뒤 「라고」';
 export const QUOTE_GO_TIP =
   '큰따옴표로 직접 인용한 말 뒤에는 「고」가 아니라 「라고」를 쓴다 (「먹는다.”고」 → 「먹는다.”라고」)';
 
+export const QUOTE_NEUN_LABEL = '직접 인용 뒤 「라는」';
+export const QUOTE_NEUN_TIP =
+  '문장 끝 부호로 끝난 직접 인용 뒤에는 「는」이 아니라 「라는」을 쓴다 (「온다.”는 말」 → 「온다.”라는 말」, 뒤에 꾸밀 말이 없으면 「라는 말은」)';
+
 /** 닫는 큰따옴표 + (공백·줄바꿈 한 번) + 고 + 뒤에 한글 없음 */
 const QUOTE_GO_RE = /(?<=\S)(["”])([ \t]*(?:\r?\n[ \t]*)?)고(?![가-힣])/g;
 
+/** 문장 끝 부호 + 닫는 큰따옴표 + (공백·줄바꿈 한 번) + 는 + 뒤에 한글 없음 */
+const QUOTE_NEUN_RE = /(?<=[.?!…])(["”])([ \t]*(?:\r?\n[ \t]*)?)는(?![가-힣])/g;
+
 /**
  * @param {string} text
- * @returns {{ index: number, matchedText: string, suggestedText: string, kind: string }[]}
+ * @returns {{ index: number, matchedText: string, suggestedText: string, kind: string, label?: string, tip?: string }[]}
  */
 export function findQuoteGoHits(text) {
   const src = String(text ?? '');
   if (!src) return [];
   QUOTE_GO_RE.lastIndex = 0;
-  /** @type {{ index: number, matchedText: string, suggestedText: string, kind: string }[]} */
+  /** @type {{ index: number, matchedText: string, suggestedText: string, kind: string, label?: string, tip?: string }[]} */
   const hits = [];
   let m;
   while ((m = QUOTE_GO_RE.exec(src))) {
@@ -39,5 +52,16 @@ export function findQuoteGoHits(text) {
       kind: 'quote-go',
     });
   }
-  return hits;
+  QUOTE_NEUN_RE.lastIndex = 0;
+  while ((m = QUOTE_NEUN_RE.exec(src))) {
+    hits.push({
+      index: m.index,
+      matchedText: m[0],
+      suggestedText: `${m[1]}라는`,
+      kind: 'quote-neun',
+      label: QUOTE_NEUN_LABEL,
+      tip: QUOTE_NEUN_TIP,
+    });
+  }
+  return hits.sort((a, b) => a.index - b.index);
 }

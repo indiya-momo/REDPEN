@@ -14,7 +14,7 @@ import {
 import { LATIN_ACRONYM_JOSA_TIP } from './latinAcronymJosa.js';
 import { TITLE_BRACKET_MIX_TIP } from './titleBracketMix.js';
 import { MIDDLE_DOT_MIX_TIP } from './middleDotMix.js';
-import { QUOTE_GO_TIP } from './quoteGoRago.js';
+import { QUOTE_GO_TIP, QUOTE_NEUN_TIP } from './quoteGoRago.js';
 import { SENTENCE_END_PAREN_MIX_TIP } from './sentenceEndParenMix.js';
 
 /** @typedef {'numberUnit' | 'dependentRieulKka' | 'punct' | 'punctShape' | 'punctPair' | 'nonAeoAux' | 'unlistedNounNoun' | 'latinAcronymJosa' | 'titleBracketMix' | 'josaAttach'} SpacingFolderBundleId */
@@ -70,6 +70,7 @@ export const SPACING_FOLDER_BUNDLES = Object.freeze([
     tipLines: Object.freeze([
       PUNCT_SPACING_TIP,
       QUOTE_GO_TIP,
+      QUOTE_NEUN_TIP,
       SENTENCE_END_PAREN_MIX_TIP,
     ]),
   }),
