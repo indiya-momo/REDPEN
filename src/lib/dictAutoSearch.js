@@ -34,6 +34,7 @@ import { formatVariantPairsLabel } from './spellingFindReplaces.js';
 import { collectSheetLoanwordRanges, charRangesOverlap } from './spacingFolderCheck.js';
 import { isStdictArrowRedirectKey } from './stdictArrowKeys.js';
 import { sentenceBounds } from './nounNounSpan.js';
+import { UNIFY_TRAILING_JOSA } from './unifyHangulBasics.js';
 import {
   dictAutoSearchMorphWindow,
   isMeaningSplitNoise,
@@ -332,6 +333,76 @@ function isInsideSingleQuoteMarks(text, start, end) {
 const NOT_MEANING_SPLIT_JOINED = new Set(['그다음', '그동안', '저번', '요번']);
 
 /**
+ * NOT_MEANING_SPLIT_JOINED를 앞 조각(그·저·요)과 뒤 명사로 나눈 것.
+ * 일반 경로는 한글 덩어리를 통째로 보므로 「그 다음에는」(뒤 조각에 조사)이나
+ * 줄 끝에서 갈린 「그 \n다음에」를 놓친다. 이 네 말만 따로 찾는다.
+ */
+const FORCED_JOIN_SPLITS = Object.freeze([
+  Object.freeze({ front: '그', tail: '다음' }),
+  Object.freeze({ front: '그', tail: '동안' }),
+  Object.freeze({ front: '저', tail: '번' }),
+  Object.freeze({ front: '요', tail: '번' }),
+]);
+
+/** 뒤 명사 뒤에 붙어도 되는 조사(없어도 된다). */
+const FORCED_JOIN_JOSA = new Set([
+  ...UNIFY_TRAILING_JOSA,
+  '에는',
+  '에야',
+  '에만',
+  '엔',
+  '에서야',
+]);
+
+/**
+ * 「그 다음에는」「그 \n다음」처럼 띄어 쓴 그다음·그동안·저번·요번.
+ * 앞 조각과 뒤 명사 사이에 공백이 있어야 한다(줄 끝 공백 뒤 줄바꿈 포함). 뒤 명사 뒤에는 조사만 온다.
+ * 지적 구간은 앞 조각부터 뒤 명사 끝까지다(조사 빼고).
+ * @param {string} text
+ */
+function findForcedNounJoinHits(text) {
+  /** @type {ReturnType<typeof makeHit>[]} */
+  const hits = [];
+  HANGUL_RUN.lastIndex = 0;
+  /** @type {{ text: string, index: number, end: number }[]} */
+  const runs = [];
+  let match;
+  while ((match = HANGUL_RUN.exec(text)) !== null) {
+    runs.push({ text: match[0].normalize('NFC'), index: match.index, end: match.index + match[0].length });
+  }
+  for (let i = 0; i < runs.length - 1; i += 1) {
+    const front = runs[i];
+    const next = runs[i + 1];
+    const between = text.slice(front.end, next.index);
+    // 줄 끝 공백 없이 줄이 바뀐 「그\n동안」은 한 말이 줄에서 갈린 것이라 세지 않는다.
+    if (!/^\s+$/.test(between) || !/[ \t\u00A0\u3000]/.test(between)) continue;
+    if (between.split('\n').length > 2) continue;
+    if (digitImmediatelyBefore(text, front.index)) continue;
+    if (notAtEojeolStart(text, front.index)) continue;
+    for (const pair of FORCED_JOIN_SPLITS) {
+      if (front.text !== pair.front) continue;
+      if (!next.text.startsWith(pair.tail)) continue;
+      const rest = next.text.slice(pair.tail.length);
+      if (rest && !FORCED_JOIN_JOSA.has(rest)) continue;
+      const tailEnd = next.index + pair.tail.length;
+      hits.push({
+        index: front.index,
+        matchedText: text.slice(front.index, tailEnd),
+        suggestedText: `${pair.front}${pair.tail}`,
+        dest: /** @type {'spelling'} */ ('spelling'),
+        forcedJoin: true,
+        firstPieceStart: front.index,
+        firstPieceEnd: front.end,
+        lastPieceStart: next.index,
+        lastPieceEnd: tailEnd,
+      });
+      break;
+    }
+  }
+  return hits;
+}
+
+/**
  * 1·2번에 걸려 맞춤법으로는 버리는 후보. 붙인 꼴이 명사 등재일 때만 뜻 갈림 후보로 남긴다.
  * 맞춤법 탐지 칸을 소비하지 않는다.
  * @param {ReturnType<typeof makeHit>[]} hits
@@ -396,12 +467,23 @@ export function findDictAutoSearchHits(text, kind) {
         const joined = tokenTexts.join('');
         if (isStdictArrowRedirectKey(joined)) continue;
         if (!posMatches(kind, joined)) continue;
-        hits.push(makeHit(text, slice, dest));
+        hits.push(
+          forceNounJoin
+            ? { ...makeHit(text, slice, dest), forcedJoin: true }
+            : makeHit(text, slice, dest),
+        );
         taken = len;
         break;
       }
       i += taken || 1;
     }
+  }
+  if (kind === 'noun') {
+    const taken = new Set(hits.map((hit) => hit.index));
+    for (const hit of findForcedNounJoinHits(text)) {
+      if (!taken.has(hit.index)) hits.push(hit);
+    }
+    hits.sort((a, b) => a.index - b.index);
   }
   return hits;
 }
@@ -543,9 +625,12 @@ export function buildDictAutoSearchGroups(pages, sheetGroups, enabled, opts = {}
             continue;
           }
         }
+        // 그다음·그동안·저번·요번: Kiwi는 앞 「그·저·요」를 늘 관형사(MM)로 보므로
+        // 명사+명사 읽기를 요구하면 띄운 꼴이 하나도 안 나온다. 뒤 명사 판정(위)만 본다.
         if (
-          (spec.kind === 'noun' && hit.dest === 'spelling') ||
-          spec.kind === 'split'
+          !hit.forcedJoin &&
+          ((spec.kind === 'noun' && hit.dest === 'spelling') ||
+            spec.kind === 'split')
         ) {
           const bounds = sentenceBounds(text, start, end);
           const sentence = text.slice(bounds.from, bounds.to);
@@ -561,7 +646,7 @@ export function buildDictAutoSearchGroups(pages, sheetGroups, enabled, opts = {}
             continue;
           }
         }
-        const surface = hit.matchedText.replace(/[ \t\u00A0\u3000]+/g, ' ').trim();
+        const surface = hit.matchedText.replace(/\s+/g, ' ').trim();
         const pairKey = `${hit.dest}\0${surface}\0${hit.suggestedText}`;
         const instance = hit.dest === 'split'
           ? {

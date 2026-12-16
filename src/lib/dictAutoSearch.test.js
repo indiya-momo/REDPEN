@@ -302,7 +302,7 @@ describe('dictAutoSearch', () => {
     expect(groups).toEqual([]);
   });
 
-  it('관형사로 읽히면 붙여 쓰기와 뜻 갈림 모두 내지 않는다', () => {
+  it('관형사로 읽히면 붙여 쓰기와 뜻 갈림 모두 내지 않는다(그다음·그동안·저번·요번만 붙여 쓰기)', () => {
     const analyze = (window) => {
       const pair = window.match(/([\uAC00-\uD7A3]+) ([\uAC00-\uD7A3]+)/);
       if (!pair) return nngRuns(window);
@@ -334,7 +334,49 @@ describe('dictAutoSearch', () => {
       { noun: true, meaningSplit: true },
       { analyze },
     );
-    expect(groups).toEqual([]);
+    // Kiwi는 앞 「그·저·요」를 늘 관형사로 본다. 이 넷은 띄어 써도 다른 뜻이 없어 붙여 쓰기로 낸다.
+    expect(groups.map((group) => [group.category, group.label])).toEqual([
+      ['spelling', '그 다음 → 그다음'],
+      ['spelling', '그 동안 → 그동안'],
+      ['spelling', '저 번 → 저번'],
+      ['spelling', '요 번 → 요번'],
+    ]);
+  });
+
+  it('그다음: 뒤 조각에 조사가 붙거나 줄 끝 공백 뒤 줄이 바뀌어도 잡는다 (베이비 위스퍼 1872·5964줄)', () => {
+    const analyze = (window) => {
+      const tokens = [];
+      for (const m of window.matchAll(/[\uAC00-\uD7A3]+/g)) {
+        if (m[0] === '그') {
+          tokens.push({ str: '그', tag: 'MM', position: m.index, length: 1 });
+        } else if (m[0].startsWith('다음')) {
+          tokens.push({ str: '다음', tag: 'NNG', position: m.index, length: 2 });
+          if (m[0].length > 2) {
+            tokens.push({ str: m[0].slice(2), tag: 'JKB', position: m.index + 2, length: m[0].length - 2 });
+          }
+        } else {
+          tokens.push({ str: m[0], tag: 'NNG', position: m.index, length: m[0].length });
+        }
+      }
+      return { tokens };
+    };
+    const groups = buildDictAutoSearchGroups(
+      [
+        { pageNum: 1, text: '수유를 한다. 그 \n다음에 활동 시간을 갖는다.' },
+        { pageNum: 2, text: '로 시작하자. 그 다음에는 작은 식탁이나' },
+      ],
+      [],
+      { noun: true },
+      { analyze },
+    );
+    expect(groups.map((group) => [group.label, group.instances.map((i) => i.pageNum)])).toEqual([
+      ['그 다음 → 그다음', [1, 2]],
+    ]);
+  });
+
+  it('그다음: 줄 끝 공백 없이 갈린 말, 조사 아닌 뒷말은 잡지 않는다', () => {
+    const hits = findDictAutoSearchHits('사라지는데, 그\n동안 임기 저 번호 그 다음날', 'noun');
+    expect(hits.filter((hit) => hit.forcedJoin)).toEqual([]);
   });
 
   it('뜻 갈림을 켜도 기존 맞춤법 지적은 그대로다', () => {
