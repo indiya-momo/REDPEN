@@ -12,8 +12,9 @@ import {
   PUNCT_SHAPE_TIP,
 } from './punctuationPairSpacing.js';
 import { LATIN_ACRONYM_JOSA_TIP } from './latinAcronymJosa.js';
+import { TITLE_BRACKET_MIX_TIP } from './titleBracketMix.js';
 
-/** @typedef {'numberUnit' | 'dependentRieulKka' | 'punct' | 'punctShape' | 'punctPair' | 'nonAeoAux' | 'unlistedNounNoun' | 'latinAcronymJosa' | 'josaAttach'} SpacingFolderBundleId */
+/** @typedef {'numberUnit' | 'dependentRieulKka' | 'punct' | 'punctShape' | 'punctPair' | 'nonAeoAux' | 'unlistedNounNoun' | 'latinAcronymJosa' | 'titleBracketMix' | 'josaAttach'} SpacingFolderBundleId */
 
 /** 기본 끔. 나머지는 기본 켬. 저장값이 있으면 그걸 따른다. */
 const SPACING_FOLDER_OPTIONAL_IDS = new Set(['punctShape', 'punctPair']);
@@ -103,6 +104,12 @@ export const SPACING_FOLDER_BUNDLES = Object.freeze([
     example: Object.freeze({ find: 'SNS을', replace: 'SNS를' }),
     moduleIds: Object.freeze(['latin-josa']),
     tipLines: Object.freeze([LATIN_ACRONYM_JOSA_TIP]),
+  }),
+  Object.freeze({
+    bundleId: 'titleBracketMix',
+    label: '작품명 괄호 모양',
+    moduleIds: Object.freeze(['title-bracket-mix']),
+    tipLines: Object.freeze([TITLE_BRACKET_MIX_TIP]),
   }),
   Object.freeze({
     bundleId: 'josaAttach',

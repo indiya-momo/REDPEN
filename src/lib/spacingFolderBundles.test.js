@@ -29,6 +29,7 @@ describe('spacingFolderBundles', () => {
       'nonAeoAux',
       'unlistedNounNoun',
       'latinAcronymJosa',
+      'titleBracketMix',
       'josaAttach',
     ]);
     expect(getSpacingFolderBundle('numberUnit')?.moduleIds).toEqual([
@@ -86,6 +87,12 @@ describe('spacingFolderBundles', () => {
       find: 'SNS을',
       replace: 'SNS를',
     });
+    expect(getSpacingFolderBundle('titleBracketMix')?.moduleIds).toEqual([
+      'title-bracket-mix',
+    ]);
+    expect(getSpacingFolderBundle('titleBracketMix')?.label).toBe(
+      '작품명 괄호 모양',
+    );
     expect(getSpacingFolderBundle('josaAttach')?.moduleIds).toEqual([
       'josa-attach',
       'mot-gat',
@@ -107,6 +114,7 @@ describe('spacingFolderBundles', () => {
       nonAeoAux: true,
       unlistedNounNoun: true,
       latinAcronymJosa: true,
+      titleBracketMix: true,
       josaAttach: true,
     });
     expect(isSpacingFolderAlwaysOn('punct')).toBe(true);
@@ -125,6 +133,7 @@ describe('spacingFolderBundles', () => {
         nonAeoAux: false,
         unlistedNounNoun: false,
         latinAcronymJosa: false,
+        titleBracketMix: false,
         josaAttach: false,
         futureKey: true,
       }),
@@ -137,6 +146,7 @@ describe('spacingFolderBundles', () => {
       nonAeoAux: false,
       unlistedNounNoun: false,
       latinAcronymJosa: false,
+      titleBracketMix: false,
       josaAttach: false,
     });
     expect(normalizeSpacingFolderEnabled({ numberUnit: false })).toEqual({
@@ -148,6 +158,7 @@ describe('spacingFolderBundles', () => {
       nonAeoAux: true,
       unlistedNounNoun: true,
       latinAcronymJosa: true,
+      titleBracketMix: true,
       josaAttach: true,
     });
     expect(normalizeSpacingFolderEnabled(null)).toEqual(
@@ -189,6 +200,7 @@ describe('spacingFolderBundles', () => {
       'non-aeo-aux',
       'unlisted-noun-noun',
       'latin-josa',
+      'title-bracket-mix',
       'josa-attach',
       'mot-gat',
     ]);
@@ -212,6 +224,7 @@ describe('spacingFolderBundles', () => {
       'non-aeo-aux',
       'unlisted-noun-noun',
       'latin-josa',
+      'title-bracket-mix',
       'josa-attach',
       'mot-gat',
     ]);

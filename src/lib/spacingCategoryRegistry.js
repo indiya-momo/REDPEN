@@ -88,6 +88,11 @@ import {
   findPunctShapeBookHits,
 } from './punctuationPairSpacing.js';
 import {
+  TITLE_BRACKET_MIX_LABEL,
+  TITLE_BRACKET_MIX_TIP,
+  findTitleBracketMixBookHits,
+} from './titleBracketMix.js';
+import {
   UNLISTED_POS_NOUN_LABEL,
   UNLISTED_POS_NOUN_TIP,
   findUnlistedPosNounSpacingHits,
@@ -214,6 +219,13 @@ export const SPACING_CATEGORY_DEFS = [
     tip: PUNCT_SHAPE_TIP,
     findHits: () => [],
     findBookHits: findPunctShapeBookHits,
+  },
+  {
+    id: 'title-bracket-mix',
+    label: TITLE_BRACKET_MIX_LABEL,
+    tip: TITLE_BRACKET_MIX_TIP,
+    findHits: () => [],
+    findBookHits: findTitleBracketMixBookHits,
   },
   {
     id: 'non-aeo-aux',

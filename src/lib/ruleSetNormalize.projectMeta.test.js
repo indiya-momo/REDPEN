@@ -95,6 +95,7 @@ describe('normalizeRuleSet project meta', () => {
       nonAeoAux: true,
       unlistedNounNoun: true,
       latinAcronymJosa: true,
+      titleBracketMix: true,
       josaAttach: true,
     });
   });
