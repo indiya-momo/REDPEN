@@ -259,7 +259,7 @@ describe('auxiliaryDictSolid', () => {
     expect(texts).toEqual(['해보이는']);
   });
 
-  it('붙여 쓴 표면도 추출본 등재면 합성어로 표시한다', async () => {
+  it.skipIf(!kiwiReady)('붙여 쓴 표면도 추출본 등재면 합성어로 표시한다', async () => {
     const groups = [
       auxGroup('verb-gada', '(아/어) + 가다', '쉬어가라고'),
     ];
@@ -300,7 +300,7 @@ describe('auxiliaryDictSolid', () => {
     expect(auxiliaryDictSolidStdictCallCount().lastRun).toBe(0);
   });
 
-  it('등재 뱃지도 보조용언 기본형이 아니면 내지 않는다', async () => {
+  it.skipIf(!kiwiReady)('등재 뱃지도 보조용언 기본형이 아니면 내지 않는다', async () => {
     const groups = [
       auxGroup('verb-naeda', '(아/어) + 내다', '들어 내가'),
       auxGroup('verb-jida', '(아/어) + 지다', '주가와 지난'),
