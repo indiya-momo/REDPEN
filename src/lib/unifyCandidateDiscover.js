@@ -70,6 +70,10 @@ import {
   stripUnifyPunctuationNoise,
 } from './unifyCandidateNormalize.js';
 import { shouldRejectUnifyCandidateNoise } from './unifyNoiseList.js';
+import {
+  monoNounTailShape,
+  monoNounTailSpacedVariant,
+} from './unifyMonoNounTail.js';
 
 export {
   hangulSyllableCount,
@@ -266,6 +270,22 @@ function prepareUnifyOccurrenceCandidate(rawMatched, minHangul) {
     stripUnifyPunctuationNoise(normalizeUnifyVariant(matchedText)),
   );
   if (!withPunctStripped) return null;
+  // 엄마 젖 / 엄마젖 — 뒤 조각이 한 글자 명사인 띄움형. 사전 명사 두 개일 때만
+  // 받는다(unifyMonoNounTail.js). 2음절 가드는 아래에서 그대로.
+  if (/\s/.test(withPunctStripped) && monoNounTailShape(withPunctStripped)) {
+    const monoTail = monoNounTailSpacedVariant(withPunctStripped);
+    if (monoTail) {
+      const monoKey = monoTail.replace(/\s+/g, '');
+      if (shouldRejectUnifyCandidateNoise(monoTail, monoKey)) return null;
+      return {
+        variant: monoTail,
+        key: monoKey,
+        matchedText,
+        withPunctStripped,
+        punctTokens: null,
+      };
+    }
+  }
   if (/\s/.test(withPunctStripped) && !isValidSpacedUnifyVariant(withPunctStripped)) {
     return null;
   }
