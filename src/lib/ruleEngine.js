@@ -426,6 +426,18 @@ function pageViewForCompoundFind(_rule, page) {
   return { text: page.text, itemRefs: page.itemRefs };
 }
 
+/**
+ * 매치 안에 줄바꿈이 있고, 그 줄바꿈을 낀 공백 덩어리에 가로 공백이 한 칸 이상 있는지.
+ * (「안아 ⏎줄거야」는 참, 「안아⏎주어야」는 거짓)
+ * @param {string} matched
+ */
+function isSpacedLineBreakMatch(matched) {
+  const runs = String(matched ?? '').match(/\s+/g) ?? [];
+  return runs.some(
+    (run) => /[\r\n]/.test(run) && /[^\S\r\n]/.test(run),
+  );
+}
+
 function applyCompoundFindByLines(rule, page, byKey, globalExcludePhrases) {
   const regex = compileRuleRegex(rule);
   if (!regex) return;
@@ -447,9 +459,14 @@ function applyCompoundFindByLines(rule, page, byKey, globalExcludePhrases) {
             chunks.push({ line, lineStart: offset });
             offset += line.length + 1;
           }
+          // 본용언+보조용언: 줄 끝 공백 뒤 줄이 바뀐 「안아 ⏎줄거야」는 줄 단위로는 못 찾는다.
+          // 쪽 전체를 한 번 더 훑어 줄바꿈을 낀 매치만 받는다(아래 crossLineOnly).
+          if (rule.patternKind === 'auxiliary-verb') {
+            chunks.push({ line: searchText, lineStart: 0, crossLineOnly: true });
+          }
           return chunks;
         })();
-  for (const { line, lineStart } of scanChunks) {
+  for (const { line, lineStart, crossLineOnly } of scanChunks) {
     if (!line) continue;
 
     const re = new RegExp(regex.source, regex.flags);
@@ -459,6 +476,9 @@ function applyCompoundFindByLines(rule, page, byKey, globalExcludePhrases) {
         re.lastIndex += 1;
         continue;
       }
+      // 같은 줄 매치는 줄 단위에서 이미 받았다. 줄바꿈 앞뒤에 공백이 없으면(「안아⏎주어야」)
+      // 한 어절이 줄에서 갈린 것이라 띄어 쓴 꼴로 세지 않는다.
+      if (crossLineOnly && !isSpacedLineBreakMatch(match[0])) continue;
       const globalIndex = lineStart + match.index;
       // 본조 필터(앞 어절·의존명사)가 윗줄을 보도록 페이지 좌표로 넘긴다.
       const matchEnd = globalIndex + match[0].length;

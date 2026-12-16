@@ -219,6 +219,32 @@ describe('ruleEngine', () => {
     expect(hits.some((h) => /만들어\s+내/.test(h))).toBe(true);
   });
 
+  it('auxiliary-verb — 줄 끝 공백 뒤 줄이 바뀐 띄움(안아 ⏎줄거야)도 잡는다 (베이비 위스퍼 9691줄)', () => {
+    const rules = buildAuxiliaryVerbFindRules('아 줄');
+    const page = {
+      pageNum: 1,
+      text: '엄마는 나를 더 안아 \n줄거야’ 이렇게 엄마는',
+      items: [],
+      itemRefs: [],
+    };
+    const { results } = runRuleCheck([page], rules);
+    const hits = results.flatMap((g) => g.instances.map((i) => i.matchedText));
+    expect(hits).toHaveLength(1);
+    expect(hits[0]).toMatch(/^안아\s+줄거야$/);
+  });
+
+  it('auxiliary-verb — 줄 끝 공백 없이 갈린 어절(안아⏎주어야)은 띄움으로 세지 않는다', () => {
+    const rules = buildAuxiliaryVerbFindRules('아 주');
+    const page = {
+      pageNum: 1,
+      text: '어릴 때 많이 안아\n주어야 했을 것이다.',
+      items: [],
+      itemRefs: [],
+    };
+    const { results } = runRuleCheck([page], rules);
+    expect(results.flatMap((g) => g.instances)).toEqual([]);
+  });
+
   it('명사+명사 합성어는 줄바꿈으로 나뉜 경제/성장을 잡는다', () => {
     const rules = buildCompoundFindRules('경제 성장');
     const { results } = runRuleCheck(
