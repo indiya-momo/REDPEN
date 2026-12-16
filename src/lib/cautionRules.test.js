@@ -870,3 +870,26 @@ describe('261209 주의 오탐', () => {
     ).toBe(true);
   });
 });
+
+describe('bon-bojo-jalhada 잘 할·잘할 꼴', () => {
+  it('「더 잘 할」「무엇을 잘 할」도 카드에 오른다 (베이비 위스퍼 722·2535줄)', () => {
+    const enabled = Object.fromEntries(
+      CAUTION_RULES.map((r) => [r.id, r.id === 'bon-bojo-jalhada']),
+    );
+    const rules = buildCautionCheckRules(enabled);
+    const pages = [
+      {
+        pageNum: 36,
+        text: '아기는 더 잘 할 수 있다. 무엇을 잘할 수 있을까? 지금 잘 하고 있습니다.',
+        items: [],
+        itemRefs: [],
+      },
+    ];
+    const { results, errors } = runRuleCheck(pages, rules);
+    expect(errors).toEqual([]);
+    const texts = results.flatMap((g) => g.instances.map((i) => i.matchedText.trim()));
+    expect(texts.some((t) => /잘 할$/.test(t))).toBe(true);
+    expect(texts.some((t) => /잘할$/.test(t))).toBe(true);
+    expect(texts.some((t) => /잘 하$/.test(t))).toBe(true);
+  });
+});
