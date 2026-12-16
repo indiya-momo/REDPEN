@@ -16,7 +16,7 @@ import {
 } from '../../lib/checkResultUtils.js';
 import { trackCheckRun, trackResultViewed } from '../../lib/analytics.js';
 import {
-  hasTocBodyEntries,
+  extractTocTextFromPdfPages,
   runTocBodyCheck,
 } from '../lib/tocBodyCheck.js';
 import { assertBetaDailyCheckOrAlert } from '../../lib/betaDailyQuota.js';
@@ -30,8 +30,7 @@ export const TOC_BODY_RESULT_SOURCE = 'toc-body';
  *   tocBodyText: string,
  *   tocBodyStartPage?: number | null,
  *   tocBodyExcludePages?: string,
- *   mapPrintPageToSystem?: (printPage: number) => number,
- *   mapSystemPageToPrint?: (systemPage: number) => number,
+ *   filePageToPrintLabel?: (pageNum: number) => string,
  *   printedPagesActive?: boolean,
  *   pageTexts: import('../../lib/pdfService.js').PageData[],
  *   currentPage: number,
@@ -48,8 +47,7 @@ export function useTocBodyCheck({
   tocBodyText,
   tocBodyStartPage = null,
   tocBodyExcludePages = '',
-  mapPrintPageToSystem,
-  mapSystemPageToPrint,
+  filePageToPrintLabel,
   printedPagesActive = false,
   pageTexts,
   currentPage,
@@ -105,16 +103,12 @@ export function useTocBodyCheck({
       alert('먼저 PDF를 업로드하세요.');
       return;
     }
-    if (!hasTocBodyEntries(tocBodyText)) {
-      alert('목차 항목을 입력하세요.');
-      return;
-    }
-    if (!printedPagesActive) {
-      alert(
-        '파일 - 원고 페이지 맞추기가 필요합니다.\n\n맞춤법 탭에서 맞췄거나, 표기 통일 탭 「목차 · 본문」에서 원고에 보이는 쪽 번호를 입력하고 확인을 누르세요.',
-      );
-      return;
-    }
+    const extracted = extractTocTextFromPdfPages(
+      pageTexts,
+      tocBodyExcludePages,
+      filePageToPrintLabel,
+    );
+    const tocText = extracted || String(tocBodyText ?? '').trim();
 
     if (
       !(await assertBetaDailyCheckOrAlert(authUid, {
@@ -131,14 +125,13 @@ export function useTocBodyCheck({
 
     const groups = runTocBodyCheck(
       pageTexts,
-      tocBodyText,
+      tocText,
       tocBodyStartPage,
       tocBodyExcludePages,
-      mapPrintPageToSystem,
-      mapSystemPageToPrint,
+      filePageToPrintLabel,
     );
     setResults(groups);
-    setCheckDone(groups.length > 0);
+    setCheckDone(true);
     setResultVisibility((prev) =>
       clearVisibilityForSource(normalizeResultVisibilityState(prev), TOC_BODY_RESULT_SOURCE),
     );
@@ -158,7 +151,7 @@ export function useTocBodyCheck({
     );
     trackResultViewed({ scope: 'toc-body', findingCount });
 
-    setCurrentPage(1);
+    if (inst) setCurrentPage(inst.pageNum);
     setIsProcessing(false);
     setProgress(null);
     await afterCheckRef.current?.();
@@ -167,9 +160,7 @@ export function useTocBodyCheck({
     tocBodyText,
     tocBodyStartPage,
     tocBodyExcludePages,
-    mapPrintPageToSystem,
-    mapSystemPageToPrint,
-    printedPagesActive,
+    filePageToPrintLabel,
     setCurrentPage,
     setIsProcessing,
     setProgress,

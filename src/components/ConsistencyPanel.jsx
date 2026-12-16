@@ -69,6 +69,8 @@ import DetailsChevron, { detailsOpenOnceRef } from './DetailsChevron.jsx';
  *   onTocBodyTextChange?: (text: string) => void,
  *   tocBodyExcludePages?: string,
  *   onTocBodyExcludePagesChange?: (value: string) => void,
+ *   tocBodyTotalPages?: string,
+ *   onTocBodyTotalPagesChange?: (value: string) => void,
  *   printedPagesActive?: boolean,
  *   currentSystemPage?: number,
  *   currentPrintedLabel?: string,
@@ -136,6 +138,7 @@ import DetailsChevron, { detailsOpenOnceRef } from './DetailsChevron.jsx';
  *   unifyResults?: import('react').ReactNode,
  *   findResults?: import('react').ReactNode,
  *   manualList?: import('react').ReactNode,
+ *   tocResults?: import('react').ReactNode,
  * }} props
  */
 export default function ConsistencyPanel({
@@ -151,6 +154,8 @@ export default function ConsistencyPanel({
   onTocBodyTextChange = () => {},
   tocBodyExcludePages = '',
   onTocBodyExcludePagesChange = () => {},
+  tocBodyTotalPages = '',
+  onTocBodyTotalPagesChange = () => {},
   printedPagesActive = false,
   currentSystemPage = 1,
   currentPrintedLabel = '',
@@ -195,6 +200,7 @@ export default function ConsistencyPanel({
   unifyResults = null,
   findResults = null,
   manualList = null,
+  tocResults = null,
 }) {
   const [findInput, setFindInput] = useState('');
   const [dismissedFindExamples, setDismissedFindExamples] = useState(
@@ -560,6 +566,8 @@ export default function ConsistencyPanel({
           onTocBodyTextChange={onTocBodyTextChange}
           tocBodyExcludePages={tocBodyExcludePages}
           onTocBodyExcludePagesChange={onTocBodyExcludePagesChange}
+          tocBodyTotalPages={tocBodyTotalPages}
+          onTocBodyTotalPagesChange={onTocBodyTotalPagesChange}
           printedPagesActive={printedPagesActive}
           currentSystemPage={currentSystemPage}
           currentPrintedLabel={currentPrintedLabel}
@@ -572,7 +580,9 @@ export default function ConsistencyPanel({
           hasPdf={hasPdf}
           isProcessing={isProcessing}
           checkQuotaBlocked={checkQuotaBlocked}
-        />
+        >
+          {tocResults}
+        </TocBodySetupPanel>
       ) : (
         <section
           className="consistency-section-box consistency-toc-section consistency-toc-section--disabled"
@@ -582,7 +592,7 @@ export default function ConsistencyPanel({
             id="consistency-toc-heading"
             className="printed-page-setup__title consistency-panel-section-title panel-criteria-heading"
           >
-            목차 · 본문 일치 확인 🚧
+            목차 · 본문 일치 확인(개발중)
           </p>
           <p className="hint consistency-toc-section__hint">
             열심히 준비하고 있어요 · ฅ•ω•ฅ
