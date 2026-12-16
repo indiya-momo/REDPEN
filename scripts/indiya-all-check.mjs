@@ -683,6 +683,14 @@ async function main() {
   )
   mkdirSync(outDir, { recursive: true })
 
+  // 사전 파일 4개 중 하나라도 못 받으면 빈 사전으로 조용히 넘어가지 않고 여기서 멈춘다.
+  const { publicAssetUrl } = await import('../src/lib/publicAssetUrl.js')
+  const { assertCheckScriptDictFilesReachable } = await import(
+    '../src/lib/checkScriptDictFiles.js'
+  )
+  await assertCheckScriptDictFilesReachable({ urlFor: (p) => publicAssetUrl(p) })
+  console.log('dict files ok')
+
   await bootKiwi()
 
   const spellingPath = path.join(outDir, 'spelling.tsv')
