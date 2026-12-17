@@ -54,11 +54,13 @@ export const SPACING_FOLDER_BUNDLES = Object.freeze([
     moduleIds: Object.freeze([
       'adnominal-dep',
       'n-ji',
+      'digit-man',
       'n-ba',
       'rieul-kka',
     ]),
     tipLines: Object.freeze([
       '관형사형 어미 뒤 의존명사(수·것·거·만큼·지·데·무렵·녘·때문·동안)는 띄어 씀 (맞춤법 제42항·형태소 확인)',
+      '숫자+시간 단위 뒤 「만」(40분 만에)도 띄어 씀. 「10분만 기다려」의 조사 「만」은 잡지 않는다.',
       '무렵·녘·때문·동안은 붙여 쓴 전체가 『표준국어대사전』 표제어이면 잡지 않는다. 관형사(그·이)나 명사 뒤의 때문·동안은 잡지 않는다.',
     ]),
   }),
