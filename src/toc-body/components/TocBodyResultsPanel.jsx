@@ -80,14 +80,14 @@ function TocBodyResultCard({
               <span className="toc-advice-chip">{adviceChip}</span>
             ) : null}
           </span>
-          {tocStatus === 'mismatch' && first ? (
+          {tocStatus === 'mismatch' && first && !group.tocHashira ? (
             <span className="result-card-tip-inline">
               본문: 「{first.matchedText}」
             </span>
           ) : null}
         </div>
       </div>
-      {tocStatus === 'missing' ? (
+      {tocStatus === 'missing' && !group.tocHashira ? (
         <p className="toc-result-missing-hint">
           본문에서 찾지 못했습니다.
           {group.outlineHint ? (
@@ -104,6 +104,9 @@ function TocBodyResultCard({
         </p>
       ) : (
         <>
+          {group.tocHashira && group.hashiraIssue === 'absent' ? (
+            <p className="toc-result-missing-hint">없음</p>
+          ) : null}
           {group.tocMismatchReason === 'body-mention-only' ? (
             <p className="toc-result-missing-hint">
               PDF에 소제목 줄 텍스트가 없거나, 본문·그림 라벨
@@ -142,31 +145,41 @@ function TocBodyResultCard({
               쪽에 없습니다.
             </p>
           ) : null}
-          <ResultPageSummary
-            instances={group.instances}
-            currentPage={currentPage}
-            selectedInstance={selectedInstance}
-            formatPageLabel={(systemPage) => {
-              const shown = tocResultDisplayPage(group);
-              return shown != null
-                ? appendPageLabelSuffix(shown)
-                : pageLabel(systemPage);
-            }}
-            onSelectPage={(pageNum) =>
-              onSelectPageInGroup(pageNum, group.instances)
-            }
-            onSelectInstance={onSelectInstance}
-            isInstanceVisible={
-              isInstanceVisible
-                ? (inst) => isInstanceVisible(group, inst)
-                : undefined
-            }
-            onToggleInstanceVisibility={
-              onToggleInstanceVisibility
-                ? (inst) => onToggleInstanceVisibility(group, inst)
-                : undefined
-            }
-          />
+          {group.instances.length > 0 ? (
+            <ResultPageSummary
+              instances={group.instances}
+              currentPage={currentPage}
+              selectedInstance={selectedInstance}
+              formatPageLabel={(systemPage) => {
+                if (group.tocHashira) {
+                  const inst = group.instances.find((i) => i.pageNum === systemPage);
+                  const print =
+                    inst?.printPage ?? tocResultDisplayPage(group);
+                  return print != null
+                    ? appendPageLabelSuffix(print)
+                    : pageLabel(systemPage);
+                }
+                const shown = tocResultDisplayPage(group);
+                return shown != null
+                  ? appendPageLabelSuffix(shown)
+                  : pageLabel(systemPage);
+              }}
+              onSelectPage={(pageNum) =>
+                onSelectPageInGroup(pageNum, group.instances)
+              }
+              onSelectInstance={onSelectInstance}
+              isInstanceVisible={
+                isInstanceVisible
+                  ? (inst) => isInstanceVisible(group, inst)
+                  : undefined
+              }
+              onToggleInstanceVisibility={
+                onToggleInstanceVisibility
+                  ? (inst) => onToggleInstanceVisibility(group, inst)
+                  : undefined
+              }
+            />
+          ) : null}
         </>
       )}
     </div>
@@ -209,8 +222,12 @@ export default function TocBodyResultsPanel({
   const pageLabel = formatPageLabel ?? ((p) => `${p}`);
   const itemCount = sections.reduce(
     (n, section) =>
-      n +
-      section.groups.filter((g) => g.tocStatus !== 'outline-extra').length,
+      section.id === 'hashira'
+        ? n
+        : n +
+          section.groups.filter(
+            (g) => g.tocStatus !== 'outline-extra' && !g.tocHashira,
+          ).length,
     0,
   );
   const totalFindings = countTocBodyTabFindings(sections);
@@ -223,9 +240,14 @@ export default function TocBodyResultsPanel({
       {sections.length > 0 ? (
         <>
           <div className="results-header">
-            <span className="results-header__applied">목차 항목 {itemCount}</span> 전체 발견{' '}
-            <span className="results-category-summary__count-underline">
-              {totalFindings}
+            <span className="results-header__applied">목차 항목 {itemCount}</span>
+            <span className="results-header__total-findings results-findings-meta">
+              <span className="results-findings-meta__label">전체 발견</span>
+              <ResultFindingsCountCircle
+                count={totalFindings}
+                ariaLabel={`전체 발견 ${totalFindings}`}
+                className="results-header__total-count"
+              />
             </span>
           </div>
           {pageBasisDiffers ? (

@@ -352,7 +352,7 @@ function tocSectionLabelCompact(title) {
  * 제목 맨 앞 이름표(1부·CHAPTER 1·입문편). 없으면 빈 문자열.
  * @param {string} title
  */
-function tocSectionLabelPrefix(title) {
+export function tocSectionLabelPrefix(title) {
   const t = String(title ?? '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -367,7 +367,7 @@ function tocSectionLabelPrefix(title) {
 }
 
 /** 목차 한 줄의 「2부」「1장」「part 1」「chapter1」처럼 이름표만인 앞부분 */
-function isTocSectionLabelTitle(title) {
+export function isTocSectionLabelTitle(title) {
   const t = String(title ?? '')
     .replace(/\s+/g, ' ')
     .trim()
@@ -475,6 +475,16 @@ function firstHangulToken(right) {
   return tok.replace(/^[^\uAC00-\uD7A3]+|[^\uAC00-\uD7A3]+$/g, '');
 }
 
+/** 이름표만 있거나 이름표로 시작하는 제목 */
+export function startsWithTocSectionLabel(title) {
+  const t = String(title ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!t) return false;
+  if (isTocSectionLabelTitle(t)) return true;
+  return Boolean(tocSectionLabelPrefix(t));
+}
+
 /**
  * ┃ 없이 한 줄에 항목 하나인 줄바꿈도 이을지.
  * 어절 한가운데(회/사가, 레스/토랑) · 조사 · 관형·부사(공략한/광고로)로 끊긴 경우만.
@@ -484,7 +494,7 @@ function firstHangulToken(right) {
  */
 function shouldJoinWrappedTocTitle(left, right, rightPage) {
   if (shouldAttachTocSectionFollowTitle(left, right)) return true;
-  if (isTocSectionLabelTitle(left) || isTocSectionLabelTitle(right)) return false;
+  if (isTocSectionLabelTitle(left) || startsWithTocSectionLabel(right)) return false;
   if (isTocBoardLabelTitle(left) || isTocBoardLabelTitle(right)) return false;
   const lastTok = left.trim().split(/\s+/).pop() ?? '';
   const rightTrim = String(right ?? '').trim();
@@ -780,6 +790,7 @@ export function parseTocBodyEntries(text) {
       const attach = shouldAttachTocSectionFollowTitle(pending.title, first.title);
       const wrap =
         !heading &&
+        !startsWithTocSectionLabel(first.title) &&
         (pendingAlwaysJoin ||
           shouldJoinWrappedTocTitle(pending.title, first.title, first.tocPage));
       if (attach || wrap) {
@@ -2073,6 +2084,7 @@ export function runTocBodyCheck(
   bodyStartPage = null,
   excludePdfTocPages = undefined,
   filePageToPrintLabel = undefined,
+  options = {},
 ) {
   const parsed = parseTocBodyEntries(tocBodyText);
   const entries = (
@@ -2107,6 +2119,33 @@ export function runTocBodyCheck(
   const leadMarkers = [...new Set(entries.map((e) => e.tocLeadMarker).filter((m) => m != null))];
   const { hints } = diffTocWithPdfOutline(entries, headingLines);
 
+  /**
+   * 편집배열표(표)가 있으면 제목은 그 항목의 구간 안에서만 찾는다 (표가 기준).
+   * 표에 없는 항목(이름표 없는 소제목 등)은 지금처럼 책 전체에서 찾는다.
+   */
+  const sheetRanges = Array.isArray(options?.sheetRanges)
+    ? options.sheetRanges
+    : [];
+  const normRangeTitle = (t) =>
+    String(t ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const windowPagesFor = (entryTitle) => {
+    if (!sheetRanges.length) return searchPages;
+    const matched = sheetRanges.filter(
+      (r) => normRangeTitle(r.title) === normRangeTitle(entryTitle),
+    );
+    if (!matched.length) return searchPages;
+    return searchPages.filter((p) => {
+      const stamp = getPrintStamp(index, p.pageNum);
+      return matched.some(
+        (r) =>
+          stamp.printEnd >= r.start &&
+          (r.end == null || stamp.printStart <= r.end),
+      );
+    });
+  };
+
   /** @type {TocBodyGroup[]} */
   const groups = [];
 
@@ -2114,12 +2153,13 @@ export function runTocBodyCheck(
    * 제목 후보 하나를 찾아 판정
    * @param {string} title
    * @param {number | null} tocPage
+   * @param {import('../../lib/pdfService.js').PageData[]} windowPages
    */
-  const evaluate = (title, tocPage) => {
+  const evaluate = (title, tocPage, windowPages) => {
     const re = buildTitleSearchRegex(title);
     if (!re) return null;
     const { found, onTitleLine } = locateTocTitle(
-      searchPages,
+      windowPages,
       index,
       tocPage,
       // 글자까지 같은 제목 줄(글 순서 → 눈에 보이는 줄) → 제목 줄(같은 순서) → 본문 언급
@@ -2132,7 +2172,7 @@ export function runTocBodyCheck(
       ],
     );
     const rawStatus = classifyTocTitle(title, found);
-    const resolved = resolveTocTitleStatus(title, rawStatus, found, searchPages, leadMarkers);
+    const resolved = resolveTocTitleStatus(title, rawStatus, found, windowPages, leadMarkers);
     /** @type {TocBodyStatus} */
     let status = resolved.status;
     /** @type {TocBodyGroup['tocMismatchReason']} */
@@ -2160,11 +2200,13 @@ export function runTocBodyCheck(
   };
 
   entries.forEach(({ title: tocTitle, tocPage, titleAlts = [] }, tocLineIndex) => {
+    // 편집배열표가 있으면 이 항목의 구간 안에서만 찾는다 (표가 기준)
+    const windowPages = windowPagesFor(tocTitle);
     // 줄바꿈을 이은 항목은 붙여서 본문과 맞으면 붙임, 아니면 띄움
     const candidates = wrapTitleCandidates(tocTitle, titleAlts);
     let best = null;
     for (const candidate of candidates) {
-      const r = evaluate(candidate, tocPage);
+      const r = evaluate(candidate, tocPage, windowPages);
       if (!r) continue;
       if (!best || r.score > best.score) {
         best = r;
@@ -2191,7 +2233,8 @@ export function runTocBodyCheck(
       for (const candidate of candidates) {
         const words = candidate.trim().split(/\s+/);
         if (words.length < 2) continue;
-        const r = evaluate(words.slice(1).join(' '), tocPage);
+        if (isTocSectionLabelHeadFragment(words[0], candidate)) continue;
+        const r = evaluate(words.slice(1).join(' '), tocPage, windowPages);
         if (r && (r.status === 'match' || r.tocMismatchReason === 'page-differs')) {
           best = { ...r, title: candidate };
           droppedPrefix = words[0];
@@ -2210,9 +2253,9 @@ export function runTocBodyCheck(
         const tail = words.slice(k).join(' ');
         if (titleLooseKey(head).length < 2) continue;
         if (isTocSectionLabelHeadFragment(head, tocTitle)) continue;
-        const r = evaluate(head, tocPage);
+        const r = evaluate(head, tocPage, windowPages);
         if (!r?.found.length) continue;
-        const headPage = searchPages.find((pg) => pg.pageNum === r.found[0].pageNum);
+        const headPage = windowPages.find((pg) => pg.pageNum === r.found[0].pageNum);
         // 글자 위치 정보가 있는 쪽이면 제목 줄이어야 한다
         if (!r.onTitleLine && headPage?.itemRefs?.length) continue;
         // 글만 있는 쪽 — 앞 낱말만 같은 줄이면 덧붙임이 아니라 제목 불일치
@@ -2221,7 +2264,7 @@ export function runTocBodyCheck(
         }
         if (r.status !== 'match' && r.tocMismatchReason !== 'page-differs') continue;
         const tailRe = buildTitleSearchRegex(tail);
-        const page = searchPages.find((pg) => pg.pageNum === r.found[0]?.pageNum);
+        const page = windowPages.find((pg) => pg.pageNum === r.found[0]?.pageNum);
         const tailFound =
           tailRe && page
             ? findFirstValidTitleOnPages([page], tailRe, tail, headingLines, undefined, 'both', leadMarkers)
@@ -2237,7 +2280,7 @@ export function runTocBodyCheck(
       let nearSim = TOC_NEAR_TITLE_SIMILARITY;
       let nearTitle = best.title;
       for (const candidate of candidates) {
-        for (const page of searchPages) {
+        for (const page of windowPages) {
           const inst = findSimilarTitleInstance(page, candidate, headingLines);
           if (!inst) continue;
           if (

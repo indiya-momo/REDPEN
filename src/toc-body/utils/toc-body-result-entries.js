@@ -22,8 +22,12 @@ export function tocAdviceChipLabel(group) {
   return null;
 }
 
+function isHashiraGroup(group) {
+  return Boolean(group?.tocHashira);
+}
+
 /**
- * 목차 · 본문 결과 묶음 (일치 → 누락 → 수정 권고 → 불일치 예상)
+ * 목차 · 본문 결과 묶음 (일치 → 누락 → 수정 권고 → 불일치 예상 → 면주(하시라))
  * @param {TocBodyGroup[]} tocBodyResults
  * @returns {TocBodyResultSection[]}
  */
@@ -31,10 +35,19 @@ export function buildTocBodyResultSections(tocBodyResults) {
   const list = Array.isArray(tocBodyResults) ? tocBodyResults : [];
   /** @type {[string, string, (g: TocBodyGroup) => boolean][]} */
   const specs = [
-    ['match', '일치', (g) => g.tocStatus === 'match' && !g.tocAdvice],
-    ['missing', '누락', (g) => g.tocStatus === 'missing'],
-    ['advice', '수정 권고', isTocAdviceGroup],
-    ['mismatch', '불일치 예상', (g) => g.tocStatus === 'mismatch'],
+    [
+      'match',
+      '일치',
+      (g) => !isHashiraGroup(g) && g.tocStatus === 'match' && !g.tocAdvice,
+    ],
+    ['missing', '누락', (g) => !isHashiraGroup(g) && g.tocStatus === 'missing'],
+    ['advice', '수정 권고', (g) => !isHashiraGroup(g) && isTocAdviceGroup(g)],
+    [
+      'mismatch',
+      '불일치 예상',
+      (g) => !isHashiraGroup(g) && g.tocStatus === 'mismatch',
+    ],
+    ['hashira', '면주(하시라)', isHashiraGroup],
   ];
   return specs
     .map(([id, label, pred]) => ({
@@ -62,17 +75,23 @@ export function buildTocBodyTabEntries(tocBodyResults) {
   return entries;
 }
 
+function isListedTocBodyGroup(group) {
+  return group?.tocStatus !== 'outline-extra' && !isHashiraGroup(group);
+}
+
 /**
+ * 결과 카드 수(일치·누락·수정 권고·불일치 예상). 면주(하시라)·본문 위치 개수 아님.
  * @param {TocBodyTabEntry[] | TocBodyResultSection[]} entriesOrSections
  */
 export function countTocBodyTabFindings(entriesOrSections) {
   return entriesOrSections.reduce((n, row) => {
     if (row.kind === 'section') return n;
     if (row.kind === 'entry') {
-      return n + row.group.instances.length;
+      return isListedTocBodyGroup(row.group) ? n + 1 : n;
     }
+    if (row.id === 'hashira') return n;
     if (Array.isArray(row.groups)) {
-      return n + row.groups.reduce((m, g) => m + g.instances.length, 0);
+      return n + row.groups.filter(isListedTocBodyGroup).length;
     }
     return n;
   }, 0);

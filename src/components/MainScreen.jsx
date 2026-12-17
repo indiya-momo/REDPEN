@@ -41,9 +41,11 @@ import AllCheckProgressReveal from './AllCheckProgressReveal.jsx';
 import CriteriaSaveModal from './CriteriaSaveModal.jsx';
 import { showAppAlert, showAppConfirm } from '../lib/appDialog.js';
 import { formatProjectDialogLabel } from '../lib/projectDialogLabel.js';
+import EditorialSheetGrid from '../toc-body/components/EditorialSheetGrid.jsx';
 import TocBodyResultsPanel from '../toc-body/components/TocBodyResultsPanel.jsx';
 import { useTocBodyCheck } from '../toc-body/hooks/useTocBodyCheck.js';
 import { useTocBodyHighlights } from '../toc-body/hooks/useTocBodyHighlights.js';
+import { filePageForPrint } from '../toc-body/lib/editorialSheet.js';
 import { useUnifyPdfPreview } from '../hooks/useUnifyPdfPreview.js';
 import { buildTocBodyResultSections } from '../toc-body/utils/toc-body-result-entries.js';
 import { exportCombinedResults } from '../lib/exportResults.js';
@@ -864,6 +866,7 @@ export default function MainScreen({
     tocBodyText,
     tocBodyStartPage,
     tocBodyExcludePages,
+    tocBodyTotalPages,
     filePageToPrintLabel: formatMatchLabel,
     printedPagesActive: pageDisplay.active,
     pageTexts: pdf.pageTexts,
@@ -3555,28 +3558,44 @@ export default function MainScreen({
                     />
                   }
                   tocResults={
-                    showTocResultsPanel ? (
-                      <TocBodyResultsPanel
-                        sections={tocBodyResultSections}
-                        currentPage={pdf.currentPage}
-                        isGroupVisible={tocCheck.isGroupVisible}
-                        onToggleVisibility={tocCheck.toggleGroupVisibility}
-                        {...tocInstanceVisibilityProps}
-                        isSameGroupAsSelected={tocCheck.isGroupSelected}
-                        selectedInstance={tocCheck.selected}
-                        onSelectGroup={(group) => {
-                          setConsistencyFocus('toc');
-                          setLastConsistencyPane('toc');
-                          tocCheck.selectGroup(group);
-                        }}
-                        onSelectPageInGroup={(pageNum, instances) => {
-                          setConsistencyFocus('toc');
-                          setLastConsistencyPane('toc');
-                          tocCheck.selectPageInGroup(pageNum, instances);
-                        }}
-                        formatPageLabel={formatMatchLabel}
-                      />
-                    ) : null
+                    <>
+                      {tocCheck.editorialSheet?.rows?.length ? (
+                        <EditorialSheetGrid
+                          sheet={tocCheck.editorialSheet}
+                          onSelectPrintPage={(printPage) => {
+                            const index = tocCheck.editorialSheet?.index;
+                            const filePage = index
+                              ? filePageForPrint(index, printPage)
+                              : null;
+                            if (filePage != null) {
+                              pdf.setCurrentPage(filePage);
+                            }
+                          }}
+                        />
+                      ) : null}
+                      {showTocResultsPanel ? (
+                        <TocBodyResultsPanel
+                          sections={tocBodyResultSections}
+                          currentPage={pdf.currentPage}
+                          isGroupVisible={tocCheck.isGroupVisible}
+                          onToggleVisibility={tocCheck.toggleGroupVisibility}
+                          {...tocInstanceVisibilityProps}
+                          isSameGroupAsSelected={tocCheck.isGroupSelected}
+                          selectedInstance={tocCheck.selected}
+                          onSelectGroup={(group) => {
+                            setConsistencyFocus('toc');
+                            setLastConsistencyPane('toc');
+                            tocCheck.selectGroup(group);
+                          }}
+                          onSelectPageInGroup={(pageNum, instances) => {
+                            setConsistencyFocus('toc');
+                            setLastConsistencyPane('toc');
+                            tocCheck.selectPageInGroup(pageNum, instances);
+                          }}
+                          formatPageLabel={formatMatchLabel}
+                        />
+                      ) : null}
+                    </>
                   }
                   findResults={
                     <CheckResultsPanel

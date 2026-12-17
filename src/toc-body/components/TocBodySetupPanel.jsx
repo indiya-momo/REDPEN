@@ -1,3 +1,4 @@
+import PageMatchIcon from '../../components/PageMatchIcon.jsx';
 import PanelSectionRunButton from '../../components/PanelSectionRunButton.jsx';
 
 /**
@@ -51,7 +52,13 @@ export default function TocBodySetupPanel({
       </div>
 
       <p className="hint consistency-toc-section__hint">
-        「페이지 맞추기」 를 먼저 진행해 주세요. 이를 바탕으로 목차와 본문,페이지가 일치하는지 확인합니다.
+        목차와 본문이 일치하는지 확인하며, 폰트에 따라 일부 누락이 있을 수 있습니다.
+        최종 본문 파일로{' '}
+        <span className="pdf-work-pane__aux-btn printed-page-match__trigger">
+          <PageMatchIcon size={16} className="printed-page-match__icon" />
+          <span>페이지 맞추기</span>
+        </span>
+        를 진행한 뒤 실행해 주세요.
       </p>
 
       <div className="consistency-toc-section__page-fields">

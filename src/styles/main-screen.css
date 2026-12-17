@@ -1393,7 +1393,8 @@
 /* 전체 발견 · 기준 · 노란 원 오른쪽 끝선 공유
    rem 고정 — 카테고리 meta(0.8em)에서 em이 줄어 끝선이 어긋나지 않게 */
 .panel-left .results-panel--spelling,
-.panel-left .results-panel--consistency {
+.panel-left .results-panel--consistency,
+.panel-left .results-panel--toc-body {
   --results-findings-pad-end: var(--space-sm);
   --results-findings-meta-gap: 0.35rem;
   --results-findings-label-width: 5.5rem;
@@ -1412,12 +1413,14 @@
 }
 
 .panel-left .results-panel--spelling .results-header--total-only,
-.panel-left .results-panel--consistency .results-header--total-only {
+.panel-left .results-panel--consistency .results-header--total-only,
+.panel-left .results-panel--toc-body .results-header {
   padding-inline-end: var(--results-findings-pad-end, var(--space-sm));
 }
 
 .panel-left .results-panel--spelling .results-findings-meta,
-.panel-left .results-panel--consistency .results-findings-meta {
+.panel-left .results-panel--consistency .results-findings-meta,
+.panel-left .results-panel--toc-body .results-findings-meta {
   display: grid;
   grid-template-columns:
     var(--results-findings-label-width, 5.5rem)
@@ -1428,7 +1431,8 @@
 }
 
 .panel-left .results-panel--spelling .results-findings-meta__label,
-.panel-left .results-panel--consistency .results-findings-meta__label {
+.panel-left .results-panel--consistency .results-findings-meta__label,
+.panel-left .results-panel--toc-body .results-findings-meta__label {
   justify-self: end;
   text-align: right;
   white-space: nowrap;
@@ -1443,7 +1447,8 @@
 }
 
 .panel-left .results-panel--spelling .results-findings-meta .result-findings-count-circle,
-.panel-left .results-panel--consistency .results-findings-meta .result-findings-count-circle {
+.panel-left .results-panel--consistency .results-findings-meta .result-findings-count-circle,
+.panel-left .results-panel--toc-body .results-findings-meta .result-findings-count-circle {
   justify-self: end;
   box-sizing: border-box;
   width: auto;
@@ -1662,6 +1667,7 @@
 
 .panel-left .results-panel--spelling .results-category__meta .result-findings-count-circle,
 .panel-left .results-panel--consistency .results-category__meta .result-findings-count-circle,
+.panel-left .results-panel--toc-body .results-category__meta .result-findings-count-circle,
 .panel-left .results-category__findings.result-findings-count-circle {
   min-width: 1.15rem;
   min-height: 1.15rem;
@@ -7228,6 +7234,234 @@
   margin: 0;
 }
 
+.consistency-toc-section__hint .printed-page-match__trigger {
+  vertical-align: middle;
+  margin-inline: 0.15em 0;
+  pointer-events: none;
+  cursor: default;
+}
+
+/* 편집배열표 격자 (목차 패널) — 라벨 띠 / 쪽 칸 분리 */
+.editorial-sheet {
+  --es-cell: #ffffff;
+  --es-cell-b: #f3f1ed;
+  --es-num: #4a4a4a;
+  --es-line: #d4d0c8;
+  --es-frame: #9a958c;
+  --es-bu: #5b4a8a;
+  --es-bu-bg: #efeaf8;
+  --es-bu-border: #5b4a8a;
+  --es-dovira-bg: #e3ecf8;
+  --es-dovira-fg: #1d4ed8;
+  --es-dovira-border: #1d4ed8;
+  --es-jang-fg: #3a3a3a;
+  --es-jang-border: #6b6560;
+  --es-named-border: #7a8699;
+  --es-named-fg: #3a3a3a;
+  --es-gap-fg: #6b6b6b;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  margin: 8px 0 12px;
+  overflow-x: auto;
+}
+
+.editorial-sheet__band {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+
+.editorial-sheet__labels {
+  display: grid;
+  gap: 1px;
+  min-height: 26px;
+  height: 28px;
+  margin-bottom: 2px;
+  align-items: stretch;
+}
+
+.editorial-sheet__label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 100%;
+  padding: 0 1px;
+  overflow: hidden;
+}
+
+.editorial-sheet__chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.editorial-sheet__label--bu .editorial-sheet__chip,
+.editorial-sheet__label--dovira .editorial-sheet__chip {
+  background: var(--es-bu-bg);
+  color: var(--es-bu);
+}
+
+.editorial-sheet__label--dovira .editorial-sheet__chip {
+  background: var(--es-dovira-bg);
+  color: var(--es-dovira-fg);
+}
+
+.editorial-sheet__label--jang .editorial-sheet__chip,
+.editorial-sheet__label--named .editorial-sheet__chip,
+.editorial-sheet__label--gap .editorial-sheet__chip {
+  width: 100%;
+  padding: 2px 4px;
+  background: transparent;
+  color: var(--es-jang-fg);
+}
+
+.editorial-sheet__label--gap .editorial-sheet__chip {
+  color: var(--es-gap-fg);
+}
+
+.editorial-sheet__dash {
+  flex: 1 1 auto;
+  min-width: 6px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.35;
+}
+
+.editorial-sheet__word {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.editorial-sheet__cells {
+  position: relative;
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  padding: 1px;
+  border: 1.5px solid var(--es-frame);
+  border-radius: 3px;
+  background: var(--es-line);
+  box-sizing: border-box;
+}
+
+.editorial-sheet__cell {
+  position: relative;
+  z-index: 0;
+  min-width: 0;
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: var(--es-cell);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.editorial-sheet__cell--half-a {
+  background: var(--es-cell);
+}
+
+.editorial-sheet__cell--half-b {
+  background: var(--es-cell-b);
+}
+
+.editorial-sheet__cell--dovira {
+  background: var(--es-dovira-bg);
+}
+
+/* 8·16칸 왼쪽 — 일반 칸선보다 2배 */
+.editorial-sheet__cell--rule {
+  box-shadow: inset 2px 0 0 0 #4a4a4a;
+}
+
+.editorial-sheet__num {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  z-index: 2;
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--es-num);
+  pointer-events: none;
+}
+
+.editorial-sheet__wash-layer {
+  position: absolute;
+  inset: 1px;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 1px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.editorial-sheet__wash {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  align-self: stretch;
+  border-radius: 2px;
+  box-sizing: border-box;
+  border: 0 solid transparent;
+}
+
+.editorial-sheet__wash--gap {
+  background: transparent;
+}
+
+.editorial-sheet__wash--named {
+  background: color-mix(in srgb, #94a3b8 8%, transparent);
+  border: none;
+}
+
+.editorial-sheet__wash--bu {
+  background: color-mix(in srgb, var(--es-bu) 7%, transparent);
+  border: 2px solid var(--es-bu-border);
+}
+
+.editorial-sheet__wash--dovira {
+  background: transparent;
+  border: none;
+}
+
+/* 장: 테두리 없음 — 구간 가운데 가로줄만 */
+.editorial-sheet__wash--jang {
+  background: transparent;
+  border: none;
+  position: relative;
+}
+
+.editorial-sheet__wash--jang::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 50%;
+  height: 0;
+  border-top: 1.5px solid var(--es-jang-border);
+  transform: translateY(-50%);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
 .consistency-toc-section__actions {
   display: flex;
   flex-wrap: wrap;
@@ -7748,6 +7982,10 @@
 
 .panel-left .results-panel--toc-body .results-category--toc-advice {
   --results-category-rail: #c9a227;
+}
+
+.panel-left .results-panel--toc-body .results-category--toc-hashira {
+  --results-category-rail: #5b6e8a;
 }
 
 .panel-left
