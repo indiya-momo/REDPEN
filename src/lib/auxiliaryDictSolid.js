@@ -429,6 +429,8 @@ export function pruneCompoundHeadsFromGlueOptional(groups) {
     const instances = (group.instances ?? []).filter((inst) => {
       // 내버⏎려 두라 표시 이음 — head「내버려」합성어 가지치기로 지우지 않는다.
       if (inst?.auxSoftWrapDisplay) return true;
+      // 내버려 둘 — 앞절「내버려」가 합성어 활용형이어도 통째「내버려두다」가 등재돼 사전 안내를 받았으면 남긴다.
+      if (auxiliaryDictEntryLemma(inst?.tip)) return true;
       const head = bonVerbHeadFromAuxInstance(inst, group.bonBojoItemId);
       if (!head) return true;
       if (isBonVerbHeadOnAllowList(head, '', allow)) return true;

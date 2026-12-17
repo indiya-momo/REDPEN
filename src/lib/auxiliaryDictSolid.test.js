@@ -725,6 +725,25 @@ describe('auxiliaryDictSolid', () => {
     ).toEqual(['깨뜨려 보았다', '기다려 보았다']);
   });
 
+  it('pruneCompoundHeadsFromGlueOptional는 통째 등재 안내를 받은 내버려 둘을 남긴다', () => {
+    setStdictVerbFormsForTests({
+      lemmas: { 내버리다: ['내버려'], 내버려두다: ['내버려둬'] },
+    });
+    const registered = auxGroup('verb-duda', '(아/어) + 두다', '내버려 둘');
+    registered.instances = registered.instances.map((inst) => ({
+      ...inst,
+      suggestedText: '내버려둘',
+      tip: '『표준국어대사전』 「내버려두다」 등재',
+    }));
+    const pruned = pruneCompoundHeadsFromGlueOptional([
+      registered,
+      auxGroup('verb-duda', '(아/어) + 두다', '내버려 둘'),
+    ]);
+    expect(
+      pruned.flatMap((g) => (g.instances ?? []).map((i) => i.suggestedText)),
+    ).toEqual(['내버려둘']);
+  });
+
   it('붙여쓰기 필수 지다는 앞절이 추출본 활용형이어도 익숙해 지라고를 남긴다', async () => {
     setStdictVerbFormsForTests({
       lemmas: {
