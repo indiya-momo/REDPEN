@@ -62,6 +62,12 @@ export function resolveAuxiliaryEojeolMatch(text, start, end, headPart) {
 const AUX_SPACE = AUXILIARY_FLEX_SPACE;
 
 /**
+ * ④ 띄운 보조용언 뒤 경계 — 공통 경계에 괄호를 더한다.
+ * 「피곤해 한다(24퍼센트)」처럼 보조용언 바로 뒤에 괄호가 붙어도 낱말이 끝난 것이다(베이비 위스퍼 9537줄).
+ */
+const AUX_STEM_TAIL_BOUNDARY = String.raw`(?:(?=[()])|${STEM_TAIL_BOUNDARY})`;
+
+/**
  * 보조 tail 1음절 뒤 명사·다른 동사로 이어지는 오탐 방지
  * (주택·지급·보상 등 — STEM_TAIL_END가 음절을 더 먹는 경우)
  */
@@ -104,7 +110,7 @@ function auxStem(head, tailSyl) {
     : forbid
       ? String.raw`${escapeRegex(tailSyl)}(?!${forbid})${STEM_TAIL_END}`
       : String.raw`${escapeRegex(tailSyl)}${STEM_TAIL_END}`;
-  return String.raw`(?<![\uAC00-\uD7A3])(\S*${escapeRegex(head)})${AUX_SPACE}(${tailPart})(?!으로)${STEM_TAIL_BOUNDARY}`;
+  return String.raw`(?<![\uAC00-\uD7A3])(\S*${escapeRegex(head)})${AUX_SPACE}(${tailPart})(?!으로)${AUX_STEM_TAIL_BOUNDARY}`;
 }
 
 /**
