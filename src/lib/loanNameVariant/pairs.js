@@ -2,7 +2,10 @@
  * ⑤ 외래어 이름 표기 통일 — 후보 짝 찾기 (순수 함수).
  *
  * 조건(사용자 결정 2026-12-17):
- * - Kiwi 명사(NNG·NNP), 한글 2음절 이상, 표준국어대사전 색인에 없음
+ * - Kiwi 명사(NNG·NNP), 한글 2음절 이상
+ * - 짝 둘 다 표준국어대사전 색인에 없음. 단, 한쪽만 표제어이고 그쪽이 덜 쓴 표기이며
+ *   많이 쓴 쪽의 1/3 이하로 쓰였으면 짝으로 본다(2026-12-17 보완: 수잔 9/수전 2.
+ *   엘리 23/켈리 17, 데이비드 2/데이비스 1 같은 다른 인물은 뺀다)
  * - 짝 둘 다 고유명사(NNP)로 한 번 이상 분석됨 — 외래어 이름에 한정
  *   (재우기/재우거, 사만다(NNG)/아만다 같은 오탐을 뺀다)
  * - 음절 수 같음, 자모 80% 이상 같음(자모 편집 거리 기준)
@@ -10,6 +13,8 @@
  */
 
 export const LOAN_NAME_VARIANT_MIN_SIMILARITY = 0.8;
+/** 한쪽이 사전 표제어일 때: 표제어 쪽 횟수 × 3 ≤ 다른 쪽 횟수여야 짝으로 본다. */
+export const LOAN_NAME_VARIANT_DICT_MINOR_RATIO = 3;
 
 /** @param {string} s */
 export function toJamo(s) {
@@ -71,7 +76,6 @@ export function findLoanNameVariantPairs(nouns, opts) {
   const byLength = new Map();
   for (const word of nouns.keys()) {
     if (!/^[가-힣]{2,}$/.test(word)) continue;
-    if (opts.isDictWord(word)) continue;
     const list = byLength.get(word.length) ?? [];
     list.push(word);
     byLength.set(word.length, list);
@@ -79,6 +83,12 @@ export function findLoanNameVariantPairs(nouns, opts) {
 
   /** @type {LoanNameVariantPair[]} */
   const pairs = [];
+  /** @type {Map<string, boolean>} */
+  const dictCache = new Map();
+  const isDict = (/** @type {string} */ w) => {
+    if (!dictCache.has(w)) dictCache.set(w, Boolean(opts.isDictWord(w)));
+    return /** @type {boolean} */ (dictCache.get(w));
+  };
   for (const words of byLength.values()) {
     words.sort((x, y) => x.localeCompare(y, 'ko'));
     for (let i = 0; i < words.length; i += 1) {
@@ -88,6 +98,14 @@ export function findLoanNameVariantPairs(nouns, opts) {
         const sa = /** @type {NounStat} */ (nouns.get(a));
         const sb = /** @type {NounStat} */ (nouns.get(b));
         if (!sa.tags.has('NNP') || !sb.tags.has('NNP')) continue;
+        const da = isDict(a);
+        const db = isDict(b);
+        if (da && db) continue;
+        if (da || db) {
+          const dictCount = da ? sa.count : sb.count;
+          const otherCount = da ? sb.count : sa.count;
+          if (dictCount * LOAN_NAME_VARIANT_DICT_MINOR_RATIO > otherCount) continue;
+        }
         const similarity = jamoSimilarity(a, b);
         if (similarity < minSimilarity) continue;
         const aFirst = sa.count >= sb.count;

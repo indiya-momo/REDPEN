@@ -69,15 +69,49 @@ describe('findLoanNameVariantPairs', () => {
     expect(pairs).toEqual([]);
   });
 
-  it('사전에 있는 말은 뺀다', () => {
+  it('둘 다 사전에 있으면 뺀다', () => {
     const pairs = findLoanNameVariantPairs(
       nounMap([
         ['베개', 3, ['NNP']],
         ['배개', 1, ['NNP']],
       ]),
-      { isDictWord: (w) => w === '베개' },
+      { isDictWord: () => true },
     );
     expect(pairs).toEqual([]);
+  });
+
+  it('사전에 있는 쪽이 많이 쓴 쪽이면 뺀다 (릴리/빌리)', () => {
+    const pairs = findLoanNameVariantPairs(
+      nounMap([
+        ['릴리', 12, ['NNP']],
+        ['빌리', 11, ['NNP']],
+      ]),
+      { isDictWord: (w) => w === '릴리' },
+    );
+    expect(pairs).toEqual([]);
+  });
+
+  it('사전에 있는 쪽이 덜 썼어도 1/3보다 많으면 뺀다 (엘리/켈리)', () => {
+    const pairs = findLoanNameVariantPairs(
+      nounMap([
+        ['엘리', 23, ['NNP']],
+        ['켈리', 17, ['NNP']],
+      ]),
+      { isDictWord: (w) => w === '켈리' },
+    );
+    expect(pairs).toEqual([]);
+  });
+
+  it('사전에 있는 쪽이 1/3 이하로 쓰였으면 잡는다 (수잔/수전)', () => {
+    const pairs = findLoanNameVariantPairs(
+      nounMap([
+        ['수잔', 9, ['NNP']],
+        ['수전', 2, ['NNG', 'NNP']],
+      ]),
+      { isDictWord: (w) => w === '수전' },
+    );
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0]).toMatchObject({ major: '수잔', minor: '수전' });
   });
 });
 
