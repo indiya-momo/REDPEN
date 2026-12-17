@@ -1059,6 +1059,32 @@ Chapter 10
     expect(both[0].tocStatus).toBe('match');
   });
 
+  it('소제목 줄 다음 2부·3부는 앞에 붙이지 않고 한 세트로 누락에 둔다', () => {
+    const toc = `2장  2000년대생을 제대로 바라보는 법 64
+태풍의 진로를 예측하듯이 | XYZ 다음은 알파인가
+2부  무엇이 우리를 변하게 만들었는가
+87
+3장 관계에서도 효율을 추구하는 사람들
+무제한 콘텐츠와 유한한 시간 | 모두가 가지고 있는 프로필
+3부
+2000년대생의 세대적 특징 3가지
+163
+7장 첫 번째 특징: 초합리
+4부  세대 갈등을 어떻게 조율할 것인가`;
+    const titles = parseTocBodyEntries(toc).map((e) => e.title);
+    expect(titles).toContain('2부 무엇이 우리를 변하게 만들었는가');
+    expect(titles).toContain('3부 2000년대생의 세대적 특징 3가지');
+    expect(titles.some((t) => t.includes('알파인가2부'))).toBe(false);
+    expect(titles.some((t) => t.includes('프로필3부'))).toBe(false);
+    expect(titles).not.toContain('2000년대생의 세대적 특징 3가지');
+    const groups = runTocBodyCheck([{ pageNum: 1, text: '본문만' }], toc);
+    const missing = groups.filter((g) => g.tocStatus === 'missing').map((g) => g.label);
+    expect(missing).toContain('2부 무엇이 우리를 변하게 만들었는가');
+    expect(missing).toContain('3부 2000년대생의 세대적 특징 3가지');
+    expect(missing).toContain('4부 세대 갈등을 어떻게 조율할 것인가');
+    expect(missing).not.toContain('2000년대생의 세대적 특징 3가지');
+  });
+
   it('3부만 찾고 뒤 제목은 못 찾으면 한 세트로 누락이다', () => {
     const groups = runTocBodyCheck(
       [
@@ -1862,5 +1888,51 @@ describe('세이노 — 글머리 표시·부록 이름표·같은 괄호', () =
     lines.push('영업 (1) 20');
     const g = runTocBodyCheck(pages, lines.join('\n')).find((x) => x.label.startsWith('영업'));
     expect(g?.tocStatus).toBe('match');
+  });
+
+  it('편집배열표 ranges가 있으면 제목은 그 항목 구간 안에서만 찾는다', () => {
+    const pages = [
+      { pageNum: 21, text: '본문 1장 첫째 제목은 여기\n본문' },
+      { pageNum: 40, text: '본문 언급: 1장 첫째\n본문' },
+    ];
+    const toc = '1장 첫째 21\n2장 둘째 50';
+    // 표 구간: 1장은 21~39 — 40쪽의 「1장 첫째」 언급은 구간 밖
+    const sheetRanges = [
+      { title: '1장 첫째', label: '1장', kind: 'jang', start: 21, end: 39, tocPage: 21 },
+      { title: '2장 둘째', label: '2장', kind: 'jang', start: 50, end: null, tocPage: 50 },
+    ];
+    const groups = runTocBodyCheck(pages, toc, null, undefined, undefined, {
+      sheetRanges,
+    });
+    const first = groups.find((g) => g.label === '1장 첫째');
+    expect(first?.tocStatus).toBe('match');
+    expect(first?.instances[0]?.pageNum).toBe(21);
+
+    // 표 구간 밖(50~)에만 있으면 못 찾은 것으로 본다
+    const shifted = runTocBodyCheck(pages, toc, null, undefined, undefined, {
+      sheetRanges: sheetRanges.map((r) =>
+        r.label === '1장' ? { ...r, start: 50 } : r,
+      ),
+    });
+    expect(shifted.find((g) => g.label === '1장 첫째')?.tocStatus).toBe(
+      'missing',
+    );
+
+    // 표에 없는 항목(이름표 없는 소제목)은 지금처럼 책 전체에서 찾는다
+    const noLabelPages = [
+      { pageNum: 5, text: '본문' },
+      { pageNum: 90, text: '본문\n소제목 하나' },
+    ];
+    const noLabel = runTocBodyCheck(
+      noLabelPages,
+      '1장 첫째 21\n소제목 하나 90',
+      null,
+      undefined,
+      undefined,
+      { sheetRanges: [sheetRanges[0]] },
+    );
+    const sub = noLabel.find((g) => g.label === '소제목 하나');
+    expect(sub?.tocStatus).toBe('match');
+    expect(sub?.instances[0]?.pageNum).toBe(90);
   });
 });

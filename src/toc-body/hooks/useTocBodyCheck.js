@@ -15,6 +15,8 @@ import {
   toggleInstanceVisibilityState,
 } from '../../lib/checkResultUtils.js';
 import { trackCheckRun, trackResultViewed } from '../../lib/analytics.js';
+import { listEditorialSheet } from '../lib/editorialSheet.js';
+import { runHashiraCheck } from '../lib/hashiraCheck.js';
 import {
   extractTocTextFromPdfPages,
   runTocBodyCheck,
@@ -30,6 +32,7 @@ export const TOC_BODY_RESULT_SOURCE = 'toc-body';
  *   tocBodyText: string,
  *   tocBodyStartPage?: number | null,
  *   tocBodyExcludePages?: string,
+ *   tocBodyTotalPages?: string,
  *   filePageToPrintLabel?: (pageNum: number) => string,
  *   printedPagesActive?: boolean,
  *   pageTexts: import('../../lib/pdfService.js').PageData[],
@@ -47,6 +50,7 @@ export function useTocBodyCheck({
   tocBodyText,
   tocBodyStartPage = null,
   tocBodyExcludePages = '',
+  tocBodyTotalPages = '',
   filePageToPrintLabel,
   printedPagesActive = false,
   pageTexts,
@@ -65,6 +69,7 @@ export function useTocBodyCheck({
     emptyResultVisibilityState,
   );
   const [checkDone, setCheckDone] = useState(false);
+  const [editorialSheet, setEditorialSheet] = useState(null);
 
   const activeGroup = useMemo(
     () => findActiveGroup(results, selected),
@@ -81,6 +86,7 @@ export function useTocBodyCheck({
     setSelected(null);
     setResultVisibility(emptyResultVisibilityState());
     setCheckDone(false);
+    setEditorialSheet(null);
   }, []);
 
   const clearTocCheckState = useCallback(() => {
@@ -96,6 +102,7 @@ export function useTocBodyCheck({
     });
     setSelected(null);
     setCheckDone(false);
+    setEditorialSheet(null);
   }, []);
 
   const runCheck = useCallback(async () => {
@@ -123,13 +130,37 @@ export function useTocBodyCheck({
     setIsProcessing(true);
     setProgress({ current: 0, total: pageTexts.length, phase: 'check' });
 
-    const groups = runTocBodyCheck(
+    const totalPrint = (() => {
+      const n = Number.parseInt(String(tocBodyTotalPages ?? '').trim(), 10);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    })();
+    const sheet = listEditorialSheet(
       pageTexts,
       tocText,
       tocBodyStartPage,
       tocBodyExcludePages,
       filePageToPrintLabel,
+      totalPrint,
     );
+    setEditorialSheet(sheet);
+
+    const titleGroups = runTocBodyCheck(
+      pageTexts,
+      tocText,
+      tocBodyStartPage,
+      tocBodyExcludePages,
+      filePageToPrintLabel,
+      { sheetRanges: sheet.ranges },
+    );
+    const hashiraGroups = runHashiraCheck(
+      pageTexts,
+      tocText,
+      tocBodyStartPage,
+      tocBodyExcludePages,
+      filePageToPrintLabel,
+      { ranges: sheet.ranges },
+    );
+    const groups = [...titleGroups, ...hashiraGroups];
     setResults(groups);
     setCheckDone(true);
     setResultVisibility((prev) =>
@@ -160,6 +191,7 @@ export function useTocBodyCheck({
     tocBodyText,
     tocBodyStartPage,
     tocBodyExcludePages,
+    tocBodyTotalPages,
     filePageToPrintLabel,
     setCurrentPage,
     setIsProcessing,
@@ -323,6 +355,7 @@ export function useTocBodyCheck({
     activeGroup,
     resultVisibility,
     checkDone,
+    editorialSheet,
     totalFindings,
     clearAllCheckState,
     restoreFromSession,

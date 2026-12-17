@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildTocBodyResultSections,
+  countTocBodyTabFindings,
   tocAdviceChipLabel,
 } from './toc-body-result-entries.js';
 
@@ -15,24 +16,32 @@ function group(tocStatus, extra = {}) {
 }
 
 describe('buildTocBodyResultSections', () => {
-  it('순서는 일치 · 누락 · 수정 권고 · 불일치 예상이다', () => {
+  it('순서는 일치 · 누락 · 수정 권고 · 불일치 예상 · 면주(하시라)이다', () => {
     const sections = buildTocBodyResultSections([
       group('mismatch', { label: '불일치' }),
       group('match', { label: '권고', tocAdvice: 'suffix' }),
       group('missing', { label: '없음' }),
       group('match', { label: '맞음' }),
+      group('missing', {
+        label: '1장 제목',
+        tocHashira: true,
+        hashiraIssue: 'absent',
+        instances: [],
+      }),
     ]);
     expect(sections.map((s) => s.id)).toEqual([
       'match',
       'missing',
       'advice',
       'mismatch',
+      'hashira',
     ]);
     expect(sections.map((s) => s.label)).toEqual([
       '일치',
       '누락',
       '수정 권고',
       '불일치 예상',
+      '면주(하시라)',
     ]);
     expect(sections.find((s) => s.id === 'match')?.groups.map((g) => g.label)).toEqual([
       '맞음',
@@ -40,6 +49,9 @@ describe('buildTocBodyResultSections', () => {
     expect(sections.find((s) => s.id === 'advice')?.groups.map((g) => g.label)).toEqual([
       '권고',
     ]);
+    expect(
+      sections.find((s) => s.id === 'hashira')?.groups.map((g) => g.label),
+    ).toEqual(['1장 제목']);
   });
 });
 
@@ -64,5 +76,22 @@ describe('tocAdviceChipLabel', () => {
         }),
       ),
     ).toBeNull();
+  });
+});
+
+describe('countTocBodyTabFindings', () => {
+  it('누락도 한 카드로 세어 목차 항목 합과 같고, 면주는 빼 둔다', () => {
+    const sections = buildTocBodyResultSections([
+      group('match', { label: '맞음' }),
+      group('missing', { label: '없음', instances: [] }),
+      group('mismatch', { label: '다름' }),
+      group('missing', {
+        label: '1장',
+        tocHashira: true,
+        hashiraIssue: 'absent',
+        instances: [{ pageNum: 1 }],
+      }),
+    ]);
+    expect(countTocBodyTabFindings(sections)).toBe(3);
   });
 });
