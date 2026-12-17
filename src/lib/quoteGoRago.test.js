@@ -55,6 +55,13 @@ describe('직접 인용 뒤 「고」', () => {
     expect(findQuoteGoHits('그는 "고 했다"를 읽었다')).toEqual([]);
   });
 
+  it('문장 끝 부호 뒤 작은따옴표 「.’고」는 잡는다 (베이비 위스퍼 10529줄)', () => {
+    const hits = findQuoteGoHits('‘오늘 밤에 아빠는 아빠 방에 가서 자야겠다.’고 말하세요.');
+    expect(hits.map((h) => [h.matchedText, h.suggestedText])).toEqual([['’고', '’라고']]);
+    expect(findQuoteGoHits('‘효과가 없다.’\n고 생각해서').map((h) => h.suggestedText)).toEqual(['’라고']);
+    expect(findQuoteGoHits('‘됐다.’고개를 들었다')).toEqual([]);
+  });
+
   it('빈 입력은 0', () => {
     expect(findQuoteGoHits('')).toEqual([]);
     expect(findQuoteGoHits(undefined)).toEqual([]);
@@ -102,12 +109,15 @@ describe('직접 인용 뒤 「는」 → 「라는」', () => {
     expect(findQuoteGoHits('“안아주기”는 효과가 있다. “천사 아기”는 순하다.')).toEqual([]);
   });
 
-  it('맞는 형태 「.”라는」, 뒤에 한글이 이어지는 말, 작은따옴표는 잡지 않는다', () => {
+  it('맞는 형태 「.”라는」, 뒤에 한글이 이어지는 말은 잡지 않는다', () => {
     expect(
-      findQuoteGoHits(
-        '“그렇다.”라는 말. “그렇다.”는데 “그렇다.”\n는커녕 ‘몇 시간씩 반복한다.’는 말',
-      ),
+      findQuoteGoHits('“그렇다.”라는 말. “그렇다.”는데 “그렇다.”\n는커녕 ‘반복한다.’라는 말'),
     ).toEqual([]);
+  });
+
+  it('문장 끝 부호 + 닫는 작은따옴표 뒤 「는」도 잡는다 (베이비 위스퍼 10026줄)', () => {
+    const hits = findQuoteGoHits('노아는 ‘내가 울면 엄마가 나를 안아준다.’는 것을 배웠다. ‘아기’는 잔다.');
+    expect(hits.map((h) => [h.matchedText, h.suggestedText])).toEqual([['’는', '’라는']]);
   });
 
   it('「고」와 「는」이 섞여 있으면 앞에서부터 차례로 낸다', () => {
