@@ -41,6 +41,7 @@ describe('spacingFolderBundles', () => {
     expect(getSpacingFolderBundle('dependentRieulKka')?.moduleIds).toEqual([
       'adnominal-dep',
       'n-ji',
+      'digit-man',
       'n-ba',
       'rieul-kka',
     ]);
@@ -197,6 +198,7 @@ describe('spacingFolderBundles', () => {
     expect(refs.map((r) => r.moduleId)).toEqual([
       'adnominal-dep',
       'n-ji',
+      'digit-man',
       'n-ba',
       'rieul-kka',
       'non-aeo-aux',
@@ -220,6 +222,7 @@ describe('spacingFolderBundles', () => {
       'thousands-sep',
       'adnominal-dep',
       'n-ji',
+      'digit-man',
       'n-ba',
       'rieul-kka',
       'punct',

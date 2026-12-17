@@ -45,6 +45,11 @@ import {
   findNJiDurationSpacingHits,
 } from './nJiDurationSpacing.js';
 import {
+  DIGIT_MAN_ELAPSED_LABEL,
+  DIGIT_MAN_ELAPSED_TIP,
+  findDigitManElapsedHits,
+} from './digitManElapsedSpacing.js';
+import {
   LATIN_ACRONYM_JOSA_LABEL,
   LATIN_ACRONYM_JOSA_TIP,
   findLatinAcronymJosaHits,
@@ -184,6 +189,12 @@ export const SPACING_CATEGORY_DEFS = [
     label: N_JI_DURATION_LABEL,
     tip: N_JI_DURATION_TIP,
     findHits: findNJiDurationSpacingHits,
+  },
+  {
+    id: 'digit-man',
+    label: DIGIT_MAN_ELAPSED_LABEL,
+    tip: DIGIT_MAN_ELAPSED_TIP,
+    findHits: findDigitManElapsedHits,
   },
   {
     id: 'latin-josa',
