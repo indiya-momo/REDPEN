@@ -167,4 +167,30 @@ describe('pruneSpellingHitsOnNonBodyLines', () => {
     );
     expect(p1.text).toBe(before);
   });
+
+  it('면주가 joinLines는 띄어 쓰고 page.text는 붙여 써도 뺀다', () => {
+    const mk = (n, bodyText) => {
+      const lines = [
+        line('12장 겉과 속을 같게 하라', 900, 8),
+        line(bodyText, 500),
+        line('다른 본문', 460),
+      ];
+      return {
+        pageNum: n,
+        // page.text 면주는 붙여 씀
+        text: `12장 겉과속을같게하라\n${bodyText}\n다른 본문\n`,
+        joinLines: lines,
+      };
+    };
+    const pages = [
+      mk(2, '본문에 겉과 속이 있다'),
+      mk(4, '여기도 겉과 속이 나온다'),
+      mk(6, '마지막 겉과 속이 한 줄'),
+    ];
+    const header = hit(2, pages[0].text, '겉과속을');
+    const body = hit(2, pages[0].text, '겉과 속이');
+    const groups = [{ find: 'x', replace: 'y', instances: [header, body] }];
+    const next = pruneSpellingHitsOnNonBodyLines(groups, pages);
+    expect(next[0].instances).toEqual([body]);
+  });
 });

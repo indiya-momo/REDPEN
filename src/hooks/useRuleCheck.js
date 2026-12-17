@@ -149,6 +149,7 @@ import {
 import { mergePageBoundaryJoinsIntoSpellingResults } from '../lib/pageBoundaryJoinCheck.js';
 import { pruneSpellingHitsOnNonBodyLines } from '../lib/spellingNonBodyLineFilter.js';
 import { pruneSpellingHitsCutMidEojeol } from '../lib/spellingMidEojeolFilter.js';
+import { pruneConsistencyHitsCutAtLinebreak } from '../lib/consistencyLinebreakCutFilter.js';
 import { prepareNonAeoAuxSpacing } from '../lib/nonAeoAuxSpacing.js';
 import { ensureDeHeadwordsLoaded } from '../lib/stdictDeHeadwords.js';
 import { ensureStdictPosIndexLoaded } from '../lib/stdictPosIndex.js';
@@ -697,28 +698,31 @@ export function useRuleCheck({
           }
           if (abortIfMorphFailed()) return { ok: false, abort: 'morph' };
           const withZeroRows = finalizeConsistencyCheckResults(
-            pruneAuxiliaryOverlappingNonAeoSpacing(
-              pruneSpellingHitsOnNonBodyLines(
-                await enrichAuxiliaryDictSolid(
-                  await enrichAuxiliaryNonAeoSpace(
-                    await enrichAuxiliaryGluedFromSpaced(
-                      finalizeConsistencyCheckResults(
-                        grouped,
-                        consistencyRules,
+            pruneConsistencyHitsCutAtLinebreak(
+              pruneAuxiliaryOverlappingNonAeoSpacing(
+                pruneSpellingHitsOnNonBodyLines(
+                  await enrichAuxiliaryDictSolid(
+                    await enrichAuxiliaryNonAeoSpace(
+                      await enrichAuxiliaryGluedFromSpaced(
+                        finalizeConsistencyCheckResults(
+                          grouped,
+                          consistencyRules,
+                        ),
+                        pageTexts,
+                        {
+                          rules: consistencyRules,
+                          globalExcludePhrases,
+                        },
                       ),
                       pageTexts,
                       {
-                        rules: consistencyRules,
+                        rules: resolvedCustomRules,
                         globalExcludePhrases,
                       },
                     ),
-                    pageTexts,
-                    {
-                      rules: resolvedCustomRules,
-                      globalExcludePhrases,
-                    },
+                    { pageTexts },
                   ),
-                  { pageTexts },
+                  pageTexts,
                 ),
                 pageTexts,
               ),
@@ -1467,24 +1471,27 @@ export function useRuleCheck({
                 )
               : prevResults.filter((g) => consistencyGroupScope(g) !== subset);
         const enrichedResults = finalizeConsistencyCheckResults(
-          pruneSpellingHitsOnNonBodyLines(
-            await enrichAuxiliaryDictSolid(
-              await enrichAuxiliaryNonAeoSpace(
-                await enrichAuxiliaryGluedFromSpaced(
-                  finalizeConsistencyCheckResults(
-                    [...kept, ...withZeroRows],
-                    rules,
+          pruneConsistencyHitsCutAtLinebreak(
+            pruneSpellingHitsOnNonBodyLines(
+              await enrichAuxiliaryDictSolid(
+                await enrichAuxiliaryNonAeoSpace(
+                  await enrichAuxiliaryGluedFromSpaced(
+                    finalizeConsistencyCheckResults(
+                      [...kept, ...withZeroRows],
+                      rules,
+                    ),
+                    pageTexts,
+                    { rules, globalExcludePhrases },
                   ),
                   pageTexts,
-                  { rules, globalExcludePhrases },
+                  {
+                    rules: resolvedCustomRules,
+                    globalExcludePhrases,
+                  },
                 ),
-                pageTexts,
-                {
-                  rules: resolvedCustomRules,
-                  globalExcludePhrases,
-                },
+                { pageTexts },
               ),
-              { pageTexts },
+              pageTexts,
             ),
             pageTexts,
           ),

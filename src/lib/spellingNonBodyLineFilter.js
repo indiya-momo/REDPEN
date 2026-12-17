@@ -70,10 +70,16 @@ export function collectNonBodyLineKeysByPage(pages) {
   return out;
 }
 
+/** 면주 비교용 — joinLines는 띄어 쓰고 page.text는 붙여 쓸 수 있다. */
+function compactNonBodyKey(text) {
+  return normalizeTxtLineKey(text).replace(/\s+/gu, '');
+}
+
 /**
  * page.text 한 줄이 쪽번호·머리말·바닥글 줄에 속하는가.
  * 항목 줄(`468 세이노의 가르침`)이 page.text에서는 `468`·`의 가르침`처럼 쪼개질 수 있어
  * 줄 전체가 같거나, 줄 전체가 그 바닥글 줄 안에 통째로 들어 있을 때만 본다.
+ * 공백만 다른 면주(`겉과 속을` vs `겉과속을`)도 같은 줄로 본다.
  * @param {string} part
  * @param {Set<string>} keys
  */
@@ -81,8 +87,13 @@ function isNonBodyPart(part, keys) {
   const key = normalizeTxtLineKey(part);
   if (!key) return false;
   if (keys.has(key)) return true;
+  const compact = compactNonBodyKey(key);
   for (const k of keys) {
     if (k.length > key.length && k.includes(key)) return true;
+    const kc = compactNonBodyKey(k);
+    if (!kc) continue;
+    if (kc === compact) return true;
+    if (kc.length > compact.length && kc.includes(compact)) return true;
   }
   return false;
 }

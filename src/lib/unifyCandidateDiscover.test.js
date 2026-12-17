@@ -964,6 +964,19 @@ describe('discoverSpacingUnifyCandidates', () => {
     ).toEqual([]);
   });
 
+  it('줄바꿈이 끼면 띄움 soft 출현으로 세지 않는다', () => {
+    expect(collectUnifyPhraseStarts('신\n입사원', '신입 사원')).toEqual([]);
+    expect(collectUnifyPhraseStarts('신입사\n원', '신입 사원')).toEqual([]);
+    expect(collectUnifyPhraseStarts('근로기준\n법', '근로 기준법')).toEqual([]);
+    expect(collectUnifyPhraseStarts('한\n글자막', '한글 자막')).toEqual([]);
+  });
+
+  it('한 줄 안 띄움은 soft로 센다', () => {
+    expect(collectUnifyPhraseStarts('신입 사원이 왔다', '신입 사원')).toEqual([
+      0,
+    ]);
+  });
+
   it('공백 개수만 다른 표기는 한 variant로 합친다', () => {
     const clusters = discoverSpacingUnifyCandidates([
       {

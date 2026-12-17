@@ -126,7 +126,7 @@ describe('collectUnifyChosenManualFindings', () => {
     );
   });
 
-  it('미국 경제 붕괴와 줄바꿈 출현 중 고칠 4건만 옮긴다', () => {
+  it('미국 경제 붕괴 중 한 줄 띄움만 옮기고 줄바꿈 출현은 빼 둔다', () => {
     const pages = [
       { pageNum: 1, text: '경제붕괴가 왔다.' },
       { pageNum: 2, text: '경제 붕괴가 왔다.' },
@@ -143,16 +143,14 @@ describe('collectUnifyChosenManualFindings', () => {
       chosen,
       pages,
     );
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(3);
     expect(rows.some((row) => row.pageNum === 1)).toBe(false);
+    expect(rows.some((row) => row.pageNum === 4)).toBe(false);
     const usa = rows.find((row) => row.pageNum === 3);
     expect(usa?.matchedText).toBe('경제 붕괴');
     expect(usa?.replace).toBe('경제붕괴');
     expect(pages[2].text.slice(usa.start, usa.end)).toBe('경제 붕괴');
     expect(pages[2].text.slice(0, usa.start)).toContain('미국');
-    const wrap = rows.find((row) => row.pageNum === 4);
-    expect(wrap?.replace).toBe('경제붕괴');
-    expect(wrap?.matchedText.replace(/\s+/g, '')).toBe('경제붕괴');
   });
 
   it('선택이 없으면 비운다', () => {

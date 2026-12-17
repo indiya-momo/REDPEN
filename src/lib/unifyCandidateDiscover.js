@@ -583,12 +583,19 @@ export function collectUnifyPhraseStarts(highlightSource, rawMatched) {
   if (!/\s/.test(variant)) return starts;
 
   // 띄움: exact 외에 이중 공백 등 soft 출현도 슬롯에 포함
+  // 줄바꿈이 구간에 끼면 붙임·띄움으로 세지 않는다(신⏎입사원·신입⏎사원).
   const seen = new Set(starts);
   pos = 0;
   while (pos < highlightSource.length) {
     const hit = findPhraseInSpan(highlightSource.slice(pos), variant);
     if (!hit) break;
     const idx = pos + hit.start;
+    const end = pos + hit.end;
+    const spanned = highlightSource.slice(idx, end);
+    if (/[\n\r]/.test(spanned)) {
+      pos = idx + 1;
+      continue;
+    }
     if (!seen.has(idx)) {
       seen.add(idx);
       starts.push(idx);
