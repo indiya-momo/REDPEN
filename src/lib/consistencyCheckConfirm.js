@@ -520,13 +520,8 @@ export async function confirmConsistencyUnifyCheckBeforeRun(
   }
 
   const { unifyActive } = countConsistencyCheckActiveRules(customRules, []);
-  if (unifyActive <= 0) {
-    await showAppAlert({
-      title: '안내',
-      message: `${UNIFY_FEATURE_LABEL}에서 검사할 항목을 등록·선택하세요.`,
-    });
-    return false;
-  }
+  // 등록 항목이 없어도 외래어 이름 표기 통일 검사는 돈다(확인 창 없이 바로).
+  if (unifyActive <= 0) return true;
 
   const quotaDisplayEnabled =
     isBetaDailyQuotaEnabled() && Boolean(uid.trim());
@@ -570,6 +565,8 @@ export function countConsistencyGroupsWithFindings(groups, customRules = []) {
       }
     } else if (scope === 'auxiliary') {
       auxiliaryWithFindings += 1;
+    } else if (scope === 'unify') {
+      unifyWithFindings += 1;
     }
   }
   return {
@@ -606,6 +603,8 @@ export function countConsistencyFindingsByType(groups, customRules = []) {
       }
     } else if (scope === 'auxiliary') {
       bonBojo += count;
+    } else if (scope === 'unify') {
+      unify += count;
     }
   }
   return { find, unify, commonString, bonBojo };

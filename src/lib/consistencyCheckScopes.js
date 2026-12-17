@@ -1,4 +1,5 @@
 import { isAuxiliaryResultPatternKind } from './auxiliaryVerbPairUnify.js';
+import { isLoanNameVariantGroup } from './loanNameVariant/buildGroups.js';
 
 /** @typedef {'literal-slot' | 'auxiliary' | 'unify'} ConsistencyCheckScope */
 
@@ -41,6 +42,7 @@ export function filterCustomRulesByConsistencyScope(rules, scope) {
  */
 export function consistencyGroupScope(group) {
   if (isAuxiliaryResultPatternKind(group.patternKind)) return 'auxiliary';
+  if (isLoanNameVariantGroup(group)) return 'unify';
   if (LITERAL_SLOT_PATTERN_KINDS.includes(group.patternKind)) {
     return 'literal-slot';
   }

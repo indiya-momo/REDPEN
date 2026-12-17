@@ -179,6 +179,9 @@ export function partitionConsistencyResultEntries(entries, customRules = []) {
       }
     } else if (scope === 'auxiliary') {
       auxiliary.push(entry);
+    } else if (scope === 'unify') {
+      // ⑤ 외래어 이름 표기 통일 권고
+      unify.push(entry);
     }
   }
 
