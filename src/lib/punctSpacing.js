@@ -3,6 +3,7 @@
  * - 종결·쉼표 뒤 한글은 한 칸
  * - 닫는 부호·따옴표와 조사·이다(라고 포함)는 붙임
  * - 닫는 따옴표와 하고·하며·하는는 띄움
+ * - 쌍점은 앞말에 붙임(앞이 숫자인 시간·대비는 건너뜀)
  * - 여는 따옴표 앞은 한 칸
  * - 가운뎃점 뒤 불필요 공백 제거
  * - 소수+단위 사이 중복 점 제거
@@ -210,6 +211,19 @@ export function findPunctSpacingHitsWith(text, analyzeTokens) {
         ` ${m[1]}`,
         'open-quote-space',
       );
+    }
+  }
+
+  // 7) 쌍점 앞 공백 → 앞말에 붙임 (「미숙아 : 자고」 → 「미숙아: 자고」)
+  //    앞이 숫자인 시간·대비(7 : 00, 1 : 3)는 앞뒤를 모두 붙이는 다른 꼴이라 건너뜀.
+  {
+    const re = /(?<=[^\s\d])[ \t]+:([ \t]*)/g;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      const end = m.index + m[0].length;
+      const next = text[end];
+      const tail = m[1] || (next && !/\s/.test(next) ? ' ' : '');
+      take(m.index, end, m[0], `:${tail}`, 'colon-space');
     }
   }
 

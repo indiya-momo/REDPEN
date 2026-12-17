@@ -175,3 +175,18 @@ describe('공백만 바뀌는 행은 앞뒤 글자를 넣는다', () => {
     }
   });
 });
+
+describe('findPunctSpacingHits — 쌍점 앞 공백', () => {
+  it('미숙아 : 자고 → 미숙아: 자고 · 앞뒤 붙임 없는 쌍점은 KEEP', () => {
+    const hits = findPunctSpacingHits('미숙아 : 자고, 자고');
+    expect(hits).toHaveLength(1);
+    expect(hits[0].kind).toBe('colon-space');
+    expect(hits[0].suggestedText).toBe('아: 자');
+    expect(findPunctSpacingHits('미숙아: 자고')).toEqual([]);
+  });
+  it('붙여 쓴 뒷말은 한 칸 띄움 · 시간·대비(7 : 00, 1:3)는 건너뜀', () => {
+    expect(findPunctSpacingHits('첫날 :5분씩')[0].suggestedText).toBe('날: 5');
+    expect(findPunctSpacingHits('E 7 : 00 수유')).toEqual([]);
+    expect(findPunctSpacingHits('(프룬:물=1:3)')).toEqual([]);
+  });
+});
