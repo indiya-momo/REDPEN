@@ -1346,7 +1346,8 @@ export function useRuleCheck({
         consistencyActiveRules,
         subset,
       );
-      if (!rules.length) {
+      // ⑤는 등록 항목이 없어도 외래어 이름 표기 통일 검사를 돌린다.
+      if (!rules.length && subset !== 'unify') {
         alert(
           subset === 'auxiliary'
             ? `${AUXILIARY_VERB_FEATURE_LABEL}에서 검사할 항목을 선택하세요.`
@@ -1407,16 +1408,24 @@ export function useRuleCheck({
 
       try {
         await bootKiwiIfNeeded({ auxMorph: true, maxWaitMs: KIWI_BROWSER_LOAD_MAX_MS });
-        const { results: grouped, errors } = await runRuleCheckAsync(
-          pageTexts,
-          rules,
-          {
-            globalExcludePhrases,
-            onProgress: (current, total) => {
-              setProgress({ current, total, phase: 'check' });
-            },
-          },
-        );
+        const { results: grouped, errors } = rules.length
+          ? await runRuleCheckAsync(pageTexts, rules, {
+              globalExcludePhrases,
+              onProgress: (current, total) => {
+                setProgress({ current, total, phase: 'check' });
+              },
+            })
+          : { results: [], errors: [] };
+        if (subset === 'unify') {
+          const { runLoanNameVariantUnifyInApp } = await import(
+            '../lib/loanNameVariant/runInApp.js'
+          );
+          grouped.push(
+            ...(await runLoanNameVariantUnifyInApp(pageTexts, {
+              globalExcludePhrases,
+            })),
+          );
+        }
         if (errors.includes(MORPH_CONNECTION_FAILED_MESSAGE)) {
           markMorphConnectionFailure();
         }
@@ -1438,6 +1447,8 @@ export function useRuleCheck({
         const kept =
           subset === 'unify'
             ? prevResults.filter((g) => {
+                // 지난 ⑤ 외래어 이름 표기 통일 묶음은 이번 결과로 바꾼다.
+                if (consistencyGroupScope(g) === 'unify') return false;
                 if (consistencyGroupScope(g) === 'auxiliary') return true;
                 if (g.patternKind === 'phrase-slot-find') return true;
                 if (!LITERAL_SLOT_PATTERN_KINDS.includes(g.patternKind ?? '')) {
