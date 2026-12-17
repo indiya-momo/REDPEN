@@ -3562,6 +3562,8 @@ export default function MainScreen({
                       {tocCheck.editorialSheet?.rows?.length ? (
                         <EditorialSheetGrid
                           sheet={tocCheck.editorialSheet}
+                          issues={tocCheck.results}
+                          activeFilePage={pdf.currentPage}
                           onSelectPrintPage={(printPage) => {
                             const index = tocCheck.editorialSheet?.index;
                             const filePage = index

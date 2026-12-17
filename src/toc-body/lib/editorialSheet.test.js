@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  editorialSheetBandSpans,
+  editorialSheetChrome,
+  editorialSheetDoviraText,
+  editorialSheetPartBandText,
+  editorialSheetFaceRuns,
+  editorialSheetIssueMarks,
+  editorialSheetLabelFits,
+  editorialSheetShowsPageNumber,
+  editorialSheetSpecialPages,
+  editorialSheetSpreadLabel,
+  editorialSheetStartLabels,
+  editorialSheetTailSpan,
+} from '../components/EditorialSheetGrid.jsx';
+import {
   EDITORIAL_SHEET_COLS,
   addDoviraRanges,
   addGapRanges,
@@ -197,5 +211,175 @@ describe('buildSheetRows / buildEditorialSheet', () => {
     expect(
       row2.find((s) => s.range.kind === 'bu' && s.range.label === '1부')?.showLabel,
     ).toBe(true);
+  });
+});
+
+describe('편집배열표 칸', () => {
+  it('4단위만 숫자를 두고, 304쪽 행의 빈칸은 17칸부터 한 덩어리다', () => {
+    expect(editorialSheetShowsPageNumber(4)).toBe(true);
+    expect(editorialSheetShowsPageNumber(304)).toBe(true);
+    expect(editorialSheetShowsPageNumber(305)).toBe(false);
+    expect(editorialSheetTailSpan(16, 32)).toEqual({ colStart: 17, colEnd: 32 });
+    expect(editorialSheetTailSpan(32, 32)).toBeNull();
+    expect(editorialSheetLabelFits('1부', 2)).toBe(true);
+    expect(editorialSheetLabelFits('프롤로그', 3)).toBe(false);
+  });
+
+  it('같은 시작 칸의 1부는 한 번이고, 부도비 20–22는 한 막대다', () => {
+    const ranges = [
+      {
+        title: '1부 등장',
+        label: '1부',
+        kind: 'bu',
+        start: 20,
+        end: 83,
+        tocPage: 20,
+      },
+      {
+        title: '1부 도비라',
+        label: '1부',
+        kind: 'dovira',
+        start: 20,
+        end: 22,
+        tocPage: 20,
+      },
+      {
+        title: '1장',
+        label: '1장',
+        kind: 'jang',
+        start: 23,
+        end: 63,
+        tocPage: 23,
+      },
+    ];
+    expect(
+      editorialSheetStartLabels(ranges, 1, 32, 32).map((item) => [item.name, item.col]),
+    ).toEqual([
+      ['1부', 20],
+      ['1장', 23],
+    ]);
+    const special = editorialSheetSpecialPages(ranges, null);
+    expect(editorialSheetFaceRuns([20, 21, 22, 23], special)).toEqual([
+      { colStart: 1, colEnd: 3 },
+    ]);
+    expect(editorialSheetBandSpans(ranges, 1, 32, 'bu')).toEqual([
+      { colStart: 20, colEnd: 32 },
+    ]);
+  });
+
+  it('펼침면은 이어 붙이고, 불일치가 누락·면주보다 앞선다', () => {
+    const index = new Map([
+      [5, { pageNum: 5, printStart: 20, printEnd: 21 }],
+    ]);
+    const special = editorialSheetSpecialPages([], index);
+    expect(editorialSheetFaceRuns([19, 20, 21, 22], special)).toEqual([
+      { colStart: 2, colEnd: 3 },
+    ]);
+    expect(editorialSheetSpreadLabel(20, index)).toBe('20–21');
+    expect(editorialSheetSpreadLabel(19, index)).toBe('');
+    const marks = editorialSheetIssueMarks(
+      [
+        { tocStatus: 'missing', tocListedPage: 20, instances: [] },
+        { tocStatus: 'mismatch', tocListedPage: 20, instances: [] },
+        { tocHashira: true, tocStatus: 'missing', tocListedPage: 21, instances: [] },
+      ],
+      null,
+    );
+    expect(marks.get(20)).toBe('mismatch');
+    expect(marks.get(21)).toBe('hashira');
+  });
+
+  it('부 밴드는 이름표와 제목, 펼침면은 마커 글자만 둔다', () => {
+    const ranges = [
+      {
+        title: '1부 등장',
+        label: '1부',
+        kind: 'bu',
+        start: 20,
+        end: 63,
+        tocPage: 20,
+      },
+      {
+        title: '1부 도비라',
+        label: '1부',
+        kind: 'dovira',
+        start: 20,
+        end: 22,
+        tocPage: 20,
+      },
+      {
+        title: '1장 첫째',
+        label: '1장',
+        kind: 'jang',
+        start: 23,
+        end: 63,
+        tocPage: 23,
+      },
+      {
+        title: '추천사',
+        label: '추천사',
+        kind: 'named',
+        start: 1,
+        end: 7,
+        tocPage: 1,
+      },
+    ];
+    expect(editorialSheetPartBandText(ranges[0])).toBe('1부 | 등장');
+    expect(editorialSheetDoviraText(ranges[1])).toBe('1부 도비라 20~22P');
+    const chrome = editorialSheetChrome(ranges, 1, 32);
+    expect(chrome.parts.map((item) => item.short)).toEqual(['1부']);
+    expect(chrome.subs.map((item) => item.short)).toEqual(['추천사', '1장']);
+    expect(chrome.markers.map((item) => item.page)).toEqual([20]);
+  });
+});
+
+describe('편집배열표 칸 표기', () => {
+  it('4단위 쪽수만 숫자를 보이고, 좁은 칸에는 잘린 이름을 두지 않는다', () => {
+    expect(editorialSheetShowsPageNumber(4)).toBe(true);
+    expect(editorialSheetShowsPageNumber(16)).toBe(true);
+    expect(editorialSheetShowsPageNumber(100)).toBe(true);
+    expect(editorialSheetShowsPageNumber(3)).toBe(false);
+    expect(editorialSheetShowsPageNumber(17)).toBe(false);
+    expect(editorialSheetLabelFits('1부', 2)).toBe(true);
+    expect(editorialSheetLabelFits('프롤로그', 3)).toBe(false);
+    expect(editorialSheetLabelFits('추천사', 2)).toBe(false);
+  });
+
+  it('같은 시작 칸의 같은 이름은 한 번만, 시작 칸에 둔다', () => {
+    const labels = editorialSheetStartLabels(
+      [
+        {
+          title: '1부 등장',
+          label: '1부',
+          kind: 'bu',
+          start: 289,
+          end: 304,
+          tocPage: 289,
+        },
+        {
+          title: '1부 도비라',
+          label: '1부',
+          kind: 'dovira',
+          start: 289,
+          end: 290,
+          tocPage: 289,
+        },
+        {
+          title: '1장',
+          label: '1장',
+          kind: 'jang',
+          start: 291,
+          end: 304,
+          tocPage: 291,
+        },
+      ],
+      289,
+      304,
+      32,
+    );
+    expect(labels.map((item) => [item.name, item.col])).toEqual([
+      ['1부', 1],
+      ['1장', 3],
+    ]);
   });
 });
