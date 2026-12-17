@@ -55,6 +55,13 @@ describe('직접 인용 뒤 「고」', () => {
     expect(findQuoteGoHits('그는 "고 했다"를 읽었다')).toEqual([]);
   });
 
+  it('문장 끝 부호 뒤 작은따옴표 「.’고」는 잡는다 (베이비 위스퍼 10529줄)', () => {
+    const hits = findQuoteGoHits('‘오늘 밤에 아빠는 아빠 방에 가서 자야겠다.’고 말하세요.');
+    expect(hits.map((h) => [h.matchedText, h.suggestedText])).toEqual([['’고', '’라고']]);
+    expect(findQuoteGoHits('‘효과가 없다.’\n고 생각해서').map((h) => h.suggestedText)).toEqual(['’라고']);
+    expect(findQuoteGoHits('‘됐다.’고개를 들었다')).toEqual([]);
+  });
+
   it('빈 입력은 0', () => {
     expect(findQuoteGoHits('')).toEqual([]);
     expect(findQuoteGoHits(undefined)).toEqual([]);

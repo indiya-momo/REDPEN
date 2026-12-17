@@ -4,6 +4,8 @@
  *
  * - 닫는 큰따옴표(” 또는 곧은 ")를 본다. 작은따옴표(’ ')는 생각·강조에 쓰여
  *   「‘됐다’고 생각했다」처럼 간접 인용으로 읽히는 경우가 많아 보지 않는다.
+ *   다만 따옴표 바로 앞이 문장 끝 부호(. ? ! …)이면 직접 인용으로 보고 잡는다
+ *   (「자야겠다.’고 말하세요」 → 「자야겠다.’라고」, 베이비 위스퍼 10529줄).
  * - 따옴표와 「고」 사이에 공백이나 줄바꿈이 하나 끼어 있어도 잡는다
  *   (PDF 추출에서 「먹는다.”」 줄 끝 + 다음 줄 「고 했다」로 갈리는 경우).
  * - 「고」 바로 뒤에 한글이 이어지면 다른 낱말로 보고 잡지 않는다
@@ -22,7 +24,7 @@
 
 export const QUOTE_GO_LABEL = '직접 인용 뒤 「라고」';
 export const QUOTE_GO_TIP =
-  '큰따옴표로 직접 인용한 말 뒤에는 「고」가 아니라 「라고」를 쓴다 (「먹는다.”고」 → 「먹는다.”라고」)';
+  '직접 인용한 말 뒤에는 「고」가 아니라 「라고」를 쓴다 (「먹는다.”고」 → 「먹는다.”라고」, 「자야겠다.’고」 → 「자야겠다.’라고」)';
 
 export const QUOTE_NEUN_LABEL = '직접 인용 뒤 「라는」';
 export const QUOTE_NEUN_TIP =
@@ -30,6 +32,9 @@ export const QUOTE_NEUN_TIP =
 
 /** 닫는 큰따옴표 + (공백·줄바꿈 한 번) + 고 + 뒤에 한글 없음 */
 const QUOTE_GO_RE = /(?<=\S)(["”])([ \t]*(?:\r?\n[ \t]*)?)고(?![가-힣])/g;
+
+/** 문장 끝 부호 + 닫는 작은따옴표 + (공백·줄바꿈 한 번) + 고 + 뒤에 한글 없음 */
+const QUOTE_GO_SINGLE_RE = /(?<=[.?!…])(’)([ \t]*(?:\r?\n[ \t]*)?)고(?![가-힣])/g;
 
 /** 문장 끝 부호 + 닫는 큰따옴표·작은따옴표 + (공백·줄바꿈 한 번) + 는 + 뒤에 한글 없음 */
 const QUOTE_NEUN_RE = /(?<=[.?!…])(["”’])([ \t]*(?:\r?\n[ \t]*)?)는(?![가-힣])/g;
@@ -46,6 +51,15 @@ export function findQuoteGoHits(text) {
   const hits = [];
   let m;
   while ((m = QUOTE_GO_RE.exec(src))) {
+    hits.push({
+      index: m.index,
+      matchedText: m[0],
+      suggestedText: `${m[1]}라고`,
+      kind: 'quote-go',
+    });
+  }
+  QUOTE_GO_SINGLE_RE.lastIndex = 0;
+  while ((m = QUOTE_GO_SINGLE_RE.exec(src))) {
     hits.push({
       index: m.index,
       matchedText: m[0],
