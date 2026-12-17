@@ -10,6 +10,10 @@ import { enrichAuxiliaryGluedFromSpaced } from '../lib/auxiliaryGluedFromSpaced.
 import { enrichAuxiliaryNonAeoSpace } from '../lib/auxiliaryNonAeoSpace.js';
 import { isAuxiliaryResultPatternKind } from '../lib/auxiliaryVerbPairUnify.js';
 import {
+  clearShownAuxiliaryGroups,
+  mergeKeptAuxiliaryGroups,
+} from '../lib/keepShownAuxiliaryGroups.js';
+import {
   buildCautionCheckRules,
   isCautionToggleOn,
 } from '../lib/cautionRules.js';
@@ -732,7 +736,13 @@ export function useRuleCheck({
           flushSync(() => {
             setConsistencyResults((prev) =>
               auxiliaryOnly
-                ? [...prev.filter((g) => !isAuxiliaryVerbGroup(g)), ...scopeResults]
+                ? mergeKeptAuxiliaryGroups(
+                    prev,
+                    scopeResults,
+                    Boolean(
+                      options.deferMorphRestart || options.morphBareunRestart,
+                    ),
+                  )
                 : scopeResults,
             );
             setConsistencyCheckDone(true);
@@ -975,6 +985,7 @@ export function useRuleCheck({
     });
     setIsProcessing(true);
     setProgress({ current: 0, total: pages, phase: 'check' });
+    if (!opts.morphBareunRestart) clearShownAuxiliaryGroups();
     if (!opts.morphBareunRestart) {
       await lockMorphEngineForCheck();
     } else {
@@ -1164,10 +1175,9 @@ export function useRuleCheck({
         consistencyMs = performance.now() - consistencyStarted;
         if (!isMorphEngineRestartNeeded()) {
           flushSync(() => {
-            setConsistencyResults((prev) => [
-              ...prev.filter((g) => !isAuxiliaryVerbGroup(g)),
-              ...consistencyGroups,
-            ]);
+            setConsistencyResults((prev) =>
+              mergeKeptAuxiliaryGroups(prev, consistencyGroups, true),
+            );
           });
         }
         const unifyIndex = indexOfIds('unify');
@@ -1261,7 +1271,7 @@ export function useRuleCheck({
         setSpellingSelected(null);
         setSpellingCheckDone(false);
         setConsistencyResults((prev) =>
-          prev.filter((g) => !isAuxiliaryVerbGroup(g)),
+          mergeKeptAuxiliaryGroups(prev, [], true),
         );
         setLastAllCheckRan(prevLastAllCheckRan);
       });
@@ -1285,10 +1295,13 @@ export function useRuleCheck({
         setSpellingCheckDone(false);
       }
       // ④는 본보조 묶음만 바꾸고 직접 작업 결과는 남긴다. 뺐으면 지난 본보조만 비운다.
-      setConsistencyResults((prev) => [
-        ...prev.filter((g) => !isAuxiliaryVerbGroup(g)),
-        ...(auxiliaryMayRun ? consistencyGroups : []),
-      ]);
+      // 이미 보인 건수는 뒤 단계의 빈 결과로 0이 되지 않는다.
+      if (!auxiliaryMayRun) clearShownAuxiliaryGroups();
+      setConsistencyResults((prev) =>
+        auxiliaryMayRun
+          ? mergeKeptAuxiliaryGroups(prev, consistencyGroups, true)
+          : prev.filter((g) => !isAuxiliaryVerbGroup(g)),
+      );
       if (auxiliaryMayRun) {
         setConsistencyCheckDone(true);
       }

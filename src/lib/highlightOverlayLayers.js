@@ -94,6 +94,89 @@ export function stripListGrammarHyphen(text, matchedText) {
   return out;
 }
 
+const HANGUL_BASE = 0xac00;
+const HANGUL_CHO = 21 * 28;
+/** 아/어가 붙으며 모음이 바뀌는 쌍. 하→해, 되→돼, 오→와, 우→워, 으→어, 이→여. */
+const CONTRACTED_JUNG = new Map([
+  [0, 1],
+  [4, 6],
+  [8, 9],
+  [11, 10],
+  [13, 14],
+  [18, 4],
+  [20, 6],
+]);
+
+/**
+ * @param {string} ch
+ * @returns {{ cho: number, jung: number, jong: number } | null}
+ */
+function syllableParts(ch) {
+  const code = ch.codePointAt(0);
+  if (code == null || code < HANGUL_BASE || code > 0xd7a3) return null;
+  const n = code - HANGUL_BASE;
+  return {
+    cho: Math.floor(n / HANGUL_CHO),
+    jung: Math.floor((n % HANGUL_CHO) / 28),
+    jong: n % 28,
+  };
+}
+
+/**
+ * 어간 음절과 활용 음절이 같은 말인지. 하·했·한, 되·돼·된.
+ * @param {string} stemSyl
+ * @param {string} surfaceSyl
+ */
+function isConjugatedSyllable(stemSyl, surfaceSyl) {
+  const stem = syllableParts(stemSyl);
+  const surface = syllableParts(surfaceSyl);
+  if (!stem || !surface || stem.cho !== surface.cho) return false;
+  const contracted = CONTRACTED_JUNG.get(stem.jung);
+  if (surface.jung !== stem.jung && surface.jung !== contracted) return false;
+  if (surface.jong === stem.jong) return true;
+  return stem.jong === 0;
+}
+
+/**
+ * `궁금해하`와 `궁금해했`처럼 끝음절만 활용으로 다른지.
+ * @param {string} stem
+ * @param {string} glued
+ */
+function isConjugatedSurface(stem, glued) {
+  const stemChars = [...stem];
+  const gluedChars = [...glued];
+  if (stemChars.length < 2 || stemChars.length !== gluedChars.length) return false;
+  for (let i = 0; i < stemChars.length - 1; i += 1) {
+    if (stemChars[i] !== gluedChars[i]) return false;
+  }
+  return isConjugatedSyllable(
+    stemChars[stemChars.length - 1],
+    gluedChars[gluedChars.length - 1],
+  );
+}
+
+/**
+ * 사전 어간·표제어 대신, 원고에 있는 말을 붙인 형태.
+ * `궁금해하`·`궁금해하다`와 원고 `궁금해 했` → `궁금해했`.
+ * 글자가 바뀌는 고침(몇 일→며칠)은 그대로 둔다.
+ * @param {unknown} matchedText
+ * @param {unknown} suggested
+ */
+export function manuscriptGluedReplace(matchedText, suggested) {
+  const matched = String(matchedText ?? '').trim();
+  const raw = String(suggested ?? '').trim();
+  if (!matched || !raw || raw.includes(',') || /\s/.test(raw)) return raw;
+  if (!/\s/.test(matched)) return raw;
+  const glued = matched.replace(/\s+/g, '');
+  if (!glued || glued === raw) return raw;
+  const stem =
+    raw.endsWith('다') && [...raw].length === [...glued].length + 1
+      ? raw.slice(0, -1)
+      : raw;
+  if (stem === glued || isConjugatedSurface(stem, glued)) return glued;
+  return raw;
+}
+
 /**
  * 상자 위 고칠 말 → 사전 링크에 쓸 표제어.
  * 후보가 하나면 suggestedText, 쉼표로 여러 개면 지금 보이는 오버레이 글자.
@@ -116,10 +199,14 @@ export function overlayDictLookupWord(overlayReplace, suggestedText) {
  * @param {{ overlayForm?: string, overlayReplace?: string } | null | undefined} [layer]
  * @param {{ suggestedText?: string, replace?: string } | null | undefined} [base]
  */
+function finishSuggestedReplace(text, matched) {
+  return stripListGrammarHyphen(manuscriptGluedReplace(matched, text), matched);
+}
+
 export function spellingSuggestedReplace(highlight, layer, base) {
   const matched = highlight?.matchedText ?? base?.matchedText;
   if (layer) {
-    return stripListGrammarHyphen(
+    return finishSuggestedReplace(
       overlayDictLookupWord(
         layer.overlayReplace || layer.overlayForm,
         layer.overlayForm,
@@ -131,11 +218,11 @@ export function spellingSuggestedReplace(highlight, layer, base) {
   if (!overlay.startsWith('→')) {
     const fromBase = String(base?.suggestedText ?? base?.replace ?? '').trim();
     if (fromBase && !fromBase.includes(',')) {
-      return stripListGrammarHyphen(fromBase, matched);
+      return finishSuggestedReplace(fromBase, matched);
     }
     return '';
   }
-  return stripListGrammarHyphen(
+  return finishSuggestedReplace(
     overlayDictLookupWord(
       overlay,
       base?.suggestedText ?? base?.replace,

@@ -579,7 +579,13 @@ export async function enrichAuxiliaryDictSolid(groups, opts = {}) {
     }
     const lemma = longCompoundSplitLemma(row.suggestedText);
     if (!lemma) continue;
-    jobs.push({ ...row, lemma, kind: 'registered', surface: lemma });
+    jobs.push({
+      ...row,
+      lemma,
+      kind: 'registered',
+      surface: lemma,
+      displayAsSolid: true,
+    });
   }
 
   if (!jobs.length) {
@@ -624,7 +630,16 @@ export async function enrichAuxiliaryDictSolid(groups, opts = {}) {
         if (plainIndexes.has(instIndex)) return null;
         const job = registeredHits.find((row) => row.instIndex === instIndex);
         if (!job) return inst;
-        if (job.kind === 'registered') return null;
+        if (job.kind === 'registered') {
+          if (job.displayAsSolid && job.lemma) {
+            return {
+              ...inst,
+              auxDictSolid: true,
+              tip: DICT_TIP(job.lemma),
+            };
+          }
+          return null;
+        }
         if (job.kind === 'glued-solid') {
           if (bonBojoDictCompoundExceptForItemId(group.bonBojoItemId)) {
             return null;

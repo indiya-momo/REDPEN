@@ -1843,7 +1843,8 @@ details[open] > summary .details-chevron::before {
 }
 
 .results-category--unifyFind .results-category__num,
-.all-check-unify-find .results-category__num {
+.all-check-unify-find .results-category__num,
+.results-category--unify .results-category__num {
   background: var(--pillar-consistency);
   box-shadow: none;
 }

@@ -476,7 +476,7 @@ describe('auxiliaryDictSolid', () => {
 
 
 
-  it('붙임표가 있어도 본용언+보조가 추출본에 있으면 뺀다', async () => {
+  it('붙임표가 있어도 추출본 합성어면 합성으로 남기고 등재 안내를 붙인다', async () => {
     const group = {
       patternKind: 'auxiliary-verb',
       auxSplitLongCompound: true,
@@ -494,7 +494,15 @@ describe('auxiliaryDictSolid', () => {
         ],
       },
     });
-    expect(next).toEqual([]);
+    expect(next).toHaveLength(1);
+    expect(next[0].instances).toEqual([
+      expect.objectContaining({
+        matchedText: '정리해주세요',
+        suggestedText: '정리해 주세요',
+        auxDictSolid: true,
+        tip: '『표준국어대사전』 「정리해주다」 등재',
+      }),
+    ]);
   });
 
   it('키위가 없으면 3음절만으로 띄우지 않는다', async () => {

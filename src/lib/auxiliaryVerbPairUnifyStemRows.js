@@ -110,11 +110,14 @@ export function mergeUnifyGroupsByLabel(groups) {
  * @param {object | null | undefined} inst
  * @returns {string[]}
  */
-function stemLinkKeys(inst) {
+function stemLinkKeys(inst, longCompound = false) {
   /** @type {string[]} */
   const keys = [];
   const dict = auxiliaryDictEntryLemma(inst?.tip);
   const pair = formatAuxVerbPairCell(inst);
+  if (longCompound && dict && isAuxiliaryGluedDictSolidInstance(inst)) {
+    return [`d:${dict}`];
+  }
   if (dict) keys.push(`d:${dict}`);
   if (pair) keys.push(`p:${pair}`);
   return keys;
@@ -159,8 +162,9 @@ export function confirmedPairInstancesInSetGroup(setGroup) {
   };
 
   const instances = setGroup?.instances ?? [];
+  const longCompound = Boolean(setGroup?.auxSplitLongCompound);
   for (const inst of instances) {
-    const keys = stemLinkKeys(inst);
+    const keys = stemLinkKeys(inst, longCompound);
     for (const key of keys) {
       if (!parent.has(key)) parent.set(key, key);
     }
@@ -170,7 +174,7 @@ export function confirmedPairInstancesInSetGroup(setGroup) {
   /** @type {Map<string, object[]>} */
   const byRoot = new Map();
   for (const inst of instances) {
-    const keys = stemLinkKeys(inst);
+    const keys = stemLinkKeys(inst, longCompound);
     if (!keys.length) continue;
     const root = find(keys[0]);
     const list = byRoot.get(root);

@@ -1477,7 +1477,8 @@
 }
 
 .panel-left .results-category--builtin,
-.panel-left .builtin-spelling-resize-body .results-category--builtin {
+.panel-left .builtin-spelling-resize-body .results-category--builtin,
+.panel-left .results-category--spelling {
   --results-category-rail: var(--pillar-spelling);
   box-shadow: none;
 }
@@ -1504,7 +1505,8 @@
 }
 
 .panel-left .results-category--unifyFind,
-.panel-left .all-check-unify-find {
+.panel-left .all-check-unify-find,
+.panel-left .results-category--unify {
   --results-category-rail: var(--pillar-consistency);
   --result-card-divider-pad: calc(var(--space-sm) * 0.6);
   box-shadow: none;

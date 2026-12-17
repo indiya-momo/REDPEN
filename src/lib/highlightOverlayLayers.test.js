@@ -484,6 +484,35 @@ describe('stripListGrammarHyphen', () => {
   });
 });
 
+describe('spellingSuggestedReplace 원고 붙임', () => {
+  it('사전형 대신 원고의 활용을 붙인 말을 상자에 넣는다', () => {
+    expect(
+      spellingSuggestedReplace(
+        { matchedText: '궁금해 했' },
+        null,
+        { suggestedText: '궁금해하', matchedText: '궁금해 했' },
+      ),
+    ).toBe('궁금해했');
+    expect(
+      spellingSuggestedReplace(
+        { matchedText: '궁금해 했' },
+        null,
+        { suggestedText: '궁금해하다', matchedText: '궁금해 했' },
+      ),
+    ).toBe('궁금해했');
+  });
+
+  it('글자가 바뀌는 고침은 원고를 붙인 말로 바꾸지 않는다', () => {
+    expect(
+      spellingSuggestedReplace(
+        { matchedText: '몇 일' },
+        null,
+        { suggestedText: '며칠', matchedText: '몇 일' },
+      ),
+    ).toBe('며칠');
+  });
+});
+
 describe('spellingSuggestedReplace 영문 약어 조사', () => {
   it('→ 오버레이가 없어도 고칠 말을 상자용 수정안에 넣는다', () => {
     expect(

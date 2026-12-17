@@ -363,6 +363,34 @@ describe('buildAuxVerbPairUnifyStemRows', () => {
     });
   });
 
+  it('3음절 복합어 합성어는 쌍과 따로 두고 표제어 전체를 링크로 쓴다', () => {
+    const set = {
+      ...setGroup(BON_BOJO_LONG_COMPOUND_SPLIT_ID, '본용언이 3음절 이상 복합어', [
+        confirmed('생각해본', '생각하다', '보다'),
+        {
+          ...confirmed('정리해줘', '정리하다', '주다'),
+          auxDictSolid: true,
+          tip: '『표준국어대사전』 「정리해주다」 등재',
+        },
+      ]),
+      auxSplitLongCompound: true,
+    };
+    const tree = buildAuxVerbPairUnifyStemRows({
+      setGroup: set,
+      unifyGroups: [],
+    });
+    const solid = tree.stems.find((stem) => stem.label === '정리해주다');
+    expect(solid).toBeTruthy();
+    expect(solid.rows.map((row) => row.mark)).toEqual(['합성']);
+    expect(auxVerbPairStemDictDisplayLemma(solid)).toBe('정리해주다');
+    expect(
+      auxVerbPairStemLabelLinkParts(solid, { longCompound: true }),
+    ).toEqual({ word: '정리해주다', rest: '' });
+    expect(tree.stems.some((stem) => stem.label === '생각하다 + 보다')).toBe(
+      true,
+    );
+  });
+
   it('3음절 복합어 본용언은 사전 링크 칸이다', () => {
     const set = {
       ...setGroup(BON_BOJO_LONG_COMPOUND_SPLIT_ID, '본용언이 3음절 이상 복합어', [
