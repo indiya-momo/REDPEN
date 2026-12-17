@@ -149,7 +149,7 @@ import {
 import { mergePageBoundaryJoinsIntoSpellingResults } from '../lib/pageBoundaryJoinCheck.js';
 import { pruneSpellingHitsOnNonBodyLines } from '../lib/spellingNonBodyLineFilter.js';
 import { pruneSpellingHitsCutMidEojeol } from '../lib/spellingMidEojeolFilter.js';
-import { pruneConsistencyHitsCutAtLinebreak } from '../lib/consistencyLinebreakCutFilter.js';
+import { recheckAuxiliaryLinebreakJoins } from '../lib/consistencyLinebreakCutFilter.js';
 import { prepareNonAeoAuxSpacing } from '../lib/nonAeoAuxSpacing.js';
 import { ensureDeHeadwordsLoaded } from '../lib/stdictDeHeadwords.js';
 import { ensureStdictPosIndexLoaded } from '../lib/stdictPosIndex.js';
@@ -698,7 +698,7 @@ export function useRuleCheck({
           }
           if (abortIfMorphFailed()) return { ok: false, abort: 'morph' };
           const withZeroRows = finalizeConsistencyCheckResults(
-            pruneConsistencyHitsCutAtLinebreak(
+            await recheckAuxiliaryLinebreakJoins(
               pruneAuxiliaryOverlappingNonAeoSpacing(
                 pruneSpellingHitsOnNonBodyLines(
                   await enrichAuxiliaryDictSolid(
@@ -1471,7 +1471,7 @@ export function useRuleCheck({
                 )
               : prevResults.filter((g) => consistencyGroupScope(g) !== subset);
         const enrichedResults = finalizeConsistencyCheckResults(
-          pruneConsistencyHitsCutAtLinebreak(
+          await recheckAuxiliaryLinebreakJoins(
             pruneSpellingHitsOnNonBodyLines(
               await enrichAuxiliaryDictSolid(
                 await enrichAuxiliaryNonAeoSpace(
