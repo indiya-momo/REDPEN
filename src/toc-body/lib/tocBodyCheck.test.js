@@ -1735,8 +1735,8 @@ CHAPTER 1  경제 왕국
     expect(highlights[0].category).toBe('toc-body');
     expect(highlights[0].editPayload.matchedText).toBe('PART Ⅰ 한국 관광산업');
     expect(highlights[0].editPayload.pageNum).toBe(1);
-    expect(highlights[0].editPayload.itemIndexes).toEqual([2, 3, 4, 5]);
-    expect(highlights[0].highlightRound).toBe(true);
+    expect(highlights[0].editPayload.highlightRound).toBeUndefined();
+    expect(highlights[0].editPayload.itemIndexes).toBeUndefined();
     expect(
       tocHighlightCoveredByManual(highlights[0], [
         {

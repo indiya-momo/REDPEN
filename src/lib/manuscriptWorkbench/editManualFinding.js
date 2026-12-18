@@ -1,9 +1,5 @@
 import { addManualFinding, canAddManualFinding } from './addManualFinding.js';
-import {
-  manualGlyphShape,
-  removeManualInstance,
-  unifyManualListKey,
-} from './findingsSink.js';
+import { removeManualInstance, unifyManualListKey } from './findingsSink.js';
 import { checkIdFromOrigin } from './manualCheckOrigin.js';
 import { MANUAL_SOURCE, unifyManualMemo } from './types.js';
 import { manualUserMemo } from './textPartDiff.js';
@@ -103,7 +99,6 @@ export function instanceToEditDraft(inst, groups) {
       ...(inst?.fromHighlight ? { fromHighlight: true } : {}),
       ...(inst?.fromUnify === true ? { fromUnify: true } : {}),
       ...(checkId ? { checkId } : {}),
-      ...manualGlyphShape(inst),
     },
     replace: String(inst?.suggestedText ?? inst?.replace ?? ''),
     tip: unifyEditMemo(inst, groups),

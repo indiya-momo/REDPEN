@@ -23,23 +23,6 @@ export function unifyManualListKey(find, replace) {
 }
 
 /**
- * 목차 타원과 같은 글자 칸. 없으면 빈 객체.
- * @param {{ itemIndexes?: unknown, highlightRound?: unknown } | null | undefined} source
- * @returns {{ itemIndexes?: number[], highlightRound?: true }}
- */
-export function manualGlyphShape(source) {
-  const raw = source?.itemIndexes;
-  const itemIndexes = Array.isArray(raw)
-    ? raw.filter((n) => Number.isInteger(n) && n >= 0)
-    : [];
-  /** @type {{ itemIndexes?: number[], highlightRound?: true }} */
-  const shape = {};
-  if (itemIndexes.length) shape.itemIndexes = itemIndexes;
-  if (source?.highlightRound === true) shape.highlightRound = true;
-  return shape;
-}
-
-/**
  * 수정 리스트에 같은 자리(쪽·시작)가 있으면 원래 발견은 개수·레이어에서 뺀다.
  * @param {{ pageNum?: number, index?: number, manual?: boolean } | null | undefined} inst
  * @param {import('../ruleEngine.js').GroupedResult[] | null | undefined} manualGroups
@@ -119,7 +102,6 @@ export function manualFindingToInstance(manual) {
     ...(String(manual.unifySeriesLabel ?? '').trim()
       ? { unifySeriesLabel: String(manual.unifySeriesLabel).trim() }
       : {}),
-    ...manualGlyphShape(manual),
   };
 }
 

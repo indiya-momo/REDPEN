@@ -81,31 +81,6 @@ describe('persistManualFindings', () => {
     expect(countStoredManualFindings(stored)).toBe(1);
   });
 
-  it('목차 타원 칸을 저장했다가 다시 올린다', () => {
-    const groups = addManualFinding(
-      [],
-      {
-        pageNum: 3,
-        start: 2,
-        end: 4,
-        matchedText: '할때',
-        replace: '할 때',
-        source: 'manual',
-        itemIndexes: [2, 3],
-        highlightRound: true,
-      },
-      page,
-    );
-    const stored = serializeManualGroups(groups);
-    expect(stored[0].itemIndexes).toEqual([2, 3]);
-    expect(stored[0].highlightRound).toBe(true);
-    const restored = hydrateManualGroups(stored);
-    expect(restored[0].instances[0]).toMatchObject({
-      itemIndexes: [2, 3],
-      highlightRound: true,
-    });
-  });
-
   it('①~⑤ 칸 id를 저장한다', () => {
     const groups = addManualFinding(
       [],

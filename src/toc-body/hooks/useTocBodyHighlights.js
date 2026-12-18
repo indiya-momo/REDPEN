@@ -90,7 +90,6 @@ export function buildTocPageHighlights({
         matchedText,
         category: 'toc-body',
         patternKind: 'toc-body',
-        highlightRound: true,
         pillarClass: 'pdf-highlight--round',
         editPayload: {
           pageNum: inst.pageNum,
@@ -104,8 +103,6 @@ export function buildTocPageHighlights({
           tip,
           category: 'toc-body',
           patternKind: 'toc-body',
-          highlightRound: true,
-          ...(visualIndexes.length ? { itemIndexes: visualIndexes } : {}),
         },
       };
     })
