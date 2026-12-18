@@ -8,7 +8,11 @@ import {
   tocAdviceChipLabel,
 } from '../utils/toc-body-result-entries.js';
 import { appendPageLabelSuffix } from '../../lib/printedPageDisplay.js';
-import { tocResultDisplayPage, tocResultPageNumber } from '../lib/tocBodyCheck.js';
+import {
+  tocBodyMismatchKind,
+  tocResultDisplayPage,
+  tocResultPageNumber,
+} from '../lib/tocBodyCheck.js';
 
 /**
  * @param {{
@@ -42,6 +46,10 @@ function TocBodyResultCard({
 }) {
   const first = group.instances[0];
   const tocStatus = group.tocStatus;
+  const mismatchKind =
+    tocStatus === 'mismatch' && first && !group.tocHashira
+      ? tocBodyMismatchKind(group.label, first.matchedText)
+      : '';
   const titlePage = tocResultPageNumber(group);
   const hasOnCurrentPage = group.instances.some(
     (i) => i.pageNum === currentPage,
@@ -73,9 +81,16 @@ function TocBodyResultCard({
         <div className="result-card-head-main">
           <span className="result-rule">
             <span className="toc-result-title">
-              {tocStatus === 'mismatch' && first && !group.tocHashira
-                ? `목차 : ${group.label} 본문 : ${first.matchedText}`
-                : `${group.label}${titlePage != null ? ` ${titlePage}` : ''}`}
+              {tocStatus === 'mismatch' && first && !group.tocHashira ? (
+                <>
+                  {`목차 : ${group.label} 본문 : ${first.matchedText}`}
+                  {mismatchKind ? (
+                    <span className="toc-result-mismatch-kind">{` (${mismatchKind})`}</span>
+                  ) : null}
+                </>
+              ) : (
+                `${group.label}${titlePage != null ? ` ${titlePage}` : ''}`
+              )}
             </span>
             {adviceChip ? (
               <span className="toc-advice-chip">{adviceChip}</span>

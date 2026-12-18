@@ -1814,6 +1814,54 @@ export function isTocHangulSpacingMismatch(title, matchedText) {
 }
 
 /**
+ * 불일치 카드 괄호 — 글자가 같고 목차에만 공백이 있으면 띄어쓰기,
+ * 본문에만 공백이 있으면 붙여쓰기, 글자가 다르면 이표기.
+ * @param {string} toc
+ * @param {string} body
+ * @returns {'띄어쓰기' | '붙여쓰기' | '이표기' | ''}
+ */
+export function tocBodyMismatchKind(toc, body) {
+  const a = [...normalizeCompareText(toc)];
+  const b = [...normalizeCompareText(body)];
+  if (!a.length || !b.length || a.join('') === b.join('')) return '';
+  let i = 0;
+  let j = 0;
+  let tocSpace = 0;
+  let bodySpace = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i += 1;
+      j += 1;
+      continue;
+    }
+    if (a[i] === ' ' && b[j] !== ' ') {
+      tocSpace += 1;
+      i += 1;
+      continue;
+    }
+    if (b[j] === ' ' && a[i] !== ' ') {
+      bodySpace += 1;
+      j += 1;
+      continue;
+    }
+    return '이표기';
+  }
+  while (i < a.length && a[i] === ' ') {
+    tocSpace += 1;
+    i += 1;
+  }
+  while (j < b.length && b[j] === ' ') {
+    bodySpace += 1;
+    j += 1;
+  }
+  if (i !== a.length || j !== b.length) return '이표기';
+  if (tocSpace > bodySpace) return '띄어쓰기';
+  if (bodySpace > tocSpace) return '붙여쓰기';
+  if (tocSpace > 0) return '띄어쓰기';
+  return '이표기';
+}
+
+/**
  * 자간을 넓힌 글자인가 — 낱말 대부분이 글자 하나짜리(퍼 셉 션 에 …)
  * @param {string} text
  */

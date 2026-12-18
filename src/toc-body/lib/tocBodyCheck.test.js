@@ -4,6 +4,7 @@ import { buildTocPageHighlights } from '../hooks/useTocBodyHighlights.js';
 import { buildPrintPageIndex } from './printPageIndex.js';
 import {
   classifyTocTitle,
+  tocBodyMismatchKind,
   expandTocRawLine,
   filterPagesForTocBodyCheck,
   extractTocTextFromPdfPages,
@@ -72,6 +73,13 @@ describe('tocBodyCheck', () => {
     expect(tocTitleSimilarity('보여 준다', '보여준다')).toBe(1);
     expect(isTocHangulSpacingMismatch('보여 준다', '보여준다')).toBe(true);
     expect(isTocHangulSpacingMismatch('보여 준다', '보여 든다')).toBe(false);
+    expect(tocBodyMismatchKind('3) 국민 기타여행 총량', '3) 국민 기타여행총량')).toBe(
+      '띄어쓰기',
+    );
+    expect(tocBodyMismatchKind('3) 국민 기타여행총량', '3) 국민 기타여행 총량')).toBe(
+      '붙여쓰기',
+    );
+    expect(tocBodyMismatchKind('보여 준다', '보여 든다')).toBe('이표기');
     expect(
       classifyTocTitle('보여 준다', [
         {

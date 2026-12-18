@@ -2,6 +2,35 @@ import PageMatchIcon from '../../components/PageMatchIcon.jsx';
 import PanelSectionRunButton from '../../components/PanelSectionRunButton.jsx';
 
 /**
+ * 저장된 「처음-끝」 문자열을 칸 둘로 나눈다. 칸에는 숫자만 둔다.
+ * @param {string} value
+ */
+function splitTocPageRange(value) {
+  const raw = String(value ?? '').trim();
+  const range = raw.match(/^(\d+)\s*[-–—~～]\s*(\d+)$/);
+  if (range) return { from: range[1], to: range[2] };
+  const one = raw.match(/^(\d+)$/);
+  if (one) return { from: one[1], to: '' };
+  return { from: '', to: '' };
+}
+
+/**
+ * @param {string} from
+ * @param {string} to
+ */
+function joinTocPageRange(from, to) {
+  if (from && to) return `${from}-${to}`;
+  return from || to;
+}
+
+/**
+ * @param {string} value
+ */
+function digitsOnly(value) {
+  return String(value).replace(/\D/g, '');
+}
+
+/**
  * 일관성 패널에 embedded 되는 목차 · 본문 설정 (standalone 탭 UI는 사용하지 않음)
  * @param {{
  *   tocBodyExcludePages?: string,
@@ -32,6 +61,10 @@ export default function TocBodySetupPanel({
   children = null,
 }) {
   const canRunCheck = hasPdf && !isProcessing && !checkQuotaBlocked;
+  const tocRange = splitTocPageRange(tocBodyExcludePages);
+  const setTocRange = (from, to) => {
+    onTocBodyExcludePagesChange(joinTocPageRange(digitsOnly(from), digitsOnly(to)));
+  };
 
   return (
     <section
@@ -62,7 +95,7 @@ export default function TocBodySetupPanel({
           <PageMatchIcon size={16} className="printed-page-match__icon" />
           <span>페이지 맞추기</span>
         </span>
-        를 진행 후 동일한 페이지를 입력하세요. ※이미지로 제작된 폰트는 인식 불가
+        를 진행 후 <span className="consistency-toc-section__same">동일한</span> 페이지를 입력하세요. ※이미지로 제작된 폰트는 인식 불가
       </p>
 
       <div className="consistency-toc-section__page-fields">
@@ -77,17 +110,32 @@ export default function TocBodySetupPanel({
             autoComplete="off"
           />
         </label>
-        <label className="consistency-toc-section__page-field">
-          목차 페이지(처음-끝)
-          <input
-            type="text"
-            className="consistency-toc-section__exclude-pages-input"
-            value={tocBodyExcludePages}
-            onChange={(e) => onTocBodyExcludePagesChange(e.target.value)}
-            aria-label="목차 페이지(처음-끝)"
-            autoComplete="off"
-          />
-        </label>
+        <div className="consistency-toc-section__page-field">
+          <span>목차 페이지(처음-끝)</span>
+          <span className="consistency-toc-section__page-range">
+            <input
+              type="text"
+              inputMode="numeric"
+              className="consistency-toc-section__exclude-pages-input consistency-toc-section__exclude-pages-input--half"
+              value={tocRange.from}
+              onChange={(e) => setTocRange(e.target.value, tocRange.to)}
+              aria-label="목차 페이지 처음"
+              autoComplete="off"
+            />
+            <span className="consistency-toc-section__page-range-dash" aria-hidden="true">
+              -
+            </span>
+            <input
+              type="text"
+              inputMode="numeric"
+              className="consistency-toc-section__exclude-pages-input consistency-toc-section__exclude-pages-input--half"
+              value={tocRange.to}
+              onChange={(e) => setTocRange(tocRange.from, e.target.value)}
+              aria-label="목차 페이지 끝"
+              autoComplete="off"
+            />
+          </span>
+        </div>
         <label className="consistency-toc-section__page-field">
           끝 페이지
           <input
