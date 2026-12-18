@@ -6,7 +6,10 @@ import {
   validatePublishablePdf,
 } from './pdfPublishGate.js';
 import { extractAllPagesText, loadPdfFromBuffer } from './pdfService.js';
-import { fetchOnboardingSamplePdfFile } from './onboardingSamplePdf.js';
+import {
+  fetchGuestEntrySamplePdfFile,
+  GUEST_ENTRY_SAMPLE_PDF_DISPLAY_NAME,
+} from './onboardingSamplePdf.js';
 
 /**
  * @typedef {{
@@ -30,10 +33,15 @@ export function peekGuestDemoPdfPrepared() {
 
 /** @returns {Promise<GuestDemoPdfPrepared>} */
 export async function prepareGuestDemoPdf() {
-  if (prepared?.doc) return prepared;
+  if (
+    prepared?.doc &&
+    prepared.fileName === GUEST_ENTRY_SAMPLE_PDF_DISPLAY_NAME
+  ) {
+    return prepared;
+  }
   if (inflight) return inflight;
   inflight = (async () => {
-    const file = await fetchOnboardingSamplePdfFile();
+    const file = await fetchGuestEntrySamplePdfFile();
     const buffer = await file.arrayBuffer();
     const keep = buffer.slice(0);
     const doc = await loadPdfFromBuffer(keep.slice(0));

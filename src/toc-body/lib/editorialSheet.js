@@ -251,6 +251,20 @@ function maxPrintPage(ranges) {
 }
 
 /**
+ * 끝 페이지를 비워 둔 확인은 쪽 대장의 마지막 인쇄 쪽까지 표를 채운다.
+ * @param {import('./printPageIndex.js').PrintPageIndex | null | undefined} index
+ */
+function maxIndexedPrintPage(index) {
+  let max = 0;
+  if (!index) return max;
+  for (const stamp of index.values()) {
+    const hi = Math.max(stamp.printStart, stamp.printEnd);
+    if (hi > max) max = hi;
+  }
+  return max;
+}
+
+/**
  * @param {import('./tocBodyCheck.js').TocBodyEntry[] | { title: string, tocPage: number | null }[]} entries
  * @param {import('../../lib/pdfService.js').PageData[]} [pages]
  * @param {import('./printPageIndex.js').PrintPageIndex} [index]
@@ -286,7 +300,7 @@ export function buildEditorialSheet(
   const printPageCount =
     totalPrintPages != null && Number.isFinite(totalPrintPages)
       ? Math.max(fromRanges, Math.floor(totalPrintPages))
-      : fromRanges;
+      : Math.max(fromRanges, maxIndexedPrintPage(index));
   return {
     cols: EDITORIAL_SHEET_COLS,
     printPageCount,

@@ -136,9 +136,7 @@ function getDevForcedWorkGuideChain(
         if (d(WORK_GUIDE_KEYS.LEFT_CRITERIA)) return null;
         return { ...base, showLeftCriteriaGuide: true };
       case 2:
-        if (!d(WORK_GUIDE_KEYS.LEFT_CRITERIA)) return null;
-        if (d(WORK_GUIDE_KEYS.SPELLING_START_CHECK)) return null;
-        return { ...base, showSpellingStartCheckGuide: true };
+        return null;
       case 3:
         if (!d(WORK_GUIDE_KEYS.LEFT_CRITERIA)) return null;
         if (!d(WORK_GUIDE_KEYS.SPELLING_START_CHECK)) return null;
@@ -155,11 +153,7 @@ function getDevForcedWorkGuideChain(
         }
         return { ...base, showDirectWorkToolboxGuide: true };
       case 6:
-        if (d(WORK_GUIDE_KEYS.RULE_SET_SAVE)) return null;
-        if (workTab !== 'spelling') {
-          return { ...empty, pinAll, requestSpellingTab: true };
-        }
-        return { ...base, showRuleSetSaveGuide: true };
+        return null;
       case 7:
         if (d(WORK_GUIDE_KEYS.PROJECT_SAVE)) return null;
         return { ...base, showProjectSaveGuide: true };
@@ -249,6 +243,8 @@ function computeGuestBrowseWorkGuideChain(ctx, keyFor, dismissedMap, options) {
     if (key === WORK_GUIDE_KEYS.CONSISTENCY_LITERAL_FIND) return true;
     if (key === WORK_GUIDE_KEYS.AUXILIARY_VERB_INTRO) return true;
     if (key === WORK_GUIDE_KEYS.WORK_EXIT) return true;
+    if (key === WORK_GUIDE_KEYS.SPELLING_START_CHECK) return true;
+    if (key === WORK_GUIDE_KEYS.RULE_SET_SAVE) return true;
     return dismissed(keyFor(key), dismissedMap);
   };
   const empty = emptyWorkGuideChainState(pinAll);

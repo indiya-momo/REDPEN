@@ -108,11 +108,24 @@ export function useTocBodyCheck({
 
   // 세션 복원은 결과 카드만 되돌리고 표는 비운다. 검사가 끝나 있으면 같은 입력으로 다시 그린다.
   useEffect(() => {
-    if (!checkDone || editorialSheet?.rows?.length || pageTexts.length === 0) {
+    if (!checkDone) {
+      if (editorialSheet) setEditorialSheet(null);
       return;
     }
+    if (pageTexts.length === 0) return;
+    const hasBody = editorialSheet?.rows?.some((row) =>
+      row.pages.some((page) => page > 0),
+    );
+    if (hasBody) return;
     const sheet = buildEditorialSheetNow();
-    if (sheet?.rows?.length) setEditorialSheet(sheet);
+    if (
+      !sheet?.rows?.length ||
+      (editorialSheet?.printPageCount === sheet.printPageCount &&
+        editorialSheet?.rows?.length === sheet.rows.length)
+    ) {
+      return;
+    }
+    setEditorialSheet(sheet);
   }, [
     checkDone,
     editorialSheet,

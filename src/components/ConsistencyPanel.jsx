@@ -46,8 +46,7 @@ import {
   DIRECT_WORK_FIND_HINT_EXAMPLE,
   GUEST_BROWSE_LITERAL_INPUT_PLACEHOLDER,
 } from './consistency/constants.js';
-import TocBodySetupPanel from '../toc-body/components/TocBodySetupPanel.jsx';
-import { isTocBodyCheckEnabled, isUnifyCandidateFindEnabled } from '../lib/featureFlags.js';
+import { isUnifyCandidateFindEnabled } from '../lib/featureFlags.js';
 import { isGuestBrowseActive } from '../lib/guestBrowsePolicy.js';
 import { encodeSpacesVisible } from '../lib/spaceVisibleText.js';
 import DetailsChevron, { detailsOpenOnceRef } from './DetailsChevron.jsx';
@@ -65,23 +64,6 @@ import DetailsChevron, { detailsOpenOnceRef } from './DetailsChevron.jsx';
  *   onGlobalExcludePhrasesChange: (phrases: string[]) => void,
  *   builtInEnabled: Record<string, boolean>,
  *   cautionEnabled: Record<string, boolean>,
- *   tocBodyText?: string,
- *   onTocBodyTextChange?: (text: string) => void,
- *   tocBodyExcludePages?: string,
- *   onTocBodyExcludePagesChange?: (value: string) => void,
- *   tocBodyTotalPages?: string,
- *   onTocBodyTotalPagesChange?: (value: string) => void,
- *   tocBodyStartPage?: string,
- *   onTocBodyStartPageChange?: (value: string) => void,
- *   printedPagesActive?: boolean,
- *   currentSystemPage?: number,
- *   currentPrintedLabel?: string,
- *   previewPrintedLabel?: string,
- *   twoPageLayout?: string,
- *   firstPageSingle?: boolean,
- *   onFirstPageSingleChange?: (v: boolean) => void,
- *   onCalibrateFromInput?: (raw: string, isSpread: boolean) => void,
- *   onRunTocCheck?: () => void | Promise<void>,
  *   hasPdf?: boolean,
  *   pageTexts?: { pageNum?: number, text?: string }[],
  *   isProcessing?: boolean,
@@ -140,7 +122,6 @@ import DetailsChevron, { detailsOpenOnceRef } from './DetailsChevron.jsx';
  *   unifyResults?: import('react').ReactNode,
  *   findResults?: import('react').ReactNode,
  *   manualList?: import('react').ReactNode,
- *   tocResults?: import('react').ReactNode,
  * }} props
  */
 
@@ -228,23 +209,6 @@ export default function ConsistencyPanel({
   onGlobalExcludePhrasesChange,
   builtInEnabled,
   cautionEnabled,
-  tocBodyText = '',
-  onTocBodyTextChange = () => {},
-  tocBodyExcludePages = '',
-  onTocBodyExcludePagesChange = () => {},
-  tocBodyTotalPages = '',
-  onTocBodyTotalPagesChange = () => {},
-  tocBodyStartPage = '',
-  onTocBodyStartPageChange = () => {},
-  printedPagesActive = false,
-  currentSystemPage = 1,
-  currentPrintedLabel = '',
-  previewPrintedLabel = '',
-  twoPageLayout,
-  firstPageSingle = true,
-  onFirstPageSingleChange = () => {},
-  onCalibrateFromInput = () => {},
-  onRunTocCheck = () => {},
   hasPdf = false,
   pageTexts = [],
   isProcessing = false,
@@ -280,7 +244,6 @@ export default function ConsistencyPanel({
   unifyResults = null,
   findResults = null,
   manualList = null,
-  tocResults = null,
 }) {
   const findBoxRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const [findInput, setFindInput] = useState('');
@@ -657,50 +620,6 @@ export default function ConsistencyPanel({
           {findResults}
         </div>
       </section>
-
-      {isTocBodyCheckEnabled() ? (
-        <TocBodySetupPanel
-          textareaRows={7}
-          tocBodyText={tocBodyText}
-          onTocBodyTextChange={onTocBodyTextChange}
-          tocBodyExcludePages={tocBodyExcludePages}
-          onTocBodyExcludePagesChange={onTocBodyExcludePagesChange}
-          tocBodyTotalPages={tocBodyTotalPages}
-          onTocBodyTotalPagesChange={onTocBodyTotalPagesChange}
-          tocBodyStartPage={tocBodyStartPage}
-          onTocBodyStartPageChange={onTocBodyStartPageChange}
-          printedPagesActive={printedPagesActive}
-          currentSystemPage={currentSystemPage}
-          currentPrintedLabel={currentPrintedLabel}
-          previewPrintedLabel={previewPrintedLabel}
-          twoPageLayout={twoPageLayout}
-          firstPageSingle={firstPageSingle}
-          onFirstPageSingleChange={onFirstPageSingleChange}
-          onCalibrateFromInput={onCalibrateFromInput}
-          onRunCheck={onRunTocCheck}
-          hasPdf={hasPdf}
-          isProcessing={isProcessing}
-          checkQuotaBlocked={checkQuotaBlocked}
-        >
-          {tocResults}
-        </TocBodySetupPanel>
-      ) : (
-        <section
-          className="consistency-section-box consistency-toc-section consistency-toc-section--disabled"
-          aria-labelledby="consistency-toc-heading"
-        >
-          <p
-            id="consistency-toc-heading"
-            className="printed-page-setup__title consistency-panel-section-title panel-criteria-heading"
-          >
-            편집배열표 & 목차 - 본문 일치 확인
-            <span className="consistency-toc-section__dev-badge">개발중</span>
-          </p>
-          <p className="hint consistency-toc-section__hint">
-            열심히 준비하고 있어요 · ฅ•ω•ฅ
-          </p>
-        </section>
-      )}
 
       {manualList}
 

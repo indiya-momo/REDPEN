@@ -162,6 +162,23 @@ describe('buildSheetRows / buildEditorialSheet', () => {
     expect(editorialSheetShowsPageNumber(-1)).toBe(true);
   });
 
+  it('끝 페이지가 비어도 쪽 대장의 마지막 인쇄 쪽까지 채운다', () => {
+    const index = new Map([
+      [1, { pageNum: 1, printStart: -6, printEnd: -5 }],
+      [2, { pageNum: 2, printStart: -4, printEnd: -3 }],
+      [3, { pageNum: 3, printStart: -2, printEnd: -1 }],
+      [4, { pageNum: 4, printStart: 1, printEnd: 2 }],
+      [40, { pageNum: 40, printStart: 70, printEnd: 71 }],
+    ]);
+    const sheet = buildEditorialSheet([], [], index, []);
+    expect(sheet.printPageCount).toBe(71);
+    expect(sheet.rows[0].pages).toHaveLength(32);
+    expect(sheet.rows[0].pages.slice(0, 6)).toEqual([-6, -5, -4, -3, -2, -1]);
+    expect(sheet.rows.some((row) => row.pages.every((page) => page < 0))).toBe(
+      false,
+    );
+  });
+
   it('시작 페이지를 넣으면 그 쪽부터 표를 만든다', () => {
     const index = new Map([
       [1, { pageNum: 1, printStart: -6, printEnd: -5 }],

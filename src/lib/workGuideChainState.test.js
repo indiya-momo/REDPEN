@@ -72,7 +72,7 @@ describe('getWorkGuideChainState', () => {
     expect(chain.showFirstResultGuide).toBe(false);
   });
 
-  it('1단 확인 후 검수 전에는 2단(기준 검수)만 보인다', () => {
+  it('1단 확인 후 검수 전에는 말풍선이 없다', () => {
     const dismissedMap = {
       [keyFor(WORK_GUIDE_KEYS.LEFT_CRITERIA)]: true,
     };
@@ -80,9 +80,9 @@ describe('getWorkGuideChainState', () => {
       pinAll: false,
     });
     expect(chain.showLeftCriteriaGuide).toBe(false);
-    expect(chain.showSpellingStartCheckGuide).toBe(true);
+    expect(chain.showSpellingStartCheckGuide).toBe(false);
     expect(chain.showFirstResultGuide).toBe(false);
-    expect(chain.workGuideOpen).toBe(true);
+    expect(chain.workGuideOpen).toBe(false);
   });
 
   it('1·2단 확인·검수 완료 후 3단(결과)이 보인다', () => {
@@ -117,8 +117,9 @@ describe('getWorkGuideChainState', () => {
       pinAll: false,
     });
     expect(chain.showLeftCriteriaGuide).toBe(false);
-    expect(chain.showSpellingStartCheckGuide).toBe(true);
+    expect(chain.showSpellingStartCheckGuide).toBe(false);
     expect(chain.showFirstResultGuide).toBe(false);
+    expect(chain.workGuideOpen).toBe(false);
   });
 
   it('3단 확인·검수 완료 후 자동 검수 탭에서 4단(⑤ 표기 통일)이 보인다', () => {
@@ -170,7 +171,7 @@ describe('getWorkGuideChainState', () => {
     expect(chain.showAuxiliaryVerbGuide).toBe(false);
   });
 
-  it('5단 확인 후 자동 검수 탭이 아니면 복귀를 요청한다', () => {
+  it('직접 편집 안내 확인 후 프로젝트 저장이 보인다', () => {
     const dismissedMap = {
       ...guestDoneThrough3,
       [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)]: true,
@@ -183,11 +184,12 @@ describe('getWorkGuideChainState', () => {
       dismissedMap,
       { pinAll: false },
     );
-    expect(chain.requestSpellingTab).toBe(true);
+    expect(chain.requestSpellingTab).toBe(false);
     expect(chain.showRuleSetSaveGuide).toBe(false);
+    expect(chain.showProjectSaveGuide).toBe(true);
   });
 
-  it('5단 확인·자동 검수 탭에서 6단(다운로드)이 보인다', () => {
+  it('직접 편집 안내 확인 후 다운로드 말풍선은 없다', () => {
     const dismissedMap = {
       ...guestDoneThrough3,
       [keyFor(WORK_GUIDE_KEYS.CONSISTENCY_INTRO)]: true,
@@ -200,8 +202,8 @@ describe('getWorkGuideChainState', () => {
       dismissedMap,
       { pinAll: false },
     );
-    expect(chain.showRuleSetSaveGuide).toBe(true);
-    expect(chain.showProjectSaveGuide).toBe(false);
+    expect(chain.showRuleSetSaveGuide).toBe(false);
+    expect(chain.showProjectSaveGuide).toBe(true);
   });
 
   it('6단 확인 후 7단(프로젝트 저장)이 보인다', () => {

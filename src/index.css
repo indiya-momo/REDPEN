@@ -384,6 +384,12 @@ button {
   isolation: isolate;
 }
 
+/* 모모 그림 왼쪽·그림과 글 사이만 70%. 위아래·확인 버튼 쪽 여백은 그대로 */
+.tooltip-guide:not(.tooltip-guide--no-momo) {
+  --tooltip-momo-text-gap: calc(3px * var(--tooltip-scale) * 0.7);
+  padding-left: calc(var(--tooltip-pad-x) * 0.7);
+}
+
 /* overflow:hidden 조상 밖 — 1번 말풍선 등 (document.body 포털) */
 .tooltip-guide--fixed-layer {
   position: fixed;
@@ -541,6 +547,11 @@ button {
   white-space: normal;
   overflow-wrap: break-word;
   word-break: keep-all;
+}
+
+/* 작업 안내 대사만 80%. 말풍선 여백은 그대로 */
+.tooltip-guide[data-work-guide-bubble] .tooltip-guide__message {
+  zoom: 0.8;
 }
 
 .tooltip-guide__confirm {

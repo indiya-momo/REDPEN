@@ -124,7 +124,7 @@ export function countTabTotalFindings(tabEntries) {
  * 현재 탭에서 검사가 완료되었는지 여부.
  * @param {WorkTab} workTab
  * @param {boolean} spellingCheckDone
- * @param {boolean} consistencyWorkDone 목차 또는 표기 일관성 검사 완료
+ * @param {boolean} consistencyWorkDone 표기 일관성 검사 완료
  * @returns {boolean}
  */
 export function isTabCheckDone(workTab, spellingCheckDone, consistencyWorkDone) {

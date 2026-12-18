@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildRulePageHighlights,
+  highlightKeptOnTocPage,
   highlightResultSources,
   highlightUsesRoundOval,
 } from './useHighlights.js';
@@ -22,6 +24,12 @@ describe('highlightResultSources', () => {
     expect(
       highlightResultSources('consistency', spelling, consistency),
     ).toEqual([['consistency', consistency]]);
+  });
+
+  it('목차 화면에도 수정 리스트·찾기 표시를 남긴다', () => {
+    expect(highlightKeptOnTocPage({ category: 'manual' })).toBe(true);
+    expect(highlightKeptOnTocPage({ category: 'manuscript-search' })).toBe(true);
+    expect(highlightKeptOnTocPage({ category: 'spelling' })).toBe(false);
   });
 
   it('일관성 탭에서도 수정 리스트·찾기는 그린다', () => {
@@ -49,5 +57,62 @@ describe('highlightResultSources', () => {
       ['spelling', spelling],
       ['consistency', []],
     ]);
+  });
+});
+
+describe('buildRulePageHighlights', () => {
+  it('겹치는 다른 문구가 아니라 고른 카드 문구에 밑줄을 남긴다', () => {
+    const selected = {
+      pageNum: 43,
+      index: 621,
+      find: '전통 문화',
+      replace: '전통문화',
+      matchedText: '전통 문화',
+    };
+    const highlights = buildRulePageHighlights({
+      pageNum: 43,
+      pageData: {
+        pageNum: 43,
+        text: `${'가'.repeat(621)}전통 문화 체험`,
+      },
+      highlightTab: 'all',
+      spellingResults: [
+        {
+          category: 'spelling',
+          find: '전통 문화',
+          replace: '전통문화',
+          tip: '「한글 맞춤법」 제2항: 사전에 한 단어로 등재된 명사는 붙여 씀',
+          instances: [selected],
+        },
+      ],
+      consistencyResults: [
+        {
+          category: 'consistency',
+          find: '문화 체험',
+          replace: '문화체험',
+          instances: [
+            {
+              pageNum: 43,
+              index: 624,
+              find: '문화 체험',
+              replace: '문화체험',
+              matchedText: '문화 체험',
+            },
+          ],
+        },
+      ],
+      resultVisibility: null,
+      selectedInstance: selected,
+      customRules: [],
+      compareOnPage: (a, b) => b.index - a.index,
+      manualGroups: [],
+    });
+
+    expect(highlights.map((h) => h.matchedText)).toEqual(['전통 문화']);
+    expect(highlights[0]).toMatchObject({
+      primary: true,
+      start: 621,
+      end: 626,
+    });
   });
 });

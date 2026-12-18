@@ -7,7 +7,7 @@ export const ONBOARDING_SAMPLE_PDF_PATH = '/demo/onboarding-sample.pdf';
 /** UI·세션에 보이는 파일명 */
 export const ONBOARDING_SAMPLE_PDF_DISPLAY_NAME = '데모 원고.pdf';
 
-/** 입장(?enter=1) 샘플. 둘러보기 원고와 다르다. */
+/** 입장·둘러보기 샘플. */
 export const GUEST_ENTRY_SAMPLE_PDF_PATH = '/demo/korea-tourism-2025.pdf';
 
 /** UI·세션에 보이는 입장 원고 이름 */

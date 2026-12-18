@@ -742,7 +742,11 @@ export default function PdfViewer({
     if (suppressTipEditClickRef.current) return;
     const tip = (rect.tip || '').trim();
     const choices = overlayChoicesFor(rect.highlightId);
-    if (!tip && choices.length < 2) return;
+    const live =
+      liveById.get(rect.highlightId) ||
+      highlights.find((h) => h.id === rect.highlightId);
+    const tocEditable = live?.category === 'toc-body';
+    if (!tip && choices.length < 2 && !tocEditable) return;
 
     const wrap = wrapRef.current;
     if (!wrap) return;
@@ -753,9 +757,6 @@ export default function PdfViewer({
     const hit = el.getBoundingClientRect();
     const left = hit.left - wrapBox.left + hit.width / 2;
     const top = hit.top - wrapBox.top - 6;
-    const live =
-      liveById.get(rect.highlightId) ||
-      highlights.find((h) => h.id === rect.highlightId);
     const layers = resolveOverlayChoiceLayers(live);
     const matchedText = String(
       rect.matchedText || live?.matchedText || '',
@@ -868,6 +869,8 @@ export default function PdfViewer({
                 : [];
               const hasChoices = overlayLayers.length > 1;
               const hasTip = Boolean((r.tip || '').trim());
+              const tocEditable = live?.category === 'toc-body';
+              const canOpenTip = hasTip || hasChoices || tocEditable;
               const strikeReplace =
                 r.strikeReplace || isStrikeReplaceHighlight(live);
               const isGuidePdfAnchor =
@@ -887,7 +890,7 @@ export default function PdfViewer({
                     r.round ? 'pdf-highlight--round' : '',
                     strikeReplace ? 'pdf-highlight--strike' : '',
                     openTip?.id === r.highlightId ? 'pdf-highlight--tip-open' : '',
-                    hasTip || hasChoices ? 'pdf-highlight--has-tip' : '',
+                    canOpenTip ? 'pdf-highlight--has-tip' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
@@ -897,8 +900,8 @@ export default function PdfViewer({
                     width: r.width,
                     height: r.height,
                   }}
-                  role={hasTip || hasChoices ? 'button' : undefined}
-                  tabIndex={hasTip || hasChoices ? 0 : undefined}
+                  role={canOpenTip ? 'button' : undefined}
+                  tabIndex={canOpenTip ? 0 : undefined}
                   {...(isGuidePdfAnchor
                     ? { 'data-work-guide-pdf-highlight': '' }
                     : {})}

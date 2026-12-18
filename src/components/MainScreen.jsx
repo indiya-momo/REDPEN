@@ -43,8 +43,12 @@ import { showAppAlert, showAppConfirm } from '../lib/appDialog.js';
 import { formatProjectDialogLabel } from '../lib/projectDialogLabel.js';
 import EditorialSheetGrid from '../toc-body/components/EditorialSheetGrid.jsx';
 import TocBodyResultsPanel from '../toc-body/components/TocBodyResultsPanel.jsx';
+import TocBodySetupPanel from '../toc-body/components/TocBodySetupPanel.jsx';
 import { useTocBodyCheck } from '../toc-body/hooks/useTocBodyCheck.js';
-import { useTocBodyHighlights } from '../toc-body/hooks/useTocBodyHighlights.js';
+import {
+  tocHighlightCoveredByManual,
+  useTocBodyHighlights,
+} from '../toc-body/hooks/useTocBodyHighlights.js';
 import { filePageForPrint } from '../toc-body/lib/editorialSheet.js';
 import { openTocPagesInNewWindow } from '../toc-body/lib/openTocPagesWindow.js';
 import { parseTocBodyExcludePages } from '../toc-body/lib/tocBodyCheck.js';
@@ -95,7 +99,7 @@ import {
 } from '../lib/guestEntrySession.js';
 import { getWorkGuideMessages } from '../lib/workGuideMessages.js';
 import GuideClickHand from './GuideClickHand.jsx';
-import { useHighlights } from '../hooks/useHighlights.js';
+import { highlightKeptOnTocPage, useHighlights } from '../hooks/useHighlights.js';
 import { useManuscriptWorkbench } from '../hooks/useManuscriptWorkbench.js';
 import {
   SEARCH_CATEGORY,
@@ -1133,22 +1137,27 @@ export default function MainScreen({
     selectedInstance: tocCheck.selected,
   });
 
-  const highlights =
+  const tocPaneActive =
     tocBodyCheckEnabled &&
-    workTab === 'consistency' &&
+    workTab === 'spelling' &&
     consistencyFocus === 'toc' &&
-    tocCheck.checkDone
+    tocCheck.checkDone;
+
+  const highlights =
+    tocPaneActive
       ? {
           pageHighlights: [
-            ...tocHighlights.pageHighlights,
-            ...(ruleHighlights.pageHighlights ?? []).filter(
-              (h) => h.category === SEARCH_CATEGORY,
+            ...tocHighlights.pageHighlights.filter(
+              (h) => !tocHighlightCoveredByManual(h, manuscript.manualGroups),
             ),
+            ...(ruleHighlights.pageHighlights ?? []).filter(highlightKeptOnTocPage),
           ],
           alsoPageHighlights: [
-            ...(tocHighlights.alsoPageHighlights ?? []),
+            ...(tocHighlights.alsoPageHighlights ?? []).filter(
+              (h) => !tocHighlightCoveredByManual(h, manuscript.manualGroups),
+            ),
             ...(ruleHighlights.alsoPageHighlights ?? []).filter(
-              (h) => h.category === SEARCH_CATEGORY,
+              highlightKeptOnTocPage,
             ),
           ],
         }
@@ -1355,9 +1364,7 @@ export default function MainScreen({
     consistencyFindingsByType.bonBojo,
   ]);
 
-  const consistencyWorkDone =
-    (tocBodyCheckEnabled && tocCheck.checkDone) ||
-    ruleCheck.consistencyCheckDone;
+  const consistencyWorkDone = ruleCheck.consistencyCheckDone;
 
   useEffect(() => {
     if (!onTouchActiveProjectContext || !activeRuleSet?.savedAt) return undefined;
@@ -1586,10 +1593,7 @@ export default function MainScreen({
   const showTocResultsPanel = tocBodyCheckEnabled && tocCheck.checkDone;
 
   const visibleOnCurrentPage =
-    tocBodyCheckEnabled &&
-    workTab === 'consistency' &&
-    consistencyFocus === 'toc' &&
-    tocCheck.checkDone
+    tocPaneActive
       ? tocCheck.countVisibleOnPage(pdf.currentPage)
       : (() => {
           let n = ruleCheck.countVisibleOnPage(pdf.currentPage, workTab);
@@ -1631,18 +1635,13 @@ export default function MainScreen({
   const pdfPageStatus = useMemo(() => {
     // 표기 통일 추천만 돌려도 하단「해당 페이지 발견」노란 원을 보여 준다
     if (!pdf.pdf || (!tabCheckDone && !unifyPreviewActive)) return null;
-    const isToc =
-      tocBodyCheckEnabled &&
-      workTab === 'consistency' &&
-      consistencyFocus === 'toc' &&
-      tocCheck.checkDone;
-    const tone =
-      workTab === 'consistency'
-        ? isToc
-          ? 'consistency'
-          : ruleCheck.activeGroup?.category === 'caution'
-            ? 'caution'
-            : 'builtin'
+    const isToc = tocPaneActive;
+    const tone = isToc
+      ? 'consistency'
+      : workTab === 'consistency'
+        ? ruleCheck.activeGroup?.category === 'caution'
+          ? 'caution'
+          : 'builtin'
         : ruleCheck.activeGroup?.category === 'caution'
           ? 'caution'
           : 'builtin';
@@ -1662,10 +1661,8 @@ export default function MainScreen({
     visibleOnCurrentPage,
     formatMatchLabel,
     pageDisplay.active,
-    tocBodyCheckEnabled,
+    tocPaneActive,
     workTab,
-    consistencyFocus,
-    tocCheck.checkDone,
     ruleCheck.activeGroup?.category,
   ]);
 
@@ -1785,6 +1782,8 @@ export default function MainScreen({
   );
   const [unifyHeaderAllVisible, setUnifyHeaderAllVisible] = useState(true);
   const runAllCheckWithSelection = useCallback(() => {
+    setConsistencyFocus('rules');
+    setLastConsistencyPane('rules');
     const includeUnify = unifyHeaderAllVisible;
     allCheckRunningRef.current = true;
     allCheckUnifyFindingsRef.current = 0;
@@ -1828,9 +1827,15 @@ export default function MainScreen({
     runAllCheckWithSelection,
   ]);
 
-  /** 둘러보기 2번 — 말풍선 후 「기준 검수」에 손 표시 */
+  /** 둘러보기 1번 — 「기준 검수」에 손 표시. 확인 뒤 검수 전까지 유지 */
+  const guestCriteriaHand =
+    isGuestBrowseActive() &&
+    Boolean(pdf.pdf) &&
+    !ruleCheck.spellingCheckDone &&
+    (guestWorkGuide.showLeftCriteriaGuide || !guestWorkGuide.workGuideOpen);
+
   useEffect(() => {
-    if (!guestWorkGuide.showSpellingStartCheckGuide) {
+    if (!guestCriteriaHand) {
       setGuestGuideHandActive(false);
       return undefined;
     }
@@ -1843,7 +1848,7 @@ export default function MainScreen({
       window.clearTimeout(handTimer);
       setGuestGuideHandActive(false);
     };
-  }, [guestWorkGuide.showSpellingStartCheckGuide]);
+  }, [guestCriteriaHand]);
 
   /** 4번 — ⑤ 표기 통일 칸 펼침 */
   useEffect(() => {
@@ -1980,12 +1985,7 @@ export default function MainScreen({
   const goToPdfPage = (pageNum) => {
     if (!pdf.pdf) return;
     const page = clampPageNumber(pageNum, pdf.pdf.numPages);
-    if (
-      tocBodyCheckEnabled &&
-      workTab === 'consistency' &&
-      consistencyFocus === 'toc' &&
-      tocCheck.checkDone
-    ) {
+    if (tocPaneActive) {
       tocCheck.goToPage(page);
     } else {
       ruleCheck.goToPage(page);
@@ -2500,8 +2500,16 @@ export default function MainScreen({
         {...ruleCheckInstanceVisibilityProps}
         isSameGroupAsSelected={isSameSpellingGroupAsSelected}
         selectedInstance={ruleCheck.selectedInstance}
-        onSelectGroup={ruleCheck.selectGroup}
-        onSelectPageInGroup={ruleCheck.selectPageInGroup}
+        onSelectGroup={(group, source) => {
+          setConsistencyFocus('rules');
+          setLastConsistencyPane('rules');
+          ruleCheck.selectGroup(group, source);
+        }}
+        onSelectPageInGroup={(pageNum, instances, source) => {
+          setConsistencyFocus('rules');
+          setLastConsistencyPane('rules');
+          ruleCheck.selectPageInGroup(pageNum, instances, source);
+        }}
         formatPageLabel={formatMatchLabel}
         onRemoveManualInstance={manuscript.removeManual}
         customRules={customRules}
@@ -2829,7 +2837,7 @@ export default function MainScreen({
             />
           )}
         </span>
-        {guestWorkGuide.showSpellingStartCheckGuide ? (
+        {guestCriteriaHand ? (
           <GuideClickHand active={guestGuideHandActive} align="label-gap" />
         ) : null}
         {!isGuestBrowseActive() && guestWorkGuide.showLeftCriteriaGuide ? (
@@ -3508,35 +3516,116 @@ export default function MainScreen({
                 </ResultsCategoryFolder>
                 </div>
               ) : null}
-              <ResultsCategoryFolder
-                key={
-                  tocCheck.editorialSheet?.rows?.length
-                    ? 'editorial-sheet-ready'
-                    : 'editorial-sheet'
-                }
-                id="editorialSheet"
-                detailsId="all-check-editorial-sheet"
-                className="all-check-editorial-sheet"
-                label="편집배열표"
-                defaultOpen={Boolean(tocCheck.editorialSheet?.rows?.length)}
-              >
-                {tocCheck.editorialSheet?.rows?.length ? (
-                  <EditorialSheetGrid
-                    sheet={tocCheck.editorialSheet}
-                    issues={tocCheck.results}
-                    activeFilePage={pdf.currentPage}
-                    onSelectPrintPage={(printPage) => {
-                      const index = tocCheck.editorialSheet?.index;
-                      const filePage = index
-                        ? filePageForPrint(index, printPage)
-                        : null;
-                      if (filePage != null) {
-                        pdf.setCurrentPage(filePage);
+              {tocBodyCheckEnabled ? (
+                <TocBodySetupPanel
+                  textareaRows={7}
+                  tocBodyText={tocBodyText}
+                  onTocBodyTextChange={onTocBodyTextChange}
+                  tocBodyExcludePages={tocBodyExcludePages}
+                  onTocBodyExcludePagesChange={onTocBodyExcludePagesChange}
+                  tocBodyTotalPages={tocBodyTotalPages}
+                  onTocBodyTotalPagesChange={onTocBodyTotalPagesChange}
+                  tocBodyStartPage={tocBodyStartPage}
+                  onTocBodyStartPageChange={onTocBodyStartPageChange}
+                  printedPagesActive={pageDisplay.active}
+                  currentSystemPage={pdf.currentPage}
+                  currentPrintedLabel={formatMatchLabel(pdf.currentPage)}
+                  previewPrintedLabel={
+                    pageDisplay.active
+                      ? formatJumpText(pdf.currentPage)
+                      : formatMatchPreview(pdf.currentPage)
+                  }
+                  twoPageLayout={twoPage.layout}
+                  firstPageSingle={pageDisplay.firstPageSingle}
+                  onFirstPageSingleChange={pageDisplay.setFirstPageSingle}
+                  onCalibrateFromInput={handleCalibrateFromInput}
+                  onRunCheck={async () => {
+                    tocCheck.clearTocCheckState();
+                    setConsistencyFocus('toc');
+                    setLastConsistencyPane('toc');
+                    await tocCheck.runCheck();
+                  }}
+                  hasPdf={pdf.pageTexts.length > 0}
+                  isProcessing={pdf.isProcessing}
+                  checkQuotaBlocked={checkSessionBlocked}
+                >
+                  {showTocResultsPanel && tocCheck.editorialSheet?.rows?.length ? (
+                    <EditorialSheetGrid
+                      sheet={tocCheck.editorialSheet}
+                      issues={tocCheck.results}
+                      activeFilePage={pdf.currentPage}
+                      onSelectPrintPage={(printPage) => {
+                        const index = tocCheck.editorialSheet?.index;
+                        const filePage = index
+                          ? filePageForPrint(index, printPage)
+                          : null;
+                        if (filePage != null) {
+                          pdf.setCurrentPage(filePage);
+                        }
+                      }}
+                    />
+                  ) : null}
+                  {showTocResultsPanel ? (
+                    <TocBodyResultsPanel
+                      sections={tocBodyResultSections}
+                      currentPage={pdf.currentPage}
+                      isGroupVisible={tocCheck.isGroupVisible}
+                      onToggleVisibility={tocCheck.toggleGroupVisibility}
+                      {...tocInstanceVisibilityProps}
+                      isSameGroupAsSelected={tocCheck.isGroupSelected}
+                      selectedInstance={tocCheck.selected}
+                      onSelectGroup={(group) => {
+                        setConsistencyFocus('toc');
+                        setLastConsistencyPane('toc');
+                        tocCheck.selectGroup(group);
+                      }}
+                      onSelectPageInGroup={(pageNum, instances) => {
+                        setConsistencyFocus('toc');
+                        setLastConsistencyPane('toc');
+                        tocCheck.selectPageInGroup(pageNum, instances);
+                      }}
+                      formatPageLabel={formatMatchLabel}
+                      canOpenTocPagesWindow={
+                        parseTocBodyExcludePages(tocBodyExcludePages).size >
+                          0 &&
+                        Boolean(pdf.pdfBufferRef?.current || pdf.pdf)
                       }
-                    }}
-                  />
-                ) : null}
-              </ResultsCategoryFolder>
+                      onOpenTocPagesWindow={async () => {
+                        const result = await openTocPagesInNewWindow(
+                          async () =>
+                            pdf.pdfBufferRef?.current ??
+                            (pdf.pdf ? await pdf.pdf.getData() : null),
+                          pdf.pageTexts,
+                          tocBodyExcludePages,
+                          formatMatchLabel,
+                        );
+                        if (!result.ok) {
+                          await showAppAlert({
+                            title: '목차 페이지 새 창 보기',
+                            message: result.reason,
+                          });
+                        }
+                      }}
+                    />
+                  ) : null}
+                </TocBodySetupPanel>
+              ) : (
+                <section
+                  className="consistency-section-box consistency-toc-section consistency-toc-section--disabled"
+                  aria-labelledby="consistency-toc-heading"
+                >
+                  <p
+                    id="consistency-toc-heading"
+                    className="printed-page-setup__title consistency-panel-section-title panel-criteria-heading"
+                  >
+                    편집배열표 & 목차 - 본문 일치 확인
+                    <span className="consistency-toc-section__dev-badge">개발중</span>
+                  </p>
+                  <p className="hint consistency-toc-section__hint">
+                    열심히 준비하고 있어요 · ฅ•ω•ฅ
+                  </p>
+                </section>
+              )}
             </div>
           </div>
 
@@ -3584,55 +3673,6 @@ export default function MainScreen({
                       formatPageLabel={formatMatchLabel}
                       customRules={customRules}
                     />
-                  }
-                  tocResults={
-                    <>
-                      {showTocResultsPanel ? (
-                        <TocBodyResultsPanel
-                          sections={tocBodyResultSections}
-                          currentPage={pdf.currentPage}
-                          isGroupVisible={tocCheck.isGroupVisible}
-                          onToggleVisibility={tocCheck.toggleGroupVisibility}
-                          {...tocInstanceVisibilityProps}
-                          isSameGroupAsSelected={tocCheck.isGroupSelected}
-                          selectedInstance={tocCheck.selected}
-                          onSelectGroup={(group) => {
-                            setConsistencyFocus('toc');
-                            setLastConsistencyPane('toc');
-                            tocCheck.selectGroup(group);
-                          }}
-                          onSelectPageInGroup={(pageNum, instances) => {
-                            setConsistencyFocus('toc');
-                            setLastConsistencyPane('toc');
-                            tocCheck.selectPageInGroup(pageNum, instances);
-                          }}
-                          formatPageLabel={formatMatchLabel}
-                          canOpenTocPagesWindow={
-                            parseTocBodyExcludePages(tocBodyExcludePages).size >
-                              0 &&
-                            Boolean(
-                              pdf.pdfBufferRef?.current || pdf.pdf,
-                            )
-                          }
-                          onOpenTocPagesWindow={async () => {
-                            const result = await openTocPagesInNewWindow(
-                              async () =>
-                                pdf.pdfBufferRef?.current ??
-                                (pdf.pdf ? await pdf.pdf.getData() : null),
-                              pdf.pageTexts,
-                              tocBodyExcludePages,
-                              formatMatchLabel,
-                            );
-                            if (!result.ok) {
-                              await showAppAlert({
-                                title: '목차 페이지 새 창 보기',
-                                message: result.reason,
-                              });
-                            }
-                          }}
-                        />
-                      ) : null}
-                    </>
                   }
                   findResults={
                     <CheckResultsPanel
@@ -3703,13 +3743,21 @@ export default function MainScreen({
                       currentPage={pdf.currentPage}
                       selectedInstance={ruleCheck.selectedInstance}
                       onSelectInstance={(inst) => {
+                        setConsistencyFocus('rules');
+                        setLastConsistencyPane('rules');
                         manuscript.beginEditManual(inst);
                         ruleCheck.selectInstance(inst, 'spelling');
                       }}
                       onHighlightInstance={(inst) => {
+                        setConsistencyFocus('rules');
+                        setLastConsistencyPane('rules');
                         ruleCheck.selectInstance(inst, 'spelling');
                       }}
-                      onSelectToc={tocCheck.selectInstance}
+                      onSelectToc={(inst) => {
+                        setConsistencyFocus('toc');
+                        setLastConsistencyPane('toc');
+                        tocCheck.selectInstance(inst);
+                      }}
                       onGoToPage={(pageNum) => {
                         // 수정 리스트 조판 줄은 쪽만 옮긴다. 자동 검수 선택(ruleCheck.goToPage)은 건드리지 않는다.
                         if (!pdf.pdf) return;
@@ -3729,37 +3777,6 @@ export default function MainScreen({
                   onGlobalExcludePhrasesChange={onGlobalExcludePhrasesChange}
                   builtInEnabled={builtInEnabled}
                   cautionEnabled={cautionEnabled}
-                  tocBodyText={tocBodyText}
-                  onTocBodyTextChange={onTocBodyTextChange}
-                  tocBodyExcludePages={tocBodyExcludePages}
-                  onTocBodyExcludePagesChange={onTocBodyExcludePagesChange}
-                  tocBodyTotalPages={tocBodyTotalPages}
-                  onTocBodyTotalPagesChange={onTocBodyTotalPagesChange}
-                  tocBodyStartPage={tocBodyStartPage}
-                  onTocBodyStartPageChange={onTocBodyStartPageChange}
-                  printedPagesActive={pageDisplay.active}
-                  currentSystemPage={pdf.currentPage}
-                  currentPrintedLabel={formatMatchLabel(pdf.currentPage)}
-                  previewPrintedLabel={
-                    pageDisplay.active
-                      ? formatJumpText(pdf.currentPage)
-                      : formatMatchPreview(pdf.currentPage)
-                  }
-                  twoPageLayout={twoPage.layout}
-                  firstPageSingle={pageDisplay.firstPageSingle}
-                  onFirstPageSingleChange={pageDisplay.setFirstPageSingle}
-                  onCalibrateFromInput={handleCalibrateFromInput}
-                  onRunTocCheck={
-                    tocBodyCheckEnabled
-                      ? async () => {
-                          ruleCheck.clearConsistencyCheckState();
-                          tocCheck.clearTocCheckState();
-                          setConsistencyFocus('toc');
-                          setLastConsistencyPane('toc');
-                          await tocCheck.runCheck();
-                        }
-                      : undefined
-                  }
                   hasPdf={pdf.pageTexts.length > 0}
                   pageTexts={pdf.pageTexts}
                   isProcessing={pdf.isProcessing}

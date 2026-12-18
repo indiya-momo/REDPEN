@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { formatPrintedPageText } from '../../lib/printedPageDisplay.js';
-import { buildTocPageHighlights } from '../hooks/useTocBodyHighlights.js';
+import {
+  buildTocPageHighlights,
+  tocHighlightCoveredByManual,
+} from '../hooks/useTocBodyHighlights.js';
 import { buildPrintPageIndex } from './printPageIndex.js';
 import {
   classifyTocTitle,
@@ -1729,6 +1732,23 @@ CHAPTER 1  경제 왕국
       activeGroupKey: null,
     });
     expect(highlights.map((h) => h.itemIndexes)).toEqual([[2, 3, 4, 5]]);
+    expect(highlights[0].category).toBe('toc-body');
+    expect(highlights[0].editPayload.matchedText).toBe('PART Ⅰ 한국 관광산업');
+    expect(highlights[0].editPayload.pageNum).toBe(1);
+    expect(
+      tocHighlightCoveredByManual(highlights[0], [
+        {
+          category: 'manual',
+          instances: [
+            {
+              pageNum: 1,
+              index: highlights[0].start,
+              matchedText: highlights[0].matchedText,
+            },
+          ],
+        },
+      ]),
+    ).toBe(true);
   });
 
   it('본문 PART·제목·Ⅲ 순서와 Ⅲ 제목 줄 모두 PART Ⅲ로 찾는다', () => {

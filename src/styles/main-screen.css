@@ -6436,6 +6436,25 @@
   flex: 0 0 auto;
 }
 
+.spelling-tab-scroll > .consistency-toc-section {
+  align-self: stretch;
+  box-sizing: border-box;
+  width: calc(100% - 2 * var(--spelling-block-inset-x, 12px));
+  min-width: 0;
+  margin: 0 var(--spelling-block-inset-x, 12px) 10px;
+}
+
+.consistency-toc-section .editorial-sheet {
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.editorial-sheet__cells:not(.editorial-sheet__cells--open) {
+  width: 100%;
+}
+
 .spelling-tab-scroll .all-check-unify-find {
   width: auto;
   max-width: 100%;

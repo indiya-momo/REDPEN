@@ -4,6 +4,7 @@ import { getConsistencyHighlightTip } from '../lib/consistencyHighlightTip.js';
 import {
   findActiveGroup,
   instancesHighlightTogether,
+  instancesMatch,
   isInstanceVisible,
 } from '../lib/checkResultUtils.js';
 import {
@@ -70,6 +71,12 @@ export function highlightUsesRoundOval(group) {
   return group?.category === SEARCH_CATEGORY;
 }
 
+/** 목차 화면에서도 검색·수정 리스트 표시는 남긴다 */
+export function highlightKeptOnTocPage(highlight) {
+  const category = highlight?.category;
+  return category === SEARCH_CATEGORY || category === MANUAL_CATEGORY;
+}
+
 export function highlightResultSources(
   highlightTab,
   spellingResults,
@@ -92,7 +99,7 @@ export function highlightResultSources(
   return [['consistency', consistencyResults]];
 }
 
-function buildRulePageHighlights({
+export function buildRulePageHighlights({
   pageNum,
   pageData,
   highlightTab,
@@ -162,8 +169,7 @@ function buildRulePageHighlights({
           : highlightRangeForSpelling(pageData, inst);
       if (!range) return null;
       const primary = Boolean(
-        selectedInstance != null &&
-          instancesHighlightTogether(inst, selectedInstance),
+        selectedInstance != null && instancesMatch(inst, selectedInstance),
       );
       const round = highlightUsesRoundOval(group);
       const overlayReplace =
