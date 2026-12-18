@@ -1,7 +1,8 @@
 /**
  * 목차 · 본문 일치 검수.
  * - `npm run dev`: 항상 켜짐
- * - Vercel 배포: `vercel.json`의 `VITE_FEATURE_TOC_BODY_CHECK=true`
+ * - Vercel 배포: `.env.production`의 `VITE_FEATURE_TOC_BODY_CHECK=true`
+ *   (`vercel.json` env는 Vite 빌드에 들어가지 않는다)
  * - 그 밖 프로덕션·Pages: 기본 꺼짐 (`true`일 때만 켬)
  */
 export function isTocBodyCheckEnabled() {
