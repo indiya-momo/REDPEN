@@ -16,7 +16,10 @@ import {
   guestEntryDemoPdfAllowedForUid,
   subscribeGuestEntry,
 } from '../lib/guestEntrySession.js';
-import { fetchOnboardingSamplePdfFile } from '../lib/onboardingSamplePdf.js';
+import {
+  fetchGuestEntrySamplePdfFile,
+  fetchOnboardingSamplePdfFile,
+} from '../lib/onboardingSamplePdf.js';
 
 /**
  * @param {{
@@ -91,7 +94,9 @@ export function useGuestBrowseDemoPdf({
     setGuestDemoPdfLoadGate('loading');
     void (async () => {
       try {
-        const file = await fetchOnboardingSamplePdfFile();
+        const file = entryDemo
+          ? await fetchGuestEntrySamplePdfFile()
+          : await fetchOnboardingSamplePdfFile();
         if (cancelled && loadRef.current !== 'loading') {
           loadRef.current = 'idle';
           return;
