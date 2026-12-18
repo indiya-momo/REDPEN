@@ -4,12 +4,25 @@
  * - 줄바꿈이 형태소 경계면 낱말이 온전한 것이라 그대로 둔다.
  * - 형태소 한가운데인데 용언이 아니면 뺀다.
  * - 용언이면 이어 붙인 낱말로 고친다.
- *   붙여 씀은 이어 붙인 낱말 전체가 표제어일 때만.
- *   보조용언 자리가 없고 뒷말이 앞말과 한 표제어가 되면 뺀다.
- *   보조용언이 남아 있고 통째가 표제어가 아니면 띄어 보여 준다.
+ *   이어 붙인 문구를 그 지적을 만든 경로로 다시 본다.
+ *   시트 규칙이면 켜진 시트 규칙, 아니면 그 항목의 형태소·표제어.
+ *   맞으면 남긴다. 이어 붙인 낱말 전체가 표제어면 붙여 씀.
+ *   그 경로에 안 맞으면 뺀다. 붙임표 표제어만 보고 빼지 않는다.
  * page.text·① mid-eojeol 필터와 별개. 원고 전체를 다시 훑지 않는다.
  */
 import { analyzeLine } from './kiwiMorph/analyze.js';
+import { shouldSkipAuxiliaryVerbMatch } from './auxiliaryVerbMatchFilters.js';
+import { isConfirmedAuxiliaryMorph } from './auxiliaryMorphFilter.js';
+import { buildAuxiliaryVerbFindRules } from './auxiliaryVerbPattern.js';
+import { gluedFindFromSpacedAuxFind } from './auxiliaryGluedFromSpaced.js';
+import {
+  BON_BOJO_DIRECTION,
+  auxiliarySearchTailsFromBonBojoItem,
+  bonBojoDirectionForItemId,
+  bonBojoListItem,
+  getBonBojoGroups,
+} from './bonBojoRules.js';
+import { compileRuleRegex } from './regexFromFind.js';
 import {
   ensureStdictPosIndexLoaded,
   lookupStdictPosHits,
@@ -22,7 +35,6 @@ const ENDING_TAG = /^(EC|EP|EF|ETM|ETN)/u;
 const PRED_TAG = /^(VV|VA)/u;
 const AUX_TAG = /^(VX|XSA)/u;
 const CONTENT_TAG = /^(NNG|NNP|NNB|NP|NR|MAG|MM|SL|SH|SN|VV|VA|VX|XSV|XSA)/u;
-const JOIN_HYPHEN = /[\uAC00-\uD7A3]-[\uAC00-\uD7A3]/u;
 const DICT_TIP = (lemma) => `『표준국어대사전』 「${lemma}」 등재`;
 
 /**
@@ -154,21 +166,102 @@ function entireJoinedHeadword(surface, from, to, tokens, lookup) {
 }
 
 /**
- * 줄바꿈 양쪽이 한 표제어(나타-내다)가 되어 보조용언 자리가 없어진 경우.
+ * 시트에서 켜진 ④만. `enabled: false`인 보이다 등은 넣지 않는다.
+ * @returns {import('./ruleTypes.js').Rule[]}
+ */
+function enabledAuxiliaryRulesFromSheet() {
+  /** @type {import('./ruleTypes.js').Rule[]} */
+  const rules = [];
+  for (const group of getBonBojoGroups()) {
+    for (const item of group.items ?? []) {
+      if (item.enabled !== true) continue;
+      const label = item.displayLabel?.trim() || item.label;
+      for (const tail of auxiliarySearchTailsFromBonBojoItem(item)) {
+        for (const row of buildAuxiliaryVerbFindRules(tail)) {
+          rules.push({
+            ...row,
+            enabled: true,
+            bonBojoItemId: item.id,
+            label,
+          });
+        }
+      }
+    }
+  }
+  return rules;
+}
+
+/**
+ * 이 지적의 보조용언 어간. 묶음 id가 있으면 그 항목, 없으면 표시 이름.
+ * @param {{ bonBojoItemId?: string, label?: string, groupDisplayLabel?: string }} group
+ * @param {{ label?: string }} inst
+ */
+function lemmaOfHit(group, inst) {
+  const id = String(group?.bonBojoItemId ?? '').trim();
+  if (id) return String(bonBojoListItem(id)?.primaryTail ?? '').trim();
+  const label = String(
+    inst?.label || group?.groupDisplayLabel || group?.label || '',
+  ).trim();
+  if (!label) return '';
+  for (const sheetGroup of getBonBojoGroups()) {
+    for (const item of sheetGroup.items ?? []) {
+      if (String(item.displayLabel ?? '').trim() !== label) continue;
+      return String(item.label ?? '').trim();
+    }
+  }
+  return '';
+}
+
+/**
+ * 이어 붙인 구간만 형태소 확인에 넘긴다.
  * @param {{ str?: string, tag?: string, position?: number, length?: number }[]} tokens
  * @param {number} from
  * @param {number} to
- * @param {number[]} cuts
- * @param {(lemma: string) => { word?: string, pos?: string }[]} lookup
+ * @param {string} lemma
+ * @param {string} surface
  */
-function auxiliarySlotGone(tokens, from, to, cuts, lookup) {
-  for (const token of spanTokens(tokens, from, to)) {
-    if (!PRED_TAG.test(String(token.tag ?? ''))) continue;
+function spanConfirmsMorph(tokens, from, to, lemma, surface) {
+  const stem = String(lemma ?? '').trim();
+  if (!stem) return false;
+  const sliced = [];
+  for (const token of tokens) {
     const pos = Number(token.position);
-    const tokenEnd = pos + Number(token.length);
-    if (!cuts.some((cut) => pos < cut && cut < tokenEnd)) continue;
-    const hits = predicateHits(stemLemma(token), lookup);
-    if (hits.some((hit) => JOIN_HYPHEN.test(String(hit.word ?? '')))) return true;
+    if (!Number.isFinite(pos) || pos < from || pos >= to) continue;
+    sliced.push({ ...token, position: pos - from });
+  }
+  if (!sliced.length) return false;
+  return isConfirmedAuxiliaryMorph({ tokens: sliced }, stem, surface) === true;
+}
+
+/**
+ * 이어 붙인 원문에 켜진 시트 규칙을 대 본다.
+ * 공백을 뺀 식은 붙임 필수가 아닌 규칙에만 쓴다.
+ * enrichAuxiliaryGluedFromSpaced와 같다.
+ * @param {string} text
+ * @param {import('./ruleTypes.js').Rule[]} rules
+ */
+function matchesEnabledAuxiliaryRule(text, rules) {
+  const source = String(text ?? '');
+  if (!source) return false;
+  for (const rule of rules) {
+    if (rule?.enabled === false) continue;
+    if (rule?.patternKind && rule.patternKind !== 'auxiliary-verb') continue;
+    /** @type {{ find: string }[]} */
+    const finds = [];
+    if (rule.find) finds.push({ find: rule.find });
+    const glueRequired =
+      bonBojoDirectionForItemId(rule.bonBojoItemId) === BON_BOJO_DIRECTION.GLUE;
+    const glued = glueRequired ? '' : gluedFindFromSpacedAuxFind(rule.find);
+    if (glued) finds.push({ find: glued });
+    for (const row of finds) {
+      const compiled = compileRuleRegex({ ...rule, pattern: 'regex', find: row.find });
+      if (!compiled) continue;
+      const re = new RegExp(compiled.source, compiled.flags);
+      const match = re.exec(source);
+      if (!match?.[0]) continue;
+      if (shouldSkipAuxiliaryVerbMatch(rule, match)) continue;
+      return true;
+    }
   }
   return false;
 }
@@ -272,10 +365,10 @@ function lemmaOfSinglePredicate(tokens, from, to) {
  * @param {{ str?: string, tag?: string, position?: number, length?: number }[]} tokens
  * @param {number} from
  * @param {number} to
- * @param {number[]} cuts
- * @param {number | null} pageIndex
+ * @param {import('./ruleTypes.js').Rule[]} rules
  * @param {((lemma: string) => { word?: string, pos?: string }[]) | null} lookup
  * @param {((surface: string, lemma: string) => string) | null} confirmLemma
+ * @param {string} lemma
  */
 function finishJoin(
   inst,
@@ -285,42 +378,35 @@ function finishJoin(
   tokens,
   from,
   to,
-  cuts,
   pageIndex,
+  rules,
   lookup,
   confirmLemma,
+  lemma,
 ) {
+  const spaced = withSpaceBeforeAux(surface, from, to, tokens);
   const entire = lookup
     ? entireJoinedHeadword(surface, from, to, tokens, lookup)
     : null;
-  const indexPatch = pageIndex == null ? {} : { index: pageIndex };
-  if (entire?.lemma) {
-    const glued = joined.replace(/\s+/gu, '');
-    return {
-      kind: 'rewrite',
-      inst: {
-        ...inst,
-        ...indexPatch,
-        matchedText: glued,
-        suggestedText: glued,
-        auxSoftWrapDisplay: true,
-        auxSoftWrapOrig: orig,
-        auxDictSolid: true,
-        tip: DICT_TIP(entire.lemma),
-      },
-    };
-  }
-  if (lookup && auxiliarySlotGone(tokens, from, to, cuts, lookup)) {
-    return { kind: 'drop', inst };
-  }
   const legacy =
     !lookup && confirmLemma
       ? confirmLemma(joined, lemmaOfSinglePredicate(tokens, from, to))
       : '';
-  if (legacy) {
+  const sheet = matchesEnabledAuxiliaryRule(joined, rules);
+  const morph = spanConfirmsMorph(tokens, from, to, lemma, joined);
+  /** @type {string} */
+  let path = '';
+  if (sheet) path = '시트';
+  else if (morph) path = '형태소';
+  else if (entire?.lemma || legacy) path = '사전';
+  else return { kind: 'drop', inst, path: '불일치' };
+  const indexPatch = pageIndex == null ? {} : { index: pageIndex };
+  if (entire?.lemma || legacy) {
     const glued = joined.replace(/\s+/gu, '');
+    const tipLemma = entire?.lemma || legacy;
     return {
       kind: 'rewrite',
+      path,
       inst: {
         ...inst,
         ...indexPatch,
@@ -329,13 +415,15 @@ function finishJoin(
         auxSoftWrapDisplay: true,
         auxSoftWrapOrig: orig,
         auxDictSolid: true,
-        tip: DICT_TIP(legacy),
+        linebreakPath: path,
+        tip: DICT_TIP(tipLemma),
       },
     };
   }
-  const shown = withSpaceBeforeAux(surface, from, to, tokens);
+  const shown = spaced;
   return {
     kind: 'rewrite',
+    path,
     inst: {
       ...inst,
       ...indexPatch,
@@ -343,6 +431,7 @@ function finishJoin(
       suggestedText: shown === joined ? inst.suggestedText : shown,
       auxSoftWrapDisplay: true,
       auxSoftWrapOrig: orig,
+      linebreakPath: path,
     },
   };
 }
@@ -352,18 +441,22 @@ function finishJoin(
  * @param {string} pageText
  * @param {string} prevPageText
  * @param {(text: string) => { tokens?: object[], surface1to1?: boolean } | null} analyze
+ * @param {import('./ruleTypes.js').Rule[]} rules
  * @param {((lemma: string) => { word?: string, pos?: string }[]) | null} lookup
  * @param {((surface: string, lemma: string) => string) | null} confirmLemma
+ * @param {string} lemma
  */
-function recheckInstance(inst, pageText, prevPageText, analyze, lookup, confirmLemma) {
+function recheckInstance(inst, pageText, prevPageText, analyze, rules, lookup, confirmLemma, lemma) {
   const start = Number(inst?.index);
   const matched = String(inst?.matchedText ?? '');
-  if (!Number.isFinite(start) || start < 0 || !matched) return { kind: 'keep', inst };
+  if (!Number.isFinite(start) || start < 0 || !matched) {
+    return { kind: 'keep', inst, path: '형태소 경계' };
+  }
   const text = String(pageText ?? '');
   const end = start + matched.length;
   const left = leftHangulRun(text, start, prevPageText);
   const right = rightHangulRun(text, end);
-  if (!left && !right) return { kind: 'keep', inst };
+  if (!left && !right) return { kind: 'keep', inst, path: '형태소 경계' };
 
   const core = matched.replace(/[\n\r]+/gu, '');
   const surface = `${left}${core}${right}`;
@@ -372,10 +465,10 @@ function recheckInstance(inst, pageText, prevPageText, analyze, lookup, confirmL
   if (right) cuts.push(left.length + core.length);
   const analyzed = analyze(surface);
   const tokens = analyzed?.tokens ?? [];
-  if (!tokens.length) return { kind: 'keep', inst };
+  if (!tokens.length) return { kind: 'keep', inst, path: '분석 없음' };
   const cutTokens = tokensCutInside(tokens, cuts);
   if (!cutTokens.length) {
-    if (!right) return { kind: 'keep', inst };
+    if (!right) return { kind: 'keep', inst, path: '형태소 경계' };
     const cut = left.length + core.length;
     let endAt = cut;
     let grew = true;
@@ -392,9 +485,9 @@ function recheckInstance(inst, pageText, prevPageText, analyze, lookup, confirmL
         }
       }
     }
-    if (endAt === cut) return { kind: 'keep', inst };
+    if (endAt === cut) return { kind: 'keep', inst, path: '형태소 경계' };
     const joined = surface.slice(left.length, endAt);
-    if (!joined || joined === core) return { kind: 'keep', inst };
+    if (!joined || joined === core) return { kind: 'keep', inst, path: '형태소 경계' };
     return finishJoin(
       inst,
       matched,
@@ -403,10 +496,11 @@ function recheckInstance(inst, pageText, prevPageText, analyze, lookup, confirmL
       tokens,
       left.length,
       endAt,
-      cuts,
       null,
+      rules,
       lookup,
       confirmLemma,
+      lemma,
     );
   }
   const verbCut = cutTokens.every(
@@ -414,7 +508,7 @@ function recheckInstance(inst, pageText, prevPageText, analyze, lookup, confirmL
       VERB_TAG.test(String(token.tag ?? '')) ||
       ENDING_TAG.test(String(token.tag ?? '')),
   );
-  if (!verbCut) return { kind: 'drop', inst };
+  if (!verbCut) return { kind: 'drop', inst, path: '품사' };
 
   const matchStart = left.length;
   const matchEnd = left.length + core.length;
@@ -451,7 +545,7 @@ function recheckInstance(inst, pageText, prevPageText, analyze, lookup, confirmL
     }
   }
   const joined = surface.slice(from, to);
-  if (!joined || joined === core) return { kind: 'keep', inst };
+  if (!joined || joined === core) return { kind: 'keep', inst, path: '형태소 경계' };
   const pageIndex = left ? pageStartOfLeft(text, start, left) : start;
   return finishJoin(
     inst,
@@ -461,10 +555,11 @@ function recheckInstance(inst, pageText, prevPageText, analyze, lookup, confirmL
     tokens,
     from,
     to,
-    cuts,
     pageIndex,
+    rules,
     lookup,
     confirmLemma,
+    lemma,
   );
 }
 
@@ -475,6 +570,15 @@ function recheckInstance(inst, pageText, prevPageText, analyze, lookup, confirmL
  *   analyze?: typeof analyzeLine,
  *   confirmLemma?: (surface: string, predicateLemma: string) => string,
  *   posIndex?: { index?: Record<string, { word?: string, pos?: string }[]> },
+ *   rules?: import('./ruleTypes.js').Rule[],
+ *   onDecision?: (row: {
+ *     pageNum?: number,
+ *     matchedText: string,
+ *     path: string,
+ *     action: string,
+ *     shown: string,
+ *     tip?: string,
+ *   }) => void,
  * }} [opts]
  */
 export async function recheckAuxiliaryLinebreakJoins(groups, pages, opts = {}) {
@@ -493,6 +597,9 @@ export async function recheckAuxiliaryLinebreakJoins(groups, pages, opts = {}) {
   }
   const confirm =
     typeof opts.confirmLemma === 'function' ? opts.confirmLemma : null;
+  const rules = Array.isArray(opts.rules)
+    ? opts.rules.filter((rule) => rule?.enabled !== false)
+    : enabledAuxiliaryRulesFromSheet();
 
   const pageByNum = new Map((pages ?? []).map((p) => [p.pageNum, p]));
   const sortedNums = [...pageByNum.keys()].sort((a, b) => a - b);
@@ -513,17 +620,29 @@ export async function recheckAuxiliaryLinebreakJoins(groups, pages, opts = {}) {
     if (group?.patternKind && group.patternKind !== 'auxiliary-verb') {
       return [group];
     }
+    const lemmaOfGroup = lemmaOfHit(group, {});
     const next = [];
     for (const inst of instances) {
       const page = pageByNum.get(inst.pageNum);
+      const lemma = lemmaOfGroup || lemmaOfHit(group, inst);
       const judged = recheckInstance(
         inst,
         page?.text ?? '',
         prevTextByNum.get(inst.pageNum) ?? '',
         analyze,
+        rules,
         lookup,
         confirm,
+        lemma,
       );
+      opts.onDecision?.({
+        pageNum: inst.pageNum,
+        matchedText: String(inst.matchedText ?? ''),
+        path: judged.path || '',
+        action: judged.kind === 'drop' ? '빠짐' : judged.inst === inst ? '그대로' : '바뀜',
+        shown: judged.kind === 'drop' ? '' : String(judged.inst?.matchedText ?? ''),
+        tip: judged.kind === 'drop' ? '' : String(judged.inst?.tip ?? ''),
+      });
       if (judged.kind === 'drop') continue;
       next.push(judged.inst);
     }

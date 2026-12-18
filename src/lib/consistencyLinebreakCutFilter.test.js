@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { buildAuxiliaryVerbFindRules } from './auxiliaryVerbPattern.js';
 import { recheckAuxiliaryLinebreakJoins } from './consistencyLinebreakCutFilter.js';
+
+function rulesFor(...tails) {
+  return tails.flatMap((tail) =>
+    buildAuxiliaryVerbFindRules(tail).map((rule) => ({ ...rule, enabled: true })),
+  );
+}
 
 function token(str, tag, position) {
   return { str, tag, position, length: str.length };
@@ -64,6 +71,24 @@ const ANALYZE = {
     surface1to1: true,
     tokens: [token('받아들이', 'VV', 0), token('ㄴ다', 'EF', 3)],
   },
+  받아들여지지: {
+    surface1to1: true,
+    tokens: [
+      { str: '받아들이', tag: 'VV', position: 0, length: 4 },
+      { str: '어', tag: 'EC', position: 3, length: 1 },
+      { str: '지', tag: 'VX', position: 4, length: 1 },
+      { str: '지', tag: 'EF', position: 5, length: 1 },
+    ],
+  },
+  '나아 보인다': {
+    surface1to1: true,
+    tokens: [
+      { str: '낫', tag: 'VV-I', position: 0, length: 2 },
+      { str: '어', tag: 'EC', position: 1, length: 1 },
+      { str: '보이', tag: 'VV', position: 3, length: 2 },
+      { str: 'ㄴ다', tag: 'EF', position: 4, length: 2 },
+    ],
+  },
 };
 
 function analyze(surface) {
@@ -96,6 +121,7 @@ describe('recheckAuxiliaryLinebreakJoins', () => {
       [
         {
           patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-delda',
           instances: [
             {
               pageNum: 1,
@@ -109,6 +135,7 @@ describe('recheckAuxiliaryLinebreakJoins', () => {
       [{ pageNum: 1, text }],
       {
         analyze,
+        rules: rulesFor('어 하'),
         posIndex: {
           index: {
             받아들이다: [{ word: '받아-들이다', pos: '동사' }],
@@ -116,6 +143,7 @@ describe('recheckAuxiliaryLinebreakJoins', () => {
         },
       },
     );
+    expect(next[0].instances[0].linebreakPath).toBe('사전');
     expect(next[0].instances[0].matchedText).toBe('받아들이지');
     expect(next[0].instances[0].auxDictSolid).toBe(true);
     expect(next[0].instances[0].tip).toBe(
@@ -129,6 +157,7 @@ describe('recheckAuxiliaryLinebreakJoins', () => {
       [
         {
           patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-delda',
           instances: [
             {
               pageNum: 1,
@@ -141,6 +170,7 @@ describe('recheckAuxiliaryLinebreakJoins', () => {
       [{ pageNum: 1, text }],
       {
         analyze,
+        rules: rulesFor('어 하'),
         posIndex: {
           index: {
             받아들이다: [{ word: '받아-들이다', pos: '동사' }],
@@ -189,9 +219,19 @@ describe('recheckAuxiliaryLinebreakJoins', () => {
         },
       ],
       [{ pageNum: 1, text }],
-      { analyze, confirmLemma },
+      {
+        analyze,
+        rules: rulesFor('어 하'),
+        posIndex: {
+          index: {
+            뛰어나다: [{ word: '뛰어-나다', pos: '형용사' }],
+          },
+        },
+      },
     );
+    expect(next[0].instances[0].linebreakPath).toBe('사전');
     expect(next[0].instances[0].matchedText).toBe('뛰어나다는');
+    expect(next[0].instances[0].auxDictSolid).toBe(true);
   });
 
   it('일어나고⏎있다 — 다음 낱말이라 그대로 둔다', async () => {
@@ -215,6 +255,7 @@ describe('recheckAuxiliaryLinebreakJoins', () => {
       [
         {
           patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-juda1',
           instances: [
             {
               pageNum: 1,
@@ -227,6 +268,7 @@ describe('recheckAuxiliaryLinebreakJoins', () => {
       [{ pageNum: 1, text }],
       {
         analyze,
+        rules: rulesFor('어 하'),
         posIndex: {
           index: {
             가르치다: [{ word: '가르치다', pos: '동사' }],
@@ -234,16 +276,18 @@ describe('recheckAuxiliaryLinebreakJoins', () => {
         },
       },
     );
+    expect(next[0].instances[0].linebreakPath).toBe('형태소');
     expect(next[0].instances[0].matchedText).toBe('가르쳐 주는');
     expect(next[0].instances[0].auxDictSolid).toBeUndefined();
   });
 
-  it('나누어 나타⏎낸다 — 나타내다가 한 표제어면 뺀다', async () => {
+  it('나누어 나타⏎낸다 — 켠 ④에 안 맞으면 뺀다', async () => {
     const text = '를 인위적으로 나누어 나타\n낸다. 이를';
     const next = await recheckAuxiliaryLinebreakJoins(
       [
         {
           patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-nada',
           instances: [
             {
               pageNum: 1,
@@ -256,6 +300,7 @@ describe('recheckAuxiliaryLinebreakJoins', () => {
       [{ pageNum: 1, text }],
       {
         analyze,
+        rules: rulesFor('어 보'),
         posIndex: {
           index: {
             나타내다: [{ word: '나타-내다', pos: '동사' }],
@@ -265,5 +310,86 @@ describe('recheckAuxiliaryLinebreakJoins', () => {
       },
     );
     expect(next).toEqual([]);
+  });
+
+  it('받아들여지⏎지 — 이미 붙은 지다는 시트에 남지 않는다', async () => {
+    const text = '이슈는 큰일로 받아들여지\n지 않을 것이';
+    const rules = buildAuxiliaryVerbFindRules('어 지').map((rule) => ({
+      ...rule,
+      enabled: true,
+      bonBojoItemId: 'verb-jida',
+    }));
+    const next = await recheckAuxiliaryLinebreakJoins(
+      [
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-delda',
+          instances: [
+            {
+              pageNum: 1,
+              index: text.indexOf('받아들여지'),
+              matchedText: '받아들여지',
+            },
+          ],
+        },
+      ],
+      [{ pageNum: 1, text }],
+      {
+        analyze,
+        rules,
+        posIndex: { index: {} },
+      },
+    );
+    expect(next).toEqual([]);
+  });
+
+  it('나아 보⏎인다 — 보이다 규칙이 꺼져 있으면 뺀다', async () => {
+    const text = '점검하는 게 나아 보\n인다. 예를';
+    const next = await recheckAuxiliaryLinebreakJoins(
+      [
+        {
+          patternKind: 'auxiliary-verb',
+          bonBojoItemId: 'verb-boda1',
+          instances: [
+            {
+              pageNum: 1,
+              index: text.indexOf('나아 보'),
+              matchedText: '나아 보',
+            },
+          ],
+        },
+      ],
+      [{ pageNum: 1, text }],
+      {
+        analyze,
+        rules: rulesFor('아 하'),
+      },
+    );
+    expect(next).toEqual([]);
+  });
+
+  it('나아 보⏎인다 — 보이다 규칙이 켜져 있으면 남긴다', async () => {
+    const text = '점검하는 게 나아 보\n인다. 예를';
+    const next = await recheckAuxiliaryLinebreakJoins(
+      [
+        {
+          patternKind: 'auxiliary-verb',
+          instances: [
+            {
+              pageNum: 1,
+              index: text.indexOf('나아 보'),
+              matchedText: '나아 보',
+            },
+          ],
+        },
+      ],
+      [{ pageNum: 1, text }],
+      {
+        analyze,
+        rules: rulesFor('아 보인'),
+      },
+    );
+    expect(next[0].instances[0].matchedText).toBe('나아 보인다');
+    expect(next[0].instances[0].auxDictSolid).toBeUndefined();
   });
 });
