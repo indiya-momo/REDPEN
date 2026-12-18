@@ -7452,8 +7452,9 @@
 
 /* 편집배열표 격자 (목차 패널) — 라벨 띠 / 쪽 칸 분리 */
 .editorial-sheet {
+  --es-gap: 1px;
+  --es-cell-inset: 4px;
   --es-cell: #ffffff;
-  --es-cell-b: #f3f1ed;
   --es-num: #4a4a4a;
   --es-line: #d4d0c8;
   --es-frame: #9a958c;
@@ -7547,6 +7548,7 @@
 }
 
 .editorial-sheet__band-text {
+  display: block;
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -7557,16 +7559,25 @@
   line-height: 1;
 }
 
+.editorial-sheet__band-text--clip {
+  text-overflow: clip;
+}
+
 .editorial-sheet__cells {
   position: relative;
   display: grid;
-  gap: 1px;
+  gap: var(--es-gap);
   min-width: 0;
   padding: 1px;
   border: 1px solid var(--es-frame);
   border-radius: 0 0 3px 3px;
   background: var(--es-line);
   box-sizing: border-box;
+}
+
+.editorial-sheet__cells--open {
+  align-self: flex-start;
+  max-width: 100%;
 }
 
 .editorial-sheet__cell {
@@ -7586,29 +7597,14 @@
   cursor: pointer;
 }
 
-.editorial-sheet__cell.editorial-sheet__cell--tail {
-  box-sizing: border-box;
-  width: auto;
-  height: auto;
-  aspect-ratio: auto;
-  padding: 0;
-  block-size: auto;
-  min-block-size: 0;
-  align-self: stretch;
-  cursor: default;
-  background: var(--es-cell-b);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #8a847a;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-}
-
-/* 16쪽과 17쪽 사이. 칸 간격과 같은 1px */
-.editorial-sheet__cell--rule {
-  box-shadow: -1px 0 0 var(--es-frame);
+/* 시작 칸부터 8칸마다 오른쪽 굵은 줄 */
+.editorial-sheet__cell--rule::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 2px;
+  background: var(--es-frame);
+  pointer-events: none;
 }
 
 .editorial-sheet__cell--active {

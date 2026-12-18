@@ -301,6 +301,38 @@ export function buildEditorialSheet(
 }
 
 /**
+ * 본문 글자가 거의 없는 쪽(백면). 쪽수·공백·기호만 있으면 백면이다.
+ * @param {import('../../lib/pdfService.js').PageData | null | undefined} page
+ */
+export function isEditorialBlankPage(page) {
+  const letters = String(page?.text ?? '').replace(/[^\p{L}]+/gu, '');
+  return letters.length < 2;
+}
+
+/**
+ * 인쇄 쪽으로 백면 묶음.
+ * @param {import('../../lib/pdfService.js').PageData[]} pages
+ * @param {PrintPageIndex | null | undefined} index
+ * @returns {Set<number>}
+ */
+export function editorialSheetBlankPrintPages(pages, index) {
+  /** @type {Set<number>} */
+  const set = new Set();
+  for (const page of pages ?? []) {
+    if (!isEditorialBlankPage(page)) continue;
+    const stamp = index?.get?.(page.pageNum);
+    if (!stamp) {
+      set.add(page.pageNum);
+      continue;
+    }
+    for (let print = stamp.printStart; print <= stamp.printEnd; print += 1) {
+      set.add(print);
+    }
+  }
+  return set;
+}
+
+/**
  * @param {PrintPageIndex} index
  * @param {number} printPage
  * @returns {number | null}
@@ -338,6 +370,7 @@ export function listEditorialSheet(
       printPageCount: 0,
       ranges: [],
       rows: [],
+      blankPages: new Set(),
       index: /** @type {import('./printPageIndex.js').PrintPageIndex} */ (
         new Map()
       ),
@@ -374,7 +407,11 @@ export function listEditorialSheet(
     totalPrintPages,
     bodyStartPage,
   );
-  return { ...sheet, index };
+  return {
+    ...sheet,
+    index,
+    blankPages: editorialSheetBlankPrintPages(pages, index),
+  };
 }
 
 /**

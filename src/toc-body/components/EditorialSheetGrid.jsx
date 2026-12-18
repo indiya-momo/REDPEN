@@ -5,8 +5,8 @@ import {
 } from '../lib/editorialSheet.js';
 import { TOC_STATUS_LABELS } from '../lib/tocBodyCheck.js';
 
-/** 16쪽과 17쪽 사이. 칸 번호는 1부터 */
-const MID_RULE_COL = 17;
+/** 시작 칸부터 8칸마다 오른쪽. 칸 번호는 1부터 */
+const PAGE_RULE_EVERY = 8;
 /** 같은 시작 칸에 이름이 겹치면 더 구체적인 쪽만 남긴다 */
 const LABEL_RANK = { jang: 5, named: 4, bu: 3, gap: 1 };
 const MARK_RANK = { hashira: 1, missing: 2, mismatch: 3 };
@@ -15,6 +15,7 @@ const MARK_TIP = {
   missing: TOC_STATUS_LABELS.missing,
   hashira: '면주(하시라)',
 };
+const EMPTY_BLANK_PAGES = new Set();
 
 /**
  * 4, 8, 12, 16… 만 칸에 숫자를 둔다. 마지막 쪽은 4단위가 아니어도 둔다.
@@ -51,6 +52,20 @@ export function editorialSheetTailSpan(pageCount, cols) {
 
 export function editorialSheetTailLabel() {
   return '끝';
+}
+
+export function editorialSheetBlankLabel() {
+  return '백';
+}
+
+/**
+ * 마지막 쪽이 백면이면 「끝」을 두지 않는다.
+ * @param {number | null | undefined} lastPage
+ * @param {Set<number> | null | undefined} blankPages
+ */
+export function editorialSheetShowsTailLabel(lastPage, blankPages) {
+  if (lastPage == null || !Number.isFinite(lastPage)) return true;
+  return !blankPages?.has(lastPage);
 }
 
 /**
@@ -176,12 +191,43 @@ export function editorialSheetPartTone(ranges, range) {
 }
 
 /**
+ * 같은 파트 띠가 몇 칸을 이미 썼는지, 이 줄이 마지막인지.
+ * @param {import('../lib/editorialSheet.js').EditorialRange} range
+ * @param {number} rowStart
+ * @param {number} rowEnd
+ * @param {{ start: number, end: number }[] | null | undefined} allRows
+ */
+export function editorialSheetPartFlow(range, rowStart, rowEnd, allRows) {
+  const end = range.end ?? rowEnd;
+  const rowsForSlices = allRows?.length
+    ? allRows
+    : [{ start: rowStart, end: rowEnd }];
+  let priorCols = 0;
+  let afterCols = 0;
+  let seen = false;
+  for (const row of rowsForSlices) {
+    const from = Math.max(range.start, row.start);
+    const to = Math.min(end, row.end);
+    if (from > to) continue;
+    const span = to - from + 1;
+    if (row.start === rowStart) {
+      seen = true;
+      continue;
+    }
+    if (!seen) priorCols += span;
+    else afterCols += span;
+  }
+  return { priorCols, ellipsis: afterCols === 0 };
+}
+
+/**
  * 한 줄의 부 밴드, 장·앞부분, 펼침면 마커.
  * @param {import('../lib/editorialSheet.js').EditorialRange[]} ranges
  * @param {number} rowStart
  * @param {number} rowEnd
+ * @param {{ start: number, end: number }[] | null | undefined} [allRows]
  */
-export function editorialSheetChrome(ranges, rowStart, rowEnd) {
+export function editorialSheetChrome(ranges, rowStart, rowEnd, allRows) {
   /** @type {{ colStart: number, colEnd: number, text: string, short: string, title: string, tone: number | 'front' }[]} */
   const parts = [];
   /** @type {{ colStart: number, colEnd: number, text: string, short: string, title: string, tone: number | 'front', kind: string }[]} */
@@ -205,6 +251,7 @@ export function editorialSheetChrome(ranges, rowStart, rowEnd) {
       .sort((a, b) => b.start - a.start)[0];
     const tone = bu ? editorialSheetPartTone(ranges, bu) : 'front';
     if (range.kind === 'bu') {
+      const flow = editorialSheetPartFlow(range, rowStart, rowEnd, allRows);
       parts.push({
         colStart,
         colEnd,
@@ -212,6 +259,9 @@ export function editorialSheetChrome(ranges, rowStart, rowEnd) {
         short: rangeName(range),
         title: rangeTipName(range),
         tone,
+        priorCols: flow.priorCols,
+        colSpan: colEnd - colStart + 1,
+        ellipsis: flow.ellipsis,
       });
     } else if (
       range.kind === 'jang' ||
@@ -245,15 +295,23 @@ export function editorialSheetChrome(ranges, rowStart, rowEnd) {
 }
 
 /**
- * 칸 수에 들어가는 글자만. 잘린 조각은 빈 문자열.
+ * 띠 글. 칸이 좁아도 전문을 두고, 화면에서만 뒤를 …으로 줄인다.
  * @param {string} full
- * @param {string} short
- * @param {number} colSpan
+ * @param {string} [short]
  */
-export function editorialSheetFittedText(full, short, colSpan) {
-  if (editorialSheetLabelFits(full, colSpan)) return full;
-  if (short && editorialSheetLabelFits(short, colSpan)) return short;
-  return '';
+export function editorialSheetFittedText(full, short) {
+  return String(full || short || '').trim();
+}
+
+/**
+ * 칸 안에 둘 글. 백면은 「백」, 아니면 4단위·마지막 쪽 숫자.
+ * @param {number} page
+ * @param {number | null | undefined} lastPage
+ * @param {Set<number> | null | undefined} blankPages
+ */
+export function editorialSheetCellLabel(page, lastPage, blankPages) {
+  if (blankPages?.has(page)) return editorialSheetBlankLabel();
+  return editorialSheetShowsPageNumber(page, lastPage) ? String(page) : '';
 }
 
 /**
@@ -385,6 +443,7 @@ function pageTip(page, ranges, mark, index) {
  *     ranges: import('../lib/editorialSheet.js').EditorialRange[],
  *     rows: { start: number, end: number, pages: number[] }[],
  *     index?: import('../lib/printPageIndex.js').PrintPageIndex,
+ *     blankPages?: Set<number>,
  *   },
  *   issues?: import('../lib/tocBodyCheck.js').TocBodyGroup[] | null,
  *   activeFilePage?: number | null,
@@ -401,6 +460,7 @@ export default function EditorialSheetGrid({
   const rows = sheet?.rows ?? [];
   const ranges = sheet?.ranges ?? [];
   const index = sheet?.index;
+  const blankPages = sheet?.blankPages ?? EMPTY_BLANK_PAGES;
 
   const marks = useMemo(
     () => editorialSheetIssueMarks(issues, index),
@@ -426,12 +486,14 @@ export default function EditorialSheetGrid({
   return (
     <div className="editorial-sheet" role="img" aria-label="편집배열표">
       {rows.map((row) => {
-        const chrome = editorialSheetChrome(ranges, row.start, row.end);
+        const chrome = editorialSheetChrome(ranges, row.start, row.end, rows);
         const tail =
           row.end >= 1 ? editorialSheetTailSpan(row.pages.length, cols) : null;
-        const tailLabel = tail ? editorialSheetTailLabel() : '';
-        const headSubs = chrome.subs.filter((item) => item.kind !== 'jang');
-        const jangSubs = chrome.subs.filter((item) => item.kind === 'jang');
+        const tailLabel =
+          tail && editorialSheetShowsTailLabel(sheetLastPage, blankPages)
+            ? editorialSheetTailLabel()
+            : '';
+        const headItems = chrome.subs.filter((item) => item.kind !== 'jang');
 
         return (
           <div key={row.start} className="editorial-sheet__band">
@@ -440,7 +502,7 @@ export default function EditorialSheetGrid({
                 className="editorial-sheet__band-row"
                 style={{ gridTemplateColumns: gridCols }}
               >
-                {headSubs.map((item) => (
+                {headItems.map((item) => (
                   <div
                     key={`s-${item.kind}-${item.colStart}-${item.short}`}
                     className={`editorial-sheet__sub-band editorial-sheet__sub-band--${item.tone}`}
@@ -450,11 +512,7 @@ export default function EditorialSheetGrid({
                     title={item.title}
                   >
                     <span className="editorial-sheet__band-text">
-                      {editorialSheetFittedText(
-                        item.text,
-                        item.short,
-                        item.colEnd - item.colStart + 1,
-                      )}
+                      {item.short}
                     </span>
                   </div>
                 ))}
@@ -467,13 +525,25 @@ export default function EditorialSheetGrid({
                     }}
                     title={item.title}
                   >
-                    <span className="editorial-sheet__band-text">
-                      {editorialSheetFittedText(
-                        item.text,
-                        item.short,
-                        item.colEnd - item.colStart + 1,
-                      )}
-                    </span>
+                    {item.text ? (
+                      <span
+                        className={[
+                          'editorial-sheet__band-text',
+                          item.ellipsis ? '' : 'editorial-sheet__band-text--clip',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
+                        style={
+                          item.priorCols > 0 && item.colSpan > 0
+                            ? {
+                                textIndent: `calc(-${item.priorCols} / ${item.colSpan} * 100%)`,
+                              }
+                            : undefined
+                        }
+                      >
+                        {item.text}
+                      </span>
+                    ) : null}
                   </div>
                 ))}
                 {tail && tailLabel ? (
@@ -488,41 +558,32 @@ export default function EditorialSheetGrid({
                   </div>
                 ) : null}
               </div>
-              {jangSubs.length > 0 ? (
-                <div
-                  className="editorial-sheet__sub-row"
-                  style={{ gridTemplateColumns: gridCols }}
-                >
-                  {jangSubs.map((item) => (
-                    <div
-                      key={`s-${item.kind}-${item.colStart}-${item.short}`}
-                      className={`editorial-sheet__sub-band editorial-sheet__sub-band--${item.tone}`}
-                      style={{
-                        gridColumn: `${item.colStart} / ${item.colEnd + 1}`,
-                      }}
-                      title={item.title}
-                    >
-                      <span className="editorial-sheet__band-text">
-                        {editorialSheetFittedText(
-                          item.text,
-                          item.short,
-                          item.colEnd - item.colStart + 1,
-                        )}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
             </div>
 
             <div
-              className="editorial-sheet__cells"
-              style={{ gridTemplateColumns: gridCols }}
+              className={[
+                'editorial-sheet__cells',
+                row.pages.length < cols ? 'editorial-sheet__cells--open' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              style={{
+                gridTemplateColumns: `repeat(${row.pages.length}, minmax(0, 1fr))`,
+                ...(row.pages.length < cols
+                  ? {
+                      width: `calc(var(--es-cell-inset) + ${row.pages.length - 1} * var(--es-gap) + ${row.pages.length} * (100% - var(--es-cell-inset) - ${cols - 1} * var(--es-gap)) / ${cols})`,
+                    }
+                  : null),
+              }}
             >
               {row.pages.map((page, i) => {
                 const col = i + 1;
                 const mark = marks.get(page);
-                const showNum = editorialSheetShowsPageNumber(page, sheetLastPage);
+                const cellLabel = editorialSheetCellLabel(
+                  page,
+                  sheetLastPage,
+                  blankPages,
+                );
                 const tip = pageTip(page, ranges, mark, index);
                 return (
                   <button
@@ -530,8 +591,8 @@ export default function EditorialSheetGrid({
                     type="button"
                     className={[
                       'editorial-sheet__cell',
-                      col === MID_RULE_COL ? 'editorial-sheet__cell--rule' : '',
-                      showNum ? 'editorial-sheet__cell--num' : '',
+                      col % PAGE_RULE_EVERY === 0 ? 'editorial-sheet__cell--rule' : '',
+                      cellLabel ? 'editorial-sheet__cell--num' : '',
                       activePrint.has(page) ? 'editorial-sheet__cell--active' : '',
                     ]
                       .filter(Boolean)
@@ -541,30 +602,12 @@ export default function EditorialSheetGrid({
                     title={tip}
                     aria-label={tip}
                   >
-                    {showNum ? (
-                      <span className="editorial-sheet__num">{page}</span>
+                    {cellLabel ? (
+                      <span className="editorial-sheet__num">{cellLabel}</span>
                     ) : null}
                   </button>
                 );
               })}
-              {tail ? (
-                <span
-                  className={[
-                    'editorial-sheet__cell',
-                    'editorial-sheet__cell--tail',
-                    tail.colStart === MID_RULE_COL
-                      ? 'editorial-sheet__cell--rule'
-                      : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                  style={{
-                    gridColumn: `${tail.colStart} / ${tail.colEnd + 1}`,
-                    gridRow: 1,
-                  }}
-                  aria-hidden="true"
-                />
-              ) : null}
             </div>
           </div>
         );

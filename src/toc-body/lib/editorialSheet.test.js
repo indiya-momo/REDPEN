@@ -4,6 +4,7 @@ import {
   editorialSheetChrome,
   editorialSheetDoviraText,
   editorialSheetPartBandText,
+  editorialSheetPartFlow,
   editorialSheetFaceRuns,
   editorialSheetIssueMarks,
   editorialSheetLabelFits,
@@ -11,6 +12,10 @@ import {
   editorialSheetSpecialPages,
   editorialSheetSpreadLabel,
   editorialSheetStartLabels,
+  editorialSheetBlankLabel,
+  editorialSheetCellLabel,
+  editorialSheetFittedText,
+  editorialSheetShowsTailLabel,
   editorialSheetTailLabel,
   editorialSheetTailSpan,
 } from '../components/EditorialSheetGrid.jsx';
@@ -20,6 +25,8 @@ import {
   addGapRanges,
   buildEditorialSheet,
   buildSheetRows,
+  editorialSheetBlankPrintPages,
+  isEditorialBlankPage,
   negativePrintSpan,
   expectedSheetRange,
   rowRangeSegments,
@@ -303,8 +310,39 @@ describe('편집배열표 칸', () => {
     expect(editorialSheetTailSpan(16, 32)).toEqual({ colStart: 17, colEnd: 32 });
     expect(editorialSheetTailSpan(32, 32)).toBeNull();
     expect(editorialSheetTailLabel()).toBe('끝');
+    expect(editorialSheetBlankLabel()).toBe('백');
+    expect(editorialSheetShowsTailLabel(91, new Set([89, 91]))).toBe(false);
+    expect(editorialSheetShowsTailLabel(91, new Set([89]))).toBe(true);
+    expect(isEditorialBlankPage({ pageNum: 91, text: '' })).toBe(true);
+    expect(isEditorialBlankPage({ pageNum: 91, text: '91\n' })).toBe(true);
+    expect(isEditorialBlankPage({ pageNum: 90, text: '본문 통계' })).toBe(false);
+    expect(
+      [...editorialSheetBlankPrintPages(
+        [
+          { pageNum: 89, text: '' },
+          { pageNum: 90, text: '본문' },
+          { pageNum: 91, text: '91' },
+        ],
+        new Map([
+          [89, { pageNum: 89, printStart: 89, printEnd: 89 }],
+          [90, { pageNum: 90, printStart: 90, printEnd: 90 }],
+          [91, { pageNum: 91, printStart: 91, printEnd: 91 }],
+        ]),
+      )].sort((a, b) => a - b),
+    ).toEqual([89, 91]);
     expect(editorialSheetShowsPageNumber(91, 91)).toBe(true);
     expect(editorialSheetShowsPageNumber(90, 91)).toBe(false);
+    expect(editorialSheetCellLabel(89, 91, new Set([89, 91]))).toBe('백');
+    expect(editorialSheetCellLabel(91, 91, new Set([89, 91]))).toBe('백');
+    expect(editorialSheetCellLabel(88, 91, new Set([89, 91]))).toBe('88');
+    expect(editorialSheetCellLabel(90, 91, new Set([89, 91]))).toBe('');
+    expect(editorialSheetCellLabel(91, 91)).toBe('91');
+    expect(
+      editorialSheetFittedText(
+        'PART Ⅱ | 외래관광객 방한관광 동향',
+        'PART Ⅱ',
+      ),
+    ).toBe('PART Ⅱ | 외래관광객 방한관광 동향');
     expect(editorialSheetLabelFits('1부', 2)).toBe(true);
     expect(editorialSheetLabelFits('프롤로그', 3)).toBe(false);
   });
@@ -410,10 +448,65 @@ describe('편집배열표 칸', () => {
     ];
     expect(editorialSheetPartBandText(ranges[0])).toBe('1부 | 등장');
     expect(editorialSheetDoviraText(ranges[1])).toBe('1부 도비라 20~22P');
-    const chrome = editorialSheetChrome(ranges, 1, 32);
+    const rows = [
+      { start: 1, end: 32 },
+      { start: 33, end: 64 },
+    ];
+    const chrome = editorialSheetChrome(ranges, 1, 32, rows);
     expect(chrome.parts.map((item) => item.short)).toEqual(['1부']);
+    expect(chrome.parts.map((item) => item.text)).toEqual(['1부 | 등장']);
+    expect(chrome.parts[0]).toMatchObject({ priorCols: 0, ellipsis: false });
     expect(chrome.subs.map((item) => item.short)).toEqual(['추천사', '1장']);
     expect(chrome.markers.map((item) => item.page)).toEqual([20]);
+    const continued = editorialSheetChrome(ranges, 33, 64, rows);
+    expect(continued.parts).toEqual([
+      expect.objectContaining({
+        colStart: 1,
+        colEnd: 31,
+        short: '1부',
+        text: '1부 | 등장',
+        priorCols: 13,
+        ellipsis: true,
+      }),
+    ]);
+  });
+
+  it('파트 글은 다음 줄 띠에 이어 쓰고, 마지막 칸만 … 한다', () => {
+    const ranges = [
+      {
+        title: 'PART Ⅱ 외래관광객 방한관광 동향',
+        label: 'PART Ⅱ',
+        kind: 'bu',
+        start: 21,
+        end: 47,
+        tocPage: 21,
+      },
+    ];
+    const rows = [
+      { start: -4, end: 28 },
+      { start: 29, end: 60 },
+    ];
+    expect(editorialSheetPartBandText(ranges[0])).toBe(
+      'PART Ⅱ | 외래관광객 방한관광 동향',
+    );
+    expect(editorialSheetPartFlow(ranges[0], -4, 28, rows)).toEqual({
+      priorCols: 0,
+      ellipsis: false,
+    });
+    expect(editorialSheetPartFlow(ranges[0], 29, 60, rows)).toEqual({
+      priorCols: 8,
+      ellipsis: true,
+    });
+    expect(editorialSheetChrome(ranges, -4, 28, rows).parts[0]).toMatchObject({
+      colSpan: 8,
+      priorCols: 0,
+      ellipsis: false,
+    });
+    expect(editorialSheetChrome(ranges, 29, 60, rows).parts[0]).toMatchObject({
+      colSpan: 19,
+      priorCols: 8,
+      ellipsis: true,
+    });
   });
 });
 
