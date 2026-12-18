@@ -23,8 +23,16 @@ export default function PanelSectionRunButton({
   const button = (
     <button
       type="button"
-      className={`btn-add panel-section-run-btn ${className}`.trim()}
+      className={[
+        'btn-add',
+        'panel-section-run-btn',
+        className,
+        isProcessing ? 'panel-section-run-btn--processing' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       disabled={disabled || isProcessing}
+      aria-busy={isProcessing || undefined}
       onClick={() => onClick()}
     >
       {isProcessing ? processingLabel : label}

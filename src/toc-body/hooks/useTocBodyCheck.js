@@ -19,6 +19,7 @@ import { listEditorialSheet } from '../lib/editorialSheet.js';
 import { runHashiraCheck } from '../lib/hashiraCheck.js';
 import {
   extractTocTextFromPdfPages,
+  pagesMatchingTocRange,
   runTocBodyCheck,
 } from '../lib/tocBodyCheck.js';
 import { assertBetaDailyCheckOrAlert } from '../../lib/betaDailyQuota.js';
@@ -116,6 +117,11 @@ export function useTocBodyCheck({
       filePageToPrintLabel,
     );
     const tocText = extracted || String(tocBodyText ?? '').trim();
+    const joinAcrossLines = !pagesMatchingTocRange(
+      pageTexts,
+      tocBodyExcludePages,
+      filePageToPrintLabel,
+    ).some((p) => (p.items ?? []).some((it) => 'str' in it && it.str));
 
     if (
       !(await assertBetaDailyCheckOrAlert(authUid, {
@@ -129,63 +135,74 @@ export function useTocBodyCheck({
 
     setIsProcessing(true);
     setProgress({ current: 0, total: pageTexts.length, phase: 'check' });
+    // 확인중·흐린 버튼이 먼저 그려지게 한 뒤 이어서 검사한다
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    });
 
-    const totalPrint = (() => {
-      const n = Number.parseInt(String(tocBodyTotalPages ?? '').trim(), 10);
-      return Number.isFinite(n) && n > 0 ? n : null;
-    })();
-    const sheet = listEditorialSheet(
-      pageTexts,
-      tocText,
-      tocBodyStartPage,
-      tocBodyExcludePages,
-      filePageToPrintLabel,
-      totalPrint,
-    );
-    setEditorialSheet(sheet);
+    try {
+      const totalPrint = (() => {
+        const n = Number.parseInt(String(tocBodyTotalPages ?? '').trim(), 10);
+        return Number.isFinite(n) && n > 0 ? n : null;
+      })();
+      const sheet = listEditorialSheet(
+        pageTexts,
+        tocText,
+        tocBodyStartPage,
+        tocBodyExcludePages,
+        filePageToPrintLabel,
+        totalPrint,
+        { joinAcrossLines },
+      );
+      setEditorialSheet(sheet);
 
-    const titleGroups = runTocBodyCheck(
-      pageTexts,
-      tocText,
-      tocBodyStartPage,
-      tocBodyExcludePages,
-      filePageToPrintLabel,
-      { sheetRanges: sheet.ranges },
-    );
-    const hashiraGroups = runHashiraCheck(
-      pageTexts,
-      tocText,
-      tocBodyStartPage,
-      tocBodyExcludePages,
-      filePageToPrintLabel,
-      { ranges: sheet.ranges },
-    );
-    const groups = [...titleGroups, ...hashiraGroups];
-    setResults(groups);
-    setCheckDone(true);
-    setResultVisibility((prev) =>
-      clearVisibilityForSource(normalizeResultVisibilityState(prev), TOC_BODY_RESULT_SOURCE),
-    );
+      const titleGroups = runTocBodyCheck(
+        pageTexts,
+        tocText,
+        tocBodyStartPage,
+        tocBodyExcludePages,
+        filePageToPrintLabel,
+        { sheetRanges: sheet.ranges, joinAcrossLines },
+      );
+      const hashiraGroups = runHashiraCheck(
+        pageTexts,
+        tocText,
+        tocBodyStartPage,
+        tocBodyExcludePages,
+        filePageToPrintLabel,
+        { ranges: sheet.ranges, joinAcrossLines },
+      );
+      const groups = [...titleGroups, ...hashiraGroups];
+      setResults(groups);
+      setCheckDone(true);
+      setResultVisibility((prev) =>
+        clearVisibilityForSource(
+          normalizeResultVisibilityState(prev),
+          TOC_BODY_RESULT_SOURCE,
+        ),
+      );
 
-    const inst =
-      groups.find((g) => g.instances.length > 0)?.instances[0] ?? null;
-    setSelected(inst);
+      const inst =
+        groups.find((g) => g.instances.length > 0)?.instances[0] ?? null;
+      setSelected(inst);
 
-    const findingCount = groups.reduce((n, g) => n + g.instances.length, 0);
-    await trackCheckRun(
-      {
-        scope: 'toc-body',
-        findingCount,
-        activeRuleCount: 0,
-      },
-      { uid: authUid, email: authEmail },
-    );
-    trackResultViewed({ scope: 'toc-body', findingCount });
+      const findingCount = groups.reduce((n, g) => n + g.instances.length, 0);
+      await trackCheckRun(
+        {
+          scope: 'toc-body',
+          findingCount,
+          activeRuleCount: 0,
+        },
+        { uid: authUid, email: authEmail },
+      );
+      trackResultViewed({ scope: 'toc-body', findingCount });
 
-    if (inst) setCurrentPage(inst.pageNum);
-    setIsProcessing(false);
-    setProgress(null);
-    await afterCheckRef.current?.();
+      if (inst) setCurrentPage(inst.pageNum);
+      await afterCheckRef.current?.();
+    } finally {
+      setIsProcessing(false);
+      setProgress(null);
+    }
   }, [
     pageTexts,
     tocBodyText,

@@ -59,6 +59,109 @@ describe('buildHashiraChapterRanges / expectedHashiraChapter', () => {
       end: 83,
     });
   });
+
+  it('PART는 부로 두고, 쪽수가 없어도 제목면·다음 항목 쪽으로 구간을 만든다', () => {
+    const index = new Map([
+      [20, { pageNum: 20, printStart: 56, printEnd: 57 }],
+    ]);
+    const fromBody = buildHashiraChapterRanges(
+      [
+        { title: 'PART Ⅳ 국민 국내관광 동향', tocPage: null },
+        { title: '1. 국민여행조사 주요결과', tocPage: 58 },
+        { title: 'PART Ⅵ 세계 관광 동향', tocPage: null },
+        { title: '1. 국제관광객 수 및 국제관광수입', tocPage: 74 },
+      ],
+      [
+        {
+          pageNum: 20,
+          text: 'Ⅳ\n국민 국내관광 동향',
+          items: [],
+        },
+      ],
+      index,
+    );
+    expect(fromBody.find((r) => r.label === 'PART Ⅳ')).toMatchObject({
+      kind: 'bu',
+      start: 56,
+    });
+    expect(fromBody.find((r) => r.label === 'PART Ⅵ')).toMatchObject({
+      kind: 'bu',
+      start: 74,
+    });
+
+    const fromNext = buildHashiraChapterRanges([
+      { title: 'PART Ⅳ 국민 국내관광 동향', tocPage: null },
+      { title: '1. 국민여행조사 주요결과', tocPage: 58 },
+      { title: 'PART Ⅵ 세계 관광 동향', tocPage: null },
+      { title: '1. 국제관광객 수 및 국제관광수입', tocPage: 74 },
+    ]);
+    expect(fromNext.find((r) => r.kind === 'bu' && r.label === 'PART Ⅳ')).toMatchObject({
+      start: 58,
+      end: 73,
+    });
+    expect(fromNext.find((r) => r.kind === 'bu' && r.label === 'PART Ⅵ')).toMatchObject({
+      start: 74,
+      end: null,
+    });
+  });
+
+  it('앞쪽 본문에 뒷부 제목 조각이 있어도 PART Ⅰ을 밀어내지 않는다', () => {
+    const index = new Map([
+      [8, { pageNum: 8, printStart: 1, printEnd: 1 }],
+      [9, { pageNum: 9, printStart: 20, printEnd: 21 }],
+      [10, { pageNum: 10, printStart: 40, printEnd: 41 }],
+    ]);
+    const ranges = buildHashiraChapterRanges(
+      [
+        { title: 'PART Ⅰ 한국 관광산업', tocPage: null },
+        { title: '1. 한국 여행시장 규모', tocPage: 1 },
+        { title: 'PART Ⅱ 외래관광객 방한관광 동향', tocPage: null },
+        { title: '1. 방한 외래관광객', tocPage: 21 },
+        { title: 'PART Ⅲ 국민 해외관광 동향', tocPage: null },
+        { title: '1. 국민 해외여행 총량', tocPage: 42 },
+      ],
+      [
+        {
+          pageNum: 8,
+          text: 'PART 한국 관광산업 국민 해외관광 동향을 함께 본다',
+          items: [],
+        },
+        {
+          pageNum: 10,
+          text: 'Ⅲ\n국민 해외관광 동향',
+          items: [],
+        },
+      ],
+      index,
+    );
+    expect(ranges.find((r) => r.label === 'PART Ⅰ')).toMatchObject({
+      kind: 'bu',
+      start: 1,
+    });
+    expect(ranges.find((r) => r.label === 'PART Ⅲ')?.start).toBeGreaterThan(1);
+    expect(ranges.find((r) => r.label === 'PART Ⅲ')).toMatchObject({
+      kind: 'bu',
+      start: 40,
+    });
+  });
+
+  it('숫자가 없는 PART 제목도 부로 둔다', () => {
+    const ranges = buildHashiraChapterRanges([
+      { title: 'PART 한국 관광산업', tocPage: null },
+      { title: '1. 한국 여행시장 규모', tocPage: 1 },
+      { title: 'PART Ⅱ 외래관광객 방한관광 동향', tocPage: null },
+      { title: '1. 방한 외래관광객', tocPage: 21 },
+    ]);
+    expect(ranges.find((r) => r.title === 'PART 한국 관광산업')).toMatchObject({
+      kind: 'bu',
+      start: 1,
+      end: 20,
+    });
+    expect(ranges.find((r) => r.label === 'PART Ⅱ')).toMatchObject({
+      kind: 'bu',
+      start: 21,
+    });
+  });
 });
 
 describe('isHashiraCandidate / judgeHashira', () => {
@@ -100,20 +203,27 @@ describe('groupHashiraFindings', () => {
       {
         printPage: 22,
         pageNum: 12,
-        issue: 'absent',
+        issue: 'text',
         expected,
-        found: null,
+        found: '1장 다른 제목',
       },
       {
         printPage: 23,
         pageNum: 12,
+        issue: 'text',
+        expected,
+        found: '1장 다른 제목',
+      },
+      {
+        printPage: 24,
+        pageNum: 13,
         issue: 'absent',
         expected,
         found: null,
       },
     ]);
     expect(groups).toHaveLength(1);
-    expect(groups[0].hashiraIssue).toBe('absent');
+    expect(groups[0].hashiraIssue).toBe('text');
     expect(groups[0].instances).toHaveLength(2);
   });
 });
@@ -173,18 +283,14 @@ describe('runHashiraCheck', () => {
     expect(runHashiraCheck([page], toc, null, undefined, label)).toEqual([]);
   });
 
-  it('가장자리에 하시라가 없으면 없음', () => {
-    // 쪽수만 가장자리 — 본문 글이 가장자리에 있으면 책 제목으로 통과할 수 있음
+  it('가장자리에 하시라가 없으면 결과를 만들지 않는다', () => {
     const page = {
       pageNum: 11,
       text: '21',
       items: [{ str: '21', transform: [8, 0, 0, 8, 500, 20] }],
     };
     const label = (p) => (p === 11 ? '21' : String(p));
-    const groups = runHashiraCheck([page], toc, null, undefined, label);
-    expect(groups).toHaveLength(1);
-    expect(groups[0].hashiraIssue).toBe('absent');
-    expect(groups[0].tocHashira).toBe(true);
+    expect(runHashiraCheck([page], toc, null, undefined, label)).toEqual([]);
   });
 
   it('다음 장 쪽인데 이전 장 면주면 장 소속 문제', () => {

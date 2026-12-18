@@ -203,6 +203,8 @@ function TocBodyResultCard({
  *   selectedInstance?: import('../lib/ruleEngine.js').MatchInstance | null,
  *   onBackToSetup?: () => void,
  *   formatPageLabel?: (systemPage: number) => string,
+ *   onOpenTocPagesWindow?: () => void | Promise<void>,
+ *   canOpenTocPagesWindow?: boolean,
  * }} props
  */
 export default function TocBodyResultsPanel({
@@ -218,6 +220,8 @@ export default function TocBodyResultsPanel({
   selectedInstance = null,
   onBackToSetup,
   formatPageLabel,
+  onOpenTocPagesWindow,
+  canOpenTocPagesWindow = false,
 }) {
   const pageLabel = formatPageLabel ?? ((p) => `${p}`);
   const itemCount = sections.reduce(
@@ -240,7 +244,19 @@ export default function TocBodyResultsPanel({
       {sections.length > 0 ? (
         <>
           <div className="results-header">
-            <span className="results-header__applied">목차 항목 {itemCount}</span>
+            <span className="results-header__applied">
+              목차 항목 {itemCount}
+              {onOpenTocPagesWindow ? (
+                <button
+                  type="button"
+                  className="toc-pages-window-btn"
+                  onClick={() => void onOpenTocPagesWindow()}
+                  disabled={!canOpenTocPagesWindow}
+                >
+                  목차 페이지 새 창 보기
+                </button>
+              ) : null}
+            </span>
             <span className="results-header__total-findings results-findings-meta">
               <span className="results-findings-meta__label">전체 발견</span>
               <ResultFindingsCountCircle

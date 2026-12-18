@@ -46,6 +46,8 @@ import TocBodyResultsPanel from '../toc-body/components/TocBodyResultsPanel.jsx'
 import { useTocBodyCheck } from '../toc-body/hooks/useTocBodyCheck.js';
 import { useTocBodyHighlights } from '../toc-body/hooks/useTocBodyHighlights.js';
 import { filePageForPrint } from '../toc-body/lib/editorialSheet.js';
+import { openTocPagesInNewWindow } from '../toc-body/lib/openTocPagesWindow.js';
+import { parseTocBodyExcludePages } from '../toc-body/lib/tocBodyCheck.js';
 import { useUnifyPdfPreview } from '../hooks/useUnifyPdfPreview.js';
 import { buildTocBodyResultSections } from '../toc-body/utils/toc-body-result-entries.js';
 import { exportCombinedResults } from '../lib/exportResults.js';
@@ -350,7 +352,8 @@ const WORK_GUIDE_3_ALIGN_CHAIN = [
  *   globalExcludePhrases: string[],
  *   tocBodyText?: string,
  *   onTocBodyTextChange?: (text: string) => void,
- *   tocBodyStartPage?: number | null,
+ *   tocBodyStartPage?: string,
+ *   onTocBodyStartPageChange?: (value: string) => void,
  *   tocBodyExcludePages?: string,
  *   onTocBodyExcludePagesChange?: (value: string) => void,
  *   tocBodyTotalPages?: string,
@@ -406,7 +409,8 @@ export default function MainScreen({
   globalExcludePhrases,
   tocBodyText = '',
   onTocBodyTextChange = () => {},
-  tocBodyStartPage = null,
+  tocBodyStartPage = '',
+  onTocBodyStartPageChange = () => {},
   tocBodyExcludePages = '',
   onTocBodyExcludePagesChange = () => {},
   tocBodyTotalPages = '',
@@ -3591,6 +3595,29 @@ export default function MainScreen({
                             tocCheck.selectPageInGroup(pageNum, instances);
                           }}
                           formatPageLabel={formatMatchLabel}
+                          canOpenTocPagesWindow={
+                            parseTocBodyExcludePages(tocBodyExcludePages).size >
+                              0 &&
+                            Boolean(
+                              pdf.pdfBufferRef?.current || pdf.pdf,
+                            )
+                          }
+                          onOpenTocPagesWindow={async () => {
+                            const result = await openTocPagesInNewWindow(
+                              async () =>
+                                pdf.pdfBufferRef?.current ??
+                                (pdf.pdf ? await pdf.pdf.getData() : null),
+                              pdf.pageTexts,
+                              tocBodyExcludePages,
+                              formatMatchLabel,
+                            );
+                            if (!result.ok) {
+                              await showAppAlert({
+                                title: '목차 페이지 새 창 보기',
+                                message: result.reason,
+                              });
+                            }
+                          }}
                         />
                       ) : null}
                     </>
@@ -3696,6 +3723,8 @@ export default function MainScreen({
                   onTocBodyExcludePagesChange={onTocBodyExcludePagesChange}
                   tocBodyTotalPages={tocBodyTotalPages}
                   onTocBodyTotalPagesChange={onTocBodyTotalPagesChange}
+                  tocBodyStartPage={tocBodyStartPage}
+                  onTocBodyStartPageChange={onTocBodyStartPageChange}
                   printedPagesActive={pageDisplay.active}
                   currentSystemPage={pdf.currentPage}
                   currentPrintedLabel={formatMatchLabel(pdf.currentPage)}

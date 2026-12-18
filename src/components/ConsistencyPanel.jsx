@@ -71,6 +71,8 @@ import DetailsChevron, { detailsOpenOnceRef } from './DetailsChevron.jsx';
  *   onTocBodyExcludePagesChange?: (value: string) => void,
  *   tocBodyTotalPages?: string,
  *   onTocBodyTotalPagesChange?: (value: string) => void,
+ *   tocBodyStartPage?: string,
+ *   onTocBodyStartPageChange?: (value: string) => void,
  *   printedPagesActive?: boolean,
  *   currentSystemPage?: number,
  *   currentPrintedLabel?: string,
@@ -232,6 +234,8 @@ export default function ConsistencyPanel({
   onTocBodyExcludePagesChange = () => {},
   tocBodyTotalPages = '',
   onTocBodyTotalPagesChange = () => {},
+  tocBodyStartPage = '',
+  onTocBodyStartPageChange = () => {},
   printedPagesActive = false,
   currentSystemPage = 1,
   currentPrintedLabel = '',
@@ -654,16 +658,6 @@ export default function ConsistencyPanel({
         </div>
       </section>
 
-      {manualList}
-
-      {showAuxiliaryPanel ? (
-        <AuxiliaryVerbCriteriaSection
-          customRules={customRules}
-          onApplyRules={applyCustomRules}
-          auxiliaryVerbGuide={auxiliaryVerbGuide}
-        />
-      ) : null}
-
       {isTocBodyCheckEnabled() ? (
         <TocBodySetupPanel
           textareaRows={7}
@@ -673,6 +667,8 @@ export default function ConsistencyPanel({
           onTocBodyExcludePagesChange={onTocBodyExcludePagesChange}
           tocBodyTotalPages={tocBodyTotalPages}
           onTocBodyTotalPagesChange={onTocBodyTotalPagesChange}
+          tocBodyStartPage={tocBodyStartPage}
+          onTocBodyStartPageChange={onTocBodyStartPageChange}
           printedPagesActive={printedPagesActive}
           currentSystemPage={currentSystemPage}
           currentPrintedLabel={currentPrintedLabel}
@@ -705,6 +701,16 @@ export default function ConsistencyPanel({
           </p>
         </section>
       )}
+
+      {manualList}
+
+      {showAuxiliaryPanel ? (
+        <AuxiliaryVerbCriteriaSection
+          customRules={customRules}
+          onApplyRules={applyCustomRules}
+          auxiliaryVerbGuide={auxiliaryVerbGuide}
+        />
+      ) : null}
     </div>
   );
 }

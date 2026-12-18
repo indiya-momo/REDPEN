@@ -18,6 +18,7 @@ import {
   getPrintStamp,
   printPageAtX,
 } from './printPageIndex.js';
+import { romanToAscii } from './titleNotation.js';
 
 /** @typedef {'absent' | 'chapter' | 'text'} HashiraIssue */
 /** @typedef {import('./tocBodyCheck.js').TocBodyGroup} TocBodyGroup */
@@ -38,6 +39,10 @@ function normSpace(text) {
   return String(text ?? '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function compactHashiraText(text) {
+  return romanToAscii(String(text ?? '').replace(/\s+/g, '')).toUpperCase();
 }
 
 /**
@@ -102,6 +107,11 @@ export function hashiraLabelPrefix(text) {
  * @returns {HashiraKind}
  */
 export function hashiraSectionKind(title) {
+  const t = String(title ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (/^PART\b/i.test(t)) return 'bu';
+  if (/^(?:CHAPTER|CHAPER)\b/i.test(t)) return 'jang';
   const p = hashiraLabelPrefix(title) || tocSectionLabelPrefix(title);
   if (!p) return 'other';
   if (/부$/u.test(p) || /^PART\b/i.test(p)) return 'bu';
@@ -110,6 +120,30 @@ export function hashiraSectionKind(title) {
   }
   if (/편$/u.test(p)) return 'other';
   return 'named';
+}
+
+function isPartHeadingTitle(title) {
+  return /^PART\b/i.test(String(title ?? '').replace(/\s+/g, ' ').trim());
+}
+
+function buMatchOnBlob(bu, blob) {
+  const lab = compactHashiraText(bu.label);
+  const restStart = bu.title.indexOf(bu.label);
+  const titleRest = compactHashiraText(
+    restStart >= 0 ? bu.title.slice(restStart + bu.label.length) : bu.title,
+  );
+  const roman = lab.replace(/^(PART|CHAPTER|CHAPER)/i, '');
+  const restHead = titleRest.slice(0, Math.min(6, titleRest.length));
+  const hitLabel = lab.length >= 2 && blob.includes(lab);
+  const hitTitle = titleRest.length >= 2 && blob.includes(restHead);
+  const hitRomanTitle =
+    roman.length >= 1 &&
+    restHead.length >= 2 &&
+    blob.includes(`${roman}${restHead}`);
+  const shortPage = blob.length < 80;
+  const strong = hitRomanTitle || (hitLabel && hitTitle);
+  const weak = !strong && shortPage && hitTitle;
+  return { strong, weak };
 }
 
 /**
@@ -124,27 +158,43 @@ export function findBuTitleStartPages(buEntries, pages, index) {
   const found = new Map();
   if (!buEntries.length || !pages?.length) return found;
 
-  for (const page of pages) {
-    const stamp = getPrintStamp(index, page.pageNum);
-    const blob = normSpace(page.text ?? '').replace(/\s+/g, '');
-    if (!blob) continue;
-    for (const bu of buEntries) {
-      if (found.has(bu.label)) continue;
-      const lab = bu.label.replace(/\s+/g, '');
-      // 「2부」가 본문에 있고, 바로 뒤에 부 제목 일부가 이어지거나 단독 제목면
-      const titleRest = normSpace(bu.title.slice(bu.title.indexOf(bu.label) + bu.label.length))
-        .replace(/\s+/g, '');
-      const hitAlone = blob.includes(lab);
-      const hitWithTitle =
-        titleRest.length >= 2 && blob.includes(lab + titleRest.slice(0, Math.min(6, titleRest.length)));
-      if (!hitAlone && !hitWithTitle) continue;
-      // 목차판·긴 본문 나열에 끌리지 않게: 짧은 쪽에 가깝거나 제목 조각이 같이 있을 때
-      const shortPage = blob.length < 80;
-      if (!shortPage && !hitWithTitle) continue;
-      found.set(bu.label, stamp.printStart);
+  for (const bu of buEntries) {
+    let strong = null;
+    let weak = null;
+    for (const page of pages) {
+      const blob = compactHashiraText(page.text ?? '');
+      if (!blob) continue;
+      const hit = buMatchOnBlob(bu, blob);
+      if (!hit.strong && !hit.weak) continue;
+      const stamp = getPrintStamp(index, page.pageNum);
+      const print = stamp.printStart;
+      if (hit.strong) {
+        if (strong == null || print < strong) strong = print;
+      } else if (weak == null || print < weak) {
+        weak = print;
+      }
     }
+    const start = strong ?? weak;
+    if (start == null) continue;
+    found.set(bu.title, start);
+    if (bu.label && !found.has(bu.label)) found.set(bu.label, start);
   }
   return found;
+}
+
+/**
+ * 쪽 없는 부 다음에 적힌 첫 목차 쪽
+ * @param {{ title: string, tocPage?: number | null }[]} entries
+ * @param {string} title
+ */
+function nextTocPageAfterTitle(entries, title) {
+  const i = (entries ?? []).findIndex((e) => normSpace(e.title) === title);
+  if (i < 0) return null;
+  for (let j = i + 1; j < entries.length; j += 1) {
+    const n = entries[j].tocPage;
+    if (n != null && Number.isFinite(n)) return Math.floor(n);
+  }
+  return null;
 }
 
 /**
@@ -162,9 +212,12 @@ export function buildHashiraChapterRanges(entries, pages = [], index = null) {
 
   for (const e of entries ?? []) {
     const title = normSpace(e.title);
-    if (!title || !startsWithTocSectionLabel(title)) continue;
-    const label = tocSectionLabelPrefix(title) || title;
     const kind = hashiraSectionKind(title);
+    if (!title) continue;
+    if (!startsWithTocSectionLabel(title) && !isPartHeadingTitle(title)) {
+      continue;
+    }
+    const label = tocSectionLabelPrefix(title) || title;
     if (e.tocPage != null && Number.isFinite(e.tocPage)) {
       raw.push({ title, label, kind, start: Math.floor(e.tocPage) });
     } else if (kind === 'bu') {
@@ -172,10 +225,19 @@ export function buildHashiraChapterRanges(entries, pages = [], index = null) {
     }
   }
 
-  if (buNeedStart.length && pages?.length && index) {
-    const starts = findBuTitleStartPages(buNeedStart, pages, index);
+  if (buNeedStart.length) {
+    const starts =
+      pages?.length && index
+        ? findBuTitleStartPages(buNeedStart, pages, index)
+        : new Map();
+    let prevStart = -Infinity;
     for (const bu of buNeedStart) {
-      const start = starts.get(bu.label);
+      const next = nextTocPageAfterTitle(entries, bu.title);
+      const bodyStart = starts.get(bu.title) ?? starts.get(bu.label);
+      let start = bodyStart ?? next;
+      if (start != null && start <= prevStart) {
+        start = next != null && next > prevStart ? next : null;
+      }
       if (start == null) continue;
       raw.push({
         title: bu.title,
@@ -183,6 +245,7 @@ export function buildHashiraChapterRanges(entries, pages = [], index = null) {
         kind: 'bu',
         start,
       });
+      prevStart = start;
     }
   }
 
@@ -209,6 +272,7 @@ export function buildHashiraChapterRanges(entries, pages = [], index = null) {
               ? n.kind === 'jang' || n.kind === 'bu' || n.kind === 'named'
               : true;
       if (cuts) {
+        if (n.start <= cur.start) continue;
         end = n.start - 1;
         break;
       }
@@ -493,6 +557,7 @@ export function groupHashiraFindings(findings) {
   /** @type {Map<string, TocBodyGroup>} */
   const map = new Map();
   for (const f of findings) {
+    if (f.issue === 'absent') continue;
     const key = `${f.issue}|${f.expected.title}`;
     let group = map.get(key);
     if (!group) {
@@ -550,7 +615,9 @@ export function runHashiraCheck(
   filePageToPrintLabel = undefined,
   options = {},
 ) {
-  const parsed = parseTocBodyEntries(tocBodyText);
+  const parsed = parseTocBodyEntries(tocBodyText, {
+    joinAcrossLines: options.joinAcrossLines,
+  });
   const entries = (
     parseTocBodyExcludePages(excludePdfTocPages).size > 0
       ? selectTocListingEntries(parsed)
@@ -598,7 +665,7 @@ export function runHashiraCheck(
       const expected = expectedHashiraChapter(ranges, printPage, found);
       if (!expected) continue;
       const issue = judgeHashira(found, expected);
-      if (issue == null) continue;
+      if (issue == null || issue === 'absent') continue;
       findings.push({
         printPage,
         pageNum: page.pageNum,

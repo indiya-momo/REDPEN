@@ -1,0 +1,14 @@
+.toc-pages-window {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  background: #f4efe6;
+}
+
+.toc-pages-window__frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}

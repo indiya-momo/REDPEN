@@ -12,6 +12,7 @@ import {
   pagesMatchingTocRange,
   parseTocBodyEntries,
   parseTocBodyExcludePages,
+  parseTocBodyStartPage,
   resolveTocBodySearchStart,
   selectTocListingEntries,
 } from './tocBodyCheck.js';
@@ -165,23 +166,73 @@ export function expectedSheetRange(ranges, printPage, foundHashira = null) {
 }
 
 /**
+ * 쪽 대장에 있는 마이너스 인쇄 쪽. 없으면 null.
+ * @param {import('./printPageIndex.js').PrintPageIndex | null | undefined} index
+ * @returns {{ start: number, end: number } | null}
+ */
+export function negativePrintSpan(index) {
+  if (!index?.size) return null;
+  let start = 0;
+  let end = 0;
+  let any = false;
+  for (const stamp of index.values()) {
+    const lo = Math.min(stamp.printStart, stamp.printEnd);
+    const hi = Math.max(stamp.printStart, stamp.printEnd);
+    for (let page = lo; page <= hi; page += 1) {
+      if (page >= 0) continue;
+      if (!any || page < start) start = page;
+      if (!any || page > end) end = page;
+      any = true;
+    }
+  }
+  return any ? { start, end } : null;
+}
+
+/**
+ * 줄 칸 번호. 0쪽은 없으므로 음수와 양수가 한 줄이면 양수 칸을 하나 당긴다.
+ * @param {number} page
+ * @param {number} rowStart
+ */
+export function editorialSheetPageCol(page, rowStart) {
+  const skipZero = rowStart < 0 && page > 0 ? 1 : 0;
+  return page - rowStart + 1 - skipZero;
+}
+
+/**
  * @param {number} printPageCount
  * @param {number} [cols]
+ * @param {number} [pageStart] 표 시작 인쇄 쪽. 0보다 작으면 그 쪽~-1 뒤 1쪽부터
+ * @param {number} [negativeEnd]
  * @returns {{ rowIndex: number, start: number, end: number, pages: number[] }[]}
  */
-export function buildSheetRows(printPageCount, cols = EDITORIAL_SHEET_COLS) {
+export function buildSheetRows(
+  printPageCount,
+  cols = EDITORIAL_SHEET_COLS,
+  pageStart = 1,
+  negativeEnd = -1,
+) {
   const n = Math.max(0, Math.floor(printPageCount));
+  const startPage = Math.floor(pageStart);
+  /** @type {number[]} */
+  const pages = [];
+  if (startPage < 0) {
+    const endNeg = Math.min(-1, Math.floor(negativeEnd));
+    for (let page = startPage; page <= endNeg; page += 1) pages.push(page);
+    for (let page = 1; page <= n; page += 1) pages.push(page);
+  } else {
+    const from = Math.max(1, startPage);
+    for (let page = from; page <= n; page += 1) pages.push(page);
+  }
   /** @type {{ rowIndex: number, start: number, end: number, pages: number[] }[]} */
   const rows = [];
-  for (let start = 1; start <= n; start += cols) {
-    const end = Math.min(start + cols - 1, n);
-    const pages = [];
-    for (let p = start; p <= end; p += 1) pages.push(p);
+  for (let i = 0; i < pages.length; i += cols) {
+    const slice = pages.slice(i, i + cols);
+    if (!slice.length) continue;
     rows.push({
       rowIndex: rows.length,
-      start,
-      end,
-      pages,
+      start: slice[0],
+      end: slice[slice.length - 1],
+      pages: slice,
     });
   }
   return rows;
@@ -205,6 +256,7 @@ function maxPrintPage(ranges) {
  * @param {import('./printPageIndex.js').PrintPageIndex} [index]
  * @param {import('../../lib/pdfService.js').PageData[]} [tocSourcePages]
  * @param {number | null} [totalPrintPages]
+ * @param {unknown} [bodyStartPage] 시작 페이지 — 표는 이 인쇄 쪽부터
  */
 export function buildEditorialSheet(
   entries,
@@ -212,14 +264,24 @@ export function buildEditorialSheet(
   index = null,
   tocSourcePages = [],
   totalPrintPages = null,
+  bodyStartPage = null,
 ) {
+  const sheetStart =
+    parseTocBodyStartPage(bodyStartPage) ??
+    negativePrintSpan(index)?.start ??
+    1;
   const base = trimRangesBeforeToc(
     buildHashiraChapterRanges(entries, pages, index),
     tocSourcePages,
     index,
   );
   const withDovira = addDoviraRanges(base);
-  const ranges = addGapRanges(withDovira, tocSourcePages, index, 1);
+  const ranges = addGapRanges(
+    withDovira,
+    tocSourcePages,
+    index,
+    sheetStart < 0 ? sheetStart : 1,
+  );
   const fromRanges = maxPrintPage(ranges);
   const printPageCount =
     totalPrintPages != null && Number.isFinite(totalPrintPages)
@@ -229,7 +291,12 @@ export function buildEditorialSheet(
     cols: EDITORIAL_SHEET_COLS,
     printPageCount,
     ranges,
-    rows: buildSheetRows(printPageCount),
+    rows: buildSheetRows(
+      printPageCount,
+      EDITORIAL_SHEET_COLS,
+      sheetStart,
+      -1,
+    ),
   };
 }
 
@@ -254,6 +321,7 @@ export function filePageForPrint(index, printPage) {
  * @param {unknown} [excludePdfTocPages]
  * @param {(pageNum: number) => string} [filePageToPrintLabel]
  * @param {number | null} [totalPrintPages]
+ * @param {{ joinAcrossLines?: boolean }} [options]
  */
 export function listEditorialSheet(
   pages,
@@ -262,6 +330,7 @@ export function listEditorialSheet(
   excludePdfTocPages = undefined,
   filePageToPrintLabel = undefined,
   totalPrintPages = null,
+  options = {},
 ) {
   if (!pages?.length) {
     return {
@@ -274,7 +343,9 @@ export function listEditorialSheet(
       ),
     };
   }
-  const parsed = parseTocBodyEntries(tocBodyText);
+  const parsed = parseTocBodyEntries(tocBodyText, {
+    joinAcrossLines: options.joinAcrossLines,
+  });
   const entries =
     parseTocBodyExcludePages(excludePdfTocPages).size > 0
       ? selectTocListingEntries(parsed)
@@ -301,6 +372,7 @@ export function listEditorialSheet(
     index,
     tocSourcePages,
     totalPrintPages,
+    bodyStartPage,
   );
   return { ...sheet, index };
 }
@@ -328,8 +400,8 @@ export function rowRangeSegments(ranges, rowStart, rowEnd, opts = {}) {
     }
     out.push({
       range: r,
-      colStart: a - rowStart + 1,
-      colEnd: b - rowStart + 1,
+      colStart: editorialSheetPageCol(a, rowStart),
+      colEnd: editorialSheetPageCol(b, rowStart),
       showLabel,
     });
   }

@@ -7,6 +7,7 @@ import {
   naturalPrintedLeft,
   shiftAfterFirstPageSingleChange,
   shiftFromPrintedInput,
+  parsePrintedPageInput,
   spreadRangeForFolio,
   systemPageFromDisplayInput,
   systemPageFromFolio,
@@ -152,5 +153,34 @@ describe('printedPageDisplay', () => {
     expect(shift).toBe(0);
     expect(formatPrintedPageText(1, shift, true, 200, 1, true)).toBe('1');
     expect(bookPrintedPageNumber(1, shift, true, 1, true)).toBe(1);
+  });
+
+  it('표지 때문에 음수 쪽도 펼침으로 읽고 그 파일 장으로 간다', () => {
+    const shift = -12;
+    const anchor = 5;
+    expect(formatPrintedPageText(5, shift, true, 200, anchor, true)).toBe(
+      '-4--3',
+    );
+    expect(formatPrintedPageText(6, shift, true, 200, anchor, true)).toBe(
+      '-2--1',
+    );
+    expect(spreadRangeForFolio(-2)).toEqual({ start: -2, end: -1 });
+    expect(spreadRangeForFolio(-4)).toEqual({ start: -4, end: -3 });
+    expect(parsePrintedPageInput('-4')).toEqual({ start: -4, end: -4 });
+    expect(parsePrintedPageInput('-4--3')).toEqual({ start: -4, end: -3 });
+    expect(systemPageFromDisplayInput('-4', shift, true, 200, anchor, true)).toBe(
+      5,
+    );
+    expect(systemPageFromDisplayInput('-4--3', shift, true, 200, anchor, true)).toBe(
+      5,
+    );
+    expect(systemPageFromDisplayInput('-2', shift, true, 200, anchor, true)).toBe(
+      6,
+    );
+    expect(systemPageFromDisplayInput('-2--1', shift, true, 200, anchor, true)).toBe(
+      6,
+    );
+    expect(systemPageFromFolio(-3, shift, true, 200, anchor, true)).toBe(5);
+    expect(systemPageFromFolio(-2, shift, true, 200, anchor, true)).toBe(6);
   });
 });

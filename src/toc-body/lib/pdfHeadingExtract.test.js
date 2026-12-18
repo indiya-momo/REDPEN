@@ -44,6 +44,34 @@ describe('pdfHeadingExtract', () => {
     expect(headings[0].pageNum).toBe(3);
   });
 
+  it('본문보다 작은 PART도 가까운 제목 줄에 남긴다', () => {
+    const pages = [
+      mockPage(1, [
+        { text: '본문 문장입니다.', size: 10 },
+        { text: '본문 문장입니다.', size: 10 },
+        { text: '본문 문장입니다.', size: 10 },
+        { text: '본문 문장입니다.', size: 10 },
+        { text: 'PART', size: 7 },
+        { text: 'Ⅰ 한국 관광산업', size: 18 },
+      ]),
+    ];
+    const headings = extractPdfHeadingLines(pages);
+    expect(headings.map((h) => h.text)).toEqual(['PART Ⅰ 한국 관광산업']);
+  });
+
+  it('큰 제목이 없으면 작은 PART만으로 제목을 만들지 않는다', () => {
+    const pages = [
+      mockPage(1, [
+        { text: '본문 문장입니다.', size: 10 },
+        { text: '본문 문장입니다.', size: 10 },
+        { text: '본문 문장입니다.', size: 10 },
+        { text: '본문 문장입니다.', size: 10 },
+        { text: 'PART', size: 7 },
+      ]),
+    ];
+    expect(extractPdfHeadingLines(pages)).toEqual([]);
+  });
+
   it('인접한 큰 글씨 줄을 한 제목으로 합친다', () => {
     const pages = [
       mockPage(5, [

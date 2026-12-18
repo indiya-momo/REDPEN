@@ -11,6 +11,7 @@ import {
   isTocHangulSpacingMismatch,
   normalizeTocLine,
   parseTocBodyEntries,
+  parseTocBodyStartPage,
   parseTocBodyText,
   parseTrailingTocPage,
   diffTocWithPdfOutline,
@@ -255,6 +256,22 @@ CHAPTER 1  경제왕국 27
     ]);
   });
 
+  it('본문 시작 페이지에 마이너스를 넣으면 그 인쇄 쪽부터 본다', () => {
+    expect(parseTocBodyStartPage('-1')).toBe(-1);
+    expect(parseTocBodyStartPage('-')).toBe(null);
+    const index = buildPrintPageIndex([1, 2, 3], (n) =>
+      n === 1 ? '-4--3' : n === 2 ? '-2--1' : '1-2',
+    );
+    const pages = [
+      { pageNum: 1, text: '표지' },
+      { pageNum: 2, text: '목차' },
+      { pageNum: 3, text: '제1장 서론' },
+    ];
+    expect(
+      filterPagesForTocBodyCheck(pages, '-1', null, index).map((p) => p.pageNum),
+    ).toEqual([2, 3]);
+  });
+
   it('본문 시작 페이지 이후만 검색한다', () => {
     const pages = [
       { pageNum: 1, text: '목차에만 있는 제목' },
@@ -286,6 +303,19 @@ CHAPTER 1  경제왕국 27
     expect([...parseTocBodyExcludePages('18~22쪽')]).toEqual([
       18, 19, 20, 21, 22,
     ]);
+    expect([...parseTocBodyExcludePages('-4--1')]).toEqual([-4, -3, -2, -1]);
+  });
+
+  it('목차 -4--1은 그 인쇄 쪽이 실린 장에서 뽑는다', () => {
+    const pages = [
+      { pageNum: 2, text: 'CONTENTS\nPART\n한국 관광산업' },
+      { pageNum: 3, text: 'PART\n외래관광객 방한관광 동향' },
+      { pageNum: 4, text: '본문' },
+    ];
+    const label = (n) => (n === 2 ? '-4--3' : n === 3 ? '-2--1' : '1-2');
+    expect(extractTocTextFromPdfPages(pages, '-4--1', label)).toBe(
+      'CONTENTS\nPART\n한국 관광산업\nPART\n외래관광객 방한관광 동향',
+    );
   });
 
   it('목차 페이지 PDF 글에서 목차 글을 뽑는다', () => {
@@ -298,6 +328,76 @@ CHAPTER 1  경제왕국 27
     expect(extractTocTextFromPdfPages(pages, '2-3')).toBe(
       '제1장 서론 15\n제2장 본론 40',
     );
+  });
+
+  it('글자 y가 다르면 목차 글을 한 줄로 잇지 않는다', () => {
+    const glyph = (str, x, y) => ({
+      str,
+      transform: [10, 0, 0, 10, x, y],
+      width: str.length * 10,
+    });
+    const pages = [
+      {
+        pageNum: 2,
+        text: '6) 해외 여행지 구매 항목별 지출 비중 국민 국내관광 동향 57',
+        items: [
+          glyph('6) 해외 여행지 구매 항목별 지출 비중 57', 50, 500),
+          glyph('국민 국내관광 동향', 50, 470),
+          glyph('1. 국민여행조사 주요결과 58', 50, 440),
+        ],
+      },
+    ];
+    expect(extractTocTextFromPdfPages(pages, '2')).toBe(
+      '6) 해외 여행지 구매 항목별 지출 비중 57\n국민 국내관광 동향\n1. 국민여행조사 주요결과 58',
+    );
+    const titles = parseTocBodyEntries(
+      extractTocTextFromPdfPages(pages, '2'),
+      { joinAcrossLines: false },
+    ).map((e) => e.title);
+    expect(
+      titles.some(
+        (t) => t.includes('지출 비중') && t.includes('국민 국내관광'),
+      ),
+    ).toBe(false);
+    expect(titles).toContain('6) 해외 여행지 구매 항목별 지출 비중');
+    expect(titles).toContain('국민 국내관광 동향');
+    expect(titles).toContain('1. 국민여행조사 주요결과');
+  });
+
+  it('다른 줄 PART 이름표와 제목만 한 세트로 잇는다', () => {
+    const titles = parseTocBodyEntries(
+      `6) 해외 여행지 구매 항목별 지출 비중 57
+PART Ⅳ
+국민 국내관광 동향
+1. 국민여행조사 주요결과 58`,
+      { joinAcrossLines: false },
+    ).map((e) => e.title);
+    expect(
+      titles.some(
+        (t) => t.includes('지출 비중') && t.includes('국민 국내관광'),
+      ),
+    ).toBe(false);
+    expect(titles).toContain('6) 해외 여행지 구매 항목별 지출 비중');
+    expect(titles).toContain('PART Ⅳ 국민 국내관광 동향');
+  });
+
+  it('로마 숫자만 있는 줄은 다음 제목과 한 세트로 잇는다', () => {
+    const titles = parseTocBodyEntries(
+      `6) 해외 여행지 구매 항목별 지출 비중 57
+Ⅳ
+국민 국내관광 동향
+1. 국민여행조사 주요결과 58
+Ⅵ
+세계 관광 동향
+1. 국제관광객 수 및 국제관광수입 74`,
+      { joinAcrossLines: false },
+    ).map((e) => e.title);
+    expect(titles).not.toContain('Ⅳ');
+    expect(titles).not.toContain('Ⅵ');
+    expect(titles).toContain('PART Ⅳ 국민 국내관광 동향');
+    expect(titles).toContain('PART Ⅵ 세계 관광 동향');
+    expect(titles).toContain('6) 해외 여행지 구매 항목별 지출 비중');
+    expect(titles).toContain('1. 국민여행조사 주요결과');
   });
 
   it('목차 14-17은 화면 쪽 번호와 같다 — 펼침면 추정으로 8-9를 집어 쓰지 않는다', () => {
@@ -1059,6 +1159,31 @@ Chapter 10
     expect(both[0].tocStatus).toBe('match');
   });
 
+  it('목록 항목 다음 장 제목은 쪽수가 없어도 한 줄로 잇지 않는다', () => {
+    const forms = [
+      `6) 해외 여행지 구매 항목별 지출 비중 57
+PART Ⅳ 국민 국내관광 동향
+1. 국민여행조사 주요결과 58`,
+      `6) 해외 여행지 구매 항목별 지출 비중 57
+국민 국내관광 동향
+1. 국민여행조사 주요결과 58`,
+    ];
+    for (const toc of forms) {
+      const titles = parseTocBodyEntries(toc, {
+        joinAcrossLines: false,
+      }).map((e) => e.title);
+      expect(
+        titles.some(
+          (t) => t.includes('지출 비중') && t.includes('국민 국내관광'),
+        ),
+      ).toBe(false);
+      expect(
+        titles.some((t) => t.includes('해외 여행지 구매 항목별 지출 비중')),
+      ).toBe(true);
+      expect(titles.some((t) => t.includes('국민 국내관광 동향'))).toBe(true);
+    }
+  });
+
   it('소제목 줄 다음 2부·3부는 앞에 붙이지 않고 한 세트로 누락에 둔다', () => {
     const toc = `2장  2000년대생을 제대로 바라보는 법 64
 태풍의 진로를 예측하듯이 | XYZ 다음은 알파인가
@@ -1127,7 +1252,7 @@ Chapter 10
     expect(bu?.tocStatus).toBe('missing');
   });
 
-  it('같은 쪽수 항목은 / 로 한 줄이고 제목 옆에 쪽수가 있다', () => {
+  it('같은 쪽수 항목도 각각 따로 두고 제목 옆에 쪽수가 있다', () => {
     const groups = runTocBodyCheck(
       [
         { pageNum: 10, text: '들어가며\n본문' },
@@ -1146,9 +1271,25 @@ Chapter 10
       groups.map((g) => [g.label, tocResultPageNumber(g), g.tocStatus]),
     ).toEqual([
       ['들어가며', 10, 'match'],
-      ['입문편 퍼셉션의 정체 / 왜 퍼셉션에 주목해야 할까?', 19, 'match'],
+      ['입문편 퍼셉션의 정체', null, 'match'],
+      ['왜 퍼셉션에 주목해야 할까?', 19, 'match'],
       ['인지도 중심 마케팅의 한계', 23, 'match'],
     ]);
+  });
+
+  it('같은 쪽의 1.·1)·2) 항목은 / 로 잇지 않고 각각 둔다', () => {
+    const groups = runTocBodyCheck(
+      [{ pageNum: 1, text: '1. 한국 여행시장 규모\n본문' }],
+      `1. 한국 여행시장 규모 1
+1) 방한 외래관광객, 국민 해외관광객 1
+2) 국민 국내여행 총량 1`,
+    );
+    expect(groups.map((g) => g.label)).toEqual([
+      '1. 한국 여행시장 규모',
+      '1) 방한 외래관광객, 국민 해외관광객',
+      '2) 국민 국내여행 총량',
+    ]);
+    expect(groups.every((g) => !String(g.label).includes(' / '))).toBe(true);
   });
 
   it('에필로그 288 · 주 292 · 참고한 책 297은 각각 따로 둔다', () => {
@@ -1471,6 +1612,193 @@ CHAPTER 1  경제 왕국
     expect(parseTocBodyEntries('CHAPTER 3').map((e) => e.tocPage)).toEqual([null]);
   });
 
+  it('PART와 로마자·숫자를 붙여 PART Ⅰ 제목으로 보인다', () => {
+    expect(
+      parseTocBodyEntries(
+        'PART\n한국 관광산업\nⅠ 1. 한국 여행시장 규모 ··· 1\nPART\n2 돈의 세계\n45\nPART\n빅데이터 활용 여행행태\n1. 지역별 방문자수 68\nⅤ\n2. 지역별 검색건수 69',
+      ).map((e) => e.title),
+    ).toEqual(
+      expect.arrayContaining([
+        'PART Ⅰ 한국 관광산업',
+        '1. 한국 여행시장 규모',
+        'PART 2 돈의 세계',
+        'PART Ⅴ 빅데이터 활용 여행행태',
+        '1. 지역별 방문자수',
+      ]),
+    );
+    const groups = runTocBodyCheck(
+      [{ pageNum: 8, text: 'PART\n한국 관광산업\nⅠ\n1. 한국 여행시장 규모' }],
+      'PART\n한국 관광산업\nⅠ 1. 한국 여행시장 규모 1',
+      null,
+      '3',
+    );
+    expect(groups.find((g) => g.label === 'PART Ⅰ 한국 관광산업')?.tocStatus).toBe(
+      'match',
+    );
+    expect(groups.some((g) => /PART\s+한국/.test(g.label))).toBe(false);
+  });
+
+  it('PART Ⅰ 제목은 본문 순서가 PART 제목 Ⅰ이어도 제목 줄로 보고 일치한다', () => {
+    const pages = [
+      {
+        pageNum: 8,
+        text: 'PART\n한국 관광산업\nⅠ\n1. 한국 여행시장 규모',
+        items: [
+          { str: 'PART', transform: [6, 0, 0, 6, 40, 200] },
+          { str: '한국 관광산업', transform: [14, 0, 0, 14, 40, 180] },
+          { str: 'Ⅰ', transform: [23, 0, 0, 23, 40, 150] },
+          { str: '1. 한국 여행시장 규모', transform: [10, 0, 0, 10, 40, 100] },
+        ],
+        itemRefs: [
+          { str: 'PART', transform: [6, 0, 0, 6, 40, 200] },
+          { str: '한국 관광산업', transform: [14, 0, 0, 14, 40, 180] },
+          { str: 'Ⅰ', transform: [23, 0, 0, 23, 40, 150] },
+          { str: '1. 한국 여행시장 규모', transform: [10, 0, 0, 10, 40, 100] },
+        ],
+      },
+    ];
+    const groups = runTocBodyCheck(
+      pages,
+      'PART\n한국 관광산업\nⅠ 1. 한국 여행시장 규모 1',
+      null,
+      null,
+    );
+    const part = groups.find((g) => g.label === 'PART Ⅰ 한국 관광산업');
+    expect(part?.tocStatus).toBe('match');
+    expect(part?.tocMismatchReason).toBeUndefined();
+  });
+
+  it('본문 PART·제목·Ⅲ 순서와 Ⅲ 제목 줄 모두 PART Ⅲ로 찾는다', () => {
+    const toc = `PART
+국민 해외관광 동향
+Ⅲ 1. 한국관광통계 48`;
+    const byText = runTocBodyCheck(
+      [{ pageNum: 48, text: 'PART\n국민 해외관광 동향\nⅢ\n1. 한국관광통계' }],
+      toc,
+    );
+    expect(
+      byText.find((g) => g.label === 'PART Ⅲ 국민 해외관광 동향')?.tocStatus,
+    ).toBe('match');
+
+    let text = '';
+    const items = [];
+    const itemRefs = [];
+    const add = (str, size, x, y) => {
+      const start = text.length;
+      items.push({ str, transform: [size, 0, 0, size, x, y], width: str.length * size * 0.5 });
+      itemRefs.push({ start, end: start + str.length, itemIndex: items.length - 1 });
+      text += `${str}\n`;
+    };
+    add('PART', 6, 40, 220);
+    add('Ⅲ', 23, 40, 190);
+    add('국민 해외관광 동향', 16, 80, 190);
+    add('1. 한국관광통계', 10, 40, 140);
+    const byVisual = runTocBodyCheck(
+      [{ pageNum: 48, text, items, itemRefs }],
+      toc,
+    );
+    const part = byVisual.find((g) => g.label === 'PART Ⅲ 국민 해외관광 동향');
+    expect(part?.tocStatus).toBe('match');
+    expect(part?.tocMismatchReason).toBeUndefined();
+  });
+
+  it('표 구간이 앞쪽에 있어도 제목면 PART Ⅲ을 찾는다', () => {
+    const pages = [
+      { pageNum: 8, text: 'PART 한국 관광산업' },
+      { pageNum: 48, text: 'PART\n국민 해외관광 동향\nⅢ\n1. 한국관광통계' },
+    ];
+    const groups = runTocBodyCheck(
+      pages,
+      'PART\n국민 해외관광 동향\nⅢ 1. 한국관광통계 48',
+      null,
+      null,
+      undefined,
+      {
+        sheetRanges: [
+          {
+            title: 'PART Ⅲ 국민 해외관광 동향',
+            label: 'PART Ⅲ',
+            kind: 'bu',
+            start: 1,
+            end: 20,
+            tocPage: 1,
+          },
+        ],
+      },
+    );
+    expect(
+      groups.find((g) => g.label === 'PART Ⅲ 국민 해외관광 동향')?.tocStatus,
+    ).toBe('match');
+  });
+
+  it('PART와 제목이 한 줄이면 다음 목록의 Ⅰ을 붙여 PART Ⅰ 제목으로 둔다', () => {
+    const toc = `PART 한국 관광산업
+Ⅰ 1. 한국 여행시장 규모 1`;
+    for (const joinAcrossLines of [true, false]) {
+      expect(
+        parseTocBodyEntries(toc, { joinAcrossLines }).map((e) => e.title),
+      ).toEqual(['PART Ⅰ 한국 관광산업', '1. 한국 여행시장 규모']);
+    }
+  });
+
+  it('본문에 Ⅰ이 없어도 PART 제목 글이 있으면 일치한다', () => {
+    let text = '';
+    const items = [];
+    const itemRefs = [];
+    const addLine = (str, size, y) => {
+      const start = text.length;
+      items.push({ str, transform: [size, 0, 0, size, 48, y] });
+      itemRefs.push({
+        start,
+        end: start + str.length,
+        itemIndex: items.length - 1,
+      });
+      text += `${str}\n`;
+    };
+    addLine('PART 한국 관광산업', 12, 200);
+    addLine('1. 한국 여행시장 규모', 10, 150);
+    const pages = [{ pageNum: 8, text, items, itemRefs }];
+    const groups = runTocBodyCheck(
+      pages,
+      'PART 한국 관광산업\nⅠ 1. 한국 여행시장 규모 8',
+    );
+    const part = groups.find((g) => g.label === 'PART Ⅰ 한국 관광산업');
+    expect(part?.tocStatus).toBe('match');
+    expect(part?.tocMismatchReason).toBeUndefined();
+    expect(
+      groups.find((g) => g.label === '1. 한국 여행시장 규모')?.tocStatus,
+    ).toBe('match');
+  });
+
+  it('좌표 글에 없는 Ⅰ이 page.text에만 있어도 목차에서 PART에 붙인다', () => {
+    const glyph = (str, x, y) => ({
+      str,
+      transform: [10, 0, 0, 10, x, y],
+      width: str.length * 10,
+    });
+    const pages = [
+      {
+        pageNum: 2,
+        text: 'PART 한국 관광산업\nⅠ\n1. 한국 여행시장 규모 1',
+        items: [
+          glyph('PART 한국 관광산업', 50, 500),
+          glyph('1. 한국 여행시장 규모 1', 50, 440),
+        ],
+      },
+    ];
+    const extracted = extractTocTextFromPdfPages(pages, '2');
+    expect(extracted.split('\n')).toEqual([
+      'PART 한국 관광산업',
+      'Ⅰ',
+      '1. 한국 여행시장 규모 1',
+    ]);
+    expect(
+      parseTocBodyEntries(extracted, { joinAcrossLines: false }).map(
+        (e) => e.title,
+      ),
+    ).toEqual(['PART Ⅰ 한국 관광산업', '1. 한국 여행시장 규모']);
+  });
+
   // ② 기호·로마 숫자 표기
   it('콜론이 본문에서 줄바꿈으로 바뀌어도 같은 제목으로 찾는다', () => {
     const groups = runTocBodyCheck(
@@ -1642,6 +1970,41 @@ describe('자간 넓힌 제목·머리말', () => {
   it('보통 띄어쓰기 차이는 계속 불일치', () => {
     const groups = runTocBodyCheck([{ pageNum: 10, text: '보여준다\n본문' }], '보여 준다 10');
     expect(groups[0]?.tocStatus).toBe('mismatch');
+  });
+
+  it('본문보다 작은 PART도 제목에 붙여 일치로 잡는다', () => {
+    const mk = (str, y, fs, x = 48) => ({
+      str,
+      width: str.length * fs,
+      transform: [fs, 0, 0, fs, x, y],
+    });
+    const items = [
+      mk('본문 문장입니다.', 400, 10),
+      mk('본문 문장입니다.', 370, 10),
+      mk('본문 문장입니다.', 340, 10),
+      mk('본문 문장입니다.', 310, 10),
+      mk('PART', 220, 7),
+      mk('Ⅰ 한국 관광산업', 198, 18),
+    ];
+    let pos = 0;
+    const itemRefs = items.map((it, itemIndex) => {
+      const r = { itemIndex, start: pos, end: pos + it.str.length };
+      pos += it.str.length + 1;
+      return r;
+    });
+    const groups = runTocBodyCheck(
+      [
+        {
+          pageNum: 1,
+          text: items.map((it) => it.str).join('\n'),
+          items,
+          itemRefs,
+        },
+      ],
+      'PART Ⅰ 한국 관광산업 1',
+    );
+    expect(groups[0]?.tocStatus).toBe('match');
+    expect(groups[0]?.instances[0]?.matchedText).toContain('PART');
   });
 
   it('목차 맨 앞 머리말(대담)이 본문 제목에 없으면 일치 + 수정 권고', () => {

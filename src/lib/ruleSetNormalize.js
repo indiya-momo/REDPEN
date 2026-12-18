@@ -31,8 +31,17 @@ import {
 import { normalizeManualFindings } from './manuscriptWorkbench/persistManualFindings.js';
 
 /**
- * @param {Record<string, unknown>} set
+ * @param {unknown} value
+ * @returns {string}
  */
+function normalizeTocBodyStartPage(value) {
+  if (typeof value === 'number' && Number.isFinite(value) && value !== 0) {
+    return String(Math.trunc(value));
+  }
+  if (typeof value === 'string') return value;
+  return '';
+}
+
 export function normalizeRuleSet(set) {
   const { rules: customRules, version: compoundMigrateVersion } =
     applyCompoundRuleMigrations(
@@ -86,12 +95,7 @@ export function normalizeRuleSet(set) {
         : BON_BOJO_RULES_FP,
     bonBojoEnabledPolicyVersion: BON_BOJO_ENABLED_POLICY_VERSION,
     tocBodyText: typeof set.tocBodyText === 'string' ? set.tocBodyText : '',
-    tocBodyStartPage:
-      typeof set.tocBodyStartPage === 'number' &&
-      Number.isFinite(set.tocBodyStartPage) &&
-      set.tocBodyStartPage >= 1
-        ? Math.floor(set.tocBodyStartPage)
-        : null,
+    tocBodyStartPage: normalizeTocBodyStartPage(set.tocBodyStartPage),
     tocBodyExcludePages:
       typeof set.tocBodyExcludePages === 'string' ? set.tocBodyExcludePages : '',
     tocBodyTotalPages:

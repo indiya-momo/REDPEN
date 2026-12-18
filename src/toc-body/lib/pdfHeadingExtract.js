@@ -136,6 +136,64 @@ function passesHeadingSizeThreshold(fontSize, bodyFontSize) {
 }
 
 /**
+ * 작게 올린 이름표. 본문보다 작아도 제목에서 빼지 않는다.
+ * @param {string} text
+ */
+function isSmallSectionKicker(text) {
+  const compact = String(text ?? '')
+    .replace(/\s+/g, '')
+    .replace(/\.+$/g, '');
+  return /^(?:PART|CHAPTER|CHAPER)$/i.test(compact);
+}
+
+/**
+ * 본문보다 작은 PART·CHAPTER를 가까운 큰 제목 줄에 붙인다.
+ * @param {ReturnType<typeof buildPhysicalLines>} lines
+ * @param {number} bodyFontSize
+ */
+function absorbSmallKickers(lines, bodyFontSize) {
+  const gap = Math.max(bodyFontSize * 2.5, 20);
+  /** @type {typeof lines} */
+  const result = lines.map((line) => ({ ...line }));
+  /** @type {number[]} */
+  const kickers = [];
+  for (let i = 0; i < result.length; i += 1) {
+    const line = result[i];
+    if (!isSmallSectionKicker(line.text)) continue;
+    if (passesHeadingSizeThreshold(line.maxFontSize, bodyFontSize)) continue;
+    kickers.push(i);
+  }
+  kickers.sort((a, b) => result[a].y - result[b].y);
+  /** @type {Set<number>} */
+  const used = new Set();
+  for (const index of kickers) {
+    const kicker = result[index];
+    let best = -1;
+    let bestDist = Infinity;
+    for (let j = 0; j < result.length; j += 1) {
+      if (j === index || used.has(j)) continue;
+      const host = result[j];
+      if (host.pageNum !== kicker.pageNum) continue;
+      if (!passesHeadingSizeThreshold(host.maxFontSize, bodyFontSize)) continue;
+      const dist = Math.abs(host.y - kicker.y);
+      if (dist > gap || dist > bestDist) continue;
+      best = j;
+      bestDist = dist;
+    }
+    if (best < 0) continue;
+    const host = result[best];
+    const kickerText = kicker.text.trim();
+    const kickerFirst = kicker.y > host.y + 2 || kicker.minX <= host.minX;
+    host.text = (kickerFirst ? `${kickerText} ${host.text}` : `${host.text} ${kickerText}`)
+      .replace(/\s+/g, ' ')
+      .trim();
+    host.startIndex = Math.min(host.startIndex, kicker.startIndex);
+    used.add(index);
+  }
+  return result.filter((_, index) => !used.has(index));
+}
+
+/**
  * @param {typeof buildPhysicalLines extends (...args: any) => infer R ? R[number][] : never} lines
  * @param {number} bodyFontSize
  */
@@ -179,10 +237,11 @@ export function extractPdfHeadingLines(pages) {
   if (!physical.length) return [];
 
   const bodyFontSize = estimateBodyFontSize(physical);
+  const lines = absorbSmallKickers(physical, bodyFontSize);
 
   /** @type {typeof physical} */
   const perPage = new Map();
-  for (const line of physical) {
+  for (const line of lines) {
     if (!passesHeadingSizeThreshold(line.maxFontSize, bodyFontSize)) continue;
     if (!isPlausibleHeadingText(line.text)) continue;
     const list = perPage.get(line.pageNum) ?? [];

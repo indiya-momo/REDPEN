@@ -1,5 +1,5 @@
 /**
- * 앱 최상위: screen(welcome/main/room)과 보조 창(?window=mypage|guide) 분기.
+ * 앱 최상위: screen(welcome/main/room)과 보조 창(?window=mypage|guide|toc-pages) 분기.
  * Firebase auth 부트스트랩·subscribeAuthSession·PostHog syncPostHogIdentity.
  * useRuleSets 로드 후 MainScreen에 props 주입; 로그인 필수인데 uid 없으면 welcome 복귀.
  */
@@ -10,6 +10,7 @@ import MomoRoomScreen from './components/MomoRoomScreen.jsx';
 import GuideWindowScreen from './components/GuideWindowScreen.jsx';
 import HangulOrthographyScreen from './components/HangulOrthographyScreen.jsx';
 import MyPageWindowScreen from './components/MyPageWindowScreen.jsx';
+import TocPagesWindowScreen from './toc-body/components/TocPagesWindowScreen.jsx';
 import MyPagePrototypeScreen from './mock/mypagePrototype/MyPagePrototypeScreen.jsx';
 import WorkHistoryPrototypeScreen from './mock/workHistoryPrototype/WorkHistoryPrototypeScreen.jsx';
 import ConsistencyPrototypeScreen from './mock/consistencyPrototype/ConsistencyPrototypeScreen.jsx';
@@ -553,6 +554,9 @@ export default function App() {
       </>
     );
   }
+  if (auxWindow === 'toc-pages') {
+    return <TocPagesWindowScreen />;
+  }
   if (auxWindow === 'orthography') {
     return <HangulOrthographyScreen />;
   }
@@ -664,7 +668,12 @@ export default function App() {
       decisionByUid={authSession?.uid ?? ''}
       globalExcludePhrases={activeSet.globalExcludePhrases ?? []}
       tocBodyText={activeSet.tocBodyText ?? ''}
-      tocBodyStartPage={activeSet.tocBodyStartPage ?? null}
+      tocBodyStartPage={
+        activeSet.tocBodyStartPage == null ? '' : String(activeSet.tocBodyStartPage)
+      }
+      onTocBodyStartPageChange={(tocBodyStartPage) =>
+        updateActiveSet({ tocBodyStartPage })
+      }
       tocBodyExcludePages={activeSet.tocBodyExcludePages ?? ''}
       tocBodyTotalPages={activeSet.tocBodyTotalPages ?? ''}
       onRuleSetNameChange={(name) => updateActiveSet({ name })}

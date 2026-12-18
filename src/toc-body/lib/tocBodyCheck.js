@@ -1,4 +1,5 @@
 import { escapeRegex } from '../../lib/compoundPatternCommon.js';
+import { shouldInsertSpaceBetweenPdfItems } from '../../lib/pdfPageText.js';
 import {
   collectTitleLineCandidates,
   extractPdfHeadingLines,
@@ -320,7 +321,8 @@ function stripTrailingRunningHeader(line) {
  * @param {string} text
  * @returns {string[]}
  */
-export function preprocessTocTextLines(text) {
+export function preprocessTocTextLines(text, options = {}) {
+  const joinAcrossLines = options.joinAcrossLines !== false;
   const rawLines = String(text ?? '')
     .replace(/(\d)\s*(?=(?:Chapter|CHAPTER|CHAPER|PART)\b)/gi, '$1\n')
     .split(/\r?\n/);
@@ -329,7 +331,11 @@ export function preprocessTocTextLines(text) {
   for (const line of rawLines) {
     const t = stripTrailingRunningHeader(line.trim());
     if (!t) continue;
-    if (merged.length > 0 && isTocLineContinuation(t)) {
+    if (
+      joinAcrossLines &&
+      merged.length > 0 &&
+      isTocLineContinuation(t)
+    ) {
       merged[merged.length - 1] = `${merged[merged.length - 1]} ${t}`;
     } else {
       merged.push(t);
@@ -374,6 +380,7 @@ export function isTocSectionLabelTitle(title) {
     .replace(/\.+$/g, '');
   if (!t) return false;
   if (TOC_NAMED_SECTION_LABEL_RE.test(t)) return true;
+  if (ROMAN_ONLY_LINE_RE.test(t)) return true;
   const p = tocSectionLabelPrefix(t);
   if (!p) return false;
   return tocSectionLabelCompact(p) === tocSectionLabelCompact(t);
@@ -390,6 +397,7 @@ function shouldAttachTocSectionFollowTitle(label, follow) {
     .replace(/\s+/g, ' ')
     .trim();
   if (!next) return false;
+  if (TOC_LISTING_LEAD_RE.test(next)) return false;
   if (isTocSectionLabelTitle(next)) return false;
   if (tocSectionLabelPrefix(next)) return false;
   return true;
@@ -400,11 +408,15 @@ function shouldAttachTocSectionFollowTitle(label, follow) {
  * @param {string} right
  */
 function joinSectionLabelFollowTitle(left, right) {
-  const title = `${String(left ?? '').trim()} ${String(right ?? '').trim()}`.replace(
-    /\s+/g,
-    ' ',
-  );
-  return { title, titleAlts: [] };
+  const label = String(left ?? '').trim();
+  const follow = String(right ?? '').trim();
+  const numeral = ROMAN_ONLY_LINE_RE.test(label)
+    ? label.replace(/\.$/u, '')
+    : '';
+  const title = numeral
+    ? `PART ${numeral} ${follow}`
+    : `${label} ${follow}`.replace(/\s+/g, ' ');
+  return { title: title.replace(/\s+/g, ' '), titleAlts: [] };
 }
 
 /**
@@ -442,6 +454,10 @@ function isTocSectionLabelHeadFragment(head, fullTitle) {
 
 /** 장 제목 줄 — 원래 쪽 번호가 없으므로 줄 이어 붙이기 대상이 아니다 */
 const TOC_HEADING_LINE_RE = /^\s*(?:PART|CHAPTER|CHAPER|제\s*\d+\s*[장부])\b/iu;
+/** 1. 6) 같은 목차 목록 머리 */
+const TOC_LISTING_LEAD_RE = /^\s*[0-9０-９]+\s*[.)]/u;
+const PART_ONLY_LINE_RE = /^(PART|CHAPTER|CHAPER)$/i;
+const ROMAN_ONLY_LINE_RE = /^(?:[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅪⅫ]|[IVXLCDM]{1,6})\.?$/u;
 
 /** 줄 맨 앞 쪽 번호(`92┃…`, `107`) — 앞 줄 마지막 항목의 쪽 번호 */
 const TOC_LEADING_PAGE_RE = new RegExp(`^\\s*(${TOC_PAGE_NUM})\\s*(?:[│｜┃|]|$)`, 'u');
@@ -496,8 +512,10 @@ function shouldJoinWrappedTocTitle(left, right, rightPage) {
   if (shouldAttachTocSectionFollowTitle(left, right)) return true;
   if (isTocSectionLabelTitle(left) || startsWithTocSectionLabel(right)) return false;
   if (isTocBoardLabelTitle(left) || isTocBoardLabelTitle(right)) return false;
-  const lastTok = left.trim().split(/\s+/).pop() ?? '';
+  const leftTrim = left.trim();
   const rightTrim = String(right ?? '').trim();
+  if (TOC_LISTING_LEAD_RE.test(rightTrim)) return false;
+  const lastTok = leftTrim.split(/\s+/).pop() ?? '';
   if (!lastTok || !rightTrim) return false;
   const firstTok = rightTrim.split(/\s+/).shift() ?? '';
   const firstHangul = firstHangulToken(rightTrim);
@@ -517,8 +535,14 @@ function shouldJoinWrappedTocTitle(left, right, rightPage) {
   ) {
     return true;
   }
-  // 미슐랭 레스 / 토랑 — 두 글자+두 글자이면서 다음 줄에 쪽수가 있을 때만
-  if (rightPage != null && lastCount === 2 && firstCount === 2) {
+  // 미슐랭 레스 / 토랑 — 두 글자+두 글자이면서 다음 줄에 쪽수가 있을 때만.
+  // 6) 목록 제목 다음에 오는 다른 장 제목은 여기 넣지 않는다.
+  if (
+    !TOC_LISTING_LEAD_RE.test(leftTrim) &&
+    rightPage != null &&
+    lastCount === 2 &&
+    firstCount === 2
+  ) {
     return true;
   }
   // 저자 서문 / 한국의 독자들에게 — 쪽수가 다음 줄에 없어도 잇는다
@@ -632,7 +656,7 @@ function nextNonEmptyLine(lines, from) {
  * 쪽수 있는 항목 바로 다음, 다음 쪽수 항목 전까지 줄이 하나면 같은 항목(두 줄 목차)
  * @param {TocBodyEntry[]} entries
  */
-function joinPagelessContinuation(entries) {
+function joinPagelessContinuation(entries, joinAcrossLines = true) {
   /** @type {TocBodyEntry[]} */
   const out = [];
   for (let i = 0; i < entries.length; i++) {
@@ -648,6 +672,10 @@ function joinPagelessContinuation(entries) {
       };
       continue;
     }
+    if (!joinAcrossLines) {
+      out.push(cur);
+      continue;
+    }
     if (
       cur.tocPage == null &&
       prev?.tocPage != null &&
@@ -658,6 +686,13 @@ function joinPagelessContinuation(entries) {
       if (next?.tocPage != null) {
         if (looksLikeNewTocHeading(prev.title)) {
           out.push({ ...cur, tocPage: prev.tocPage });
+          continue;
+        }
+        if (
+          TOC_LISTING_LEAD_RE.test(prev.title) &&
+          !shouldJoinWrappedTocTitle(prev.title, cur.title, prev.tocPage)
+        ) {
+          out.push(cur);
           continue;
         }
         const joined = joinTocTitles(prev.title, cur.title);
@@ -679,16 +714,202 @@ function joinPagelessContinuation(entries) {
 }
 
 /**
- * 목차 TXT → 항목.
- * 줄바꿈으로 끊긴 항목은 자동으로 이어 붙인다.
- * - 앞 줄 마지막 항목에 쪽 번호가 없고, 다음 줄이 숫자로 시작하면 → 그 숫자가 앞 항목 쪽 번호
- * - 아니면 앞 항목과 다음 줄 첫 항목을 잇는다. 붙여 쓴 것을 제목으로, 띄어 쓴 것은 후보(`titleAlts`)로 둔다.
- * - 장 제목 줄(PART·CHAPTER·제○장)은 잇지 않는다.
- * @param {string} text
- * @returns {TocBodyEntry[]}
+ * @param {string} token
  */
-export function parseTocBodyEntries(text) {
-  const lines = preprocessTocTextLines(text);
+function isPartNumeralToken(token) {
+  const core = String(token ?? '').replace(/[.)]$/u, '');
+  return /^(?:[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅪⅫ]+|[IVXLCDM]+|[0-9０-９]{1,4})$/u.test(core);
+}
+
+/**
+ * PART Ⅰ 제목과 PART 제목 Ⅰ을 같은 제목으로 본다.
+ * @param {string} s
+ */
+function partNumeralCanonical(s) {
+  const text = normalizeCompareText(s);
+  const m = text.match(/^(PART|CHAPTER|CHAPER)\s+(.+)$/i);
+  if (!m) return '';
+  const tokens = m[2].split(/\s+/).filter(Boolean);
+  const idx = tokens.findIndex((tok) => isPartNumeralToken(tok));
+  if (idx < 0) return '';
+  const numeral = tokens[idx].replace(/[.)]$/u, '');
+  const rest = tokens.filter((_, i) => i !== idx);
+  return `${m[1].toUpperCase()} ${numeral} ${rest.join(' ')}`;
+}
+
+function partTitleCore(s) {
+  const text = normalizeCompareText(s);
+  const m = text.match(/^(PART|CHAPTER|CHAPER)\s*(.*)$/i);
+  if (!m) return '';
+  const rest = m[2]
+    .split(/\s+/)
+    .filter((tok) => tok && !isPartNumeralToken(tok))
+    .join(' ');
+  return `${m[1].toUpperCase()} ${rest}`.trim();
+}
+
+function partTitleNeedsNumeral(line) {
+  const t = String(line ?? '').trim();
+  if (PART_ONLY_LINE_RE.test(t)) return true;
+  const m = t.match(/^(PART|CHAPTER|CHAPER)\s+(.+)$/i);
+  if (!m) return false;
+  return !m[2].split(/\s+/).some((tok) => isPartNumeralToken(tok));
+}
+
+function insertPartNumeral(line, numeral) {
+  const t = String(line ?? '').trim();
+  const n = String(numeral ?? '').replace(/\.$/u, '');
+  if (!n) return t;
+  if (PART_ONLY_LINE_RE.test(t)) return `${t} ${n}`;
+  const m = t.match(/^(PART|CHAPTER|CHAPER)\s+(.+)$/i);
+  if (!m) return t;
+  if (m[2].split(/\s+/).some((tok) => isPartNumeralToken(tok))) return t;
+  return `${m[1]} ${n} ${m[2]}`.replace(/\s+/g, ' ');
+}
+
+/** 목록 줄 앞에 붙은 부 번호(`Ⅰ 1.` · `Ⅰ1.`) */
+function peelLeadingPartNumeral(line) {
+  const t = String(line ?? '').trim();
+  const m = t.match(
+    /^((?:[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅪⅫ]+|[IVXLCDM]{1,6}))\.?(?:\s+|$)(.*)$/u,
+  );
+  if (!m) return null;
+  const rest = m[2].trim();
+  if (!rest || !TOC_LISTING_LEAD_RE.test(rest)) return null;
+  return { numeral: m[1], rest };
+}
+
+function instancePartCore(matched) {
+  const t = String(matched ?? '').trim();
+  const direct = partTitleCore(t);
+  if (direct) return direct;
+  if (/^(?:[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅪⅫ]+|[IVXLCDM]{1,6})\b/u.test(t)) {
+    return partTitleCore(`PART ${t}`);
+  }
+  return '';
+}
+
+/**
+ * PART·CHAPTER와 숫자·로마자를 붙여 「PART Ⅰ 제목」으로 만든다.
+ * @param {string[]} lines
+ * @returns {string[]}
+ */
+function joinPartNumeralLines(lines) {
+  const src = lines.slice();
+  /** @type {string[]} */
+  const out = [];
+  for (let i = 0; i < src.length; i += 1) {
+    const peeledLead = peelLeadingPartNumeral(src[i]);
+    if (
+      peeledLead &&
+      out.length &&
+      partTitleNeedsNumeral(out[out.length - 1])
+    ) {
+      out[out.length - 1] = insertPartNumeral(
+        out[out.length - 1],
+        peeledLead.numeral,
+      );
+      src[i] = peeledLead.rest;
+    }
+    if (
+      ROMAN_ONLY_LINE_RE.test(src[i]) &&
+      out.length &&
+      partTitleNeedsNumeral(out[out.length - 1])
+    ) {
+      out[out.length - 1] = insertPartNumeral(
+        out[out.length - 1],
+        src[i],
+      );
+      continue;
+    }
+    const title = src[i + 1];
+    if (
+      ROMAN_ONLY_LINE_RE.test(src[i]) &&
+      title &&
+      !TOC_LISTING_LEAD_RE.test(title) &&
+      !PART_ONLY_LINE_RE.test(title) &&
+      !ROMAN_ONLY_LINE_RE.test(title)
+    ) {
+      out.push(`PART ${src[i].replace(/\.$/u, '')} ${title}`);
+      i += 1;
+      continue;
+    }
+    if (
+      !PART_ONLY_LINE_RE.test(src[i]) ||
+      !title ||
+      TOC_LISTING_LEAD_RE.test(title) ||
+      PART_ONLY_LINE_RE.test(title)
+    ) {
+      out.push(src[i]);
+      continue;
+    }
+    if (ROMAN_ONLY_LINE_RE.test(title)) {
+      const name = src[i + 2];
+      if (
+        name &&
+        !TOC_LISTING_LEAD_RE.test(name) &&
+        !PART_ONLY_LINE_RE.test(name) &&
+        !ROMAN_ONLY_LINE_RE.test(name)
+      ) {
+        out.push(`${src[i]} ${title.replace(/\.$/u, '')} ${name}`);
+        i += 2;
+        continue;
+      }
+    }
+    const titleLead = title.match(/^(\S+)\s+(.+)$/u);
+    if (
+      titleLead &&
+      isPartNumeralToken(titleLead[1]) &&
+      !TOC_LISTING_LEAD_RE.test(title)
+    ) {
+      out.push(
+        `${src[i]} ${titleLead[1].replace(/\.$/u, '')} ${titleLead[2]}`,
+      );
+      i += 1;
+      continue;
+    }
+    let numeral = '';
+    let skipLone = false;
+    const third = src[i + 2];
+    if (third && ROMAN_ONLY_LINE_RE.test(third)) {
+      numeral = third.replace(/\.$/u, '');
+      skipLone = true;
+    } else if (third) {
+      const lead = third.match(/^(\S+)\s+(.+)$/u);
+      if (
+        lead &&
+        isPartNumeralToken(lead[1]) &&
+        TOC_LISTING_LEAD_RE.test(lead[2])
+      ) {
+        numeral = lead[1].replace(/\.$/u, '');
+        src[i + 2] = lead[2];
+      }
+    }
+    if (!numeral) {
+      for (let j = i + 2; j < src.length; j += 1) {
+        if (PART_ONLY_LINE_RE.test(src[j])) break;
+        if (ROMAN_ONLY_LINE_RE.test(src[j])) {
+          numeral = src[j].replace(/\.$/u, '');
+          src.splice(j, 1);
+          break;
+        }
+      }
+    }
+    if (!numeral) {
+      out.push(src[i]);
+      continue;
+    }
+    out.push(`${src[i]} ${numeral} ${title}`);
+    i += skipLone ? 2 : 1;
+  }
+  return out;
+}
+
+export function parseTocBodyEntries(text, options = {}) {
+  const joinAcrossLines = options.joinAcrossLines !== false;
+  const lines = joinPartNumeralLines(
+    preprocessTocTextLines(text, { joinAcrossLines }),
+  );
   /** @type {TocBodyEntry[]} */
   const entries = [];
   const seen = new Set();
@@ -705,7 +926,9 @@ export function parseTocBodyEntries(text) {
     if (
       prev &&
       prev.tocPage == null &&
-      shouldJoinWrappedTocTitle(prev.title, entry.title, entry.tocPage)
+      (joinAcrossLines
+        ? shouldJoinWrappedTocTitle(prev.title, entry.title, entry.tocPage)
+        : shouldAttachTocSectionFollowTitle(prev.title, entry.title))
     ) {
       const joined = joinTocTitles(prev.title, entry.title);
       entries.pop();
@@ -791,8 +1014,14 @@ export function parseTocBodyEntries(text) {
       const wrap =
         !heading &&
         !startsWithTocSectionLabel(first.title) &&
-        (pendingAlwaysJoin ||
-          shouldJoinWrappedTocTitle(pending.title, first.title, first.tocPage));
+        (joinAcrossLines
+          ? pendingAlwaysJoin ||
+            shouldJoinWrappedTocTitle(
+              pending.title,
+              first.title,
+              first.tocPage,
+            )
+          : isTocSectionLabelTitle(pending.title));
       if (attach || wrap) {
         const joined = joinTocTitles(pending.title, first.title);
         lineEntries[0] = {
@@ -814,15 +1043,20 @@ export function parseTocBodyEntries(text) {
     const last = lineEntries[lineEntries.length - 1];
     const lastIsLabelOnly = Boolean(last && isTocSectionLabelTitle(last.title));
     if (last && last.tocPage == null && (!heading || lastIsLabelOnly)) {
-      pendingAlwaysJoin =
-        TOC_BAR_SPLIT.test(line) || lineEntries.length > 1 || lastIsLabelOnly;
-      pending = lineEntries.pop() ?? null;
+      if (joinAcrossLines || lastIsLabelOnly) {
+        pendingAlwaysJoin =
+          TOC_BAR_SPLIT.test(line) || lineEntries.length > 1 || lastIsLabelOnly;
+        pending = lineEntries.pop() ?? null;
+      }
     }
     lineEntries.forEach(push);
   }
   if (pending) push(pending);
   return joinSectionLabelFollowEntries(
-    joinPagelessContinuation(stripRepeatedLeadMarker(entries)),
+    joinPagelessContinuation(
+      stripRepeatedLeadMarker(entries),
+      joinAcrossLines,
+    ),
   );
 }
 
@@ -1134,6 +1368,34 @@ function buildTitleSearchRegex(title) {
     )
     .filter(Boolean);
   if (!cores.length) return null;
+  if (
+    cores.length >= 3 &&
+    PART_ONLY_LINE_RE.test(cores[0]) &&
+    isPartNumeralToken(cores[1])
+  ) {
+    const label = buildWordPattern(cores[0]);
+    const numeral = buildWordPattern(cores[1]);
+    const restCores = cores.slice(2);
+    let rest = buildWordPattern(restCores[0]);
+    for (let i = 1; i < restCores.length; i += 1) {
+      rest +=
+        buildTitlePartGap(restCores[i - 1], restCores[i]) +
+        buildWordPattern(restCores[i]);
+    }
+    const gapLabel = buildTitlePartGap(cores[0], cores[1]);
+    const gapNumeral = buildTitlePartGap(cores[1], restCores[0]);
+    const gapTail = buildTitlePartGap(restCores[restCores.length - 1], cores[1]);
+    const gapLabelRest = buildTitlePartGap(cores[0], restCores[0]);
+    const partOpt = `(?:${label}${gapLabel})?`;
+    const ordered = `${partOpt}${numeral}${gapNumeral}${rest}`;
+    const numeralAfter = `${partOpt}${rest}${gapTail}${numeral}`;
+    const withoutNumeral = `${label}${gapLabelRest}${rest}`;
+    const flexBody =
+      (edges?.[1] ? TOC_SYMBOL_OPTIONAL : '') +
+      `(?:${ordered}|${numeralAfter}|${withoutNumeral})` +
+      (edges?.[3] ? `(?: ?${TITLE_SYMBOL_CLASS})*` : '');
+    return new RegExp(flexBody, 'giu');
+  }
   const patterns = cores.map((p) => buildWordPattern(p));
   // 제목 맨 앞·맨 끝 기호는 목차에도 있을 때만 (본문 문장부호·말줄임까지 끌어오지 않게)
   let body = (edges?.[1] ? TOC_SYMBOL_OPTIONAL : '') + patterns[0];
@@ -1436,6 +1698,24 @@ export function resolveTocTitleStatus(title, status, found, searchPages, leadMar
     return { status };
   }
   const inst = found[0];
+  const partCanon = partNumeralCanonical(title);
+  if (
+    partCanon &&
+    partNumeralCanonical(inst.matchedText) &&
+    titleNotationKey(partNumeralCanonical(inst.matchedText)) ===
+      titleNotationKey(partCanon)
+  ) {
+    return { status };
+  }
+  const tocPartCore = partTitleCore(title);
+  const bodyPartCore = instancePartCore(inst.matchedText);
+  if (
+    tocPartCore &&
+    bodyPartCore &&
+    titleNotationKey(tocPartCore) === titleNotationKey(bodyPartCore)
+  ) {
+    return { status };
+  }
   const page = searchPages.find((p) => p.pageNum === inst.pageNum);
   if (
     !page?.itemRefs?.length ||
@@ -1570,6 +1850,30 @@ export function classifyTocTitle(title, instances) {
     return 'match';
   }
 
+  const partCanon = partNumeralCanonical(title);
+  if (
+    partCanon &&
+    instances.some((i) => {
+      const got = partNumeralCanonical(i.matchedText);
+      return got !== '' && titleNotationKey(got) === titleNotationKey(partCanon);
+    })
+  ) {
+    return 'match';
+  }
+
+  const wantPartCore = partTitleCore(title);
+  if (
+    wantPartCore &&
+    instances.some((i) => {
+      const got = instancePartCore(i.matchedText);
+      return (
+        got !== '' && titleNotationKey(got) === titleNotationKey(wantPartCore)
+      );
+    })
+  ) {
+    return 'match';
+  }
+
   // 기호·로마 숫자 표기만 다름 → 일단 일치 (책 전체 일관성은 runTocBodyCheck에서 판단)
   const wantNotation = titleNotationKey(title);
   if (
@@ -1637,7 +1941,7 @@ export function classifyTocTitle(title, instances) {
 export function parseTocBodyStartPage(value) {
   if (value === null || value === undefined || value === '') return null;
   const n = Number.parseInt(String(value).trim(), 10);
-  if (!Number.isFinite(n) || n < 1) return null;
+  if (!Number.isFinite(n) || n === 0) return null;
   return n;
 }
 
@@ -1658,27 +1962,25 @@ export function minTocListedPage(entries) {
 }
 
 /**
- * 본문 검색 시작 쪽 — 목차에 적힌 첫 쪽이 있으면 그걸 쓰고, 없으면 따로 준 시작 쪽.
+ * 본문 검색 시작 쪽 — 칸에 적은 쪽이 있으면 그걸 쓰고, 없으면 목차의 첫 쪽.
  * @param {unknown} bodyStartPage
  * @param {TocBodyEntry[]} entries
  * @returns {number | null}
  */
 export function resolveTocBodySearchStart(bodyStartPage, entries) {
+  const explicit = parseTocBodyStartPage(bodyStartPage);
+  if (explicit != null) return explicit;
   const firstNumbered = entries.findIndex((e) => e.tocPage != null);
-  if (firstNumbered > 0) {
-    return parseTocBodyStartPage(bodyStartPage);
-  }
-  return minTocListedPage(entries) ?? parseTocBodyStartPage(bodyStartPage);
+  if (firstNumbered > 0) return null;
+  return minTocListedPage(entries);
 }
 
 /** @param {string} token */
 function parseTocPageToken(token) {
   const t = token.trim().replace(/(?:쪽|P\.?)\s*$/iu, '');
   const n = Number.parseInt(t, 10);
-  return Number.isFinite(n) && n >= 1 ? n : null;
+  return Number.isFinite(n) && n !== 0 ? n : null;
 }
-
-const TOC_PAGE_RANGE_SEP = /[-–—~\u2010-\u2015\uFF0D～]+/;
 
 /**
  * PDF 목차가 인쇄된 페이지(검색 제외). "18", "18-22", "17, 18, 19", "18~22쪽"
@@ -1696,7 +1998,9 @@ export function parseTocBodyExcludePages(value) {
     const trimmed = part.trim();
     if (!trimmed) continue;
     const range = trimmed.match(
-      new RegExp(`^(\\d+)\\s*${TOC_PAGE_RANGE_SEP.source}\\s*(\\d+)`),
+      new RegExp(
+        `^(-?\\d+)\\s*(?:[-–—~\\u2010-\\u2015\\uFF0D～])\\s*(-?\\d+)`,
+      ),
     );
     if (range) {
       const a = parseTocPageToken(range[1]);
@@ -1739,7 +2043,129 @@ export function pagesMatchingTocRange(
 }
 
 /**
+ * item transform y로 같은 줄만 한 줄. 다른 y는 다른 줄.
+ * @param {import('../../lib/pdfService.js').PageData} page
+ * @returns {string[]}
+ */
+export function physicalTocLinesFromPage(page) {
+  const items = (page?.items ?? []).filter((it) => 'str' in it && it.str);
+  if (!items.length) return [];
+  /** @type {{ y: number, items: typeof items }[]} */
+  const lines = [];
+  for (const item of items) {
+    const y = item.transform?.[5] ?? 0;
+    const lineH =
+      Math.max(
+        Math.hypot(item.transform?.[2] ?? 0, item.transform?.[3] ?? 0),
+        8,
+      ) * 0.55;
+    let line = lines.find((l) => Math.abs(l.y - y) <= lineH);
+    if (!line) {
+      line = { y, items: [] };
+      lines.push(line);
+    }
+    line.items.push(item);
+  }
+  lines.sort((a, b) => b.y - a.y);
+  return lines
+    .map((line) => {
+      const row = line.items
+        .slice()
+        .sort(
+          (a, b) => (a.transform?.[4] ?? 0) - (b.transform?.[4] ?? 0),
+        );
+      let text = '';
+      for (let i = 0; i < row.length; i += 1) {
+        const item = row[i];
+        if (i > 0) {
+          const prev = row[i - 1];
+          const gap =
+            (item.transform?.[4] ?? 0) -
+            ((prev.transform?.[4] ?? 0) + (Number(prev.width) || 0));
+          const gapH =
+            Math.max(
+              Math.hypot(prev.transform?.[2] ?? 0, prev.transform?.[3] ?? 0),
+              8,
+            ) * 0.35;
+          if (
+            shouldInsertSpaceBetweenPdfItems(
+              gap,
+              gapH,
+              prev.str ?? '',
+              item.str ?? '',
+            )
+          ) {
+            text += ' ';
+          }
+        }
+        text += item.str;
+      }
+      return text.trim();
+    })
+    .filter(Boolean);
+}
+
+function compactTocExtractLine(s) {
+  return String(s ?? '').replace(/\s+/g, '');
+}
+
+function isTocExtractLabelLine(line) {
+  const t = String(line ?? '').trim();
+  return (
+    PART_ONLY_LINE_RE.test(t) ||
+    ROMAN_ONLY_LINE_RE.test(t) ||
+    /^(PART|CHAPTER|CHAPER)\b/i.test(t)
+  );
+}
+
+/**
+ * 좌표 글(item)에 없는 PART·로마 번호가 page.text에만 있으면 끼워 넣는다.
+ * @param {string[]} physical
+ * @param {string} pageText
+ */
+function mergePhysicalWithTextLabels(physical, pageText) {
+  const textLines = String(pageText ?? '')
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!physical.length || !textLines.length) return physical;
+  const out = physical.slice();
+  const blob = compactTocExtractLine(out.join('\n'));
+  for (let i = 0; i < textLines.length; i += 1) {
+    const line = textLines[i];
+    if (!isTocExtractLabelLine(line)) continue;
+    const compact = compactTocExtractLine(line);
+    if (!compact) continue;
+    const existingIdx = out.findIndex((p) => {
+      const pc = compactTocExtractLine(p);
+      return pc.includes(compact) || compact.includes(pc);
+    });
+    if (existingIdx >= 0) {
+      if (compact.length > compactTocExtractLine(out[existingIdx]).length) {
+        out[existingIdx] = line;
+      }
+      continue;
+    }
+    if (blob.includes(compact)) continue;
+    const next = textLines
+      .slice(i + 1)
+      .find((t) => t && !isTocExtractLabelLine(t));
+    const idx = next
+      ? out.findIndex((p) => {
+          const pc = compactTocExtractLine(p);
+          const nc = compactTocExtractLine(next);
+          return pc.includes(nc) || nc.includes(pc);
+        })
+      : -1;
+    if (idx >= 0) out.splice(idx, 0, line);
+    else out.push(line);
+  }
+  return out;
+}
+
+/**
  * 목차 페이지에 해당하는 PDF 쪽에서 목차 글을 뽑는다.
+ * 글자 좌표가 있으면 같은 y만 한 줄로 두고, 다른 줄은 이어 붙이지 않는다.
  * @param {import('../../lib/pdfService.js').PageData[]} pages
  * @param {unknown} tocPageRange
  * @param {(pageNum: number) => string} [filePageToPrintLabel]
@@ -1751,7 +2177,13 @@ export function extractTocTextFromPdfPages(
   filePageToPrintLabel,
 ) {
   return pagesMatchingTocRange(pages, tocPageRange, filePageToPrintLabel)
-    .map((p) => String(p.text ?? '').trim())
+    .map((p) => {
+      const physical = physicalTocLinesFromPage(p);
+      if (physical.length) {
+        return mergePhysicalWithTextLabels(physical, p.text).join('\n');
+      }
+      return String(p.text ?? '').trim();
+    })
     .filter(Boolean)
     .join('\n');
 }
@@ -1846,7 +2278,7 @@ export function filterPagesForTocBodyCheck(pages, startPage, excludePages, index
     if (
       from != null &&
       stamp.printEnd < from &&
-      p.pageNum < from
+      (from < 0 || p.pageNum < from)
     ) {
       return false;
     }
@@ -1878,164 +2310,6 @@ export function tocResultDisplayPage(group) {
   }
   const listed = tocResultPageNumber(group);
   return listed != null ? String(listed) : null;
-}
-
-/**
- * @param {TocBodyGroup} group
- * @returns {number | null}
- */
-function tocListedPageOnly(group) {
-  return tocResultPageNumber(group);
-}
-
-/**
- * @param {import('./ruleEngine.js').MatchInstance[]} list
- * @param {import('./ruleEngine.js').MatchInstance[]} extra
- */
-function appendUniqueTocInstances(list, extra) {
-  const seen = new Set(list.map((i) => `${i.pageNum}:${i.index}`));
-  for (const inst of extra) {
-    const k = `${inst.pageNum}:${inst.index}`;
-    if (seen.has(k)) continue;
-    seen.add(k);
-    list.push(inst);
-  }
-}
-
-/**
- * 같은 쪽 연속 제목 — 이미 한 항목으로 이어진 제목은 공백, 아니면 /
- * @param {string} prev
- * @param {string} next
- */
-function joinSamePageTocLabels(prev, next) {
-  if (prev === next) return prev;
-  const prevSpace = prev.split(' / ').join(' ');
-  const nextSpace = next.split(' / ').join(' ');
-  if (prevSpace === nextSpace) return prev.includes(' / ') ? nextSpace : prev;
-  if (nextSpace.startsWith(`${prevSpace} `) || nextSpace.endsWith(` ${prevSpace}`)) {
-    return next.includes(' / ') ? nextSpace : next;
-  }
-  if (prevSpace.startsWith(`${nextSpace} `) || prevSpace.endsWith(` ${nextSpace}`)) {
-    return prev.includes(' / ') ? prevSpace : prev;
-  }
-  if (isTocSectionLabelTitle(prev)) {
-    return `${prevSpace} ${nextSpace}`.replace(/\s+/g, ' ');
-  }
-  return `${prev} / ${next}`;
-}
-
-/**
- * @param {TocBodyGroup} group
- * @returns {TocBodyGroup}
- */
-function copyTocGroup(group) {
-  return { ...group, instances: [...group.instances] };
-}
-
-/**
- * @param {TocBodyGroup} prev
- * @param {TocBodyGroup} group
- */
-function mergeTocGroupInto(prev, group) {
-  const prevWasSection = isTocSectionLabelTitle(prev.label);
-  prev.label = joinSamePageTocLabels(prev.label, group.label);
-  prev.replace = prev.label;
-  prev.find = `${prev.find}+${group.find}`;
-  appendUniqueTocInstances(prev.instances, group.instances);
-  if (prev.tocListedPage == null && group.tocListedPage != null) {
-    prev.tocListedPage = group.tocListedPage;
-  }
-  const prevRank = TOC_STATUS_ORDER[prev.tocStatus] ?? 0;
-  const nextRank = TOC_STATUS_ORDER[group.tocStatus] ?? 0;
-  if (nextRank > prevRank) {
-    prev.tocStatus = group.tocStatus;
-    prev.groupDisplayLabel = group.groupDisplayLabel;
-    prev.tocMismatchReason = group.tocMismatchReason;
-    prev.tocFoundPrintLabel = group.tocFoundPrintLabel;
-    prev.outlineHint = group.outlineHint;
-    prev.tocAdvice = group.tocAdvice;
-    prev.tocAdviceDetail = group.tocAdviceDetail;
-  }
-  if (prevWasSection && prev.tocStatus === 'missing') {
-    prev.instances = [];
-    prev.tocAdvice = undefined;
-    prev.tocAdviceDetail = undefined;
-    prev.groupDisplayLabel = TOC_STATUS_LABELS.missing;
-  }
-}
-
-/**
- * 같은 목차 쪽수인 연속 항목을 「제목 / 제목」 한 줄로 묶는다.
- * 쪽수 없는 앞 제목은 다음 목차 쪽수를 따른다. 파일 쪽으로는 묶지 않는다.
- * @param {TocBodyGroup[]} groups
- * @returns {TocBodyGroup[]}
- */
-function mergeConsecutiveSamePageTocGroups(groups) {
-  const ordered = groups.toSorted((a, b) => a.tocLineIndex - b.tocLineIndex);
-  /** @type {TocBodyGroup[]} */
-  const out = [];
-  /** @type {TocBodyGroup[]} */
-  let pending = [];
-
-  const attachOrPush = (group) => {
-    const prev = out[out.length - 1];
-    if (prev && shouldAttachTocSectionFollowTitle(prev.label, group.label)) {
-      mergeTocGroupInto(prev, group);
-      return;
-    }
-    out.push(group);
-  };
-
-  const flushPending = () => {
-    for (const group of pending) attachOrPush(group);
-    pending = [];
-  };
-
-  for (const group of ordered) {
-    if (group.tocStatus === 'outline-extra') {
-      flushPending();
-      out.push(group);
-      continue;
-    }
-    const listed = tocListedPageOnly(group);
-    if (listed == null) {
-      pending.push(copyTocGroup(group));
-      continue;
-    }
-    const nextIsHeading = looksLikeNewTocHeading(group.label);
-    if (nextIsHeading) flushPending();
-    let dest = copyTocGroup(group);
-    if (!nextIsHeading && pending.length) {
-      const head = pending[0];
-      for (let i = 1; i < pending.length; i++) mergeTocGroupInto(head, pending[i]);
-      mergeTocGroupInto(head, dest);
-      head.tocListedPage = listed;
-      dest = head;
-      pending = [];
-    } else {
-      pending = [];
-    }
-    const prev = out[out.length - 1];
-    if (
-      prev &&
-      prev.tocStatus !== 'outline-extra' &&
-      tocListedPageOnly(prev) === listed
-    ) {
-      mergeTocGroupInto(prev, dest);
-      continue;
-    }
-    if (
-      prev &&
-      prev.tocStatus !== 'outline-extra' &&
-      shouldAttachTocSectionFollowTitle(prev.label, dest.label)
-    ) {
-      mergeTocGroupInto(prev, dest);
-      continue;
-    }
-    attachOrPush(dest);
-  }
-  flushPending();
-  return out;
 }
 
 function instanceItemX(page, inst) {
@@ -2086,7 +2360,9 @@ export function runTocBodyCheck(
   filePageToPrintLabel = undefined,
   options = {},
 ) {
-  const parsed = parseTocBodyEntries(tocBodyText);
+  const parsed = parseTocBodyEntries(tocBodyText, {
+    joinAcrossLines: options.joinAcrossLines,
+  });
   const entries = (
     parseTocBodyExcludePages(excludePdfTocPages).size > 0
       ? selectTocListingEntries(parsed)
@@ -2216,6 +2492,17 @@ export function runTocBodyCheck(
       const rFit = wrapSpacingFit(r.title, r.found?.[0]?.matchedText ?? '');
       const bFit = wrapSpacingFit(best.title, best.found?.[0]?.matchedText ?? '');
       if (rFit > bFit) best = r;
+    }
+    if (
+      (!best || best.status === 'missing') &&
+      /^PART\b/i.test(tocTitle) &&
+      windowPages !== searchPages
+    ) {
+      for (const candidate of candidates) {
+        const r = evaluate(candidate, tocPage, searchPages);
+        if (!r || r.status === 'missing') continue;
+        if (!best || r.score > best.score) best = r;
+      }
     }
     if (!best) {
       best = {
@@ -2370,17 +2657,15 @@ export function runTocBodyCheck(
     });
   });
 
-  const merged = mergeConsecutiveSamePageTocGroups(groups);
-
   // 기호·로마 숫자 표기 — 책 한 권 안에서 섞여 있으면 소수 쪽만 불일치 예상
-  for (const [group, kind] of findNotationOutliers(merged)) {
+  for (const [group, kind] of findNotationOutliers(groups)) {
     group.tocStatus = 'mismatch';
     group.groupDisplayLabel = TOC_STATUS_LABELS.mismatch;
     group.tocMismatchReason = 'notation-inconsistent';
     group.tocNotationLabel = kind.label;
   }
 
-  return merged.sort((a, b) => {
+  return groups.sort((a, b) => {
     const sa = TOC_STATUS_ORDER[a.tocStatus] ?? 9;
     const sb = TOC_STATUS_ORDER[b.tocStatus] ?? 9;
     if (sa !== sb) return sa - sb;

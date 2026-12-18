@@ -233,15 +233,15 @@ export function parsePrintedPageInput(raw) {
     .replace(/P$/i, '');
   if (!trimmed) return null;
 
-  const rangeMatch = trimmed.match(/^(\d+)\s*[-–—]\s*(\d+)$/);
+  const rangeMatch = trimmed.match(/^(-?\d+)\s*[-–—]\s*(-?\d+)$/);
   if (rangeMatch) {
     const start = Number.parseInt(rangeMatch[1], 10);
     const end = Number.parseInt(rangeMatch[2], 10);
     if (
       !Number.isFinite(start) ||
       !Number.isFinite(end) ||
-      start <= 0 ||
-      end <= 0
+      start === 0 ||
+      end === 0
     ) {
       return null;
     }
@@ -249,7 +249,7 @@ export function parsePrintedPageInput(raw) {
   }
 
   const single = Number.parseInt(trimmed, 10);
-  if (Number.isFinite(single) && single > 0) {
+  if (Number.isFinite(single) && single !== 0) {
     return { start: single, end: single };
   }
 
@@ -385,8 +385,8 @@ export function bookPrintedPageNumber(
  * @returns {PrintedPageRange | null}
  */
 export function spreadRangeForFolio(folio) {
-  if (!Number.isFinite(folio) || folio < 1) return null;
-  if (folio <= 1) return { start: 1, end: 1 };
+  if (!Number.isFinite(folio) || folio === 0) return null;
+  if (folio === 1) return { start: 1, end: 1 };
   if (folio % 2 === 0) return { start: folio, end: folio + 1 };
   return { start: folio - 1, end: folio };
 }
@@ -409,8 +409,9 @@ export function systemPageFromFolio(
   anchorPage = 1,
   firstPageSingle = true,
 ) {
-  if (!Number.isFinite(folio) || folio < 1 || numPages < 1) return null;
+  if (!Number.isFinite(folio) || folio === 0 || numPages < 1) return null;
   if (!enabled) {
+    if (folio < 1) return null;
     return Math.min(numPages, Math.max(1, folio));
   }
   let beforeAnchor = null;
@@ -547,7 +548,7 @@ export function systemPageFromPrintedLeft(
   anchorPage,
   firstPageSingle = true,
 ) {
-  if (targetLeft <= 1 && firstPageSingle) return 1;
+  if (targetLeft === 1 && firstPageSingle) return 1;
 
   const s = shift ?? 0;
   if (!firstPageSingle) {
@@ -603,16 +604,41 @@ export function systemPageFromDisplayInput(
     return null;
   }
 
+  if (!enabled) {
+    return Math.min(numPages, Math.max(1, parsed.start));
+  }
+
   const effectiveShift = shift ?? 0;
   const effectiveAnchor = shift != null ? anchorPage : 1;
+  const target = parsed.start;
+  let beforeAnchor = null;
+  for (let n = 1; n <= numPages; n += 1) {
+    const stamp = parsePrintedPageInput(
+      formatPrintedPageText(
+        n,
+        effectiveShift,
+        true,
+        numPages,
+        effectiveAnchor,
+        firstPageSingle,
+      ),
+    );
+    if (!stamp) continue;
+    const lo = Math.min(stamp.start, stamp.end);
+    const hi = Math.max(stamp.start, stamp.end);
+    if (target < lo || target > hi) continue;
+    if (n >= effectiveAnchor) return n;
+    if (beforeAnchor == null) beforeAnchor = n;
+  }
+  if (beforeAnchor != null) return beforeAnchor;
 
   const system = systemPageFromPrintedLeft(
-    parsed.start,
+    target,
     effectiveShift,
     effectiveAnchor,
     firstPageSingle,
   );
-  if (!Number.isFinite(system)) return null;
+  if (!Number.isFinite(system) || system < 1) return null;
   return Math.min(numPages, Math.max(1, system));
 }
 

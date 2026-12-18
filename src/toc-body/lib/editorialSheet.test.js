@@ -11,6 +11,7 @@ import {
   editorialSheetSpecialPages,
   editorialSheetSpreadLabel,
   editorialSheetStartLabels,
+  editorialSheetTailLabel,
   editorialSheetTailSpan,
 } from '../components/EditorialSheetGrid.jsx';
 import {
@@ -19,6 +20,7 @@ import {
   addGapRanges,
   buildEditorialSheet,
   buildSheetRows,
+  negativePrintSpan,
   expectedSheetRange,
   rowRangeSegments,
   trimRangesBeforeToc,
@@ -130,6 +132,85 @@ describe('buildSheetRows / buildEditorialSheet', () => {
     expect(rows[1]).toMatchObject({ start: 33, end: 64 });
     expect(rows[2]).toMatchObject({ start: 65, end: 83 });
     expect(rows[2].pages).toHaveLength(19);
+    for (const row of [...rows, ...buildSheetRows(91, 32, -6)]) {
+      const tail = editorialSheetTailSpan(row.pages.length, EDITORIAL_SHEET_COLS);
+      expect(tail ? tail.colEnd : row.pages.length).toBe(32);
+    }
+  });
+
+  it('마이너스 인쇄 쪽을 1쪽 앞에 모두 둔다', () => {
+    const index = new Map([
+      [2, { pageNum: 2, printStart: -4, printEnd: -3 }],
+      [3, { pageNum: 3, printStart: -2, printEnd: -1 }],
+    ]);
+    expect(negativePrintSpan(index)).toEqual({ start: -4, end: -1 });
+    const sheet = buildEditorialSheet([], [], index, [], 91);
+    expect(sheet.rows[0].pages.slice(0, 5)).toEqual([-4, -3, -2, -1, 1]);
+    expect(sheet.rows[0].pages).toHaveLength(32);
+    expect(sheet.rows[1].start).toBe(29);
+    expect(sheet.rows.some((row) => row.pages.every((page) => page < 0))).toBe(
+      false,
+    );
+    expect(editorialSheetShowsPageNumber(-4)).toBe(true);
+    expect(editorialSheetShowsPageNumber(-1)).toBe(true);
+  });
+
+  it('시작 페이지를 넣으면 그 쪽부터 표를 만든다', () => {
+    const index = new Map([
+      [1, { pageNum: 1, printStart: -6, printEnd: -5 }],
+      [2, { pageNum: 2, printStart: -4, printEnd: -3 }],
+      [3, { pageNum: 3, printStart: -2, printEnd: -1 }],
+    ]);
+    const sheet = buildEditorialSheet([], [], index, [], 91, '-4');
+    expect(sheet.rows[0].pages.slice(0, 5)).toEqual([-4, -3, -2, -1, 1]);
+    expect(sheet.rows[0].pages.includes(-6)).toBe(false);
+    expect(sheet.rows[0].pages.includes(-5)).toBe(false);
+    expect(sheet.rows[0].pages).toHaveLength(32);
+  });
+
+  it('PART Ⅰ이 있으면 누락 PART Ⅲ이 맨 앞 부를 차지하지 않는다', () => {
+    const index = new Map([
+      [8, { pageNum: 8, printStart: 1, printEnd: 1 }],
+      [9, { pageNum: 9, printStart: 20, printEnd: 21 }],
+      [10, { pageNum: 10, printStart: 40, printEnd: 41 }],
+    ]);
+    const sheet = buildEditorialSheet(
+      [
+        { title: 'PART Ⅰ 한국 관광산업', tocPage: null },
+        { title: '1. 한국 여행시장 규모', tocPage: 1 },
+        { title: 'PART Ⅱ 외래관광객 방한관광 동향', tocPage: null },
+        { title: '1. 방한 외래관광객', tocPage: 21 },
+        { title: 'PART Ⅲ 국민 해외관광 동향', tocPage: null },
+        { title: '1. 국민 해외여행 총량', tocPage: 42 },
+      ],
+      [
+        {
+          pageNum: 8,
+          text: 'PART 한국 관광산업 국민 해외관광 동향을 함께 본다',
+          items: [],
+        },
+        {
+          pageNum: 10,
+          text: 'Ⅲ\n국민 해외관광 동향',
+          items: [],
+        },
+      ],
+      index,
+      [],
+      91,
+    );
+    const bus = sheet.ranges
+      .filter((r) => r.kind === 'bu')
+      .sort((a, b) => a.start - b.start);
+    expect(bus[0]?.label).toBe('PART Ⅰ');
+    expect(bus[0]?.start).toBe(1);
+    expect(bus.find((r) => r.label === 'PART Ⅲ')?.start).toBeGreaterThan(
+      bus[0].start,
+    );
+    for (const row of sheet.rows) {
+      const tail = editorialSheetTailSpan(row.pages.length, EDITORIAL_SHEET_COLS);
+      expect(tail ? tail.colEnd : row.pages.length).toBe(32);
+    }
   });
 
   it('표본 구간: 추천사·프롤로그·1부·도비라·1장·2장', () => {
@@ -221,6 +302,9 @@ describe('편집배열표 칸', () => {
     expect(editorialSheetShowsPageNumber(305)).toBe(false);
     expect(editorialSheetTailSpan(16, 32)).toEqual({ colStart: 17, colEnd: 32 });
     expect(editorialSheetTailSpan(32, 32)).toBeNull();
+    expect(editorialSheetTailLabel()).toBe('끝');
+    expect(editorialSheetShowsPageNumber(91, 91)).toBe(true);
+    expect(editorialSheetShowsPageNumber(90, 91)).toBe(false);
     expect(editorialSheetLabelFits('1부', 2)).toBe(true);
     expect(editorialSheetLabelFits('프롤로그', 3)).toBe(false);
   });

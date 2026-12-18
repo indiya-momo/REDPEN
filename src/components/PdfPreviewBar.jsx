@@ -181,7 +181,7 @@ export default function PdfPreviewBar({
                 <input
                   id="pdf-page-jump-input"
                   type={printedPagesEnabled ? 'text' : 'number'}
-                  inputMode="numeric"
+                  inputMode={printedPagesEnabled ? 'text' : 'numeric'}
                   className={`pdf-preview-bar__input pdf-preview-bar__jump-input${
                     printedPagesEnabled ? ' pdf-preview-bar__input--spread' : ''
                   }`}
