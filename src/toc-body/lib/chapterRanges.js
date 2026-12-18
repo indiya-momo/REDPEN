@@ -1,0 +1,399 @@
+/**
+ * 편집배열표 뼈대 — 목차 항목에서 부·장·이름표 구간을 만들고, 쪽마다 기대 구간을 고른다.
+ * 편집배열표가 이것으로 구간을 만들고, 면주 검사는 그 구간을 기준으로 삼는다.
+ */
+import { getPrintStamp } from './printPageIndex.js';
+import { romanToAscii } from './titleNotation.js';
+import {
+  startsWithTocSectionLabel,
+  tocSectionLabelPrefix,
+} from './tocEntries.js';
+
+/**
+ * @param {string} text
+ */
+export function normSpace(text) {
+  return String(text ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function compactTitleText(text) {
+  return romanToAscii(String(text ?? '').replace(/\s+/g, '')).toUpperCase();
+}
+/**
+ * @param {string} a
+ * @param {string} b
+ */
+export function sameLabel(a, b) {
+  return (
+    normSpace(a).replace(/\s+/g, '').toLowerCase() ===
+    normSpace(b).replace(/\s+/g, '').toLowerCase()
+  );
+}
+
+/** @typedef {'named' | 'bu' | 'jang' | 'other'} ChapterKind */
+/** @typedef {{
+ *   title: string,
+ *   label: string,
+ *   kind: ChapterKind,
+ *   start: number,
+ *   end: number | null,
+ *   tocPage: number,
+ * }} ChapterRange */
+
+/**
+ * 면주용 이름표 — 「가장」「~성과장」처럼 숫자 없는 ~장 오탐 제외
+ * @param {string} text
+ */
+export function chapterLabelPrefix(text) {
+  const p = tocSectionLabelPrefix(text);
+  if (!p) return '';
+  if (/^(?:추천사|프롤로그|에필로그|주|참고한\s*책)$/iu.test(p)) return p;
+  if (/[0-9０-９Ⅰ-ⅫIVXLCDM]/u.test(p)) return p;
+  if (/^(?:PART|CHAPTER|CHAPER|APPENDIX|부록)/i.test(p)) return p;
+  return '';
+}
+
+/**
+ * @param {string} title
+ * @returns {ChapterKind}
+ */
+export function chapterSectionKind(title) {
+  const t = String(title ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (/^PART\b/i.test(t)) return 'bu';
+  if (/^(?:CHAPTER|CHAPER)\b/i.test(t)) return 'jang';
+  const p = chapterLabelPrefix(title) || tocSectionLabelPrefix(title);
+  if (!p) return 'other';
+  if (/부$/u.test(p) || /^PART\b/i.test(p)) return 'bu';
+  if (/장$/u.test(p) || /^CHAPTER\b/i.test(p) || /^CHAPER\b/i.test(p)) {
+    return 'jang';
+  }
+  if (/편$/u.test(p)) return 'other';
+  return 'named';
+}
+
+/**
+ * 머리말·감사의 말·찾아보기처럼 이름표 없이 오는 책 앞뒤 차례.
+ * 목차에 쪽이 있으면 이름표 구간(named)으로 둔다 — 마지막 장이 책 끝까지 늘어나지 않게.
+ */
+const BOOK_MATTER_LEAD_RE =
+  /^(?:추천(?:의\s*)?(?:글|말)|추천사|머리말|머리글|들어가(?:며|는\s*(?:글|말))|서문|서론|프롤로그|에필로그|맺음말|나가(?:며|는\s*(?:글|말))|나오(?:며|는\s*(?:글|말))|마치(?:며|는\s*(?:글|말))|감사(?:의\s*)?(?:글|말)|옮긴이(?:의\s*)?(?:글|말)|역자\s*후기|해제|주석|미주|주|부록|참고\s*문헌|참고한\s*책|찾아보기|색인)(?=$|[\s:：·])/u;
+
+/**
+ * @param {string} title
+ * @returns {string} 앞뒤 차례 이름(「부록: …」이면 「부록」). 아니면 빈 문자열.
+ */
+export function bookMatterLabel(title) {
+  const t = normSpace(title);
+  const m = t.match(BOOK_MATTER_LEAD_RE);
+  return m ? m[0].trim() : '';
+}
+/**
+ * 숫자 없는 한글 이름표(입문편·○○장) 뒤에 띄어쓰기·마침표 없이 글자가 이어지면 낱말의 일부
+ * @param {string} title
+ * @param {string} label
+ */
+function isWordEndingLikeLabel(title, label) {
+  if (!/^[가-힣]{1,6}[편장]$/u.test(label)) return false;
+  const after = normSpace(title).slice(label.length);
+  return after !== '' && !/^[\s.:：]/u.test(after);
+}
+
+function isPartHeadingTitle(title) {
+  return /^PART\b/i.test(String(title ?? '').replace(/\s+/g, ' ').trim());
+}
+
+function buMatchOnBlob(bu, blob) {
+  const lab = compactTitleText(bu.label);
+  const restStart = bu.title.indexOf(bu.label);
+  const titleRest = compactTitleText(
+    restStart >= 0 ? bu.title.slice(restStart + bu.label.length) : bu.title,
+  );
+  const roman = lab.replace(/^(PART|CHAPTER|CHAPER)/i, '');
+  const restHead = titleRest.slice(0, Math.min(6, titleRest.length));
+  const hitLabel = lab.length >= 2 && blob.includes(lab);
+  const hitTitle = titleRest.length >= 2 && blob.includes(restHead);
+  const hitRomanTitle =
+    roman.length >= 1 &&
+    restHead.length >= 2 &&
+    blob.includes(`${roman}${restHead}`);
+  const shortPage = blob.length < 80;
+  const strong = hitRomanTitle || (hitLabel && hitTitle);
+  const weak = !strong && shortPage && hitTitle;
+  return { strong, weak };
+}
+
+/**
+ * 본문에서 「N부」제목면(보통 펼침 두 쪽) 시작 인쇄 쪽
+ * @param {{ title: string, label: string }[]} buEntries
+ * @param {import('../../lib/pdfService.js').PageData[]} pages
+ * @param {import('./printPageIndex.js').PrintPageIndex} index
+ * @returns {Map<string, number>} label → start print page
+ */
+export function findBuTitleStartPages(buEntries, pages, index) {
+  /** @type {Map<string, number>} */
+  const found = new Map();
+  if (!buEntries.length || !pages?.length) return found;
+
+  for (const bu of buEntries) {
+    let strong = null;
+    let weak = null;
+    for (const page of pages) {
+      const blob = compactTitleText(page.text ?? '');
+      if (!blob) continue;
+      const hit = buMatchOnBlob(bu, blob);
+      if (!hit.strong && !hit.weak) continue;
+      const stamp = getPrintStamp(index, page.pageNum);
+      const print = stamp.printStart;
+      if (hit.strong) {
+        if (strong == null || print < strong) strong = print;
+      } else if (weak == null || print < weak) {
+        weak = print;
+      }
+    }
+    const start = strong ?? weak;
+    if (start == null) continue;
+    found.set(bu.title, start);
+    if (bu.label && !found.has(bu.label)) found.set(bu.label, start);
+  }
+  return found;
+}
+
+/**
+ * 쪽 없는 부 다음에 적힌 첫 목차 쪽
+ * @param {{ title: string, tocPage?: number | null }[]} entries
+ * @param {string} title
+ */
+function nextTocPageAfterTitle(entries, title) {
+  const i = (entries ?? []).findIndex((e) => normSpace(e.title) === title);
+  if (i < 0) return null;
+  for (let j = i + 1; j < entries.length; j += 1) {
+    const n = entries[j].tocPage;
+    if (n != null && Number.isFinite(n)) return Math.floor(n);
+  }
+  return null;
+}
+
+/**
+ * 쪽 없는 장 앞에 적힌 마지막 목차 쪽
+ * @param {{ title: string, tocPage?: number | null }[]} entries
+ * @param {string} title
+ */
+function prevTocPageBeforeTitle(entries, title) {
+  const i = (entries ?? []).findIndex((e) => normSpace(e.title) === title);
+  for (let j = i - 1; j >= 0; j -= 1) {
+    const n = entries[j].tocPage;
+    if (n != null && Number.isFinite(n)) return Math.floor(n);
+  }
+  return null;
+}
+
+/**
+ * 장 표제면: 앞 목차 쪽 뒤 ~ 첫 절 쪽 사이에서 장 이름표와 제목이 함께 있는 마지막 쪽.
+ * (머리말이 「제1장」을 말해도 표제면이 첫 절에 더 가깝다)
+ * @param {{ title: string, label: string }} jang
+ * @param {import('../../lib/pdfService.js').PageData[]} pages
+ * @param {import('./printPageIndex.js').PrintPageIndex} index
+ * @param {number} after
+ * @param {number} upTo
+ * @returns {number | null}
+ */
+function findJangOpenerPage(jang, pages, index, after, upTo) {
+  let strong = null;
+  let weak = null;
+  for (const page of pages) {
+    const print = getPrintStamp(index, page.pageNum).printStart;
+    if (!(print > after && print <= upTo)) continue;
+    const blob = compactTitleText(page.text ?? '');
+    if (!blob) continue;
+    const hit = buMatchOnBlob(jang, blob);
+    if (hit.strong) {
+      if (strong == null || print > strong) strong = print;
+    } else if (hit.weak && (weak == null || print > weak)) {
+      weak = print;
+    }
+  }
+  return strong ?? weak;
+}
+
+/**
+ * 목차 이름표 + 부 제목면 → 시작·끝 구간 리스트
+ * @param {import('./tocBodyCheck.js').TocBodyEntry[] | { title: string, tocPage: number | null }[]} entries
+ * @param {import('../../lib/pdfService.js').PageData[]} [pages]
+ * @param {import('./printPageIndex.js').PrintPageIndex} [index]
+ * @returns {ChapterRange[]}
+ */
+export function buildChapterRanges(entries, pages = [], index = null) {
+  /** @type {{ title: string, label: string, kind: ChapterKind, start: number | null }[]} */
+  const raw = [];
+  /** @type {{ title: string, label: string }[]} */
+  const buNeedStart = [];
+  /** @type {{ title: string, label: string }[]} */
+  const jangNeedStart = [];
+
+  for (const e of entries ?? []) {
+    const title = normSpace(e.title);
+    if (!title) continue;
+    const hasPage = e.tocPage != null && Number.isFinite(e.tocPage);
+    if (!startsWithTocSectionLabel(title) && !isPartHeadingTitle(title)) {
+      const matter = bookMatterLabel(title);
+      if (matter && hasPage && !(matter === '주' && title !== matter)) {
+        raw.push({ title, label: matter, kind: 'named', start: Math.floor(e.tocPage) });
+      }
+      continue;
+    }
+    const kind = chapterSectionKind(title);
+    const label = tocSectionLabelPrefix(title) || title;
+    // 「바닷가시장이란」「시장에」처럼 「…장」「…편」으로 끝나는 낱말이 이어지면 이름표가 아니다
+    if (isWordEndingLikeLabel(title, label)) continue;
+    // 「주」는 그 한 글자만 있을 때 이름표(「주 5일제 근무…」는 소제목)
+    if (/^주$/u.test(label) && title !== label) continue;
+    if (hasPage) {
+      raw.push({ title, label, kind, start: Math.floor(e.tocPage) });
+    } else if (kind === 'bu') {
+      buNeedStart.push({ title, label });
+    } else if (kind === 'jang') {
+      jangNeedStart.push({ title, label });
+    }
+  }
+
+  // 쪽 없는 장(「제1장 산책」 다음 줄에 절 제목과 쪽) — 장 표제면은 첫 절 쪽 바로 앞
+  for (const jang of jangNeedStart) {
+    const next = nextTocPageAfterTitle(entries, jang.title);
+    const prev = prevTocPageBeforeTitle(entries, jang.title);
+    const opener =
+      pages?.length && index && next != null
+        ? findJangOpenerPage(jang, pages, index, prev ?? -Infinity, next)
+        : null;
+    const start = opener ?? next;
+    if (start == null) continue;
+    raw.push({ title: jang.title, label: jang.label, kind: 'jang', start });
+  }
+
+  if (buNeedStart.length) {
+    const starts =
+      pages?.length && index
+        ? findBuTitleStartPages(buNeedStart, pages, index)
+        : new Map();
+    let prevStart = -Infinity;
+    for (const bu of buNeedStart) {
+      const next = nextTocPageAfterTitle(entries, bu.title);
+      const bodyStart = starts.get(bu.title) ?? starts.get(bu.label);
+      let start = bodyStart ?? next;
+      if (start != null && start <= prevStart) {
+        start = next != null && next > prevStart ? next : null;
+      }
+      if (start == null) continue;
+      raw.push({
+        title: bu.title,
+        label: bu.label,
+        kind: 'bu',
+        start,
+      });
+      prevStart = start;
+    }
+  }
+
+  raw.sort(
+    (a, b) =>
+      (a.start ?? 0) - (b.start ?? 0) || a.title.localeCompare(b.title, 'ko'),
+  );
+
+  /** @type {ChapterRange[]} */
+  const out = [];
+  for (let i = 0; i < raw.length; i++) {
+    const cur = raw[i];
+    if (cur.start == null) continue;
+    let end = null;
+    for (let j = i + 1; j < raw.length; j++) {
+      const n = raw[j];
+      if (n.start == null) continue;
+      const cuts =
+        cur.kind === 'named'
+          ? n.kind === 'named' || n.kind === 'bu' || n.kind === 'jang'
+          : cur.kind === 'bu'
+            ? n.kind === 'bu' || n.kind === 'named'
+            : cur.kind === 'jang'
+              ? n.kind === 'jang' || n.kind === 'bu' || n.kind === 'named'
+              : true;
+      if (cuts) {
+        if (n.start <= cur.start) continue;
+        end = n.start - 1;
+        break;
+      }
+    }
+    out.push({
+      title: cur.title,
+      label: cur.label,
+      kind: cur.kind,
+      start: cur.start,
+      end,
+      tocPage: cur.start,
+    });
+  }
+  return out;
+}
+
+/**
+ * 목차 인쇄 쪽 직전에서 구간을 끊는다 (예: 프롤로그 → 목차 앞).
+ * @param {ChapterRange[]} ranges
+ * @param {import('../../lib/pdfService.js').PageData[]} tocSourcePages
+ * @param {import('./printPageIndex.js').PrintPageIndex} index
+ */
+export function trimRangesBeforeToc(ranges, tocSourcePages, index) {
+  if (!ranges.length || !tocSourcePages?.length || !index) return ranges;
+  let tocMin = Infinity;
+  for (const p of tocSourcePages) {
+    const stamp = getPrintStamp(index, p.pageNum);
+    tocMin = Math.min(tocMin, stamp.printStart);
+  }
+  if (!Number.isFinite(tocMin)) return ranges;
+  return ranges
+    .map((r) => {
+      if (r.start >= tocMin) return r;
+      if (r.end != null && r.end < tocMin) return r;
+      return { ...r, end: tocMin - 1 };
+    })
+    .filter((r) => r.end == null || r.end >= r.start);
+}
+
+/**
+ * 그 쪽을 덮는 구간(표 소속). 면주 이름표가 있으면 그 급을 고르고,
+ * 없으면 장 > 도비라 > 부 > 이름표. 편집배열표 ranges(도비라·gap 포함)도 받는다.
+ * @param {ChapterRange[]} ranges
+ * @param {number} printPage
+ * @param {string | null} [foundHashira]
+ */
+export function expectedChapterRange(ranges, printPage, foundHashira = null) {
+  const covering = ranges.filter(
+    (r) =>
+      r.kind !== 'gap' &&
+      r.start <= printPage &&
+      (r.end == null || printPage <= r.end),
+  );
+  if (!covering.length) return null;
+
+  if (foundHashira) {
+    const fl = chapterLabelPrefix(foundHashira);
+    if (fl) {
+      // 같은 이름표여도 장·부를 도비라보다 먼저 — 도비라 면주 「2부 무엇이…」는
+      // 「2부 도비라」가 아니라 부 제목과 비교한다.
+      const byLabel =
+        covering.find((r) => r.kind === 'jang' && sameLabel(r.label, fl)) ??
+        covering.find((r) => r.kind === 'bu' && sameLabel(r.label, fl)) ??
+        covering.find((r) => sameLabel(r.label, fl));
+      if (byLabel) return byLabel;
+    }
+  }
+
+  const pick =
+    covering.filter((r) => r.kind === 'jang').at(-1) ??
+    covering.filter((r) => r.kind === 'dovira').at(-1) ??
+    covering.filter((r) => r.kind === 'bu').at(-1) ??
+    covering.filter((r) => r.kind === 'named').at(-1) ??
+    covering.at(-1);
+  return pick ?? null;
+}

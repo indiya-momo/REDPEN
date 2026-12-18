@@ -18,7 +18,7 @@ import {
   editorialSheetShowsTailLabel,
   editorialSheetTailLabel,
   editorialSheetTailSpan,
-} from '../components/EditorialSheetGrid.jsx';
+} from './editorialSheetLayout.js';
 import {
   EDITORIAL_SHEET_COLS,
   addDoviraRanges,
@@ -30,8 +30,8 @@ import {
   negativePrintSpan,
   expectedSheetRange,
   rowRangeSegments,
-  trimRangesBeforeToc,
 } from './editorialSheet.js';
+import { trimRangesBeforeToc } from './chapterRanges.js';
 
 describe('addDoviraRanges / expectedSheetRange', () => {
   it('부 시작~첫 장 직전이 도비라이고, 기대 소속은 장 > 도비라 > 부', () => {

@@ -25,7 +25,7 @@ describe('buildTocBodyResultSections', () => {
       group('missing', {
         label: '1장 제목',
         tocHashira: true,
-        hashiraIssue: 'absent',
+        hashiraIssue: 'missing-page',
         instances: [],
       }),
     ]);
@@ -88,7 +88,7 @@ describe('countTocBodyTabFindings', () => {
       group('missing', {
         label: '1장',
         tocHashira: true,
-        hashiraIssue: 'absent',
+        hashiraIssue: 'missing-page',
         instances: [{ pageNum: 1 }],
       }),
     ]);

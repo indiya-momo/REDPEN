@@ -2,7 +2,7 @@
  * 목차로 지정한 파일 장만 골라 인디야 보조 창에 연다. 브라우저 탭이 아니라 팝업 창.
  */
 import { PDFDocument } from 'pdf-lib';
-import { pagesMatchingTocRange } from './tocBodyCheck.js';
+import { pagesMatchingTocRange } from './tocSource.js';
 
 export const TOC_PAGES_WINDOW_NAME = 'indiya-toc-pages';
 export const TOC_PAGES_MESSAGE = 'indiya-toc-pages';

@@ -10,7 +10,7 @@ import {
   findRefForTextIndex,
   getLineContextAtTextIndex,
   isStandaloneTitleOnLine,
-} from '../toc-body/lib/pdfHeadingExtract.js';
+} from './pdfHeadingExtract.js';
 import {
   buildPageText,
   dedupeOverlayTextItems,

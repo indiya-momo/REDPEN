@@ -1,21 +1,14 @@
 /**
  * 편집배열표 — 구간·도비라·32칸 줄. 목차·면주 검수의 기준 데이터.
  */
-import { buildHashiraChapterRanges, expectedHashiraChapter } from './hashiraCheck.js';
 import {
-  buildPrintPageIndex,
-  getPrintStamp,
-  stampCoversPrint,
-} from './printPageIndex.js';
-import {
-  filterPagesForTocBodyCheck,
-  pagesMatchingTocRange,
-  parseTocBodyEntries,
-  parseTocBodyExcludePages,
-  parseTocBodyStartPage,
-  resolveTocBodySearchStart,
-  selectTocListingEntries,
-} from './tocBodyCheck.js';
+  buildChapterRanges,
+  expectedChapterRange,
+  trimRangesBeforeToc,
+} from './chapterRanges.js';
+import { getPrintStamp, stampCoversPrint } from './printPageIndex.js';
+import { parseTocBodyStartPage } from './tocSource.js';
+import { prepareTocBodyContext } from './tocBodyContext.js';
 
 export const EDITORIAL_SHEET_COLS = 32;
 
@@ -28,29 +21,6 @@ export const EDITORIAL_SHEET_COLS = 32;
  *   end: number | null,
  *   tocPage: number,
  * }} EditorialRange */
-
-/**
- * 목차 인쇄 쪽 직전에서 named 등을 끊는다.
- * @param {EditorialRange[]} ranges
- * @param {import('../../lib/pdfService.js').PageData[]} tocSourcePages
- * @param {import('./printPageIndex.js').PrintPageIndex} index
- */
-export function trimRangesBeforeToc(ranges, tocSourcePages, index) {
-  if (!ranges.length || !tocSourcePages?.length || !index) return ranges;
-  let tocMin = Infinity;
-  for (const p of tocSourcePages) {
-    const stamp = getPrintStamp(index, p.pageNum);
-    tocMin = Math.min(tocMin, stamp.printStart);
-  }
-  if (!Number.isFinite(tocMin)) return ranges;
-  return ranges
-    .map((r) => {
-      if (r.start >= tocMin) return r;
-      if (r.end != null && r.end < tocMin) return r;
-      return { ...r, end: tocMin - 1 };
-    })
-    .filter((r) => r.end == null || r.end >= r.start);
-}
 
 /**
  * 부 시작 ~ 그 부 안 첫 장 직전 = 도비라
@@ -146,14 +116,14 @@ export function addGapRanges(
 }
 
 /**
- * 표 소속(기대 구간) — hashiraCheck의 기대 장과 같은 규칙 (장 > 도비라 > 부 > 이름표).
+ * 표 소속(기대 구간) — 쪽마다 기대 구간을 고르는 규칙 (장 > 도비라 > 부 > 이름표).
  * @param {EditorialRange[]} ranges
  * @param {number} printPage
  * @param {string | null} [foundHashira]
  * @returns {EditorialRange | null}
  */
 /**
- * 표 소속(기대 구간) — hashiraCheck의 기대 장과 같은 규칙 (장 > 도비라 > 부 > 이름표).
+ * 표 소속(기대 구간) — 쪽마다 기대 구간을 고르는 규칙 (장 > 도비라 > 부 > 이름표).
  * @param {EditorialRange[]} ranges
  * @param {number} printPage
  * @param {string | null} [foundHashira]
@@ -161,7 +131,7 @@ export function addGapRanges(
  */
 export function expectedSheetRange(ranges, printPage, foundHashira = null) {
   return /** @type {EditorialRange | null} */ (
-    expectedHashiraChapter(ranges, printPage, foundHashira)
+    expectedChapterRange(ranges, printPage, foundHashira)
   );
 }
 
@@ -285,7 +255,7 @@ export function buildEditorialSheet(
     negativePrintSpan(index)?.start ??
     1;
   const base = trimRangesBeforeToc(
-    buildHashiraChapterRanges(entries, pages, index),
+    buildChapterRanges(entries, pages, index),
     tocSourcePages,
     index,
   );
@@ -367,7 +337,8 @@ export function filePageForPrint(index, printPage) {
  * @param {unknown} [excludePdfTocPages]
  * @param {(pageNum: number) => string} [filePageToPrintLabel]
  * @param {number | null} [totalPrintPages]
- * @param {{ joinAcrossLines?: boolean }} [options]
+ * @param {{ joinAcrossLines?: boolean, context?: import('./tocBodyContext.js').TocBodyContext }} [options]
+ *   context: 원고 준비를 이미 했으면 그대로 쓴다
  */
 export function listEditorialSheet(
   pages,
@@ -390,29 +361,16 @@ export function listEditorialSheet(
       ),
     };
   }
-  const parsed = parseTocBodyEntries(tocBodyText, {
-    joinAcrossLines: options.joinAcrossLines,
-  });
-  const entries =
-    parseTocBodyExcludePages(excludePdfTocPages).size > 0
-      ? selectTocListingEntries(parsed)
-      : parsed;
-  const index = buildPrintPageIndex(
-    pages.map((p) => p.pageNum),
-    filePageToPrintLabel,
-  );
-  const tocSourcePages = pagesMatchingTocRange(
-    pages,
-    excludePdfTocPages,
-    filePageToPrintLabel,
-  );
-  const tocFileNums = new Set(tocSourcePages.map((p) => p.pageNum));
-  const searchPages = filterPagesForTocBodyCheck(
-    pages,
-    resolveTocBodySearchStart(bodyStartPage, entries),
-    excludePdfTocPages,
-    index,
-  ).filter((p) => !tocFileNums.has(p.pageNum));
+  const { entries, index, tocSourcePages, searchPages } =
+    options.context ??
+    prepareTocBodyContext(
+      pages,
+      tocBodyText,
+      bodyStartPage,
+      excludePdfTocPages,
+      filePageToPrintLabel,
+      options,
+    );
   const sheet = buildEditorialSheet(
     entries,
     searchPages,

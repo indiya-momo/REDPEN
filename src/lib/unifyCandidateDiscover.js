@@ -21,7 +21,7 @@
 /** 줄 안 n-gram 최대 토큰 수 (띄어쓰기 이형태는 보통 2~4어절) */
 const UNIFY_MAX_NGRAM_TOKENS = 6;
 
-import { findRefForTextIndex } from '../toc-body/lib/pdfHeadingExtract.js';
+import { findRefForTextIndex } from './pdfHeadingExtract.js';
 import {
   buildPageByNum,
   compareInstancesReadingOrder,

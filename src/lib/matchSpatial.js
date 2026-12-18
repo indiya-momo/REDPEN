@@ -1,7 +1,7 @@
 import {
   getLineContextAtTextIndex,
   getTextItemFontSize,
-} from '../toc-body/lib/pdfHeadingExtract.js';
+} from './pdfHeadingExtract.js';
 
 /** 단어·자간보다 넓은 x 점프 — 펼침면 책등(칼럼 경계) 오탐 차단 */
 const MIN_COLUMN_GAP_PT = 28;

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildHashiraChapterRanges,
-  expectedHashiraChapter,
+  buildChapterRanges,
+  expectedChapterRange,
+} from './chapterRanges.js';
+import {
   groupHashiraFindings,
   isHashiraCandidate,
   judgeHashira,
@@ -13,9 +15,9 @@ import {
 /** 찾은 면주 목록(listed)을 뺀 문제만 */
 const problemsOf = (groups) => groups.filter((g) => g.hashiraIssue !== 'listed');
 
-describe('buildHashiraChapterRanges / expectedHashiraChapter', () => {
+describe('buildChapterRanges / expectedChapterRange', () => {
   it('쪽수 있는 이름표+제목만 구간으로 두고, 쪽 P는 덮는 장에 속한다', () => {
-    const ranges = buildHashiraChapterRanges([
+    const ranges = buildChapterRanges([
       { title: '추천사', tocPage: 7 },
       { title: '1장 2000년대생이 사회와 조직으로 들어올 때', tocPage: 21 },
       { title: '2장 다음 장', tocPage: 40 },
@@ -26,11 +28,11 @@ describe('buildHashiraChapterRanges / expectedHashiraChapter', () => {
       ['1장 2000년대생이 사회와 조직으로 들어올 때', 21, 39],
       ['2장 다음 장', 40, null],
     ]);
-    expect(expectedHashiraChapter(ranges, 23)?.title).toBe(
+    expect(expectedChapterRange(ranges, 23)?.title).toBe(
       '1장 2000년대생이 사회와 조직으로 들어올 때',
     );
-    expect(expectedHashiraChapter(ranges, 40)?.title).toBe('2장 다음 장');
-    expect(expectedHashiraChapter(ranges, 6)).toBeNull();
+    expect(expectedChapterRange(ranges, 40)?.title).toBe('2장 다음 장');
+    expect(expectedChapterRange(ranges, 6)).toBeNull();
   });
 
   it('부 제목면이 있으면 앞 장 구간이 그 앞에서 끊긴다', () => {
@@ -44,7 +46,7 @@ describe('buildHashiraChapterRanges / expectedHashiraChapter', () => {
         items: [],
       },
     ];
-    const ranges = buildHashiraChapterRanges(
+    const ranges = buildChapterRanges(
       [
         { title: '1장 첫째', tocPage: 23 },
         { title: '2장 둘째', tocPage: 64 },
@@ -69,7 +71,7 @@ describe('buildHashiraChapterRanges / expectedHashiraChapter', () => {
     const index = new Map([
       [20, { pageNum: 20, printStart: 56, printEnd: 57 }],
     ]);
-    const fromBody = buildHashiraChapterRanges(
+    const fromBody = buildChapterRanges(
       [
         { title: 'PART Ⅳ 국민 국내관광 동향', tocPage: null },
         { title: '1. 국민여행조사 주요결과', tocPage: 58 },
@@ -94,7 +96,7 @@ describe('buildHashiraChapterRanges / expectedHashiraChapter', () => {
       start: 74,
     });
 
-    const fromNext = buildHashiraChapterRanges([
+    const fromNext = buildChapterRanges([
       { title: 'PART Ⅳ 국민 국내관광 동향', tocPage: null },
       { title: '1. 국민여행조사 주요결과', tocPage: 58 },
       { title: 'PART Ⅵ 세계 관광 동향', tocPage: null },
@@ -116,7 +118,7 @@ describe('buildHashiraChapterRanges / expectedHashiraChapter', () => {
       [9, { pageNum: 9, printStart: 20, printEnd: 21 }],
       [10, { pageNum: 10, printStart: 40, printEnd: 41 }],
     ]);
-    const ranges = buildHashiraChapterRanges(
+    const ranges = buildChapterRanges(
       [
         { title: 'PART Ⅰ 한국 관광산업', tocPage: null },
         { title: '1. 한국 여행시장 규모', tocPage: 1 },
@@ -151,7 +153,7 @@ describe('buildHashiraChapterRanges / expectedHashiraChapter', () => {
   });
 
   it('숫자가 없는 PART 제목도 부로 둔다', () => {
-    const ranges = buildHashiraChapterRanges([
+    const ranges = buildChapterRanges([
       { title: 'PART 한국 관광산업', tocPage: null },
       { title: '1. 한국 여행시장 규모', tocPage: 1 },
       { title: 'PART Ⅱ 외래관광객 방한관광 동향', tocPage: null },
@@ -177,7 +179,7 @@ describe('isHashiraCandidate / judgeHashira', () => {
     ).toBe(true);
   });
 
-  it('같으면 통과, 없으면 absent, 장이 다르면 chapter, 글자가 다르면 text', () => {
+  it('같으면 통과, 없으면 판단 안 함, 장이 다르면 chapter, 글자가 다르면 text', () => {
     const expected = {
       title: '1장 2000년대생이 사회와 조직으로 들어올 때',
       label: '1장',
@@ -185,8 +187,8 @@ describe('isHashiraCandidate / judgeHashira', () => {
     expect(
       judgeHashira('1장 2000년대생이 사회와 조직으로 들어올 때', expected),
     ).toBeNull();
-    expect(judgeHashira(null, expected)).toBe('absent');
-    expect(judgeHashira('', expected)).toBe('absent');
+    expect(judgeHashira(null, expected)).toBeNull();
+    expect(judgeHashira('', expected)).toBeNull();
     expect(
       judgeHashira('2장 무엇이 우리를 변하게 만들었는가', expected),
     ).toBe('chapter');
@@ -218,13 +220,6 @@ describe('groupHashiraFindings', () => {
         issue: 'text',
         expected,
         found: '1장 다른 제목',
-      },
-      {
-        printPage: 24,
-        pageNum: 13,
-        issue: 'absent',
-        expected,
-        found: null,
       },
     ]);
     expect(groups).toHaveLength(1);
@@ -260,14 +255,6 @@ describe('runHashiraCheck', () => {
     expect(groups.some((g) => g.label === '프롤로그' && g.tocListedPage === 10)).toBe(
       false,
     );
-    expect(
-      groups.some(
-        (g) =>
-          g.hashiraIssue === 'absent' &&
-          g.label.includes('프롤로그 일이') &&
-          g.instances.some((i) => i.printPage === 11),
-      ),
-    ).toBe(false);
   });
 
   it('면주가 기대와 같으면 목록에 없다', () => {
@@ -364,9 +351,9 @@ describe('runHashiraCheck', () => {
   });
 });
 
-describe('buildHashiraChapterRanges — 앞뒤 차례·쪽 없는 장·낱말', () => {
+describe('buildChapterRanges — 앞뒤 차례·쪽 없는 장·낱말', () => {
   it('머리말·주·찾아보기는 이름표 구간, 「주 5일제…」「시장에…」 소제목은 구간이 아니다', () => {
-    const ranges = buildHashiraChapterRanges([
+    const ranges = buildChapterRanges([
       { title: '머리말', tocPage: 10 },
       { title: '1장 바다', tocPage: 20 },
       { title: '주 5일제 이야기', tocPage: 25 },
@@ -393,7 +380,7 @@ describe('buildHashiraChapterRanges — 앞뒤 차례·쪽 없는 장·낱말', 
       [2, { pageNum: 2, printStart: 10, printEnd: 10 }],
       [3, { pageNum: 3, printStart: 11, printEnd: 11 }],
     ]);
-    const ranges = buildHashiraChapterRanges(
+    const ranges = buildChapterRanges(
       [
         { title: '머리말', tocPage: 5 },
         { title: '제2장 산책', tocPage: null },

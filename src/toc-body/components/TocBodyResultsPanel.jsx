@@ -118,9 +118,6 @@ function TocBodyResultCard({
         </p>
       ) : (
         <>
-          {group.tocHashira && group.hashiraIssue === 'absent' ? (
-            <p className="toc-result-missing-hint">없음</p>
-          ) : null}
           {group.tocHashira && group.hashiraIssue === 'listed' ? (
             <p className="toc-result-missing-hint">
               {group.hashiraSlot}
@@ -289,9 +286,6 @@ export default function TocBodyResultsPanel({
     0,
   );
   const totalFindings = countTocBodyTabFindings(sections);
-  const pageBasisDiffers = sections.some((section) =>
-    section.groups.some((g) => g.tocPageBasisDiffers),
-  );
 
   return (
     <section className="results-panel results-panel--toc-body" aria-label="목차 · 본문 일치 확인 결과">
@@ -320,11 +314,6 @@ export default function TocBodyResultsPanel({
               />
             </span>
           </div>
-          {pageBasisDiffers ? (
-            <p className="toc-result-missing-hint">
-              지면에 인쇄된 쪽 번호로 비교했습니다. 「쪽 맞추기」 설정과 쪽 번호 기준이 다릅니다.
-            </p>
-          ) : null}
           <div className="results-accordion">
             {sections.map((section) => (
               <ResultsCategoryFolder

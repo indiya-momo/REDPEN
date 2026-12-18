@@ -17,11 +17,11 @@ import {
 import { trackCheckRun, trackResultViewed } from '../../lib/analytics.js';
 import { listEditorialSheet } from '../lib/editorialSheet.js';
 import { runHashiraCheck } from '../lib/hashiraCheck.js';
+import { runTocBodyCheck } from '../lib/tocBodyCheck.js';
 import {
-  extractTocTextFromPdfPages,
-  pagesMatchingTocRange,
-  runTocBodyCheck,
-} from '../lib/tocBodyCheck.js';
+  prepareTocBodyContext,
+  readTocBodyInputs,
+} from '../lib/tocBodyContext.js';
 import { assertBetaDailyCheckOrAlert } from '../../lib/betaDailyQuota.js';
 
 /** @type {'toc-body'} */
@@ -72,39 +72,56 @@ export function useTocBodyCheck({
   const [checkDone, setCheckDone] = useState(false);
   const [editorialSheet, setEditorialSheet] = useState(null);
 
-  const buildEditorialSheetNow = useCallback(() => {
-    const extracted = extractTocTextFromPdfPages(
+  /** 원고 준비 — 목차 글·쪽 대장·검사할 쪽을 한 번 만들어 표와 두 검사가 함께 쓴다 */
+  const prepareRun = useCallback(() => {
+    const { tocText, joinAcrossLines } = readTocBodyInputs(
       pageTexts,
+      tocBodyText,
       tocBodyExcludePages,
       filePageToPrintLabel,
     );
-    const tocText = extracted || String(tocBodyText ?? '').trim();
-    const joinAcrossLines = !pagesMatchingTocRange(
-      pageTexts,
-      tocBodyExcludePages,
-      filePageToPrintLabel,
-    ).some((p) => (p.items ?? []).some((it) => 'str' in it && it.str));
-    const totalPrint = (() => {
-      const n = Number.parseInt(String(tocBodyTotalPages ?? '').trim(), 10);
-      return Number.isFinite(n) && n > 0 ? n : null;
-    })();
-    return listEditorialSheet(
+    const context = prepareTocBodyContext(
       pageTexts,
       tocText,
       tocBodyStartPage,
       tocBodyExcludePages,
       filePageToPrintLabel,
-      totalPrint,
       { joinAcrossLines },
     );
+    return { tocText, joinAcrossLines, context };
   }, [
     pageTexts,
     tocBodyText,
     tocBodyStartPage,
     tocBodyExcludePages,
-    tocBodyTotalPages,
     filePageToPrintLabel,
   ]);
+
+  const buildEditorialSheetNow = useCallback(
+    (prepared = prepareRun()) => {
+      const totalPrint = (() => {
+        const n = Number.parseInt(String(tocBodyTotalPages ?? '').trim(), 10);
+        return Number.isFinite(n) && n > 0 ? n : null;
+      })();
+      return listEditorialSheet(
+        pageTexts,
+        prepared.tocText,
+        tocBodyStartPage,
+        tocBodyExcludePages,
+        filePageToPrintLabel,
+        totalPrint,
+        { joinAcrossLines: prepared.joinAcrossLines, context: prepared.context },
+      );
+    },
+    [
+      prepareRun,
+      pageTexts,
+      tocBodyStartPage,
+      tocBodyExcludePages,
+      tocBodyTotalPages,
+      filePageToPrintLabel,
+    ],
+  );
 
   // 세션 복원은 결과 카드만 되돌리고 표는 비운다. 검사가 끝나 있으면 같은 입력으로 다시 그린다.
   useEffect(() => {
@@ -172,18 +189,6 @@ export function useTocBodyCheck({
       alert('먼저 PDF를 업로드하세요.');
       return;
     }
-    const extracted = extractTocTextFromPdfPages(
-      pageTexts,
-      tocBodyExcludePages,
-      filePageToPrintLabel,
-    );
-    const tocText = extracted || String(tocBodyText ?? '').trim();
-    const joinAcrossLines = !pagesMatchingTocRange(
-      pageTexts,
-      tocBodyExcludePages,
-      filePageToPrintLabel,
-    ).some((p) => (p.items ?? []).some((it) => 'str' in it && it.str));
-
     if (
       !(await assertBetaDailyCheckOrAlert(authUid, {
         authEmail,
@@ -202,7 +207,9 @@ export function useTocBodyCheck({
     });
 
     try {
-      const sheet = buildEditorialSheetNow();
+      const prepared = prepareRun();
+      const { tocText, joinAcrossLines, context } = prepared;
+      const sheet = buildEditorialSheetNow(prepared);
       setEditorialSheet(sheet);
 
       const titleGroups = runTocBodyCheck(
@@ -211,7 +218,7 @@ export function useTocBodyCheck({
         tocBodyStartPage,
         tocBodyExcludePages,
         filePageToPrintLabel,
-        { sheetRanges: sheet.ranges, joinAcrossLines },
+        { sheetRanges: sheet.ranges, joinAcrossLines, context },
       );
       const hashiraGroups = runHashiraCheck(
         pageTexts,
@@ -219,7 +226,7 @@ export function useTocBodyCheck({
         tocBodyStartPage,
         tocBodyExcludePages,
         filePageToPrintLabel,
-        { ranges: sheet.ranges, joinAcrossLines },
+        { ranges: sheet.ranges, joinAcrossLines, context },
       );
       const groups = [...titleGroups, ...hashiraGroups];
       setResults(groups);
@@ -254,10 +261,10 @@ export function useTocBodyCheck({
     }
   }, [
     pageTexts,
-    tocBodyText,
     tocBodyStartPage,
     tocBodyExcludePages,
     filePageToPrintLabel,
+    prepareRun,
     buildEditorialSheetNow,
     setCurrentPage,
     setIsProcessing,

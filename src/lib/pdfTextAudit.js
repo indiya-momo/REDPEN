@@ -2,7 +2,7 @@ import {
   buildPhysicalLines,
   getLineContextAtTextIndex,
   isStandaloneTitleOnLine,
-} from '../toc-body/lib/pdfHeadingExtract.js';
+} from './pdfHeadingExtract.js';
 import { findPhraseRangeOnLine } from './pdfHighlightRange.js';
 
 /**

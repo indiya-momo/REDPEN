@@ -1,7 +1,7 @@
 import {
   findRefForTextIndex,
   getTextItemFontSize,
-} from '../toc-body/lib/pdfHeadingExtract.js';
+} from './pdfHeadingExtract.js';
 import { findPhraseInSpan } from './pdfHighlightRange.js';
 import { detectPageColumns } from './pageColumnSplit.js';
 

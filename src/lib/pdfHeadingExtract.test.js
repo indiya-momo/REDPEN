@@ -11,7 +11,7 @@ import {
  */
 function mockPage(pageNum, lines) {
   let text = '';
-  /** @type {import('../../lib/pdfService.js').PageData['items']} */
+  /** @type {import('./pdfService.js').PageData['items']} */
   const items = [];
   let y = 200;
   for (const row of lines) {

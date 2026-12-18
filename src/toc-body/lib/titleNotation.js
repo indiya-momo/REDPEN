@@ -51,8 +51,9 @@ export function isContentSymbolRun(run) {
   return /^([^\p{L}\p{N}\s])\1+$/u.test(run) && !ALL_SYMBOL_CHARS.includes(run[0]);
 }
 
+/** 유니코드 로마 숫자 → 영문자 로마 숫자 */
 /** @type {Record<string, string>} */
-const UNICODE_ROMAN_TO_ASCII = {
+export const UNICODE_ROMAN_TO_ASCII = {
   'Ⅰ': 'I', 'Ⅱ': 'II', 'Ⅲ': 'III', 'Ⅳ': 'IV', 'Ⅴ': 'V', 'Ⅵ': 'VI',
   'Ⅶ': 'VII', 'Ⅷ': 'VIII', 'Ⅸ': 'IX', 'Ⅹ': 'X', 'Ⅺ': 'XI', 'Ⅻ': 'XII',
   'Ⅼ': 'L', 'Ⅽ': 'C', 'Ⅾ': 'D', 'Ⅿ': 'M',

@@ -8,7 +8,7 @@ import {
   resolveEojeolMatch,
   shouldSkipMatch,
 } from './matchFilters.js';
-import { getLineContextAtTextIndex } from '../toc-body/lib/pdfHeadingExtract.js';
+import { getLineContextAtTextIndex } from './pdfHeadingExtract.js';
 import { isMatchSpatiallyCoherent } from './matchSpatial.js';
 import {
   buildPageByNum,

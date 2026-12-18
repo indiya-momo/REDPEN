@@ -19,7 +19,7 @@ const TITLE_LINE_PATTERN =
   /^(?:PART|CHAPTER|제\s*\d+\s*장|제\s*\d+\s*절|\d+\s*장|\d+\s*절|Ⅰ|Ⅱ|Ⅲ|Ⅳ|Ⅴ|Ⅵ|Ⅶ|Ⅷ|Ⅸ|Ⅹ|I{1,3}V?X?)\b|^[가-힣A-Za-z0-9][^.]{0,78}$/iu;
 
 /**
- * @param {import('../../lib/pdfService.js').PageData['items'][number]} item
+ * @param {import('./pdfService.js').PageData['items'][number]} item
  */
 export function getTextItemFontSize(item) {
   const t = item.transform;
@@ -35,7 +35,7 @@ export function getTextItemFontSize(item) {
 const physicalLineCache = new WeakMap();
 
 /**
- * @param {import('../../lib/pdfService.js').PageData} page
+ * @param {import('./pdfService.js').PageData} page
  */
 export function buildPhysicalLines(page) {
   const cached = physicalLineCache.get(page);
@@ -244,7 +244,7 @@ function mergeMultilineHeadings(lines, bodyFontSize) {
 
 /**
  * PDF 본문에서 제목 후보 줄 추출 (엄격 — 페이지당 최대 2줄, 장 제목 패턴)
- * @param {import('../../lib/pdfService.js').PageData[]} pages
+ * @param {import('./pdfService.js').PageData[]} pages
  * @returns {PdfHeadingLine[]}
  */
 export function extractPdfHeadingLines(pages) {
@@ -285,11 +285,11 @@ export function extractPdfHeadingLines(pages) {
 }
 
 /**
- * @param {import('../../lib/pdfService.js').PageData} page
+ * @param {import('./pdfService.js').PageData} page
  * @param {number} index
  */
 /**
- * @param {import('../../lib/pdfService.js').TextItemRef[]} refs
+ * @param {import('./pdfService.js').TextItemRef[]} refs
  * @param {number} index
  */
 export function findRefForTextIndex(refs, index) {
@@ -375,7 +375,7 @@ export function getLineContextAtTextIndex(page, index) {
 }
 
 /**
- * @param {import('../../lib/pdfService.js').PageData} page
+ * @param {import('./pdfService.js').PageData} page
  */
 function estimateBodyFontFromPage(page) {
   const sizes = (page.items ?? [])
@@ -404,14 +404,14 @@ export function isStandaloneTitleOnLine(lineText, matchedText) {
 
 /**
  * 같은 문자열이 소제목 줄·본문 첫 문장에 둘 다 있을 때 큰 글씨·단독 줄을 우선
- * @param {import('../../lib/pdfService.js').PageData[]} pages
+ * @param {import('./pdfService.js').PageData[]} pages
  * @param {RegExp} re
  * @param {number} [maxCount]
- * @returns {import('../../lib/ruleEngine.js').MatchInstance[]}
+ * @returns {import('./ruleEngine.js').MatchInstance[]}
  */
 /**
  * @param {{
- *   inst: import('../../lib/ruleEngine.js').MatchInstance,
+ *   inst: import('./ruleEngine.js').MatchInstance,
  *   standalone: boolean,
  *   ratio: number,
  *   y: number,
@@ -427,12 +427,12 @@ function sortTitleLineCandidates(candidates) {
 }
 
 /**
- * @param {import('../../lib/pdfService.js').PageData[]} pages
+ * @param {import('./pdfService.js').PageData[]} pages
  * @param {RegExp} re
  */
 export function collectTitleLineCandidates(pages, re) {
   /** @type {{
-   *   inst: import('../../lib/ruleEngine.js').MatchInstance,
+   *   inst: import('./ruleEngine.js').MatchInstance,
    *   standalone: boolean,
    *   ratio: number,
    *   y: number,
@@ -476,10 +476,10 @@ export function collectTitleLineCandidates(pages, re) {
 
 /**
  * 같은 문자열이 소제목 줄·본문 첫 문장에 둘 다 있을 때 큰 글씨·단독 줄을 우선 (펼침면 전체 비교)
- * @param {import('../../lib/pdfService.js').PageData[]} pages
+ * @param {import('./pdfService.js').PageData[]} pages
  * @param {RegExp} re
  * @param {number} [maxCount]
- * @returns {import('../../lib/ruleEngine.js').MatchInstance[]}
+ * @returns {import('./ruleEngine.js').MatchInstance[]}
  */
 export function findTitleInstancesPreferProminentLine(pages, re, maxCount = 1) {
   const limit = Math.max(1, maxCount);

@@ -9,7 +9,7 @@
  * 공용 `getLineContextAtTextIndex`(맞춤법·일관성 검사도 씀)는 건드리지 않는다.
  * 순수 규칙(도메인) — React·화면 상태를 모른다.
  */
-import { getTextItemFontSize } from './pdfHeadingExtract.js';
+import { getTextItemFontSize } from '../../lib/pdfHeadingExtract.js';
 import { titleLooseKey } from './titleNotation.js';
 
 /** 같은 줄로 보는 높이 차 — 두 조각 중 작은 글씨 크기의 비율 (큰 워터마크에 딸려 가지 않게) */
