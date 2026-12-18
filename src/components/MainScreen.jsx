@@ -2520,7 +2520,6 @@ export default function MainScreen({
   // 자동 로드가 실제로 도는 동안만 「준비 중」(복원 중·오류면 대기/업로드 UI)
   const guestBrowsePreparingDemo =
     guestBrowseAllowsDemoPdfAutoLoad() &&
-    !session.isRestoring &&
     !showPdfViewer &&
     !pdf.loadError;
 

@@ -3,6 +3,7 @@
  * 검수·결과는 guestBrowsePolicy.guestBrowseAllowsCheckAndResults 예외.
  * 표기 통일 2차·새 업로드는 로컬 DEV만 guestBrowseAllowsLocalDevExtras.
  */
+import { resetGuestDemoPdfLoadGate } from './guestDemoPdfLoadGate.js';
 
 const STORAGE_KEY = 'indiya-guest-browse-v1';
 
@@ -35,6 +36,7 @@ export function isGuestBrowseActive() {
 }
 
 export function beginGuestBrowse() {
+  resetGuestDemoPdfLoadGate();
   writeStore(true);
 }
 

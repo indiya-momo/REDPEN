@@ -9,6 +9,10 @@ import {
   guestBrowseAllowsLocalDevExtras,
 } from '../lib/guestBrowsePolicy.js';
 import {
+  getGuestDemoPdfLoadGate,
+  setGuestDemoPdfLoadGate,
+} from '../lib/guestDemoPdfLoadGate.js';
+import {
   guestEntryDemoPdfAllowedForUid,
   subscribeGuestEntry,
 } from '../lib/guestEntrySession.js';
@@ -40,8 +44,16 @@ export function useGuestBrowseDemoPdf({
   const [entryTick, setEntryTick] = useState(0);
   const authReadyRef = useRef(authReady);
   const uidRef = useRef(uid);
+  const loadPdfFileRef = useRef(loadPdfFile);
+  const dismissPreUploadRef = useRef(dismissPreUpload);
+  const onLoadedRef = useRef(onLoaded);
+  const onErrorRef = useRef(onError);
   authReadyRef.current = authReady;
   uidRef.current = uid;
+  loadPdfFileRef.current = loadPdfFile;
+  dismissPreUploadRef.current = dismissPreUpload;
+  onLoadedRef.current = onLoaded;
+  onErrorRef.current = onError;
 
   useEffect(() => subscribeGuestEntry(() => setEntryTick((n) => n + 1)), []);
 
@@ -55,10 +67,20 @@ export function useGuestBrowseDemoPdf({
 
   useEffect(() => {
     const entryDemo = guestEntryDemoPdfAllowedForUid(uid, authReady);
-    if (!entryDemo && !guestBrowseAllowsDemoPdfAutoLoad()) return undefined;
-    if (isRestoring && !entryDemo) return undefined;
+    const browseDemo = guestBrowseAllowsDemoPdfAutoLoad();
+    if (!entryDemo && !browseDemo) return undefined;
+    if (hasPdf) {
+      if (loadRef.current !== 'done') {
+        loadRef.current = 'done';
+        setGuestDemoPdfLoadGate('done');
+        dismissPreUploadRef.current();
+        onLoadedRef.current?.();
+      }
+      return undefined;
+    }
+    if (isRestoring) return undefined;
     if (loadRef.current !== 'idle') return undefined;
-    if (!entryDemo && hasPdf) return undefined;
+    if (getGuestDemoPdfLoadGate() !== 'idle') return undefined;
     if (import.meta.env.DEV) {
       const devPdf = new URLSearchParams(window.location.search).get('devPdf');
       if (devPdf) return undefined;
@@ -66,10 +88,11 @@ export function useGuestBrowseDemoPdf({
 
     let cancelled = false;
     loadRef.current = 'loading';
+    setGuestDemoPdfLoadGate('loading');
     void (async () => {
       try {
         const file = await fetchOnboardingSamplePdfFile();
-        if (cancelled) {
+        if (cancelled && loadRef.current !== 'loading') {
           loadRef.current = 'idle';
           return;
         }
@@ -83,38 +106,29 @@ export function useGuestBrowseDemoPdf({
           loadRef.current = 'idle';
           return;
         }
-        await loadPdfFile(file);
-        if (cancelled) {
+        await loadPdfFileRef.current(file);
+        if (cancelled && loadRef.current !== 'loading') {
           loadRef.current = 'idle';
           return;
         }
         loadRef.current = 'done';
-        onLoaded?.();
-        dismissPreUpload();
+        setGuestDemoPdfLoadGate('done');
+        onLoadedRef.current?.();
+        dismissPreUploadRef.current();
       } catch (err) {
         loadRef.current = 'idle';
+        setGuestDemoPdfLoadGate('idle');
         const message =
           err instanceof Error
             ? err.message
             : '샘플 원고를 불러오지 못했습니다';
-        onError?.(message);
+        onErrorRef.current?.(message);
       }
     })();
 
     return () => {
       cancelled = true;
-      // Strict Mode 재마운트 시 loading에 고정되면 재시도가 막힌다
-      if (loadRef.current === 'loading') loadRef.current = 'idle';
+      // 진행 중이면 idle로 되돌리지 않는다. 완료 뒤에만 cancelled 분기에서 되돌린다.
     };
-  }, [
-    entryTick,
-    isRestoring,
-    hasPdf,
-    loadPdfFile,
-    dismissPreUpload,
-    onLoaded,
-    onError,
-    uid,
-    authReady,
-  ]);
+  }, [entryTick, isRestoring, hasPdf, uid, authReady]);
 }

@@ -42,6 +42,7 @@ import {
   waitForAuthInitialization,
 } from './lib/firebaseAuth.js';
 import { isLoginRequiredForChecks } from './lib/checkAuthGate.js';
+import { prepareGuestDemoPdf } from './lib/guestDemoPdfPrepared.js';
 import {
   beginGuestBrowse,
   clearGuestBrowseConsistencyChips,
@@ -200,6 +201,11 @@ export default function App() {
     if (!authReady || auxWindow) return;
     applyReturnToMainWorkspace();
   }, [authReady, auxWindow, applyReturnToMainWorkspace]);
+
+  useEffect(() => {
+    if (auxWindow || screen !== 'welcome' || authSession?.uid) return;
+    void prepareGuestDemoPdf().catch(() => {});
+  }, [auxWindow, screen, authSession?.uid]);
 
   useEffect(() => {
     if (auxWindow) return;
@@ -616,11 +622,19 @@ export default function App() {
             ),
             globalExcludePhrases: [],
           });
-          void clearWorkSession()
-            .catch(() => {})
-            .finally(() => {
-              setScreen('main');
-            });
+          void (async () => {
+            try {
+              await prepareGuestDemoPdf();
+            } catch {
+              /* MainScreen 훅이 다시 연다 */
+            }
+            try {
+              await clearWorkSession();
+            } catch {
+              /* ignore */
+            }
+            setScreen('main');
+          })();
         }}
         onOpenRoom={(opts) => {
           setRoomNoticeFocus(Boolean(opts?.focusNotice));

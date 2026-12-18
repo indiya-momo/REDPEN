@@ -73,18 +73,14 @@ function TocBodyResultCard({
         <div className="result-card-head-main">
           <span className="result-rule">
             <span className="toc-result-title">
-              {group.label}
-              {titlePage != null ? ` ${titlePage}` : ''}
+              {tocStatus === 'mismatch' && first && !group.tocHashira
+                ? `목차 : ${group.label} 본문 : ${first.matchedText}`
+                : `${group.label}${titlePage != null ? ` ${titlePage}` : ''}`}
             </span>
             {adviceChip ? (
               <span className="toc-advice-chip">{adviceChip}</span>
             ) : null}
           </span>
-          {tocStatus === 'mismatch' && first && !group.tocHashira ? (
-            <span className="result-card-tip-inline">
-              본문: 「{first.matchedText}」
-            </span>
-          ) : null}
         </div>
       </div>
       {tocStatus === 'missing' && !group.tocHashira ? (

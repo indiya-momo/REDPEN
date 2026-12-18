@@ -1466,6 +1466,10 @@ function findTitleInstancesOnHeadings(pages, re, headingLines, maxCount = 1) {
         suggestedText: match[0],
         pageNum: line.pageNum,
         index: line.startIndex + match.index,
+        ...(line.itemIndexes?.length &&
+        titleLooseKey(match[0]) === titleLooseKey(line.text)
+          ? { visualItemIndexes: line.itemIndexes }
+          : {}),
       });
       if (instances.length >= limit) return instances;
     }
@@ -1640,10 +1644,15 @@ function instanceFontSize(page, inst) {
  */
 function findVisualTitleOnPage(page, re, title, only) {
   if (!page.items?.length || !page.itemRefs?.length) return null;
-  /** @param {string} text @param {number} itemIndex */
-  const make = (text, itemIndex) => {
+  /**
+   * @param {string} text
+   * @param {number} itemIndex
+   * @param {number[]} [itemIndexes]
+   */
+  const make = (text, itemIndex, itemIndexes) => {
     const ref = page.itemRefs.find((r) => r.itemIndex === itemIndex);
     if (!ref) return null;
+    const visualItemIndexes = itemIndexes?.length ? itemIndexes : [itemIndex];
     return {
       find: `toc-body:${text}`,
       replace: text,
@@ -1652,6 +1661,7 @@ function findVisualTitleOnPage(page, re, title, only) {
       pageNum: page.pageNum,
       index: ref.start,
       tocVisualTitleLine: true,
+      visualItemIndexes,
     };
   };
   const chains = buildLineChains(page);
@@ -1660,7 +1670,7 @@ function findVisualTitleOnPage(page, re, title, only) {
     if (!chain.large) continue;
     const m = new RegExp(re.source, re.flags).exec(chain.text);
     if (!m || titleLooseKey(m[0]) !== titleLooseKey(chain.text)) continue;
-    const inst = make(m[0], chain.firstItemIndex);
+    const inst = make(m[0], chain.firstItemIndex, chain.itemIndexes);
     if (!inst) continue;
     const cls = classifyTocTitle(title, [inst]);
     if (cls === 'missing') continue;
@@ -1681,7 +1691,7 @@ function findVisualTitleOnPage(page, re, title, only) {
       bestSim = sim;
     }
   }
-  const inst = best ? make(best.text, best.firstItemIndex) : null;
+  const inst = best ? make(best.text, best.firstItemIndex, best.itemIndexes) : null;
   return inst && best ? { inst, fs: best.fs } : null;
 }
 

@@ -4,6 +4,7 @@
  *   text: string,
  *   startIndex: number,
  *   fontSize: number,
+ *   itemIndexes?: number[],
  * }} PdfHeadingLine */
 
 const HEADING_SIZE_RATIO = 1.28;
@@ -72,8 +73,11 @@ export function buildPhysicalLines(page) {
     let maxFontSize = 0;
     let minX = Infinity;
     let startIndex = Infinity;
+    /** @type {number[]} */
+    const itemIndexes = [];
     for (const { item, itemIndex } of line.entries) {
       lineText += item.str;
+      itemIndexes.push(itemIndex);
       maxFontSize = Math.max(maxFontSize, getTextItemFontSize(item));
       minX = Math.min(minX, item.transform?.[4] ?? 0);
       const ref = page.itemRefs?.find((r) => r.itemIndex === itemIndex);
@@ -89,6 +93,7 @@ export function buildPhysicalLines(page) {
       maxFontSize,
       minX: Number.isFinite(minX) ? minX : 0,
       y: line.y,
+      itemIndexes,
     });
   }
 
@@ -188,6 +193,9 @@ function absorbSmallKickers(lines, bodyFontSize) {
       .replace(/\s+/g, ' ')
       .trim();
     host.startIndex = Math.min(host.startIndex, kicker.startIndex);
+    host.itemIndexes = kickerFirst
+      ? [...(kicker.itemIndexes ?? []), ...(host.itemIndexes ?? [])]
+      : [...(host.itemIndexes ?? []), ...(kicker.itemIndexes ?? [])];
     used.add(index);
   }
   return result.filter((_, index) => !used.has(index));
@@ -217,6 +225,7 @@ function mergeMultilineHeadings(lines, bodyFontSize) {
         text: `${block.text} ${cur.text}`.replace(/\s+/g, ' ').trim(),
         maxFontSize: Math.max(block.maxFontSize, cur.maxFontSize),
         y: block.y,
+        itemIndexes: [...(block.itemIndexes ?? []), ...(cur.itemIndexes ?? [])],
       };
       continue;
     }
@@ -262,6 +271,7 @@ export function extractPdfHeadingLines(pages) {
         text: row.text,
         startIndex: row.startIndex,
         fontSize: row.maxFontSize,
+        itemIndexes: row.itemIndexes,
       });
     }
   }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatPrintedPageText } from '../../lib/printedPageDisplay.js';
+import { buildTocPageHighlights } from '../hooks/useTocBodyHighlights.js';
 import { buildPrintPageIndex } from './printPageIndex.js';
 import {
   classifyTocTitle,
@@ -1666,6 +1667,60 @@ CHAPTER 1  경제 왕국
     const part = groups.find((g) => g.label === 'PART Ⅰ 한국 관광산업');
     expect(part?.tocStatus).toBe('match');
     expect(part?.tocMismatchReason).toBeUndefined();
+  });
+
+  it('본문보다 작은 PART도 제목 묶음에 남겨 일치로 잡는다', () => {
+    const glyph = (str, x, y, fs) => ({
+      str,
+      width: Math.max(str.length, 1) * fs * 0.5,
+      transform: [fs, 0, 0, fs, x, y],
+    });
+    const items = [
+      glyph('Ⅰ', 340, 636, 9),
+      glyph('. 한국 관광산업', 348, 636, 9),
+      glyph('PART', 73, 599, 6),
+      glyph('Ⅰ', 69, 578, 23),
+      glyph(' ', 92, 578, 23),
+      glyph('한국 관광산업', 102, 581, 14),
+      glyph('1. 한국 여행시장 규모', 65, 525, 11),
+      glyph('방한 외래관광객이 늘었다.', 65, 480, 10),
+      glyph('본문 문장이 이어진다.', 65, 460, 10),
+    ];
+    let pos = 0;
+    const itemRefs = items.map((it, itemIndex) => {
+      const start = pos;
+      pos += it.str.length + 1;
+      return { itemIndex, start, end: start + it.str.length };
+    });
+    const groups = runTocBodyCheck(
+      [
+        {
+          pageNum: 1,
+          text: items.map((it) => it.str).join('\n'),
+          items,
+          itemRefs,
+        },
+      ],
+      'PART Ⅰ 한국 관광산업 1',
+    );
+    const part = groups.find((g) => g.label === 'PART Ⅰ 한국 관광산업');
+    expect(part?.tocStatus).toBe('match');
+    expect(part?.instances[0]?.matchedText).toBe('PART Ⅰ 한국 관광산업');
+    expect(part?.instances[0]?.visualItemIndexes).toEqual([2, 3, 4, 5]);
+    const highlights = buildTocPageHighlights({
+      pageNum: 1,
+      pageData: {
+        pageNum: 1,
+        text: items.map((it) => it.str).join('\n'),
+        items,
+        itemRefs,
+      },
+      results: [part],
+      resultVisibility: {},
+      selectedInstance: null,
+      activeGroupKey: null,
+    });
+    expect(highlights.map((h) => h.itemIndexes)).toEqual([[2, 3, 4, 5]]);
   });
 
   it('본문 PART·제목·Ⅲ 순서와 Ⅲ 제목 줄 모두 PART Ⅲ로 찾는다', () => {

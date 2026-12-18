@@ -17,6 +17,7 @@ import {
   PDF_SIZE_MAX_MESSAGE,
 } from '../lib/pdfSizeLimits.js';
 import { showAppConfirm } from '../lib/appDialog.js';
+import { isGuestBrowseActive } from '../lib/guestBrowseSession.js';
 import { isGuestEntryActive } from '../lib/guestEntrySession.js';
 import {
   clearWorkSession,
@@ -148,7 +149,7 @@ export function useWorkSession(pdf, ruleCheck, tocCheck, options = {}) {
   ]);
 
   const persistSession = useCallback(async () => {
-    if (isGuestEntryActive()) return false;
+    if (isGuestEntryActive() || isGuestBrowseActive()) return false;
     // pageTexts/fileName은 setState 직후 클로저가 비어 있을 수 있음 → ref 우선
     const pages =
       pageTextsRef.current?.length > 0 ? pageTextsRef.current : pageTexts;
@@ -240,12 +241,10 @@ export function useWorkSession(pdf, ruleCheck, tocCheck, options = {}) {
     const mounted = { current: true };
 
     (async () => {
-      // 입장이고 인증이 끝났는데 uid가 없을 때만 복원을 건너뛴다.
-      // 인증 전이거나 uid가 생기면 저장된 회원 원고를 다시 연다.
+      // 둘러보기·입장은 저장본을 열지 않는다. 기다리면 이전 원고가 샘플과 번쩍인다.
       const guestRestoreBlocked = () =>
-        isGuestEntryActive() &&
-        !String(uid ?? '').trim() &&
-        authReady === true;
+        (isGuestEntryActive() || isGuestBrowseActive()) &&
+        !String(uid ?? '').trim();
       if (guestRestoreBlocked()) {
         if (mounted.current) setIsRestoring(false);
         return;

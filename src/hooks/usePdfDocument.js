@@ -3,13 +3,15 @@
  * 출판 가능 PDF 게이트(pdfPublishGate) 통과 후에만 본문 사용.
  * 최초 유효 오픈 시 trackPdfOpened 1회.
  */
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { trackPdfOpened } from '../lib/analytics.js';
 import { clearRemoteAnalyzeCache } from '../lib/kiwiMorph/remoteCache.js';
 import {
   extractAllPagesText,
   loadPdfFromBuffer,
 } from '../lib/pdfService.js';
+import { isGuestBrowseActive } from '../lib/guestBrowseSession.js';
+import { peekGuestDemoPdfPrepared } from '../lib/guestDemoPdfPrepared.js';
 import { isGuestEntryActive } from '../lib/guestEntrySession.js';
 import { saveWorkSession } from '../lib/sessionStore.js';
 import {
@@ -25,21 +27,35 @@ function destroyPdfDocument(doc) {
 }
 
 export function usePdfDocument() {
+  const guestPrep = isGuestBrowseActive() ? peekGuestDemoPdfPrepared() : null;
   const fileRef = useRef(null);
-  const pdfBufferRef = useRef(null);
+  const pdfBufferRef = useRef(guestPrep?.buffer ?? null);
   /** @type {React.MutableRefObject<FileSystemFileHandle | null>} */
   const fileHandleRef = useRef(null);
 
-  const [pdf, setPdf] = useState(null);
-  const [pdfFileName, setPdfFileName] = useState(null);
-  const pdfFileNameRef = useRef(null);
-  const [pdfByteLength, setPdfByteLength] = useState(null);
-  const [pageTexts, setPageTexts] = useState([]);
-  const pageTextsRef = useRef([]);
+  const [pdf, setPdf] = useState(guestPrep?.doc ?? null);
+  const [pdfFileName, setPdfFileName] = useState(guestPrep?.fileName ?? null);
+  const pdfFileNameRef = useRef(guestPrep?.fileName ?? null);
+  const [pdfByteLength, setPdfByteLength] = useState(
+    guestPrep?.sizeBytes ?? null,
+  );
+  const [pageTexts, setPageTexts] = useState(guestPrep?.pages ?? []);
+  const pageTextsRef = useRef(guestPrep?.pages ?? []);
   const [currentPage, setCurrentPage] = useState(1);
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(null);
   const [loadError, setLoadError] = useState(null);
+  const trackedGuestPrep = useRef(false);
+
+  useEffect(() => {
+    if (!guestPrep?.doc || trackedGuestPrep.current) return;
+    trackedGuestPrep.current = true;
+    trackPdfOpened({
+      pageCount: guestPrep.doc.numPages,
+      sizeBytes: guestPrep.sizeBytes,
+      textExtracted: true,
+    });
+  }, [guestPrep]);
 
   /**
    * 추출 완료 후 게이트 반영. restore·업로드 공용 — 여기서 pdf_opened 1회.
@@ -83,6 +99,7 @@ export function usePdfDocument() {
     setPdfFileName(file.name);
     setPdfByteLength(file.size);
     setPdf((prev) => {
+      if (!prev) return prev;
       destroyPdfDocument(prev);
       return null;
     });
@@ -94,8 +111,8 @@ export function usePdfDocument() {
     // pdf.js가 워커로 transfer해도 세션 저장용 원본은 남긴다
     const keep = buffer.slice(0);
     pdfBufferRef.current = keep;
-    // 입장 샘플은 회원 current를 덮지 않는다. 그 밖은 추출 전에 바이트를 저장한다.
-    if (!isGuestEntryActive()) {
+    // 입장·둘러보기 샘플은 회원 current를 덮지 않는다.
+    if (!isGuestEntryActive() && !isGuestBrowseActive()) {
       await saveWorkSession({
         fileName: file.name,
         pdfBuffer: keep,

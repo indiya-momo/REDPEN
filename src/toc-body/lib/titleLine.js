@@ -134,6 +134,17 @@ export function isStandaloneTitleAt(page, index, matchedText, leadMarkers = []) 
 
 /** 줄 묶음에서 다음 줄로 보는 높이 차 — 글씨 크기 배수 */
 const NEXT_LINE_GAP_RATIO = 2.2;
+
+/**
+ * 작게 올린 이름표. 본문보다 작아도 제목 묶음에서 빼지 않는다.
+ * @param {string} text
+ */
+function isSectionKickerLine(text) {
+  const compact = String(text ?? '')
+    .replace(/\s+/g, '')
+    .replace(/\.+$/g, '');
+  return /^(?:PART|CHAPTER|CHAPER)$/i.test(compact);
+}
 /** 본문 글씨보다 이 배수 이상 크면 제목 글씨 */
 const TITLE_FONT_RATIO = 1.15;
 /** 한 묶음 최대 줄 수 */
@@ -183,23 +194,39 @@ function nextLineInColumn(lines, line) {
  * 눈에 보이는 줄 묶음 — 같은 단에서 위아래로 이어지는 1~4줄.
  * PDF 글 순서에서 제목 낱말 사이에 본문이 끼어 있어도 제목을 찾을 수 있게 한다.
  * @param {import('../../lib/pdfService.js').PageData} page
- * @returns {{ text: string, firstItemIndex: number, large: boolean, fs: number }[]}
+ * @returns {{ text: string, firstItemIndex: number, itemIndexes: number[], large: boolean, fs: number }[]}
  */
 export function buildLineChains(page) {
   const lines = buildVisualLines(page);
   if (!lines.length) return [];
   const bodyFont = bodyFontOf(lines);
-  /** @type {{ text: string, firstItemIndex: number, large: boolean, fs: number }[]} */
+  /** @type {{ text: string, firstItemIndex: number, itemIndexes: number[], large: boolean, fs: number }[]} */
   const chains = [];
   for (const start of lines) {
     let cur = start;
     const parts = [start];
     for (;;) {
+      const itemIndexes = [];
+      const seen = new Set();
+      for (const line of parts) {
+        for (const idx of line.itemIndexes) {
+          if (seen.has(idx)) continue;
+          seen.add(idx);
+          itemIndexes.push(idx);
+        }
+      }
       chains.push({
         text: parts.map((l) => l.text.trim()).join(' '),
-        firstItemIndex: start.itemIndexes[0],
+        firstItemIndex: itemIndexes[0] ?? start.itemIndexes[0],
+        itemIndexes,
         fs: Math.max(...parts.map((l) => l.fs)),
-        large: parts.every((l) => l.fs >= bodyFont * TITLE_FONT_RATIO),
+        large:
+          parts.some((l) => l.fs >= bodyFont * TITLE_FONT_RATIO) &&
+          parts.every(
+            (l) =>
+              l.fs >= bodyFont * TITLE_FONT_RATIO ||
+              isSectionKickerLine(l.text),
+          ),
       });
       if (parts.length >= MAX_CHAIN_LINES) break;
       const next = nextLineInColumn(lines, cur);

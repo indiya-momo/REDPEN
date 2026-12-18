@@ -3,6 +3,7 @@
  * 둘러보기 세션(indiya-guest-browse-v1)과 따로 둔다.
  * 작업 안내 말풍선·칩 삭제·프로젝트 이름 잠금은 켜지 않는다.
  */
+import { resetGuestDemoPdfLoadGate } from './guestDemoPdfLoadGate.js';
 
 const STORAGE_KEY = 'indiya-guest-entry-v1';
 const CHANGE_EVENT = 'indiya-guest-entry-change';
@@ -61,6 +62,7 @@ export function isGuestEntryActive() {
 }
 
 export function beginGuestEntry() {
+  resetGuestDemoPdfLoadGate();
   writeStore(true);
 }
 

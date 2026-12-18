@@ -20,7 +20,7 @@ import { TOC_BODY_RESULT_SOURCE } from './useTocBodyCheck.js';
  *   selectedInstance: import('../../lib/ruleEngine.js').MatchInstance | null,
  * }} options
  */
-function buildTocPageHighlights({
+export function buildTocPageHighlights({
   pageNum,
   pageData,
   results,
@@ -47,15 +47,30 @@ function buildTocPageHighlights({
   onPage.sort((a, b) => a.inst.index - b.inst.index);
   return onPage
     .map(({ inst, tip, isActiveGroup }) => {
+      const visualIndexes = Array.isArray(inst.visualItemIndexes)
+        ? inst.visualItemIndexes.filter((n) => Number.isInteger(n))
+        : [];
       const range = highlightRangeForInstance(pageData, inst);
-      if (!range) return null;
+      const visualRefs = visualIndexes.length
+        ? (pageData.itemRefs ?? []).filter((r) =>
+            visualIndexes.includes(r.itemIndex),
+          )
+        : [];
+      const visualRange = visualRefs.length
+        ? {
+            start: Math.min(...visualRefs.map((r) => r.start)),
+            end: Math.max(...visualRefs.map((r) => r.end)),
+          }
+        : null;
+      if (!range && !visualRange) return null;
       const primary = Boolean(
         isActiveGroup &&
           selectedInstance != null &&
           instancesMatch(inst, selectedInstance),
       );
       return {
-        ...range,
+        ...(visualRange ?? range),
+        ...(visualIndexes.length ? { itemIndexes: visualIndexes } : {}),
         primary,
         round: true,
         id: `${inst.pageNum}-${inst.index}-${inst.find}`,
