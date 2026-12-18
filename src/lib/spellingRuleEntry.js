@@ -128,6 +128,7 @@ export function spellingRuleNeedsLeadingHangulBoundary(rule) {
  * 다보면·다보니 KEEP은 `daboInsideCompoundKeep` 2차(추출본·Kiwi).
  */
 const SPELLING_EXACT_HAE_JIL_MURYEOP = '해질 무렵';
+const SPELLING_PREV_BATCHIM_FIND = '이예요';
 const SPELLING_EXACT_HAE_JIL_MURYEOP_RE =
   String.raw`해질[\s\u00A0\u200B\uFEFF]+무렵`;
 
@@ -158,7 +159,9 @@ export function buildSpellingCheckRuleFromBuiltIn(rule) {
         label,
       };
     }
-    return { ...rule, label, ...boundary, ...loanwordBoundary };
+    // 「이예요」: 받침 뒤(개월이예요)만 이에요로. 아이예요·나이예요는 바른 꼴이라 뺀다.
+    const prevBatchim = surface === SPELLING_PREV_BATCHIM_FIND ? { requirePrevBatchim: true } : {};
+    return { ...rule, label, ...boundary, ...loanwordBoundary, ...prevBatchim };
   }
 
   const alternation = compileSpellingFindsAlternation(finds);

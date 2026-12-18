@@ -1030,7 +1030,19 @@
     "tip": "표준국어대사전 '시간제한, 시간관념, 시간폭탄…' 등재",
     "dividerGroup": "A1",
     "dividerLabel": "표준국어대사전 등재(명사)",
-    "displayLabel": "시간^"
+    "displayLabel": "시간^",
+    "excludeWords": [
+      "시간 대 0",
+      "시간 대 1",
+      "시간 대 2",
+      "시간 대 3",
+      "시간 대 4",
+      "시간 대 5",
+      "시간 대 6",
+      "시간 대 7",
+      "시간 대 8",
+      "시간 대 9"
+    ]
   },
   {
     "find": "점심 때",
@@ -2355,12 +2367,37 @@
   },
   {
     "find": "이예요",
-    "replace": "이에요 또는 예요",
-    "enabled": false,
-    "tip": "(것)이예요' 가 아닌 '(것)이에요', 또는 줄임말인 '예요'로 적는다",
+    "replace": "이에요",
+    "enabled": true,
+    "tip": "받침 뒤에서는 '이에요'로 적는다(개월이에요). 받침 없는 말 뒤는 '예요'(아이예요)",
     "dividerGroup": "B1",
     "dividerLabel": "잘못된 표현(동사 · 형용사)",
-    "overlayReplace": "→이에요 또는 예요"
+    "overlayReplace": "→이에요"
+  },
+  {
+    "find": "짐작컨대",
+    "replace": "짐작건대",
+    "enabled": true,
+    "tip": "한글 맞춤법 제40항 붙임 2: 생각건대·짐작건대처럼 적는다",
+    "dividerGroup": "B1",
+    "dividerLabel": "잘못된 표현(동사 · 형용사)",
+    "overlayReplace": "→짐작건대"
+  },
+  {
+    "find": "라구요",
+    "replace": "라고요",
+    "finds": [
+      "라구요",
+      "하구요"
+    ],
+    "findReplaces": {
+      "하구요": "하고요"
+    },
+    "enabled": true,
+    "tip": "'-구요'가 아닌 '-고요'가 표준어",
+    "dividerGroup": "B1",
+    "dividerLabel": "잘못된 표현(동사 · 형용사)",
+    "displayLabel": "-구요→-고요"
   },
   {
     "find": "잠궈",
@@ -3012,6 +3049,33 @@
     "dividerLabel": "잘못된 표현(그 외)",
     "overlayReplace": "→치였",
     "displayLabel": "치었 → 치였"
+  },
+  {
+    "find": "거에요",
+    "replace": "거예요",
+    "enabled": true,
+    "tip": "'거'(것) 뒤에는 '예요'를 쓴다",
+    "dividerGroup": "B2",
+    "dividerLabel": "잘못된 표현(그 외)",
+    "overlayReplace": "→거예요"
+  },
+  {
+    "find": "걱정마",
+    "replace": "걱정 마",
+    "enabled": true,
+    "tip": "'마'는 '말다'의 명령형으로 앞말과 띄어 쓴다",
+    "dividerGroup": "B2",
+    "dividerLabel": "잘못된 표현(그 외)",
+    "overlayReplace": "→걱정 마"
+  },
+  {
+    "find": "조금식",
+    "replace": "조금씩",
+    "enabled": true,
+    "tip": "'-씩'을 '-식'으로 잘못 적은 꼴",
+    "dividerGroup": "B2",
+    "dividerLabel": "잘못된 표현(그 외)",
+    "overlayReplace": "→조금씩"
   },
   {
     "find": "가디건",

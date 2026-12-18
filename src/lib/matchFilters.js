@@ -4,6 +4,16 @@ export function normalizeSpaces(s) {
 }
 
 /** @param {string} ch */
+/**
+ * 받침 있는 한글 음절인지. 「이예요」는 받침 뒤(개월이예요)만 잡고 아이예요는 둔다.
+ * @param {string} ch
+ */
+export function isBatchimSyllable(ch) {
+  const code = String(ch ?? '').charCodeAt(0);
+  if (!(code >= 0xac00 && code <= 0xd7a3)) return false;
+  return (code - 0xac00) % 28 !== 0;
+}
+
 export function isHangulOrWordChar(ch) {
   if (!ch) return false;
   return /[\p{L}\p{N}]/u.test(ch);
@@ -187,6 +197,12 @@ export function shouldSkipMatch(rule, match, sourceText) {
   const prefix = match[1] ?? '';
   const matchedRaw = match[0] ?? '';
   const matched = normalizeSpaces(matchedRaw);
+
+  if (rule.requirePrevBatchim && sourceText != null && match.index != null) {
+    const findAt = matchedRaw.indexOf(String(rule.find ?? ''));
+    const at = match.index + Math.max(0, findAt);
+    if (!isBatchimSyllable(sourceText.charAt(at - 1))) return true;
+  }
 
   if (
     rule.excludeWords?.length &&

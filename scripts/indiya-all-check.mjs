@@ -88,6 +88,26 @@ function writeTsv(filePath, lines) {
   writeFileSync(filePath, lines.join('\n'), 'utf8')
 }
 
+/** ⑤ 외래어 이름 표기 통일 (패트리샤/페트리샤) → name-variant.tsv */
+async function runLoanName5(pages, outPath) {
+  const { runLoanNameVariantUnifyInApp } = await import(
+    '../src/lib/loanNameVariant/runInApp.js'
+  )
+  const groups = await runLoanNameVariantUnifyInApp(pages)
+  const lines = [['번호', '쪽', '입력', '대치어', '묶음', '도움말'].join('\t')]
+  for (const g of groups) {
+    for (const inst of g.instances ?? []) {
+      lines.push(
+        ['⑤', inst.pageNum, inst.matchedText, inst.suggestedText, g.label, g.tip]
+          .map((v) => String(v ?? '').replace(/[\t\n]/g, ' '))
+          .join('\t'),
+      )
+    }
+  }
+  writeTsv(outPath, lines)
+  console.log('name-variant', groups.length)
+}
+
 async function bootKiwi() {
   const { loadKiwiNode, resolveKiwiNodePaths } = await import(
     '../src/lib/kiwiMorph/loadNode.js'
@@ -700,6 +720,7 @@ async function main() {
   await runSpelling123(pages, spellingPath)
   await runBonBojo4(pages, bonbojoPath)
   await runUnify5(pages, unifyPath)
+  await runLoanName5(pages, path.join(outDir, 'name-variant.tsv'))
   await writeIndiyaExportXlsx(outDir)
 
   console.log('\n=== done ①~⑤ ===')

@@ -8,7 +8,7 @@
  * kiwi-jungdo: 앞말에 붙은 정도/NNG
  * kiwi-depend: 체언 뒤 띄어 쓴 만큼·뿐·대로, 관형형 뒤 붙여 쓴 것
  * kiwi-gatda: 체언 뒤 붙여 쓴 같/VA (사전형 X같다·같이/MAG는 버림)
- * kiwi-aniyo: 아니오/IC
+ * kiwi-aniyo: 아니오/IC, 또는 따옴표 안에 홀로 쓴 대답 「“아니오.”」(마침표가 붙으면 Kiwi가 아니/VCN으로 봄)
  * kiwi-verb: 겹치는 토큰이 용언
  * kiwi-nnb: 주기/NNB · 주년/NNB
  * 분석이 없으면 그 후보는 버린다.
@@ -158,6 +158,19 @@ function isRegisteredGatdaLemma(analyzed, stemPos, stem) {
 }
 
 /**
+ * 따옴표 안에 홀로 쓴 대답 「“아니오.”」「‘아니오’」. 마침표가 붙으면 Kiwi가 「아니/VCN+오」로 나눠
+ * IC 판정이 빠지므로, 여는 따옴표 바로 뒤 + (문장 부호) + 닫는 따옴표면 대답으로 본다(베이비 위스퍼 9757줄).
+ * @param {string} surface
+ * @param {number} stemPos
+ * @param {string} stem
+ */
+function isQuotedAniyoAnswer(surface, stemPos, stem) {
+  const before = String(surface ?? '').slice(0, stemPos);
+  const after = String(surface ?? '').slice(stemPos + String(stem ?? '').length);
+  return /[“‘"']$/.test(before) && /^[.?!…,]*[”’"']/.test(after);
+}
+
+/**
  * @param {string} mode
  * @param {{ tokens?: { str?: string, tag?: string, position?: number, length?: number }[] } | null | undefined} analyzed
  * @param {string} surface
@@ -210,6 +223,7 @@ export function isKiwiCautionHit(mode, analyzed, surface, stemPos, stem) {
     return before !== '' && !/\s/.test(before);
   }
   if (mode === 'kiwi-aniyo') {
+    if (isQuotedAniyoAnswer(surface, stemPos, stem)) return true;
     return hits.some(
       (token) => token.str === '아니오' && tagBase(token.tag) === 'IC',
     );

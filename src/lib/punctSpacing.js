@@ -165,9 +165,10 @@ export function findPunctSpacingHitsWith(text, analyzeTokens) {
   }
 
   // 3c) 닫는 부호·따옴표 + 공백 + 조사·이다 (뒤 한글 이어짐 제외)
+  //     줄 끝 공백 없이 다음 줄로 이어지는 낱말(「’ 만⏎일」 = 만일)도 이어짐으로 본다.
   {
     const re = new RegExp(
-      `(${CLOSE_MARK_CLASS})[ \\t]+(${AFTER_CLOSE_ALT})(?![가-힣])`,
+      `(${CLOSE_MARK_CLASS})[ \\t]+(${AFTER_CLOSE_ALT})(?![가-힣]|\\r?\\n[가-힣])`,
       'g',
     );
     let m;

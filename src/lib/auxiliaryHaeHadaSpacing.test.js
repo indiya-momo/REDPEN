@@ -71,4 +71,9 @@ describe('verb-hada — 앞말이 줄에서 갈린 「-해하다」 띄움', () 
     expect(hitsOn('아기를 위\n해 하던 일을 멈춘다.')).toEqual([]);
     expect(hitsOn('그 마음을 이\n해 하지 못했다.')).toEqual([]);
   });
+
+  it('보조용언 바로 뒤에 괄호가 붙어도 잡는다 (베이비 위스퍼 9537줄)', () => {
+    expect(hitsOn('낮에 지나치게 피곤해 한다(24퍼센트).')).toEqual(['피곤해 한다']);
+    expect(hitsOn('아기가 지루해 했다) 그래서')).toEqual(['지루해 했다']);
+  });
 });

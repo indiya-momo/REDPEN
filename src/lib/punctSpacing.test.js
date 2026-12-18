@@ -116,6 +116,16 @@ describe('findPunctSpacingHits — 닫는 부호·가운뎃점·단위 점', () 
     expect(findPunctSpacingHits('《경주멍》 은은히')).toEqual([]);
   });
 
+  it('줄 끝 공백 없이 다음 줄로 이어진 낱말(’ 만⏎일 = 만일)은 KEEP (베이비 위스퍼 9516줄)', () => {
+    expect(findPunctSpacingHits('‘어떻게 될까?’ 만\n일 40분 동안 하다가')).toEqual([]);
+  });
+
+  it('줄 끝 공백 뒤 줄바꿈이면 낱말이 끝난 것이라 조사로 잡는다', () => {
+    expect(findPunctSpacingHits('‘이것’ 만 \n보면 된다').map((h) => h.suggestedText)).toEqual([
+      '’만',
+    ]);
+  });
+
   it('내함· 사리병 → 내함·사리병 · 양쪽 띄운 가운뎃점은 KEEP', () => {
     expect(findPunctSpacingHits('사리 내함· 사리병')).toEqual([
       expect.objectContaining({

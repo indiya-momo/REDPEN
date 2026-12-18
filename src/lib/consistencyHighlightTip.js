@@ -1,5 +1,9 @@
 import { formatConsistencyListLabel } from './patternDisplayLabels.js';
 import {
+  isLoanNameVariantGroup,
+  LOAN_NAME_VARIANT_GRADE,
+} from './loanNameVariant/buildGroups.js';
+import {
   getConsistencyUnifyPinnedTailWord,
   isConsistencyUnifyResultGroup,
   resolveConsistencyGroupTailWord,
@@ -61,6 +65,13 @@ export function getConsistencyResultCardParts(group, customRules = []) {
     return {
       badge: '공통 항목 찾기',
       label: consistencyFindDisplayLabel(group),
+    };
+  }
+
+  if (isLoanNameVariantGroup(group)) {
+    return {
+      badge: LOAN_NAME_VARIANT_GRADE,
+      label: String(group.groupDisplayLabel ?? group.label ?? ''),
     };
   }
 

@@ -382,6 +382,13 @@ describe('isKiwiCautionHit', () => {
     ).toBe(false);
   });
 
+  it('따옴표 안에 홀로 쓴 「“아니오.”」는 VCN으로 나뉘어도 남긴다 (베이비 위스퍼 9757줄)', () => {
+    const vcn = { tokens: [token('아니', 'VCN', 1), token('오', 'EF', 3, 1)] };
+    expect(isKiwiCautionHit('kiwi-aniyo', vcn, '“아니오.”라고', 1, '아니오')).toBe(true);
+    expect(isKiwiCautionHit('kiwi-aniyo', vcn, '‘아니오’라고', 1, '아니오')).toBe(true);
+    expect(isKiwiCautionHit('kiwi-aniyo', vcn, '“그렇지 아니오.”', 5, '아니오')).toBe(false);
+  });
+
   it('용언 토큰만 남기고 하늘이는 버린다', () => {
     expect(
       isKiwiCautionHit(
