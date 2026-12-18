@@ -194,9 +194,10 @@ function TocBodyResultCard({
               instances={group.instances}
               currentPage={currentPage}
               selectedInstance={selectedInstance}
-              formatPageLabel={(systemPage) => {
+              formatPageLabel={(systemPage, chipInst) => {
                 if (group.tocHashira) {
-                  const inst = group.instances.find((i) => i.pageNum === systemPage);
+                  const inst =
+                    chipInst ?? group.instances.find((i) => i.pageNum === systemPage);
                   const print =
                     inst?.printPage ?? tocResultDisplayPage(group);
                   return print != null

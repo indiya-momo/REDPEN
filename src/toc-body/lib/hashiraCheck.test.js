@@ -480,6 +480,43 @@ describe('surveyHashiraPlacement', () => {
     expect(missing.instances.map((i) => i.printPage)).toEqual([15]);
   });
 
+  it('짝수쪽 부 이름·홀수쪽 장 이름이면 자리를 쪽마다 따로 본다', () => {
+    const mixed = [
+      { title: '1부 바다', label: '1부', kind: 'bu', start: 1, end: 20, tocPage: 1 },
+      { title: '1장 산책', label: '1장', kind: 'jang', start: 1, end: 20, tocPage: 1 },
+    ];
+    const map = new Map();
+    for (let p = 1; p <= 20; p++) {
+      const slots =
+        p === 8
+          ? []
+          : [
+              p % 2
+                ? { text: '1장 산책', v: 'top', h: 'right' }
+                : { text: '1부 바다', v: 'top', h: 'left' },
+            ];
+      map.set(p, { pageNum: p, slots, hasText: true, hasFolio: true });
+    }
+    const groups = surveyHashiraPlacement(map, mixed);
+    expect(groups.map((g) => [g.hashiraIssue, g.hashiraSlot])).toEqual([
+      ['listed', '홀수쪽 위 오른쪽'],
+      ['listed', '짝수쪽 위 왼쪽'],
+      ['missing-page', '짝수쪽 위 왼쪽'],
+    ]);
+    expect(groups[2].instances.map((i) => i.printPage)).toEqual([8]);
+  });
+
+  it('펼침면 한 파일 쪽의 두 면주는 쪽마다 따로 구분된다', () => {
+    const map = book();
+    for (const [p, cell] of map) cell.pageNum = Math.ceil(p / 2);
+    const listed = surveyHashiraPlacement(map, ranges).filter(
+      (g) => g.hashiraIssue === 'listed',
+    );
+    const all = listed.flatMap((g) => g.instances);
+    const keys = all.map((i) => `${i.pageNum}:${i.index}:${i.matchedText}`);
+    expect(new Set(keys).size).toBe(all.length);
+  });
+
   it('「Ⅰ. 바다」처럼 번호 붙은 면주도 장 이름으로 본다', () => {
     const roman = [
       { title: 'PART Ⅰ 바다', label: 'PART Ⅰ', kind: 'bu', start: 1, end: 10, tocPage: 1 },

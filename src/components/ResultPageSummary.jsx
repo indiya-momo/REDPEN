@@ -270,7 +270,7 @@ export function formatResultPagesExpandLabel(
  *   instances: import('../lib/ruleEngine.js').MatchInstance[],
  *   currentPage: number,
  *   selectedInstance?: import('../lib/ruleEngine.js').MatchInstance | null,
- *   formatPageLabel?: (systemPage: number) => string,
+ *   formatPageLabel?: (systemPage: number, inst?: object) => string,
  *   onSelectPage: (pageNum: number) => void,
  *   onSelectInstance?: (inst: import('../lib/ruleEngine.js').MatchInstance) => void,
  *   isInstanceVisible?: (inst: import('../lib/ruleEngine.js').MatchInstance) => boolean,
@@ -549,7 +549,7 @@ export default function ResultPageSummary({
  *   entry: InstancePillEntry,
  *   currentPage: number,
  *   selectedInstance: import('../lib/ruleEngine.js').MatchInstance | null,
- *   formatPageLabel: (systemPage: number) => string,
+ *   formatPageLabel: (systemPage: number, inst?: object) => string,
  *   isInstanceVisible: (inst: import('../lib/ruleEngine.js').MatchInstance) => boolean,
  *   onSelectPage: (pageNum: number) => void,
  *   onSelectInstance?: (inst: import('../lib/ruleEngine.js').MatchInstance) => void,
@@ -569,7 +569,11 @@ function InstancePill({
   chipClass = '',
 }) {
   const { inst, indexOnPage, totalOnPage } = entry;
-  const fragmentLabel = getInstanceFragmentLabel(indexOnPage, totalOnPage);
+  // 면주처럼 인쇄 쪽(printPage)을 따로 가진 칩은 쪽 번호로 구분되니 「1/2」를 붙이지 않는다
+  const fragmentLabel =
+    inst.printPage != null
+      ? null
+      : getInstanceFragmentLabel(indexOnPage, totalOnPage);
   const visible = isInstanceVisible(inst);
   const selected =
     selectedInstance != null && instancesMatch(inst, selectedInstance);
@@ -610,7 +614,11 @@ function InstancePill({
             }
           }}
         >
-          <span className="page-chip__page">{formatPageLabel(inst.pageNum)}</span>
+          <span className="page-chip__page">
+            {inst.printPage != null
+              ? formatPageLabel(inst.pageNum, inst)
+              : formatPageLabel(inst.pageNum)}
+          </span>
           {fragmentLabel ? (
             <span className="page-chip__bundle page-chip__bundle--fragment">
               {fragmentLabel}

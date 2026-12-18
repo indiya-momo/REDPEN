@@ -817,18 +817,50 @@ export function surveyHashiraPlacement(byPrint, ranges) {
     }
   }
 
-  // 장 이름과 같은 자리에 늘 같은 글(「부록」)이 오면 그것도 장 이름으로 본다
-  const slotKey = (hits) => {
-    const par = mostCommon(hits.map((h) => (h.print % 2 ? 'odd' : 'even')));
-    const v = mostCommon(hits.map((h) => h.slot.v));
-    const h = mostCommon(hits.map((x) => x.slot.h).filter((x) => x !== 'unknown')) ?? 'unknown';
-    return `${par}|${v}|${h}`;
+  /** @param {{ print: number }} h */
+  const parityOf = (h) => (h.print % 2 ? 'odd' : 'even');
+  /**
+   * 홀수쪽·짝수쪽이 둘 다 넉넉하면(각 20% 이상) 쪽마다 자리를 따로 본다
+   * (짝수쪽 왼쪽 부 이름 · 홀수쪽 오른쪽 장 이름). 아니면 많은 쪽 하나로 본다.
+   * @param {{ print: number, pageNum: number, slot: HashiraSlot }[]} hits
+   * @returns {{ parity: 'odd' | 'even', hits: typeof hits, all: typeof hits }[]}
+   */
+  const splitByParity = (hits) => {
+    const odd = hits.filter((h) => parityOf(h) === 'odd');
+    const even = hits.filter((h) => parityOf(h) === 'even');
+    if (odd.length >= hits.length * 0.2 && even.length >= hits.length * 0.2) {
+      return [
+        { parity: 'odd', hits: odd, all: odd },
+        { parity: 'even', hits: even, all: even },
+      ];
+    }
+    return [{ parity: odd.length >= even.length ? 'odd' : 'even', hits, all: hits }];
   };
+  /** @param {{ slot: HashiraSlot }[]} hits */
+  const domSlotOf = (hits) => ({
+    v: mostCommon(hits.map((h) => h.slot.v)),
+    h:
+      mostCommon(hits.map((x) => x.slot.h).filter((x) => x !== 'unknown')) ??
+      'unknown',
+  });
+  /** @param {{ print: number, slot: HashiraSlot }[]} hits */
+  const slotKeys = (hits) =>
+    new Set(
+      splitByParity(hits).map((part) => {
+        const own = part.hits.filter((h) => parityOf(h) === part.parity);
+        const d = domSlotOf(own);
+        return `${part.parity}|${d.v}|${d.h}`;
+      }),
+    );
+
+  // 장 이름과 같은 자리에 늘 같은 글(「부록」)이 오면 그것도 장 이름으로 본다
   const chapterRole = roles.get('chapter');
   if (chapterRole) {
-    const key = slotKey(chapterRole.hits);
+    const keys = slotKeys(chapterRole.hits);
     for (const role of [...roles.values()]) {
-      if (role.chapter || slotKey(role.hits) !== key) continue;
+      if (role.chapter) continue;
+      const own = slotKeys(role.hits);
+      if (![...own].every((k) => keys.has(k))) continue;
       const have = new Set(chapterRole.hits.map((h) => h.print));
       for (const h of role.hits) if (!have.has(h.print)) chapterRole.hits.push(h);
       roles.delete(role.key);
@@ -851,92 +883,88 @@ export function surveyHashiraPlacement(byPrint, ranges) {
   /** @type {TocBodyGroup[]} */
   const groups = [];
   for (const role of roles.values()) {
-    const hits = role.hits;
-    const parities = hits.map((h) => (h.print % 2 ? 'odd' : 'even'));
-    const parity = mostCommon(parities);
-    const sameParityShare =
-      parities.filter((x) => x === parity).length / parities.length;
-    /** @type {'odd' | 'even' | 'both'} */
-    const domParity = sameParityShare >= 0.8 ? parity : 'both';
-    const domV = mostCommon(hits.map((h) => h.slot.v));
-    const domH =
-      mostCommon(hits.map((h) => h.slot.h).filter((h) => h !== 'unknown')) ??
-      'unknown';
-    const first = hits[0].print;
-    const last = hits.at(-1).print;
+    const parts = splitByParity(role.hits);
+    for (const part of parts) {
+      const hits = part.hits;
+      const domParity = part.parity;
+      const own = hits.filter((h) => parityOf(h) === domParity);
+      const { v: domV, h: domH } = domSlotOf(own);
+      const first = hits[0].print;
+      const last = hits.at(-1).print;
+      const keySuffix = parts.length > 1 ? `:${domParity}` : '';
 
-    // 늘 같은 글인데 띄엄띄엄(그 쪽들의 절반 미만)이면 면주가 아니라 본문 되풀이로 본다
-    if (!role.chapter) {
-      const slotsInSpan = prints.filter(
-        (p) =>
-          p >= first &&
-          p <= last &&
-          (domParity === 'both' || (p % 2 ? 'odd' : 'even') === domParity) &&
-          !exempt(p),
-      ).length;
-      if (hits.length < Math.max(3, slotsInSpan * 0.5)) continue;
-    }
+      // 늘 같은 글인데 띄엄띄엄(그 쪽들의 절반 미만)이면 면주가 아니라 본문 되풀이로 본다
+      if (!role.chapter) {
+        const slotsInSpan = prints.filter(
+          (p) =>
+            p >= first &&
+            p <= last &&
+            (p % 2 ? 'odd' : 'even') === domParity &&
+            !exempt(p),
+        ).length;
+        if (own.length < Math.max(3, slotsInSpan * 0.5)) continue;
+      }
 
-    const slotDesc = describeHashiraSlot(domParity, domV, domH);
-    const label = role.chapter ? '장 이름' : role.text;
-    const names = role.chapter
-      ? [...new Set(hits.map((h) => normSpace(h.slot.text)))]
-      : [];
-    const instOf = (h, text) => ({
-      pageNum: h.pageNum,
-      matchedText: text,
-      startIndex: 0,
-      endIndex: 0,
-      printPage: h.print,
-    });
-    groups.push({
-      find: `toc-hashira:listed:${role.key}`,
-      label,
-      patternKind: 'toc-body',
-      tocStatus: 'match',
-      tocLineIndex: -1,
-      tocHashira: true,
-      hashiraIssue: 'listed',
-      hashiraSlot: slotDesc,
-      hashiraSpan: { first, last, count: hits.length },
-      hashiraNames: names,
-      tocListedPage: first,
-      instances: hits.map((h) => instOf(h, normSpace(h.slot.text))),
-    });
-
-    const off = hits.filter((h) => {
-      // 장 시작 쪽의 큰 제목은 면주가 아니다
-      if (starts.has(h.print)) return false;
-      const par = h.print % 2 ? 'odd' : 'even';
-      if (domParity !== 'both' && par !== domParity) return true;
-      if (h.slot.v !== domV) return true;
-      return h.slot.h !== 'unknown' && domH !== 'unknown' && h.slot.h !== domH;
-    });
-    if (off.length) {
+      const slotDesc = describeHashiraSlot(domParity, domV, domH);
+      const label = role.chapter ? '장 이름' : role.text;
+      const names = role.chapter
+        ? [...new Set(hits.map((h) => normSpace(h.slot.text)))]
+        : [];
+      const instOf = (h, text) => ({
+        pageNum: h.pageNum,
+        matchedText: text,
+        startIndex: 0,
+        endIndex: 0,
+        // 펼침면은 한 파일 쪽에 두 쪽 — 쪽마다 따로 숨기고 고를 수 있게
+        index: h.print,
+        printPage: h.print,
+      });
       groups.push({
-        find: `toc-hashira:position:${role.key}`,
+        find: `toc-hashira:listed:${role.key}${keySuffix}`,
         label,
         patternKind: 'toc-body',
-        tocStatus: 'mismatch',
+        tocStatus: 'match',
         tocLineIndex: -1,
         tocHashira: true,
-        hashiraIssue: 'position',
+        hashiraIssue: 'listed',
         hashiraSlot: slotDesc,
-        tocListedPage: off[0].print,
-        instances: off.map((h) =>
-          instOf(
-            h,
-            `${normSpace(h.slot.text)} · ${describeHashiraSlot(
-              h.print % 2 ? 'odd' : 'even',
-              h.slot.v,
-              h.slot.h,
-            )}`,
-          ),
-        ),
+        hashiraSpan: { first, last, count: hits.length },
+        hashiraNames: names,
+        tocListedPage: first,
+        instances: hits.map((h) => instOf(h, normSpace(h.slot.text))),
       });
-    }
 
-    if (domParity !== 'both') {
+      const off = hits.filter((h) => {
+        // 장 시작 쪽의 큰 제목은 면주가 아니다
+        if (starts.has(h.print)) return false;
+        if (parityOf(h) !== domParity) return true;
+        if (h.slot.v !== domV) return true;
+        return h.slot.h !== 'unknown' && domH !== 'unknown' && h.slot.h !== domH;
+      });
+      if (off.length) {
+        groups.push({
+          find: `toc-hashira:position:${role.key}${keySuffix}`,
+          label,
+          patternKind: 'toc-body',
+          tocStatus: 'mismatch',
+          tocLineIndex: -1,
+          tocHashira: true,
+          hashiraIssue: 'position',
+          hashiraSlot: slotDesc,
+          tocListedPage: off[0].print,
+          instances: off.map((h) =>
+            instOf(
+              h,
+              `${normSpace(h.slot.text)} · ${describeHashiraSlot(
+                parityOf(h),
+                h.slot.v,
+                h.slot.h,
+              )}`,
+            ),
+          ),
+        });
+      }
+
       const have = new Set(hits.map((h) => h.print));
       const lacking = prints.filter(
         (p) =>
@@ -949,7 +977,7 @@ export function surveyHashiraPlacement(byPrint, ranges) {
       );
       if (lacking.length) {
         groups.push({
-          find: `toc-hashira:missing-page:${role.key}`,
+          find: `toc-hashira:missing-page:${role.key}${keySuffix}`,
           label,
           patternKind: 'toc-body',
           tocStatus: 'missing',
@@ -963,6 +991,7 @@ export function surveyHashiraPlacement(byPrint, ranges) {
             matchedText: '',
             startIndex: 0,
             endIndex: 0,
+            index: p,
             printPage: p,
           })),
         });
@@ -1039,6 +1068,7 @@ export function groupHashiraFindings(findings) {
       matchedText: f.found ?? '',
       startIndex: 0,
       endIndex: 0,
+      index: f.printPage,
       printPage: f.printPage,
     });
     // 묶음 표시 쪽수는 첫 문제 쪽
