@@ -5,8 +5,13 @@ import {
   groupHashiraFindings,
   isHashiraCandidate,
   judgeHashira,
+  readEdgeLines,
   runHashiraCheck,
+  surveyHashiraPlacement,
 } from './hashiraCheck.js';
+
+/** 찾은 면주 목록(listed)을 뺀 문제만 */
+const problemsOf = (groups) => groups.filter((g) => g.hashiraIssue !== 'listed');
 
 describe('buildHashiraChapterRanges / expectedHashiraChapter', () => {
   it('쪽수 있는 이름표+제목만 구간으로 두고, 쪽 P는 덮는 장에 속한다', () => {
@@ -280,7 +285,7 @@ describe('runHashiraCheck', () => {
         { str: '23', transform: [8, 0, 0, 8, 500, 20] },
       ],
     };
-    expect(runHashiraCheck([page], toc, null, undefined, label)).toEqual([]);
+    expect(problemsOf(runHashiraCheck([page], toc, null, undefined, label))).toEqual([]);
   });
 
   it('가장자리에 하시라가 없으면 결과를 만들지 않는다', () => {
@@ -290,7 +295,7 @@ describe('runHashiraCheck', () => {
       items: [{ str: '21', transform: [8, 0, 0, 8, 500, 20] }],
     };
     const label = (p) => (p === 11 ? '21' : String(p));
-    expect(runHashiraCheck([page], toc, null, undefined, label)).toEqual([]);
+    expect(problemsOf(runHashiraCheck([page], toc, null, undefined, label))).toEqual([]);
   });
 
   it('다음 장 쪽인데 이전 장 면주면 장 소속 문제', () => {
@@ -307,7 +312,7 @@ describe('runHashiraCheck', () => {
       ],
     };
     const label = (p) => (p === 20 ? '40' : String(p));
-    const groups = runHashiraCheck([page], toc, null, undefined, label);
+    const groups = problemsOf(runHashiraCheck([page], toc, null, undefined, label));
     expect(groups).toHaveLength(1);
     expect(groups[0].hashiraIssue).toBe('chapter');
   });
@@ -334,9 +339,9 @@ describe('runHashiraCheck', () => {
       { title: '3장 셋째', label: '3장', kind: 'jang', start: 25, end: 40, tocPage: 25 },
     ];
     const tocPro = '2부 무엇이 우리를 변하게 만들었는가\n3장 셋째 25';
-    const groups = runHashiraCheck([page], tocPro, null, undefined, label, {
-      ranges,
-    });
+    const groups = problemsOf(
+      runHashiraCheck([page], tocPro, null, undefined, label, { ranges }),
+    );
     // 도비라 면주 「2부 무엇이…」는 부 제목과 비교해 통과 (「2부 도비라」와 비교하지 않음)
     expect(groups).toHaveLength(0);
 
@@ -398,5 +403,95 @@ describe('buildHashiraChapterRanges — 앞뒤 차례·쪽 없는 장·낱말', 
       index,
     );
     expect(ranges.find((r) => r.kind === 'jang')?.start).toBe(10);
+  });
+});
+
+describe('readEdgeLines', () => {
+  it('짧은 번호와 긴 제목이 붙어 있으면 한 줄로 읽는다', () => {
+    const item = (str, x, width, y = 800) => ({
+      str,
+      width,
+      transform: [10, 0, 0, 10, x, y],
+    });
+    const lines = readEdgeLines({
+      pageNum: 1,
+      text: '',
+      items: [
+        item('Ⅱ', 300, 8),
+        item('. 바다 산책 기록', 310, 120),
+        item('본문', 100, 20, 400),
+        item('41', 500, 10, 40),
+      ],
+    });
+    expect(lines.map((l) => [l.text, l.side])).toEqual([
+      ['Ⅱ. 바다 산책 기록', 'top'],
+      ['41', 'bottom'],
+    ]);
+  });
+});
+
+describe('surveyHashiraPlacement', () => {
+  const ranges = [
+    { title: '1장 바다', label: '1장', kind: 'jang', start: 1, end: 10, tocPage: 1 },
+    { title: '2장 산책', label: '2장', kind: 'jang', start: 11, end: 20, tocPage: 11 },
+  ];
+  /** 짝수쪽 위 왼쪽 책 제목, 홀수쪽 위 오른쪽 장 이름 */
+  const book = (overrides = {}) => {
+    const map = new Map();
+    for (let p = 1; p <= 20; p++) {
+      const chapter = p <= 10 ? '1장 바다' : '2장 산책';
+      const slots =
+        p % 2
+          ? [{ text: chapter, v: 'top', h: 'right' }]
+          : [{ text: '산책 기록', v: 'top', h: 'left' }];
+      map.set(p, { pageNum: p, slots, hasText: true, hasFolio: true });
+    }
+    for (const [p, slots] of Object.entries(overrides)) {
+      map.set(Number(p), { pageNum: Number(p), slots, hasText: true, hasFolio: true });
+    }
+    return map;
+  };
+
+  it('찾은 면주를 종류별로 한 줄씩 모은다', () => {
+    const groups = surveyHashiraPlacement(book(), ranges);
+    expect(
+      groups.map((g) => [g.label, g.hashiraIssue, g.hashiraSlot, g.hashiraSpan]),
+    ).toEqual([
+      ['장 이름', 'listed', '홀수쪽 위 오른쪽', { first: 1, last: 19, count: 10 }],
+      ['산책 기록', 'listed', '짝수쪽 위 왼쪽', { first: 2, last: 20, count: 10 }],
+    ]);
+    expect(groups[0].hashiraNames).toEqual(['1장 바다', '2장 산책']);
+  });
+
+  it('자리가 다른 쪽과 빠진 쪽을 따로 표시한다 (장 시작 쪽은 빠져도 괜찮다)', () => {
+    const groups = surveyHashiraPlacement(
+      book({
+        7: [{ text: '1장 바다', v: 'bottom', h: 'right' }],
+        11: [],
+        15: [],
+      }),
+      ranges,
+    );
+    const position = groups.find((g) => g.hashiraIssue === 'position');
+    expect(position.instances.map((i) => [i.printPage, i.matchedText])).toEqual([
+      [7, '1장 바다 · 홀수쪽 아래 오른쪽'],
+    ]);
+    const missing = groups.find((g) => g.hashiraIssue === 'missing-page');
+    expect(missing.instances.map((i) => i.printPage)).toEqual([15]);
+  });
+
+  it('「Ⅰ. 바다」처럼 번호 붙은 면주도 장 이름으로 본다', () => {
+    const roman = [
+      { title: 'PART Ⅰ 바다', label: 'PART Ⅰ', kind: 'bu', start: 1, end: 10, tocPage: 1 },
+      { title: 'PART Ⅱ 산책', label: 'PART Ⅱ', kind: 'bu', start: 11, end: 20, tocPage: 11 },
+    ];
+    const map = book();
+    for (const [p, cell] of map) {
+      if (p % 2) cell.slots = [{ text: p <= 10 ? 'Ⅰ. 바다' : 'Ⅱ. 산책', v: 'top', h: 'right' }];
+    }
+    const groups = surveyHashiraPlacement(map, roman);
+    expect(groups[0].label).toBe('장 이름');
+    expect(groups[0].hashiraNames).toEqual(['Ⅰ. 바다', 'Ⅱ. 산책']);
+    expect(groups.filter((g) => g.hashiraIssue !== 'listed')).toEqual([]);
   });
 });

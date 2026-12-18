@@ -366,6 +366,8 @@ export function editorialSheetIssueMarks(groups, index) {
   for (const group of groups ?? []) {
     /** @type {'mismatch' | 'missing' | 'hashira' | null} */
     let kind = null;
+    // 찾은 면주 목록은 문제가 아니다
+    if (group?.tocHashira && group.hashiraIssue === 'listed') continue;
     if (group?.tocHashira) kind = 'hashira';
     else if (group?.tocStatus === 'mismatch') kind = 'mismatch';
     else if (group?.tocStatus === 'missing') kind = 'missing';

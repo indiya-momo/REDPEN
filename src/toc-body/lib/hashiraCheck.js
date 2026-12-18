@@ -20,7 +20,8 @@ import {
 } from './printPageIndex.js';
 import { romanToAscii } from './titleNotation.js';
 
-/** @typedef {'absent' | 'chapter' | 'text'} HashiraIssue */
+/** @typedef {'absent' | 'chapter' | 'text' | 'listed' | 'position' | 'missing-page'} HashiraIssue */
+/** @typedef {{ text: string, v: 'top' | 'bottom', h: 'left' | 'center' | 'right' | 'unknown' }} HashiraSlot */
 /** @typedef {import('./tocBodyCheck.js').TocBodyGroup} TocBodyGroup */
 
 const EDGE_LINE_SLACK = 3;
@@ -51,6 +52,19 @@ function compactHashiraText(text) {
  * @param {string} a
  * @param {string} b
  */
+// 「Ⅰ. 바다」「2. 산책」처럼 앞에 붙은 번호
+const LEADING_ENUM_RE = /^\s*([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅪⅫ]+|[IVX]{1,5}|\d{1,2})\s*[.．]\s+(?=\S)/u;
+
+/**
+ * @param {string} text
+ * @returns {{ num: string, rest: string } | null}
+ */
+function splitLeadingEnum(text) {
+  const m = String(text ?? '').match(LEADING_ENUM_RE);
+  if (!m) return null;
+  return { num: romanToAscii(m[1]).toUpperCase(), rest: normSpace(text.slice(m[0].length)) };
+}
+
 function sameText(a, b) {
   const na = normSpace(a);
   const nb = normSpace(b);
@@ -466,7 +480,7 @@ function itemCenterX(item) {
 
 /**
  * @param {import('../../lib/pdfService.js').PageData} page
- * @returns {{ text: string, x: number, y: number }[]}
+ * @returns {{ text: string, x: number, y: number, x0: number, x1: number, side: 'top' | 'bottom' }[]}
  */
 export function readEdgeLines(page) {
   const items = (page.items ?? []).filter((it) => it.str?.trim());
@@ -478,53 +492,56 @@ export function readEdgeLines(page) {
       .filter(Boolean);
     if (!lines.length) return [];
     const edge = [];
-    if (lines[0]) edge.push({ text: lines[0], x: 0, y: 1000 });
+    if (lines[0]) edge.push({ text: lines[0], x: 0, y: 1000, x0: 0, x1: 0, side: 'top' });
     if (lines.length > 1 && lines[lines.length - 1] !== lines[0]) {
-      edge.push({ text: lines[lines.length - 1], x: 0, y: 0 });
+      edge.push({ text: lines[lines.length - 1], x: 0, y: 0, x0: 0, x1: 0, side: 'bottom' });
     }
     return edge;
   }
   const ys = items.map((it) => it.transform?.[5] ?? 0);
   const yMin = Math.min(...ys);
   const yMax = Math.max(...ys);
-  /** @type {{ x: number, y: number, str: string }[]} */
+  /** @type {{ x: number, x0: number, x1: number, y: number, str: string }[]} */
   const edgeItems = [];
   for (const it of items) {
     const y = it.transform?.[5] ?? 0;
     if (y > yMin + EDGE_LINE_SLACK && y < yMax - EDGE_LINE_SLACK) continue;
-    edgeItems.push({ x: itemCenterX(it), y, str: it.str });
+    const x0 = it.transform?.[4] ?? 0;
+    const cx = itemCenterX(it);
+    edgeItems.push({ x: cx, x0, x1: x0 + 2 * (cx - x0), y, str: it.str });
   }
-  edgeItems.sort((a, b) => b.y - a.y || a.x - b.x);
-  /** @type {{ text: string, x: number, y: number }[]} */
+  edgeItems.sort((a, b) => b.y - a.y || a.x0 - b.x0);
+  /** @type {{ text: string, x: number, y: number, x0: number, x1: number, side: 'top' | 'bottom' }[]} */
   const lines = [];
-  /** @type {{ parts: string[], xs: number[], y: number } | null} */
+  /** @type {{ parts: string[], xs: number[], x0: number, x1: number, y: number } | null} */
   let cur = null;
+  const flush = () => {
+    if (!cur) return;
+    lines.push({
+      text: normSpace(cur.parts.join('')),
+      x: (cur.x0 + cur.x1) / 2,
+      y: cur.y,
+      x0: cur.x0,
+      x1: cur.x1,
+      side: cur.y >= (yMin + yMax) / 2 ? 'top' : 'bottom',
+    });
+  };
   for (const it of edgeItems) {
+    // 조각 끝과 다음 조각 시작 사이로 잰다 — 가운데끼리 재면 짧은 「Ⅱ」와 긴 제목이 갈린다
     if (
       cur &&
       Math.abs(cur.y - it.y) <= EDGE_LINE_SLACK &&
-      it.x - Math.max(...cur.xs) < EDGE_X_GAP
+      it.x0 - cur.x1 < EDGE_X_GAP
     ) {
       cur.parts.push(it.str);
       cur.xs.push(it.x);
+      cur.x1 = Math.max(cur.x1, it.x1);
       continue;
     }
-    if (cur) {
-      lines.push({
-        text: normSpace(cur.parts.join('')),
-        x: cur.xs.reduce((a, b) => a + b, 0) / cur.xs.length,
-        y: cur.y,
-      });
-    }
-    cur = { parts: [it.str], xs: [it.x], y: it.y };
+    flush();
+    cur = { parts: [it.str], xs: [it.x], x0: it.x0, x1: it.x1, y: it.y };
   }
-  if (cur) {
-    lines.push({
-      text: normSpace(cur.parts.join('')),
-      x: cur.xs.reduce((a, b) => a + b, 0) / cur.xs.length,
-      y: cur.y,
-    });
-  }
+  flush();
   return lines;
 }
 
@@ -571,11 +588,13 @@ export function isHashiraCandidate(text, expectedTitle = null) {
     if (rest && sameText(t, rest)) return true;
   }
   // 짧은·문장 아닌 이름표 없는 가장자리 → 책 제목 후보 (판정에서 통과)
+  // 앞 번호의 마침표(「Ⅰ. 바다」)는 문장 부호로 보지 않는다
+  const body = splitLeadingEnum(t)?.rest ?? t;
   const compact = t.replace(/\s+/g, '');
   return (
     compact.length >= 2 &&
     compact.length <= 48 &&
-    !/[.。?!？]/.test(t)
+    !/[.。?!？]/.test(body)
   );
 }
 
@@ -622,6 +641,335 @@ export function readHashiraByPrintPage(page, stamp, expectedTitleOf) {
     if (better) out.set(print, text);
   }
   return out;
+}
+
+/**
+ * 쪽마다 면주 후보를 자리(위·아래, 왼·가운데·오른쪽)와 함께 모두 읽는다.
+ * @param {import('../../lib/pdfService.js').PageData} page
+ * @param {import('./printPageIndex.js').PrintPageStamp} stamp
+ * @returns {Map<number, { slots: HashiraSlot[], hasText: boolean, hasFolio: boolean }>}
+ */
+export function readHashiraSlotsByPrintPage(page, stamp) {
+  /** @type {Map<number, { slots: HashiraSlot[], hasText: boolean, hasFolio: boolean, lo: number, hi: number }>} */
+  const out = new Map();
+  for (let p = stamp.printStart; p <= stamp.printEnd; p++) {
+    out.set(p, { slots: [], hasText: false, hasFolio: false, lo: Infinity, hi: -Infinity });
+  }
+  const single = stamp.printStart === stamp.printEnd;
+  const mid = single ? null : stamp.splitX ?? pageContentMidX(page);
+  /** @param {number} x */
+  const printAt = (x) =>
+    single
+      ? stamp.printStart
+      : printPageAtX(stamp, x) ??
+        (mid == null || x < mid ? stamp.printStart : stamp.printEnd);
+
+  const items = (page.items ?? []).filter((it) => it.str?.trim());
+  for (const it of items) {
+    const cell = out.get(printAt(itemCenterX(it)));
+    if (!cell) continue;
+    const x0 = it.transform?.[4] ?? 0;
+    const x1 = x0 + 2 * (itemCenterX(it) - x0);
+    cell.hasText = true;
+    cell.lo = Math.min(cell.lo, x0);
+    cell.hi = Math.max(cell.hi, x1);
+  }
+  if (!items.length && String(page.text ?? '').trim()) {
+    for (const cell of out.values()) cell.hasText = true;
+  }
+
+  for (const edge of readEdgeLines(page)) {
+    const cell = out.get(printAt(edge.x));
+    if (!cell) continue;
+    const text = stripTrailingHashiraPage(edge.text);
+    // 쪽 번호가 있는 쪽만 본문 쪽으로 본다 (판권·도비라는 보통 쪽 번호가 없다)
+    if (isPageNumberOnly(edge.text) || text !== normSpace(edge.text)) cell.hasFolio = true;
+    if (!isHashiraCandidate(text, null)) continue;
+    /** @type {HashiraSlot['h']} */
+    let h = 'unknown';
+    if (items.length && cell.hi > cell.lo) {
+      const rel = (edge.x - cell.lo) / (cell.hi - cell.lo);
+      h = rel < 0.35 ? 'left' : rel > 0.65 ? 'right' : 'center';
+    }
+    cell.slots.push({ text, v: edge.side, h });
+  }
+  /** @type {Map<number, { slots: HashiraSlot[], hasText: boolean, hasFolio: boolean }>} */
+  const res = new Map();
+  for (const [p, c] of out) {
+    res.set(p, { slots: c.slots, hasText: c.hasText, hasFolio: c.hasFolio });
+  }
+  return res;
+}
+
+const H_WORD = { left: '왼쪽', center: '가운데', right: '오른쪽', unknown: '' };
+
+/**
+ * 「홀수쪽 위 오른쪽」
+ * @param {'odd' | 'even' | 'both'} parity
+ * @param {'top' | 'bottom'} v
+ * @param {HashiraSlot['h']} h
+ */
+export function describeHashiraSlot(parity, v, h) {
+  const side = parity === 'odd' ? '홀수쪽' : parity === 'even' ? '짝수쪽' : '모든 쪽';
+  return [side, v === 'top' ? '위' : '아래', H_WORD[h]].filter(Boolean).join(' ');
+}
+
+/**
+ * @param {string} text
+ * @param {HashiraRange[]} ranges
+ */
+function matchesAnyRangeTitle(text, ranges) {
+  const en = splitLeadingEnum(text);
+  return ranges.some((r) => {
+    if (r.kind === 'gap' || r.kind === 'dovira') return false;
+    if (sameText(text, r.title)) return true;
+    const rest = r.label
+      ? normSpace(r.title.slice(r.title.indexOf(r.label) + r.label.length))
+      : '';
+    if (rest && sameText(text, rest)) return true;
+    // 책 제목 + 부·장 제목이 한 줄(「바다 이야기 1부 산책」)인 면주
+    const c = compactHashiraText(text);
+    const ct = compactHashiraText(r.title);
+    if (ct.length >= 4 && c.length > ct.length && c.endsWith(ct)) return true;
+    // 「Ⅱ. 산책」 ↔ 「PART Ⅱ 산책」: 번호와 뒤 제목이 모두 같아야 한다
+    if (en && rest && sameText(en.rest, rest)) {
+      const labelNum = String(r.label ?? '').match(/([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅪⅫ]+|[IVX]{1,5}|\d{1,3})\s*$/u);
+      return !labelNum || romanToAscii(labelNum[1]).toUpperCase() === en.num.replace(/^0+/, '');
+    }
+    return false;
+  });
+}
+
+/**
+ * @template T
+ * @param {T[]} list
+ * @returns {T | null}
+ */
+function mostCommon(list) {
+  /** @type {Map<T, number>} */
+  const counts = new Map();
+  for (const v of list) counts.set(v, (counts.get(v) ?? 0) + 1);
+  let best = null;
+  let n = 0;
+  for (const [v, c] of counts) {
+    if (c > n) {
+      best = v;
+      n = c;
+    }
+  }
+  return best;
+}
+
+/**
+ * 찾은 면주를 종류별로 모으고(장 이름 / 늘 같은 글), 자리가 다르거나 빠진 쪽을 찾는다.
+ * @param {Map<number, { pageNum: number, slots: HashiraSlot[], hasText: boolean, hasFolio?: boolean }>} byPrint
+ * @param {HashiraRange[]} ranges
+ * @returns {TocBodyGroup[]}
+ */
+export function surveyHashiraPlacement(byPrint, ranges) {
+  const all = [...byPrint.keys()].sort((a, b) => a - b);
+  if (!all.length) return [];
+  // 쪽 번호를 대부분 읽었으면 쪽 번호 없는 쪽(판권·도비라·전면 그림)은 뺀다
+  const withText = all.filter((p) => byPrint.get(p).hasText);
+  const withFolio = withText.filter((p) => byPrint.get(p).hasFolio);
+  const prints =
+    withText.length && withFolio.length >= withText.length * 0.5 ? withFolio : all;
+
+  /** @type {Map<string, { key: string, chapter: boolean, text: string, hits: { print: number, pageNum: number, slot: HashiraSlot }[] }>} */
+  const roles = new Map();
+  /** @type {Map<string, number>} */
+  const textPages = new Map();
+  for (const p of prints) {
+    const seen = new Set();
+    for (const slot of byPrint.get(p).slots) {
+      const c = compactHashiraText(slot.text);
+      if (seen.has(c)) continue;
+      seen.add(c);
+      textPages.set(c, (textPages.get(c) ?? 0) + 1);
+    }
+  }
+  for (const p of prints) {
+    const cell = byPrint.get(p);
+    const used = new Set();
+    for (const slot of cell.slots) {
+      // 「3부」처럼 이름표만 있는 줄은 장 시작 쪽 큰 제목이다
+      const onlyLabel = hashiraLabelPrefix(slot.text);
+      if (
+        onlyLabel &&
+        /[\dⅠ-Ⅻ]|^[IVX]+$|[^A-Z][IVX]+$/u.test(compactHashiraText(onlyLabel)) &&
+        compactHashiraText(onlyLabel) === compactHashiraText(slot.text)
+      ) {
+        continue;
+      }
+      const chapter =
+        !!hashiraLabelPrefix(slot.text) || matchesAnyRangeTitle(slot.text, ranges);
+      const c = compactHashiraText(slot.text);
+      if (!chapter && (textPages.get(c) ?? 0) < 3) continue;
+      const key = chapter ? 'chapter' : `fixed:${c}`;
+      if (used.has(key)) continue;
+      used.add(key);
+      let role = roles.get(key);
+      if (!role) {
+        role = { key, chapter, text: slot.text, hits: [] };
+        roles.set(key, role);
+      }
+      role.hits.push({ print: p, pageNum: cell.pageNum, slot });
+    }
+  }
+
+  // 장 이름과 같은 자리에 늘 같은 글(「부록」)이 오면 그것도 장 이름으로 본다
+  const slotKey = (hits) => {
+    const par = mostCommon(hits.map((h) => (h.print % 2 ? 'odd' : 'even')));
+    const v = mostCommon(hits.map((h) => h.slot.v));
+    const h = mostCommon(hits.map((x) => x.slot.h).filter((x) => x !== 'unknown')) ?? 'unknown';
+    return `${par}|${v}|${h}`;
+  };
+  const chapterRole = roles.get('chapter');
+  if (chapterRole) {
+    const key = slotKey(chapterRole.hits);
+    for (const role of [...roles.values()]) {
+      if (role.chapter || slotKey(role.hits) !== key) continue;
+      const have = new Set(chapterRole.hits.map((h) => h.print));
+      for (const h of role.hits) if (!have.has(h.print)) chapterRole.hits.push(h);
+      roles.delete(role.key);
+    }
+    chapterRole.hits.sort((a, b) => a.print - b.print);
+  }
+
+  // 장 시작 쪽·도비라·구간 밖은 면주가 빠져도 괜찮다
+  const starts = new Set(ranges.filter((r) => r.kind !== 'gap').map((r) => r.start));
+  /** @param {number} p */
+  const exempt = (p) => {
+    if (starts.has(p)) return true;
+    const covering = ranges.filter(
+      (r) => r.kind !== 'gap' && r.start <= p && (r.end == null || p <= r.end),
+    );
+    if (!covering.length) return true;
+    return covering.every((r) => r.kind === 'dovira');
+  };
+
+  /** @type {TocBodyGroup[]} */
+  const groups = [];
+  for (const role of roles.values()) {
+    const hits = role.hits;
+    const parities = hits.map((h) => (h.print % 2 ? 'odd' : 'even'));
+    const parity = mostCommon(parities);
+    const sameParityShare =
+      parities.filter((x) => x === parity).length / parities.length;
+    /** @type {'odd' | 'even' | 'both'} */
+    const domParity = sameParityShare >= 0.8 ? parity : 'both';
+    const domV = mostCommon(hits.map((h) => h.slot.v));
+    const domH =
+      mostCommon(hits.map((h) => h.slot.h).filter((h) => h !== 'unknown')) ??
+      'unknown';
+    const first = hits[0].print;
+    const last = hits.at(-1).print;
+
+    // 늘 같은 글인데 띄엄띄엄(그 쪽들의 절반 미만)이면 면주가 아니라 본문 되풀이로 본다
+    if (!role.chapter) {
+      const slotsInSpan = prints.filter(
+        (p) =>
+          p >= first &&
+          p <= last &&
+          (domParity === 'both' || (p % 2 ? 'odd' : 'even') === domParity) &&
+          !exempt(p),
+      ).length;
+      if (hits.length < Math.max(3, slotsInSpan * 0.5)) continue;
+    }
+
+    const slotDesc = describeHashiraSlot(domParity, domV, domH);
+    const label = role.chapter ? '장 이름' : role.text;
+    const names = role.chapter
+      ? [...new Set(hits.map((h) => normSpace(h.slot.text)))]
+      : [];
+    const instOf = (h, text) => ({
+      pageNum: h.pageNum,
+      matchedText: text,
+      startIndex: 0,
+      endIndex: 0,
+      printPage: h.print,
+    });
+    groups.push({
+      find: `toc-hashira:listed:${role.key}`,
+      label,
+      patternKind: 'toc-body',
+      tocStatus: 'match',
+      tocLineIndex: -1,
+      tocHashira: true,
+      hashiraIssue: 'listed',
+      hashiraSlot: slotDesc,
+      hashiraSpan: { first, last, count: hits.length },
+      hashiraNames: names,
+      tocListedPage: first,
+      instances: hits.map((h) => instOf(h, normSpace(h.slot.text))),
+    });
+
+    const off = hits.filter((h) => {
+      // 장 시작 쪽의 큰 제목은 면주가 아니다
+      if (starts.has(h.print)) return false;
+      const par = h.print % 2 ? 'odd' : 'even';
+      if (domParity !== 'both' && par !== domParity) return true;
+      if (h.slot.v !== domV) return true;
+      return h.slot.h !== 'unknown' && domH !== 'unknown' && h.slot.h !== domH;
+    });
+    if (off.length) {
+      groups.push({
+        find: `toc-hashira:position:${role.key}`,
+        label,
+        patternKind: 'toc-body',
+        tocStatus: 'mismatch',
+        tocLineIndex: -1,
+        tocHashira: true,
+        hashiraIssue: 'position',
+        hashiraSlot: slotDesc,
+        tocListedPage: off[0].print,
+        instances: off.map((h) =>
+          instOf(
+            h,
+            `${normSpace(h.slot.text)} · ${describeHashiraSlot(
+              h.print % 2 ? 'odd' : 'even',
+              h.slot.v,
+              h.slot.h,
+            )}`,
+          ),
+        ),
+      });
+    }
+
+    if (domParity !== 'both') {
+      const have = new Set(hits.map((h) => h.print));
+      const lacking = prints.filter(
+        (p) =>
+          p > first &&
+          p < last &&
+          (p % 2 ? 'odd' : 'even') === domParity &&
+          !have.has(p) &&
+          byPrint.get(p).hasText &&
+          !exempt(p),
+      );
+      if (lacking.length) {
+        groups.push({
+          find: `toc-hashira:missing-page:${role.key}`,
+          label,
+          patternKind: 'toc-body',
+          tocStatus: 'missing',
+          tocLineIndex: -1,
+          tocHashira: true,
+          hashiraIssue: 'missing-page',
+          hashiraSlot: slotDesc,
+          tocListedPage: lacking[0],
+          instances: lacking.map((p) => ({
+            pageNum: byPrint.get(p).pageNum,
+            matchedText: '',
+            startIndex: 0,
+            endIndex: 0,
+            printPage: p,
+          })),
+        });
+      }
+    }
+  }
+  return groups;
 }
 
 /**
@@ -763,8 +1111,14 @@ export function runHashiraCheck(
   /** @type {{ printPage: number, pageNum: number, issue: HashiraIssue, expected: HashiraRange, found: string | null }[]} */
   const findings = [];
 
+  /** @type {Map<number, { pageNum: number, slots: HashiraSlot[], hasText: boolean, hasFolio: boolean }>} */
+  const slotsByPrint = new Map();
+
   for (const page of searchPages) {
     const stamp = getPrintStamp(index, page.pageNum);
+    for (const [p, cell] of readHashiraSlotsByPrintPage(page, stamp)) {
+      if (!slotsByPrint.has(p)) slotsByPrint.set(p, { pageNum: page.pageNum, ...cell });
+    }
     const byPrint = readHashiraByPrintPage(page, stamp, (printPage) => {
       const exp = expectedHashiraChapter(ranges, printPage);
       return exp?.title ?? null;
@@ -772,7 +1126,22 @@ export function runHashiraCheck(
     for (const [printPage, found] of byPrint) {
       const expected = expectedHashiraChapter(ranges, printPage, found);
       if (!expected) continue;
-      const issue = judgeHashira(found, expected);
+      let issue = judgeHashira(found, expected);
+      // 이름표 없는 면주(「Ⅱ. …」)가 다른 장 제목과 같으면 장이 어긋난 것
+      if (
+        issue == null &&
+        found &&
+        !hashiraLabelPrefix(found) &&
+        !matchesAnyRangeTitle(
+          found,
+          ranges.filter(
+            (r) => r.start <= printPage && (r.end == null || printPage <= r.end),
+          ),
+        ) &&
+        matchesAnyRangeTitle(found, ranges)
+      ) {
+        issue = 'chapter';
+      }
       if (issue == null || issue === 'absent') continue;
       findings.push({
         printPage,
@@ -784,7 +1153,13 @@ export function runHashiraCheck(
     }
   }
 
-  return groupHashiraFindings(findings);
+  const placement = surveyHashiraPlacement(slotsByPrint, ranges);
+  // 찾은 면주 목록을 먼저, 문제는 그 뒤에
+  return [
+    ...placement.filter((g) => g.hashiraIssue === 'listed'),
+    ...placement.filter((g) => g.hashiraIssue !== 'listed'),
+    ...groupHashiraFindings(findings),
+  ];
 }
 
 /**

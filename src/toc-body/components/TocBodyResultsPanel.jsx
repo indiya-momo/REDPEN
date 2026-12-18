@@ -50,7 +50,10 @@ function TocBodyResultCard({
     tocStatus === 'mismatch' && first && !group.tocHashira
       ? tocBodyMismatchKind(group.label, first.matchedText)
       : '';
-  const titlePage = tocResultPageNumber(group);
+  const placement =
+    group.tocHashira &&
+    ['listed', 'position', 'missing-page'].includes(group.hashiraIssue);
+  const titlePage = placement ? null : tocResultPageNumber(group);
   const hasOnCurrentPage = group.instances.some(
     (i) => i.pageNum === currentPage,
   );
@@ -117,6 +120,30 @@ function TocBodyResultCard({
         <>
           {group.tocHashira && group.hashiraIssue === 'absent' ? (
             <p className="toc-result-missing-hint">없음</p>
+          ) : null}
+          {group.tocHashira && group.hashiraIssue === 'listed' ? (
+            <p className="toc-result-missing-hint">
+              {group.hashiraSlot}
+              {group.hashiraSpan
+                ? ` · ${group.hashiraSpan.first}~${group.hashiraSpan.last}쪽 · ${group.hashiraSpan.count}쪽`
+                : ''}
+              {group.hashiraNames?.length
+                ? ` · ${group.hashiraNames.join(' / ')}`
+                : ''}
+            </p>
+          ) : null}
+          {group.tocHashira && group.hashiraIssue === 'position' ? (
+            <p className="toc-result-missing-hint">
+              면주 자리가 다릅니다 (기준: {group.hashiraSlot}) ·{' '}
+              {group.instances
+                .map((i) => `${i.printPage}쪽 ${i.matchedText}`)
+                .join(', ')}
+            </p>
+          ) : null}
+          {group.tocHashira && group.hashiraIssue === 'missing-page' ? (
+            <p className="toc-result-missing-hint">
+              면주가 없는 쪽입니다 (기준: {group.hashiraSlot})
+            </p>
           ) : null}
           {group.tocMismatchReason === 'body-mention-only' ? (
             <p className="toc-result-missing-hint">
@@ -224,6 +251,15 @@ function TocBodyResultCard({
  *   canOpenTocPagesWindow?: boolean,
  * }} props
  */
+/**
+ * 면주 칸은 찾은 면주 목록(listed)을 빼고 문제만 센다.
+ * @param {{ id: string, groups: import('../lib/tocBodyCheck.js').TocBodyGroup[] }} section
+ */
+function sectionFindingCount(section) {
+  if (section.id !== 'hashira') return section.groups.length;
+  return section.groups.filter((g) => g.hashiraIssue !== 'listed').length;
+}
+
 export default function TocBodyResultsPanel({
   sections,
   currentPage,
@@ -299,8 +335,8 @@ export default function TocBodyResultsPanel({
                   <ResultsCategoryMeta
                     findings={
                       <ResultFindingsCountCircle
-                        count={section.groups.length}
-                        ariaLabel={`${section.label} ${section.groups.length}`}
+                        count={sectionFindingCount(section)}
+                        ariaLabel={`${section.label} ${sectionFindingCount(section)}`}
                         className="results-category__findings"
                       />
                     }
