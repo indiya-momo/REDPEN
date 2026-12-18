@@ -29,6 +29,38 @@ import { isUnifyArt46MonoSpacedAllow } from './unifyArt46MonoAllow.js';
 /** 인용부호 — 어절 중간에 끼어도 제거 (경제왕국’이기 → 경제왕국이기) */
 const UNIFY_QUOTE_CHARS_RE = /[''`´‘’“”„«»「」『』]/gu;
 
+const UNIFY_HANGUL_CHAR_RE = /[\uAC00-\uD7A3]/u;
+
+/**
+ * 붙임 문자열이 더 긴 한글 단어에 앞쪽으로 끼인 부분 일치인지.
+ * 국제관광동향 안의 관광동향. 뒤의 조사(관광동향에)는 여기서 빼지 않는다.
+ * @param {string} source
+ * @param {number} index
+ */
+export function isUnifyGluedPrecededByHangul(source, index) {
+  if (!source || index <= 0) return false;
+  return UNIFY_HANGUL_CHAR_RE.test(source[index - 1]);
+}
+
+/**
+ * 홑낫표(｢｣) 안인지. 닫음이 없으면 그 줄 끝까지만 본다.
+ * @param {string} source
+ * @param {number} index
+ */
+export function isInsideHalfwidthCornerTitle(source, index) {
+  if (!source || index < 0 || index >= source.length) return false;
+  const open = source.lastIndexOf('｢', index);
+  if (open < 0 || open === index) return false;
+  const prevNl = source.lastIndexOf('\n', index);
+  if (prevNl > open) return false;
+  const lineEnd = source.indexOf('\n', open);
+  const close = source.indexOf('｣', open + 1);
+  const end =
+    close >= 0 && (lineEnd < 0 || close < lineEnd) ? close : lineEnd;
+  if (end < 0) return false;
+  return index < end;
+}
+
 /** @type {ReadonlySet<string>} */
 const UNIFY_TRAILING_JOSA_SET = new Set(UNIFY_TRAILING_JOSA);
 

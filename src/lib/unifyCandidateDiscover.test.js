@@ -964,6 +964,45 @@ describe('discoverSpacingUnifyCandidates', () => {
     ).toEqual([]);
   });
 
+  it('홑낫표 서명과 더 긴 단어 안의 붙임은 관광동향 충돌이 아니다', () => {
+    const closed =
+      '출처 : 문화체육관광부, ｢2025년 기준 관광동향에 관한 연차보고서(2026년 8월)｣';
+    const unclosed =
+      '출처 : 문화체육관광부, ｢2025년 기준 관광동향에 관한 연차보고서(2026년 8월)\nⅠ. 한국 관광산업';
+    const falseOnly = discoverSpacingUnifyCandidates([
+      { pageNum: 22, text: unclosed },
+      { pageNum: 25, text: closed },
+      { pageNum: 26, text: closed },
+      { pageNum: 27, text: `${closed}\n${closed}` },
+      { pageNum: 95, text: '세계 국제관광동향 2025년 기준·잠정' },
+      { pageNum: 6, text: '세계 관광 동향' },
+    ]);
+    expect(falseOnly.find((c) => c.key === '관광동향')).toBeUndefined();
+
+    const withBody = discoverSpacingUnifyCandidates([
+      { pageNum: 22, text: unclosed },
+      { pageNum: 95, text: '세계 국제관광동향 2025년' },
+      { pageNum: 10, text: '관광 동향을 본다. 본문 관광동향은 따로 있다.' },
+    ]);
+    const bodyHit = withBody.find((c) => c.key === '관광동향');
+    expect(
+      (bodyHit?.occurrencesByVariant?.['관광동향'] ?? []).map((o) => o.pageNum),
+    ).toEqual([10]);
+    expect(bodyHit?.counts['관광 동향']).toBeGreaterThan(0);
+
+    const demand = discoverSpacingUnifyCandidates([
+      {
+        pageNum: 94,
+        text: '국제 관광 수요의 회복세. 국제관광객과 국제 관광객. 국제관광수입.',
+      },
+    ]);
+    expect(
+      demand.some((c) => (c.variants ?? []).includes('국제 관광 수요')),
+    ).toBe(false);
+    const series = demand.find((c) => c.key === '국제관광객');
+    expect(series?.variants ?? []).not.toContain('국제 관광 수요');
+  });
+
   it('줄바꿈이 끼면 띄움 soft 출현으로 세지 않는다', () => {
     expect(collectUnifyPhraseStarts('신\n입사원', '신입 사원')).toEqual([]);
     expect(collectUnifyPhraseStarts('신입사\n원', '신입 사원')).toEqual([]);

@@ -60,6 +60,8 @@ import {
 } from './stdictPosIndex.js';
 import {
   isExcludedUnifyCandidateRaw,
+  isInsideHalfwidthCornerTitle,
+  isUnifyGluedPrecededByHangul,
   isValidSpacedUnifyVariant,
   normalizeUnifyScanText,
   normalizeUnifyVariant,
@@ -579,8 +581,15 @@ export function collectUnifyPhraseStarts(highlightSource, rawMatched) {
     pos = idx + 1;
   }
 
-  // 붙임형은 soft(공백 무시) 슬롯 금지 — 띄움 위치를 붙임 출현으로 만들지 않음
-  if (!/\s/.test(variant)) return starts;
+  // 붙임형은 soft(공백 무시) 슬롯 금지 — 띄움 위치를 붙임 출현으로 만들지 않음.
+  // 더 긴 단어 안(국제관광동향)과 홑낫표 서명은 충돌 출현이 아님.
+  if (!/\s/.test(variant)) {
+    return starts.filter(
+      (idx) =>
+        !isUnifyGluedPrecededByHangul(highlightSource, idx) &&
+        !isInsideHalfwidthCornerTitle(highlightSource, idx),
+    );
+  }
 
   // 띄움: exact 외에 이중 공백 등 soft 출현도 슬롯에 포함
   // 줄바꿈이 구간에 끼면 붙임·띄움으로 세지 않는다(신⏎입사원·신입⏎사원).
@@ -603,7 +612,9 @@ export function collectUnifyPhraseStarts(highlightSource, rawMatched) {
     pos = idx + 1;
   }
   starts.sort((a, b) => a - b);
-  return starts;
+  return starts.filter(
+    (idx) => !isInsideHalfwidthCornerTitle(highlightSource, idx),
+  );
 }
 
 /**
