@@ -53,16 +53,12 @@ export default function TocBodySetupPanel({
       </div>
 
       <p className="hint consistency-toc-section__hint">
-        편집배열표를 만들고, 목차 - 본문이 일치하는지 확인합니다.
-        <br />
-        원고창의{' '}
+        편집배열표를 만들고, 목차 - 본문이 일치하는지 확인합니다. 먼저 원고창 하단의{' '}
         <span className="pdf-work-pane__aux-btn printed-page-match__trigger">
           <PageMatchIcon size={16} className="printed-page-match__icon" />
           <span>페이지 맞추기</span>
         </span>
-        를 진행한 뒤 실행해 주세요.
-        <br />
-        ※이미지로 만들어진 폰트는 인식할 수 없습니다
+        를 진행 후 실행해 주세요. ※이미지로 만들어진 폰트는 인식 불가
       </p>
 
       <div className="consistency-toc-section__page-fields">
