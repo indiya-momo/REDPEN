@@ -2671,7 +2671,7 @@
 .panel-left .spelling-tab-layout__calibration .loanword-converter__example-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   column-gap: 10px;
   row-gap: 6px;
   margin-top: calc(var(--consistency-stack-gap) * 0.75);
@@ -2684,12 +2684,14 @@
   .loanword-converter__example-row
   .consistency-hint-example {
   display: block;
-  flex: 1 0 auto;
+  flex: 0 0 auto;
   min-width: 0;
   max-width: 100%;
   margin-top: 0;
   overflow: hidden;
   white-space: nowrap;
+  font-size: 12px;
+  line-height: 1;
 }
 
 .panel-left
@@ -2697,6 +2699,8 @@
   .loanword-converter__example-row
   .loanword-converter__tag {
   white-space: nowrap;
+  font-size: 12px;
+  line-height: 1;
 }
 
 /* 예 오른쪽 반칸 — 좁으면 다음 줄. 입력은 120px 아래로 줄지 않음 */
@@ -2704,10 +2708,10 @@
   .spelling-tab-layout__calibration
   .loanword-converter__example-row
   .loanword-converter__field {
-  flex: 1 1 50%;
+  flex: 1 1 0;
   width: auto;
   max-width: 100%;
-  min-width: min(100%, calc(120px + 6.5em));
+  min-width: 0;
   margin: 0 !important;
 }
 

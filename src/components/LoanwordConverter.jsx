@@ -361,7 +361,7 @@ export default function LoanwordConverter({
 
       <div className="loanword-converter__example-row">
         <span className="consistency-hint-example">
-          예: green → <LoanwordKindBadge kind="yongrye" /> 그린 momo → <LoanwordKindBadge kind="est" /> 모모
+          (예: green → <LoanwordKindBadge kind="yongrye" /> 그린 momo → <LoanwordKindBadge kind="est" /> 모모)
         </span>
         <div className="loanword-converter__field">
           <input
