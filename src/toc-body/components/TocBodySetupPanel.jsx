@@ -1,16 +1,30 @@
 import PageMatchIcon from '../../components/PageMatchIcon.jsx';
 import PanelSectionRunButton from '../../components/PanelSectionRunButton.jsx';
 
+const PAGE_MINUS_RE = /[−–—－]/g;
+
 /**
- * 저장된 「처음-끝」 문자열을 칸 둘로 나눈다. 칸에는 숫자만 둔다.
+ * 칸 하나 — 앞에 마이너스와 숫자만. 입력 중인 「-」도 남긴다.
+ * @param {string} value
+ */
+function signedPageToken(value) {
+  const raw = String(value ?? '').replace(PAGE_MINUS_RE, '-');
+  const leadingMinus = /^\s*-/.test(raw);
+  const digits = raw.replace(/\D/g, '');
+  if (leadingMinus) return digits ? `-${digits}` : '-';
+  return digits;
+}
+
+/**
+ * 저장된 「처음-끝」 문자열을 칸 둘로 나눈다.
  * @param {string} value
  */
 function splitTocPageRange(value) {
-  const raw = String(value ?? '').trim();
-  const range = raw.match(/^(\d+)\s*[-–—~～]\s*(\d+)$/);
+  const raw = String(value ?? '').trim().replace(PAGE_MINUS_RE, '-');
+  if (raw === '-') return { from: '-', to: '' };
+  const range = raw.match(/^(-?\d+)\s*[-~～]\s*(-?\d*)$/);
   if (range) return { from: range[1], to: range[2] };
-  const one = raw.match(/^(\d+)$/);
-  if (one) return { from: one[1], to: '' };
+  if (/^-?\d+$/.test(raw)) return { from: raw, to: '' };
   return { from: '', to: '' };
 }
 
@@ -19,15 +33,8 @@ function splitTocPageRange(value) {
  * @param {string} to
  */
 function joinTocPageRange(from, to) {
-  if (from && to) return `${from}-${to}`;
+  if (from && to !== '') return `${from}-${to}`;
   return from || to;
-}
-
-/**
- * @param {string} value
- */
-function digitsOnly(value) {
-  return String(value).replace(/\D/g, '');
 }
 
 /**
@@ -63,7 +70,9 @@ export default function TocBodySetupPanel({
   const canRunCheck = hasPdf && !isProcessing && !checkQuotaBlocked;
   const tocRange = splitTocPageRange(tocBodyExcludePages);
   const setTocRange = (from, to) => {
-    onTocBodyExcludePagesChange(joinTocPageRange(digitsOnly(from), digitsOnly(to)));
+    onTocBodyExcludePagesChange(
+      joinTocPageRange(signedPageToken(from), signedPageToken(to)),
+    );
   };
 
   return (
@@ -115,7 +124,6 @@ export default function TocBodySetupPanel({
           <span className="consistency-toc-section__page-range">
             <input
               type="text"
-              inputMode="numeric"
               className="consistency-toc-section__exclude-pages-input consistency-toc-section__exclude-pages-input--half"
               value={tocRange.from}
               onChange={(e) => setTocRange(e.target.value, tocRange.to)}
@@ -127,7 +135,6 @@ export default function TocBodySetupPanel({
             </span>
             <input
               type="text"
-              inputMode="numeric"
               className="consistency-toc-section__exclude-pages-input consistency-toc-section__exclude-pages-input--half"
               value={tocRange.to}
               onChange={(e) => setTocRange(tocRange.from, e.target.value)}

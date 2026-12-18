@@ -19,8 +19,13 @@ const COLUMN_GAP_RATIO = 2.5;
 
 /** @typedef {{ itemIndexes: number[], text: string, x0: number, x1: number, y: number, fs: number }} VisualLine */
 
+/** @typedef {{ text: string, firstItemIndex: number, itemIndexes: number[], large: boolean, fs: number }} LineChain */
+
 /** @type {WeakMap<object, VisualLine[]>} */
-const cache = new WeakMap();
+const visualLineCache = new WeakMap();
+
+/** @type {WeakMap<object, LineChain[]>} */
+const lineChainCache = new WeakMap();
 
 /**
  * @param {{ str?: string, width?: number, transform?: number[] }} item
@@ -38,7 +43,7 @@ function itemBox(item) {
  * @returns {VisualLine[]}
  */
 export function buildVisualLines(page) {
-  const hit = cache.get(page);
+  const hit = visualLineCache.get(page);
   if (hit) return hit;
 
   const boxes = (page.items ?? [])
@@ -97,7 +102,7 @@ export function buildVisualLines(page) {
     flush();
   }
 
-  cache.set(page, lines);
+  visualLineCache.set(page, lines);
   return lines;
 }
 
@@ -197,10 +202,15 @@ function nextLineInColumn(lines, line) {
  * @returns {{ text: string, firstItemIndex: number, itemIndexes: number[], large: boolean, fs: number }[]}
  */
 export function buildLineChains(page) {
+  const cached = lineChainCache.get(page);
+  if (cached) return cached;
   const lines = buildVisualLines(page);
-  if (!lines.length) return [];
+  if (!lines.length) {
+    lineChainCache.set(page, []);
+    return [];
+  }
   const bodyFont = bodyFontOf(lines);
-  /** @type {{ text: string, firstItemIndex: number, itemIndexes: number[], large: boolean, fs: number }[]} */
+  /** @type {LineChain[]} */
   const chains = [];
   for (const start of lines) {
     let cur = start;
@@ -235,5 +245,6 @@ export function buildLineChains(page) {
       cur = next;
     }
   }
+  lineChainCache.set(page, chains);
   return chains;
 }

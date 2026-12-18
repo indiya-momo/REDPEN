@@ -31,10 +31,15 @@ export function getTextItemFontSize(item) {
   );
 }
 
+/** @type {WeakMap<object, ReturnType<typeof buildPhysicalLines>>} */
+const physicalLineCache = new WeakMap();
+
 /**
  * @param {import('../../lib/pdfService.js').PageData} page
  */
 export function buildPhysicalLines(page) {
+  const cached = physicalLineCache.get(page);
+  if (cached) return cached;
   const items = (page.items ?? []).filter((it) => 'str' in it && it.str);
   /** @type {{ y: number, entries: { item: typeof items[number], itemIndex: number }[] }[]} */
   const lines = [];
@@ -97,6 +102,7 @@ export function buildPhysicalLines(page) {
     });
   }
 
+  physicalLineCache.set(page, built);
   return built;
 }
 

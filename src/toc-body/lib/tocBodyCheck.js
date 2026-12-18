@@ -1514,17 +1514,19 @@ function findFirstValidTitleOnPages(
     }
   };
 
-  if (headingsOnPages.length) {
-    pushUnique(
-      findTitleInstancesOnHeadings(pages, re, headingsOnPages, 12),
-    );
-  }
+  if (source !== 'visual') {
+    if (headingsOnPages.length) {
+      pushUnique(
+        findTitleInstancesOnHeadings(pages, re, headingsOnPages, 12),
+      );
+    }
 
-  for (const row of collectTitleLineCandidates(pages, re)) {
-    pushUnique([row.inst]);
-  }
+    for (const row of collectTitleLineCandidates(pages, re)) {
+      pushUnique([row.inst]);
+    }
 
-  pushUnique(findTitleInstances(pages, re, 8));
+    pushUnique(findTitleInstances(pages, re, 8));
+  }
 
   // 제목만 있는 줄을 본문 속 언급보다 먼저 고른다.
   // 제목 줄 후보가 여럿이면 글자까지 목차와 같은 것 → 글씨가 큰 것 (본문 속 소제목에 끌려가지 않게)

@@ -2290,6 +2290,35 @@ describe('눈에 보이는 줄·기호', () => {
     expect(g?.tocAdviceDetail?.toc).toBe('○○○');
     expect(runTocBodyCheck([{ pageNum: 27, text: '경제= ○○○\n본문' }], '경제= ○○○ 27')[0]?.tocStatus).toBe('match');
   });
+
+  it('쪽마다 줄 묶음을 다시 만들지 않아 못 찾는 제목이 많아도 한 번에 끝난다', () => {
+    const pages = Array.from({ length: 40 }, (_, i) => {
+      const items = [];
+      const itemRefs = [];
+      let text = '';
+      for (let y = 0; y < 80; y++) {
+        const str = `본문 줄 ${y} 관광 통계 내용`;
+        const start = text.length;
+        items.push({
+          str,
+          transform: [10, 0, 0, 10, 40, 800 - y * 9],
+          width: 140,
+        });
+        itemRefs.push({
+          start,
+          end: start + str.length,
+          itemIndex: items.length - 1,
+        });
+        text += `${str}\n`;
+      }
+      return { pageNum: i + 1, text, items, itemRefs };
+    });
+    const toc = Array.from({ length: 18 }, (_, i) => `없는제목${i} ${8 + i}`).join('\n');
+    const started = Date.now();
+    const groups = runTocBodyCheck(pages, toc);
+    expect(Date.now() - started).toBeLessThan(4000);
+    expect(groups.some((g) => g.tocStatus === 'missing')).toBe(true);
+  });
 });
 
 describe('세이노 — 글머리 표시·부록 이름표·같은 괄호', () => {
