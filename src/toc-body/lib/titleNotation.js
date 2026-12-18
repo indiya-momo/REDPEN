@@ -117,6 +117,18 @@ export function notationSignature(s, kind) {
   return [...text].filter((c) => kind.chars.includes(c)).join('');
 }
 
+/** 글자 바로 뒤에 붙은 각주 번호: 1) · 위첨자 숫자 · 별표 */
+const BODY_FOOTNOTE_MARK_RE =
+  /(?<=[가-힣A-Za-z])(?:\d{1,2}\)|[¹²³⁴⁵⁶⁷⁸⁹⁰]+|\*{1,3})(?=\s|$)/gu;
+
+/**
+ * 본문 제목에서 각주 번호만 뺀다. 줄 앞 번호(「2) 제목」)는 글자 뒤가 아니라 그대로 둔다.
+ * @param {string} text
+ */
+export function stripBodyFootnoteMarks(text) {
+  return String(text ?? '').replace(BODY_FOOTNOTE_MARK_RE, '');
+}
+
 /**
  * 책 한 권 단위 일관성 — 기호·로마 숫자 종류별로 「목차 → 본문」 표기 방식을 모아
  * 다수 방식은 일치로 두고, 소수 방식만 불일치 예상으로 바꾼다.
@@ -143,8 +155,10 @@ export function findNotationOutliers(groups) {
       if (group.tocStatus !== 'match') continue;
       // 목차 뒷부분(날짜 괄호 등)이 본문에 통째로 없는 항목은 표기 방식이 아니므로 세지 않는다
       if (group.tocAdvice === 'suffix') continue;
-      const body = group.instances[0]?.matchedText;
-      if (body == null) continue;
+      const rawBody = group.instances[0]?.matchedText;
+      if (rawBody == null) continue;
+      // 본문 제목의 각주 번호(「…1) 총량」)는 표기 방식이 아니다
+      const body = stripBodyFootnoteMarks(rawBody);
       const toc = notationSignature(group.label, kind);
       const found = notationSignature(body, kind);
       if (!toc && !found) continue;

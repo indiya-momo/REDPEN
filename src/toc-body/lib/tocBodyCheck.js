@@ -19,9 +19,12 @@ import {
   TITLE_SYMBOL_CLASS,
   findNotationOutliers,
   isContentSymbolRun,
+  stripBodyFootnoteMarks,
   titleLooseKey,
   titleNotationKey,
 } from './titleNotation.js';
+
+export { stripBodyFootnoteMarks };
 
 /** @typedef {import('./pdfHeadingExtract.js').PdfHeadingLine} PdfHeadingLine */
 
@@ -1968,6 +1971,17 @@ export function classifyTocTitle(title, instances) {
     return 'match';
   }
 
+  // 본문 제목에 붙은 각주 번호(「산책1) 기록」「기록²」「기록*」) → 일치
+  if (
+    instances.some(
+      (i) =>
+        normalizeCompareText(stripBodyFootnoteMarks(i.matchedText)) ===
+        wantStrict,
+    )
+  ) {
+    return 'match';
+  }
+
   const partCanon = partNumeralCanonical(title);
   if (
     partCanon &&
@@ -2722,10 +2736,14 @@ export function runTocBodyCheck(
               leaf != null ? String(leaf) : formatPrintStamp(stamp);
           }
         }
+        // 각주 번호만 더 붙은 본문 제목(「산책1) 기록」)은 같은 제목 — 쪽만 따진다
+        const footnoteOnly =
+          normalizeCompareText(stripBodyFootnoteMarks(near.matchedText)) ===
+          normalizeCompareText(nearTitle);
         best = {
           title: nearTitle,
           found: [near],
-          status: 'mismatch',
+          status: footnoteOnly && !tocMismatchReason ? 'match' : 'mismatch',
           tocMismatchReason,
           tocFoundPrintLabel,
           score: tocMismatchReason ? 1 : 2,

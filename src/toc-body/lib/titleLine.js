@@ -16,6 +16,8 @@ import { titleLooseKey } from './titleNotation.js';
 const SAME_LINE_Y_RATIO = 0.45;
 /** 같은 줄 안에서 이 간격(글씨 크기 배수)보다 멀면 다른 단·다른 쪽 */
 const COLUMN_GAP_RATIO = 2.5;
+/** 같은 줄 조각 사이 띄어쓰기로 보는 간격 — 글씨 크기 배수 */
+const WORD_GAP_RATIO = 0.4;
 
 /** @typedef {{ itemIndexes: number[], text: string, x0: number, x1: number, y: number, fs: number }} VisualLine */
 
@@ -83,7 +85,7 @@ export function buildVisualLines(page) {
       if (run.some((b) => b.item.str.trim())) {
         lines.push({
           itemIndexes: run.map((b) => b.index),
-          text: run.map((b) => b.item.str).join(''),
+          text: joinRunText(run),
           x0: Math.min(...run.map((b) => b.x0)),
           x1: Math.max(...run.map((b) => b.x1)),
           y: band.y,
@@ -104,6 +106,29 @@ export function buildVisualLines(page) {
 
   visualLineCache.set(page, lines);
   return lines;
+}
+
+/**
+ * 같은 줄 조각을 잇는다. 조각 사이가 띄어 쓴 만큼 벌어져 있으면 한 칸 넣는다
+ * (위첨자 각주 번호가 다른 줄로 빠져 「산책 기록」이 「산책기록」이 되지 않게).
+ * @param {{ item: { str: string }, x0: number, x1: number, fs: number }[]} run
+ */
+function joinRunText(run) {
+  let text = '';
+  for (let k = 0; k < run.length; k += 1) {
+    const b = run[k];
+    const prev = run[k - 1];
+    if (
+      prev &&
+      b.x0 - prev.x1 > WORD_GAP_RATIO * Math.max(prev.fs, b.fs) &&
+      !/\s$/u.test(text) &&
+      !/^\s/u.test(b.item.str)
+    ) {
+      text += ' ';
+    }
+    text += b.item.str;
+  }
+  return text;
 }
 
 /**
