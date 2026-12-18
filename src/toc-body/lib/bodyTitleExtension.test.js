@@ -28,4 +28,9 @@ describe('findBodyTitleExtension', () => {
     const mid = '이 장은 숲과 강을';
     expect(findBodyTitleExtension(page(mid), inst(mid, '숲과 강'))).toBeNull();
   });
+
+  it('띄어 쓴 덧말은 다른 제목일 수 있어 null', () => {
+    expect(findBodyTitleExtension(page('이사철 준비물'), inst('이사철 준비물', '이사'))).toBeNull();
+    expect(findBodyTitleExtension(page('바다 풍경'), inst('바다 풍경', '바다'))).toBeNull();
+  });
 });

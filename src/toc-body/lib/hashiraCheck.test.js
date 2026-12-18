@@ -358,3 +358,45 @@ describe('runHashiraCheck', () => {
     expect(wrong.some((g) => g.hashiraIssue === 'chapter')).toBe(true);
   });
 });
+
+describe('buildHashiraChapterRanges — 앞뒤 차례·쪽 없는 장·낱말', () => {
+  it('머리말·주·찾아보기는 이름표 구간, 「주 5일제…」「시장에…」 소제목은 구간이 아니다', () => {
+    const ranges = buildHashiraChapterRanges([
+      { title: '머리말', tocPage: 10 },
+      { title: '1장 바다', tocPage: 20 },
+      { title: '주 5일제 이야기', tocPage: 25 },
+      { title: '시장에 가면', tocPage: 30 },
+      { title: '주', tocPage: 40 },
+      { title: '찾아보기', tocPage: 50 },
+    ]);
+    expect(ranges.map((r) => [r.kind, r.label, r.start, r.end])).toEqual([
+      ['named', '머리말', 10, 19],
+      ['jang', '1장', 20, 39],
+      ['named', '주', 40, 49],
+      ['named', '찾아보기', 50, null],
+    ]);
+  });
+
+  it('쪽 없는 장은 첫 절 앞 장 표제면에서 시작한다', () => {
+    const pages = [
+      { pageNum: 1, text: '머리말 끝' },
+      { pageNum: 2, text: '제2장\n산책' },
+      { pageNum: 3, text: '아침 길\n본문' },
+    ];
+    const index = new Map([
+      [1, { pageNum: 1, printStart: 9, printEnd: 9 }],
+      [2, { pageNum: 2, printStart: 10, printEnd: 10 }],
+      [3, { pageNum: 3, printStart: 11, printEnd: 11 }],
+    ]);
+    const ranges = buildHashiraChapterRanges(
+      [
+        { title: '머리말', tocPage: 5 },
+        { title: '제2장 산책', tocPage: null },
+        { title: '아침 길', tocPage: 11 },
+      ],
+      pages,
+      index,
+    );
+    expect(ranges.find((r) => r.kind === 'jang')?.start).toBe(10);
+  });
+});

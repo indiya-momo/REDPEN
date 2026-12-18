@@ -145,6 +145,17 @@ export function bookMatterLabel(title) {
 /** 면주에서 이름표와 제목 사이 장식(「제 1 장 ◆ 산책」) — 비교할 때 뺀다 */
 const HASHIRA_ORNAMENT_RE = /[◆◇■□●○◎★☆▪▫•∙・|│｜]/gu;
 
+/**
+ * 숫자 없는 한글 이름표(입문편·○○장) 뒤에 띄어쓰기·마침표 없이 글자가 이어지면 낱말의 일부
+ * @param {string} title
+ * @param {string} label
+ */
+function isWordEndingLikeLabel(title, label) {
+  if (!/^[가-힣]{1,6}[편장]$/u.test(label)) return false;
+  const after = normSpace(title).slice(label.length);
+  return after !== '' && !/^[\s.:：]/u.test(after);
+}
+
 function isPartHeadingTitle(title) {
   return /^PART\b/i.test(String(title ?? '').replace(/\s+/g, ' ').trim());
 }
@@ -283,13 +294,17 @@ export function buildHashiraChapterRanges(entries, pages = [], index = null) {
     const hasPage = e.tocPage != null && Number.isFinite(e.tocPage);
     if (!startsWithTocSectionLabel(title) && !isPartHeadingTitle(title)) {
       const matter = bookMatterLabel(title);
-      if (matter && hasPage) {
+      if (matter && hasPage && !(matter === '주' && title !== matter)) {
         raw.push({ title, label: matter, kind: 'named', start: Math.floor(e.tocPage) });
       }
       continue;
     }
     const kind = hashiraSectionKind(title);
     const label = tocSectionLabelPrefix(title) || title;
+    // 「바닷가시장이란」「시장에」처럼 「…장」「…편」으로 끝나는 낱말이 이어지면 이름표가 아니다
+    if (isWordEndingLikeLabel(title, label)) continue;
+    // 「주」는 그 한 글자만 있을 때 이름표(「주 5일제 근무…」는 소제목)
+    if (/^주$/u.test(label) && title !== label) continue;
     if (hasPage) {
       raw.push({ title, label, kind, start: Math.floor(e.tocPage) });
     } else if (kind === 'bu') {

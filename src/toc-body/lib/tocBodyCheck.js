@@ -1640,6 +1640,14 @@ function matchedTextIsWholeLine(page, inst) {
   return titleLooseKey(src.slice(start, end)) === titleLooseKey(inst.matchedText);
 }
 
+/**
+ * 목차 글 비교용 — 띄어쓰기·줄바꿈·세로선을 모두 뺀다
+ * @param {string} text
+ */
+function tocCompactKey(text) {
+  return String(text ?? '').replace(/[\s│｜┃|]+/gu, '');
+}
+
 /** 본문 제목 줄에 목차보다 더 붙은 글자 — 이보다 길면 제목이 아니라 문장으로 본다 */
 const BODY_TITLE_EXTRA_MAX = 8;
 
@@ -1659,11 +1667,13 @@ export function findBodyTitleExtension(page, inst) {
   if (lineEnd < 0) lineEnd = src.length;
   // 찾은 글자의 마지막 줄 조각이 그 줄 맨 앞에서 시작해야 한다
   if (inst.index > lineStart && src.slice(lineStart, inst.index).trim()) return null;
-  const extra = src.slice(end, lineEnd).trim();
+  const rawExtra = src.slice(end, lineEnd);
+  const extra = rawExtra.trim();
   if (!extra) return null;
-  const extraKey = extra.replace(/\s+/g, '');
-  if (!/^[\p{L}]/u.test(extraKey)) return null;
-  if (extraKey.length > BODY_TITLE_EXTRA_MAX) return null;
+  // 낱말에 바로 붙은 글자만(「폭력」+「성」). 띄어 쓴 덧말(「이민」 「이민자 반대 폭동」)은 다른 제목일 수 있다
+  if (/^\s/u.test(rawExtra) || /\s/u.test(extra)) return null;
+  if (!/^[\p{L}]/u.test(extra)) return null;
+  if (extra.length > BODY_TITLE_EXTRA_MAX) return null;
   if (/[.,。、!?？!]/u.test(extra)) return null;
   const tocPart = src.slice(Math.max(lineStart, inst.index), end).trim();
   const bodyLine = src.slice(lineStart, lineEnd).trim();
@@ -2468,6 +2478,7 @@ export function runTocBodyCheck(
   filePageToPrintLabel = undefined,
   options = {},
 ) {
+  const tocCompactText = tocCompactKey(tocBodyText);
   const parsed = parseTocBodyEntries(tocBodyText, {
     joinAcrossLines: options.joinAcrossLines,
   });
@@ -2734,13 +2745,20 @@ export function runTocBodyCheck(
         ? findCaseDifference(title, chosen.matchedText)
         : null;
     // 본문 제목 줄이 목차보다 길다(목차 「바다」 / 본문 「바다풍경」) → 수정 권고
-    const extraAdvice =
+    let extraAdvice =
       status === 'match' && chosen && !droppedPrefix && !missingSuffix && !caseAdvice
         ? findBodyTitleExtension(
             pages.find((p) => p.pageNum === chosen.pageNum),
             chosen,
           )
         : null;
+    // 목차 줄바꿈으로 잘린 제목(「바다 산책의 의」 / 다음 줄 「미 103」)이면 목차 쪽 문제 — 권고하지 않는다
+    if (
+      extraAdvice &&
+      tocCompactText.includes(tocCompactKey(`${title}${extraAdvice.body.slice(extraAdvice.toc.length)}`))
+    ) {
+      extraAdvice = null;
+    }
 
     groups.push({
       find: `toc-body:${tocLineIndex}:${title}`,
