@@ -31,7 +31,7 @@ import {
   listConsistencyUnifyEntries,
 } from '../lib/consistencyRuleLimit.js';
 import { classifyDirectWorkFindTokens } from '../lib/directWorkFindInput.js';
-import ConsistencyRegisterField from './consistency/ConsistencyRegisterField.jsx';
+import SpaceVisibleInput from './SpaceVisibleInput.jsx';
 import ConsistencyUnifySection from './consistency/ConsistencyUnifySection.jsx';
 import UnifyCandidateFindPanel from './consistency/UnifyCandidateFindPanel.jsx';
 import RegisteredChip from './consistency/RegisteredChip.jsx';
@@ -141,6 +141,82 @@ import DetailsChevron, { detailsOpenOnceRef } from './DetailsChevron.jsx';
  *   tocResults?: import('react').ReactNode,
  * }} props
  */
+
+/**
+ * @param {{
+ *   boxRef: import('react').RefObject<HTMLDivElement | null>,
+ *   value: string,
+ *   onChange: (value: string) => void,
+ *   placeholder: string,
+ *   actionLabel: string,
+ *   actionDisabled: boolean,
+ *   onAction: () => void,
+ *   onAddButtonClick?: () => void,
+ *   onBackspaceEmpty: () => void,
+ *   children: import('react').ReactNode,
+ * }} props
+ */
+function FindTagField({
+  boxRef,
+  value,
+  onChange,
+  placeholder,
+  actionLabel,
+  actionDisabled,
+  onAction,
+  onAddButtonClick,
+  onBackspaceEmpty,
+  children,
+}) {
+  const isFindAction = actionLabel === '찾기';
+  const hasChips = Boolean(children);
+  return (
+    <div className="unify-tag-field">
+      <div
+        ref={boxRef}
+        className="unify-tag-field__box"
+        onClick={(e) => {
+          if (e.target instanceof Element && e.target.closest('button')) return;
+          boxRef.current?.querySelector('input')?.focus();
+        }}
+      >
+        {hasChips ? (
+          <ul className="tail-list unify-tag-field__chips">{children}</ul>
+        ) : null}
+        <SpaceVisibleInput
+          className="unify-tag-field__input"
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          aria-label="항목 찾기"
+          tip={false}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || (e.key === ',' && value.trim())) {
+              e.preventDefault();
+              if (!actionDisabled) onAction();
+              return;
+            }
+            if (e.key === 'Backspace' && !value) onBackspaceEmpty();
+          }}
+        />
+      </div>
+      <button
+        type="button"
+        className="btn-add consistency-register-add-btn consistency-register-add-btn--label unify-tag-field__submit"
+        data-work-guide="literal-add"
+        onClick={() => {
+          if (!isFindAction) onAddButtonClick?.();
+          if (!actionDisabled) onAction();
+        }}
+        disabled={actionDisabled}
+        aria-label={actionLabel}
+      >
+        {actionLabel}
+      </button>
+    </div>
+  );
+}
+
 export default function ConsistencyPanel({
   customRules,
   onCustomRulesChange,
@@ -202,6 +278,7 @@ export default function ConsistencyPanel({
   manualList = null,
   tocResults = null,
 }) {
+  const findBoxRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const [findInput, setFindInput] = useState('');
   const [dismissedFindExamples, setDismissedFindExamples] = useState(
     () => /** @type {Set<string>} */ (new Set()),
@@ -350,6 +427,32 @@ export default function ConsistencyPanel({
     );
   }
 
+  function removeLastFindChip() {
+    if (hasFindChips) {
+      if (globalExcludePhrases.length) {
+        removeGlobalExclude(globalExcludePhrases[globalExcludePhrases.length - 1]);
+        return;
+      }
+      if (slotEntries.length) {
+        const row = slotEntries[slotEntries.length - 1];
+        onCustomRulesChange(removePhraseSlotEntry(customRules, row.tailWord));
+        return;
+      }
+      if (literalEntries.length) {
+        const row = literalEntries[literalEntries.length - 1];
+        onCustomRulesChange(removeConsistencyEntry(customRules, row.tailWord));
+      }
+      return;
+    }
+    const lastExample = visibleFindExamples[visibleFindExamples.length - 1];
+    if (!lastExample) return;
+    setDismissedFindExamples((prev) => {
+      const next = new Set(prev);
+      next.add(lastExample.label);
+      return next;
+    });
+  }
+
   /** 표기 통일하기 — 설명·입력·등록 목록 (추천 카드 「표기 통일 직접 지정하기」 또는 기존 자리) */
   const unifyBlockBody = (
     <div className="consistency-subsection consistency-subsection--first">
@@ -460,76 +563,78 @@ export default function ConsistencyPanel({
             <br />
             {DIRECT_WORK_FIND_HINT_EXAMPLE}
           </p>
-          <ConsistencyRegisterField
+          <FindTagField
+            boxRef={findBoxRef}
             value={findInput}
             onChange={setFindInput}
-            onRegister={
-              hasFindChips && !findInput.trim() && onFindRun
-                ? onFindRun
-                : registerFindMixed
+            placeholder={
+              hasFindChips || visibleFindExamples.length > 0
+                ? '추가 입력'
+                : findPlaceholder
             }
-            placeholder={findPlaceholder}
-            ariaLabel="항목 찾기"
-            addButtonGuideAttr="literal-add"
-            onAddButtonClick={onLiteralAddButtonClick}
-            addLabel={
+            actionLabel={
               hasFindChips && !findInput.trim() && onFindRun ? '찾기' : '등록'
             }
-            addAriaLabel={
-              hasFindChips && !findInput.trim() && onFindRun ? '찾기' : '등록'
-            }
-            registerDisabled={
+            actionDisabled={
               hasFindChips && !findInput.trim() && onFindRun
                 ? findRunDisabled
                 : false
             }
-          />
-          {hasFindChips ? (
-            <ul className="tail-list">
-              {literalEntries.map((row) => {
-                const label = consistencyEntryLabel(row);
-                return (
-                  <RegisteredChip
-                    key={consistencyEntryKey(row)}
-                    label={label}
-                    onRemove={() =>
-                      onCustomRulesChange(
-                        removeConsistencyEntry(customRules, row.tailWord),
-                      )
-                    }
-                  />
-                );
-              })}
-              {slotEntries.map((row) => {
-                const label = consistencyEntryLabel(row);
-                return (
-                  <RegisteredChip
-                    key={consistencyEntryKey(row)}
-                    label={label}
-                    note="포함"
-                    onRemove={() =>
-                      onCustomRulesChange(
-                        removePhraseSlotEntry(customRules, row.tailWord),
-                      )
-                    }
-                  />
-                );
-              })}
-              {globalExcludePhrases.map((phrase) => {
-                const label = `-${encodeSpacesVisible(phrase)}`;
-                return (
-                  <RegisteredChip
-                    key={phrase}
-                    label={label}
-                    note="제외"
-                    onRemove={() => removeGlobalExclude(phrase)}
-                  />
-                );
-              })}
-            </ul>
-          ) : visibleFindExamples.length > 0 ? (
-            <ul className="tail-list">
-              {visibleFindExamples.map((chip) => (
+            onAction={() => {
+              if (hasFindChips && !findInput.trim() && onFindRun) {
+                if (!findRunDisabled) onFindRun();
+                return;
+              }
+              registerFindMixed();
+            }}
+            onAddButtonClick={onLiteralAddButtonClick}
+            onBackspaceEmpty={removeLastFindChip}
+          >
+            {hasFindChips ? (
+              <>
+                {literalEntries.map((row) => {
+                  const label = consistencyEntryLabel(row);
+                  return (
+                    <RegisteredChip
+                      key={consistencyEntryKey(row)}
+                      label={label}
+                      onRemove={() =>
+                        onCustomRulesChange(
+                          removeConsistencyEntry(customRules, row.tailWord),
+                        )
+                      }
+                    />
+                  );
+                })}
+                {slotEntries.map((row) => {
+                  const label = consistencyEntryLabel(row);
+                  return (
+                    <RegisteredChip
+                      key={consistencyEntryKey(row)}
+                      label={label}
+                      note="포함"
+                      onRemove={() =>
+                        onCustomRulesChange(
+                          removePhraseSlotEntry(customRules, row.tailWord),
+                        )
+                      }
+                    />
+                  );
+                })}
+                {globalExcludePhrases.map((phrase) => {
+                  const label = `-${encodeSpacesVisible(phrase)}`;
+                  return (
+                    <RegisteredChip
+                      key={phrase}
+                      label={label}
+                      note="제외"
+                      onRemove={() => removeGlobalExclude(phrase)}
+                    />
+                  );
+                })}
+              </>
+            ) : (
+              visibleFindExamples.map((chip) => (
                 <RegisteredChip
                   key={chip.label}
                   label={chip.label}
@@ -542,9 +647,9 @@ export default function ConsistencyPanel({
                     })
                   }
                 />
-              ))}
-            </ul>
-          ) : null}
+              ))
+            )}
+          </FindTagField>
           {findResults}
         </div>
       </section>
@@ -592,7 +697,8 @@ export default function ConsistencyPanel({
             id="consistency-toc-heading"
             className="printed-page-setup__title consistency-panel-section-title panel-criteria-heading"
           >
-            목차 · 본문 일치 확인(개발중)
+            편집배열표 & 목차 - 본문 일치 확인
+            <span className="consistency-toc-section__dev-badge">개발중</span>
           </p>
           <p className="hint consistency-toc-section__hint">
             열심히 준비하고 있어요 · ฅ•ω•ฅ

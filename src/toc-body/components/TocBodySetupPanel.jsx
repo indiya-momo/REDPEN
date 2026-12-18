@@ -39,7 +39,8 @@ export default function TocBodySetupPanel({
           id="consistency-toc-heading"
           className="printed-page-setup__title consistency-panel-section-title panel-criteria-heading"
         >
-          목차 · 본문 일치 확인(개발중)
+          편집배열표 & 목차 - 본문 일치 확인
+          <span className="consistency-toc-section__dev-badge">개발중</span>
         </p>
         <PanelSectionRunButton
           label="검수"
@@ -52,13 +53,16 @@ export default function TocBodySetupPanel({
       </div>
 
       <p className="hint consistency-toc-section__hint">
-        목차와 본문이 일치하는지 확인하며, 폰트에 따라 일부 누락이 있을 수 있습니다.
-        최종 본문 파일로{' '}
+        편집배열표를 만들고, 목차 - 본문이 일치하는지 확인합니다.
+        <br />
+        원고창의{' '}
         <span className="pdf-work-pane__aux-btn printed-page-match__trigger">
           <PageMatchIcon size={16} className="printed-page-match__icon" />
           <span>페이지 맞추기</span>
         </span>
         를 진행한 뒤 실행해 주세요.
+        <br />
+        ※이미지로 만들어진 폰트는 인식할 수 없습니다
       </p>
 
       <div className="consistency-toc-section__page-fields">

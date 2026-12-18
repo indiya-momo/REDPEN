@@ -148,7 +148,6 @@ export default function ManualListCard({
   onRemoveManualInstance,
   onRemoveLayoutMark,
 }) {
-  const [query, setQuery] = useState('');
   const [kindIds, setKindIds] = useState(/** @type {string[]} */ ([]));
 
   const rows = useMemo(
@@ -162,19 +161,19 @@ export default function ManualListCard({
     [manualGroups, layoutMarks, originGroups, formatPageLabel],
   );
   const kindCounts = useMemo(
-    () => countManualListKinds(rows, query, 'all', {}),
-    [rows, query],
+    () => countManualListKinds(rows, '', 'all', {}),
+    [rows],
   );
   const visible = useMemo(
     () =>
       filterManualListRows({
         rows,
-        query,
+        query: '',
         tab: 'all',
         kindIds,
         reviewedMap: {},
       }),
-    [rows, query, kindIds],
+    [rows, kindIds],
   );
   const pages = useMemo(() => groupManualListRows(visible), [visible]);
 
@@ -307,14 +306,6 @@ export default function ManualListCard({
         </span>
       </p>
       <div className="manual-list-card__toolbar">
-        <input
-          className="manual-list-card__search"
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="낱말 또는 쪽수"
-          aria-label="낱말 또는 쪽수"
-        />
         <div className="manual-list-card__chips" aria-label="유형">
           {MANUAL_LIST_KIND_CHIPS.map((item) => {
             const count = kindCounts[item.id] ?? 0;
@@ -336,9 +327,7 @@ export default function ManualListCard({
           })}
         </div>
       </div>
-      {rows.length === 0 ? (
-        <p className="hint consistency-hint-block">아직 수정이 없습니다.</p>
-      ) : pages.length === 0 ? (
+      {rows.length === 0 ? null : pages.length === 0 ? (
         <p className="hint consistency-hint-block">해당하는 줄이 없습니다.</p>
       ) : (
         <ul className="manual-list-card__pages">
