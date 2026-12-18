@@ -1068,7 +1068,7 @@
 }
 
 .panel-left--consistency .spelling-tab-layout__calibration {
-  margin-bottom: var(--check-card-gap);
+  margin-bottom: calc(var(--check-card-gap) * 1.2);
 }
 
 .panel-left .consistency-embed .consistency-unify-pin-btn {
@@ -7232,7 +7232,7 @@
 }
 
 .panel-left--consistency .consistency-embed {
-  gap: var(--check-card-gap);
+  gap: calc(var(--check-card-gap) * 1.2);
   padding-top: 0;
 }
 
