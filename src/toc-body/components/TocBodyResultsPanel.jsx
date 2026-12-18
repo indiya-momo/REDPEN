@@ -156,6 +156,12 @@ function TocBodyResultCard({
               쪽에 없습니다.
             </p>
           ) : null}
+          {group.tocAdvice === 'extra' && group.tocAdviceDetail ? (
+            <p className="toc-result-missing-hint">
+              수정 권고 · 본문 제목에 글자가 더 있습니다 (목차 「
+              {group.tocAdviceDetail.toc}」 / 본문 「{group.tocAdviceDetail.body}」)
+            </p>
+          ) : null}
           {group.instances.length > 0 ? (
             <ResultPageSummary
               instances={group.instances}

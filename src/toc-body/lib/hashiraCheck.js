@@ -31,6 +31,8 @@ const PAGE_PAIR_ONLY_RE =
   /^\s*\d{1,4}\s*[•·・∙\-–—|/]\s*\d{1,4}\s*$/u;
 const TRAILING_PAGE_RE =
   /(?:\s|[•·・∙\-–—|/])*\d{1,4}\s*$/u;
+const LEADING_PAGE_RE =
+  /^\d{1,4}(?:\s|[•·・∙\-–—|/])+(?=\D)/u;
 
 /**
  * @param {string} text
@@ -53,8 +55,9 @@ function sameText(a, b) {
   const na = normSpace(a);
   const nb = normSpace(b);
   if (na === nb) return true;
-  // PDF가 면주 띄어를 전부 붙여 뽑은 경우
-  return na.replace(/\s+/g, '') === nb.replace(/\s+/g, '');
+  // PDF가 면주 띄어를 전부 붙여 뽑은 경우, 이름표와 제목 사이 장식(◆ 등)
+  const bare = (x) => x.replace(HASHIRA_ORNAMENT_RE, '').replace(/\s+/g, '');
+  return bare(na) === bare(nb);
 }
 
 /**
@@ -121,6 +124,26 @@ export function hashiraSectionKind(title) {
   if (/편$/u.test(p)) return 'other';
   return 'named';
 }
+
+/**
+ * 머리말·감사의 말·찾아보기처럼 이름표 없이 오는 책 앞뒤 차례.
+ * 목차에 쪽이 있으면 이름표 구간(named)으로 둔다 — 마지막 장이 책 끝까지 늘어나지 않게.
+ */
+const BOOK_MATTER_LEAD_RE =
+  /^(?:추천(?:의\s*)?(?:글|말)|추천사|머리말|머리글|들어가(?:며|는\s*(?:글|말))|서문|서론|프롤로그|에필로그|맺음말|나가(?:며|는\s*(?:글|말))|나오(?:며|는\s*(?:글|말))|마치(?:며|는\s*(?:글|말))|감사(?:의\s*)?(?:글|말)|옮긴이(?:의\s*)?(?:글|말)|역자\s*후기|해제|주석|미주|주|부록|참고\s*문헌|참고한\s*책|찾아보기|색인)(?=$|[\s:：·])/u;
+
+/**
+ * @param {string} title
+ * @returns {string} 앞뒤 차례 이름(「부록: …」이면 「부록」). 아니면 빈 문자열.
+ */
+export function bookMatterLabel(title) {
+  const t = normSpace(title);
+  const m = t.match(BOOK_MATTER_LEAD_RE);
+  return m ? m[0].trim() : '';
+}
+
+/** 면주에서 이름표와 제목 사이 장식(「제 1 장 ◆ 산책」) — 비교할 때 뺀다 */
+const HASHIRA_ORNAMENT_RE = /[◆◇■□●○◎★☆▪▫•∙・|│｜]/gu;
 
 function isPartHeadingTitle(title) {
   return /^PART\b/i.test(String(title ?? '').replace(/\s+/g, ' ').trim());
@@ -198,6 +221,48 @@ function nextTocPageAfterTitle(entries, title) {
 }
 
 /**
+ * 쪽 없는 장 앞에 적힌 마지막 목차 쪽
+ * @param {{ title: string, tocPage?: number | null }[]} entries
+ * @param {string} title
+ */
+function prevTocPageBeforeTitle(entries, title) {
+  const i = (entries ?? []).findIndex((e) => normSpace(e.title) === title);
+  for (let j = i - 1; j >= 0; j -= 1) {
+    const n = entries[j].tocPage;
+    if (n != null && Number.isFinite(n)) return Math.floor(n);
+  }
+  return null;
+}
+
+/**
+ * 장 표제면: 앞 목차 쪽 뒤 ~ 첫 절 쪽 사이에서 장 이름표와 제목이 함께 있는 마지막 쪽.
+ * (머리말이 「제1장」을 말해도 표제면이 첫 절에 더 가깝다)
+ * @param {{ title: string, label: string }} jang
+ * @param {import('../../lib/pdfService.js').PageData[]} pages
+ * @param {import('./printPageIndex.js').PrintPageIndex} index
+ * @param {number} after
+ * @param {number} upTo
+ * @returns {number | null}
+ */
+function findJangOpenerPage(jang, pages, index, after, upTo) {
+  let strong = null;
+  let weak = null;
+  for (const page of pages) {
+    const print = getPrintStamp(index, page.pageNum).printStart;
+    if (!(print > after && print <= upTo)) continue;
+    const blob = compactHashiraText(page.text ?? '');
+    if (!blob) continue;
+    const hit = buMatchOnBlob(jang, blob);
+    if (hit.strong) {
+      if (strong == null || print > strong) strong = print;
+    } else if (hit.weak && (weak == null || print > weak)) {
+      weak = print;
+    }
+  }
+  return strong ?? weak;
+}
+
+/**
  * 목차 이름표 + 부 제목면 → 시작·끝 구간 리스트
  * @param {import('./tocBodyCheck.js').TocBodyEntry[] | { title: string, tocPage: number | null }[]} entries
  * @param {import('../../lib/pdfService.js').PageData[]} [pages]
@@ -209,20 +274,42 @@ export function buildHashiraChapterRanges(entries, pages = [], index = null) {
   const raw = [];
   /** @type {{ title: string, label: string }[]} */
   const buNeedStart = [];
+  /** @type {{ title: string, label: string }[]} */
+  const jangNeedStart = [];
 
   for (const e of entries ?? []) {
     const title = normSpace(e.title);
-    const kind = hashiraSectionKind(title);
     if (!title) continue;
+    const hasPage = e.tocPage != null && Number.isFinite(e.tocPage);
     if (!startsWithTocSectionLabel(title) && !isPartHeadingTitle(title)) {
+      const matter = bookMatterLabel(title);
+      if (matter && hasPage) {
+        raw.push({ title, label: matter, kind: 'named', start: Math.floor(e.tocPage) });
+      }
       continue;
     }
+    const kind = hashiraSectionKind(title);
     const label = tocSectionLabelPrefix(title) || title;
-    if (e.tocPage != null && Number.isFinite(e.tocPage)) {
+    if (hasPage) {
       raw.push({ title, label, kind, start: Math.floor(e.tocPage) });
     } else if (kind === 'bu') {
       buNeedStart.push({ title, label });
+    } else if (kind === 'jang') {
+      jangNeedStart.push({ title, label });
     }
+  }
+
+  // 쪽 없는 장(「제1장 산책」 다음 줄에 절 제목과 쪽) — 장 표제면은 첫 절 쪽 바로 앞
+  for (const jang of jangNeedStart) {
+    const next = nextTocPageAfterTitle(entries, jang.title);
+    const prev = prevTocPageBeforeTitle(entries, jang.title);
+    const opener =
+      pages?.length && index && next != null
+        ? findJangOpenerPage(jang, pages, index, prev ?? -Infinity, next)
+        : null;
+    const start = opener ?? next;
+    if (start == null) continue;
+    raw.push({ title: jang.title, label: jang.label, kind: 'jang', start });
   }
 
   if (buNeedStart.length) {
@@ -441,7 +528,11 @@ function isPageNumberOnly(text) {
 export function stripTrailingHashiraPage(text) {
   const t = normSpace(text);
   if (!t || isPageNumberOnly(t)) return t;
-  const stripped = t.replace(TRAILING_PAGE_RE, '').trim();
+  // 쪽 번호와 면주가 한 줄로 붙어 뽑힌 경우(「41 제 1 장 ◆ 산책」) 앞 숫자도 뗀다
+  const stripped = t
+    .replace(TRAILING_PAGE_RE, '')
+    .replace(LEADING_PAGE_RE, '')
+    .trim();
   return stripped || t;
 }
 
@@ -452,6 +543,8 @@ export function stripTrailingHashiraPage(text) {
 export function isHashiraCandidate(text, expectedTitle = null) {
   const t = stripTrailingHashiraPage(text);
   if (!t || isPageNumberOnly(t)) return false;
+  // 마침표로 끝나는 줄은 본문(「주 손을 아래로 … 자극한다.」) — 면주가 아니다
+  if (/[.。]\s*$/u.test(t)) return false;
   if (hashiraLabelPrefix(t)) return true;
   if (expectedTitle && sameText(t, expectedTitle)) return true;
   // 이름표 없이 기대 제목의 뒤쪽만 면주에 있는 경우

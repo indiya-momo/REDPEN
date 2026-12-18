@@ -40,7 +40,7 @@ const TOC_SYLLABLE_GAP = String.raw`(?:[ \t\u00A0\u1680\u2000-\u200A\u202F\u205F
  *   outlineHint?: PdfHeadingLine | null,
  *   tocMismatchReason?: 'body-mention-only' | 'page-differs' | 'notation-inconsistent',
  *   tocNotationLabel?: string,
- *   tocAdvice?: 'case' | 'prefix' | 'suffix',
+ *   tocAdvice?: 'case' | 'prefix' | 'suffix' | 'extra',
  *   tocPageBasis?: 'folio' | 'setting',
  *   tocPageBasisDiffers?: boolean,
  *   tocAdviceDetail?: { toc: string, body: string },
@@ -106,7 +106,7 @@ export function parseTrailingTocPage(segment) {
   const t = String(segment ?? '').trim();
   if (!t) return null;
   const leader = t.match(
-    new RegExp(`[.…··\\u2024-\\u2027]+\\s*(${TOC_PAGE_NUM})\\s*$`),
+    new RegExp(`[.…··•・∙\\u2024-\\u2027]+\\s*(${TOC_PAGE_NUM})\\s*$`),
   );
   if (leader) return parseTocPageDigits(leader[1]);
   const splitDigits = t.match(/(\d{1,4}(?:[ \u00A0]+\d{1,4}){1,3})\s*$/);
@@ -135,10 +135,10 @@ export function parseTrailingTocPage(segment) {
 function stripTrailingTocPage(segment) {
   let t = segment;
   t = t.replace(
-    new RegExp(`[.…··\\u2024-\\u2027]+\\s*${TOC_PAGE_NUM}\\s*$`),
+    new RegExp(`[.…··•・∙\\u2024-\\u2027]+\\s*${TOC_PAGE_NUM}\\s*$`),
     '',
   );
-  t = t.replace(/[.…··\u2024-\u2027]+\s*$/u, '');
+  t = t.replace(/[.…··•・∙\u2024-\u2027]+\s*$/u, '');
   const splitDigits = t.match(/(\d{1,4}(?:[ \u00A0]+\d{1,4}){1,3})\s*$/);
   if (
     splitDigits &&
@@ -404,6 +404,15 @@ function shouldAttachTocSectionFollowTitle(label, follow) {
 }
 
 /**
+ * 둘 다 쪽이 있으면 따로 항목 (「주•480」 다음 「부록: …•497」)
+ * @param {{ tocPage?: number | null }} a
+ * @param {{ tocPage?: number | null }} b
+ */
+function bothHaveTocPage(a, b) {
+  return a?.tocPage != null && b?.tocPage != null;
+}
+
+/**
  * @param {string} left
  * @param {string} right
  */
@@ -663,7 +672,11 @@ function joinPagelessContinuation(entries, joinAcrossLines = true) {
     const cur = entries[i];
     const prev = out[out.length - 1];
     const next = entries[i + 1];
-    if (prev && shouldAttachTocSectionFollowTitle(prev.title, cur.title)) {
+    if (
+      prev &&
+      !bothHaveTocPage(prev, cur) &&
+      shouldAttachTocSectionFollowTitle(prev.title, cur.title)
+    ) {
       const joined = joinSectionLabelFollowTitle(prev.title, cur.title);
       out[out.length - 1] = {
         title: joined.title,
@@ -1069,7 +1082,11 @@ function joinSectionLabelFollowEntries(entries) {
   const out = [];
   for (const cur of entries) {
     const prev = out[out.length - 1];
-    if (prev && shouldAttachTocSectionFollowTitle(prev.title, cur.title)) {
+    if (
+      prev &&
+      !bothHaveTocPage(prev, cur) &&
+      shouldAttachTocSectionFollowTitle(prev.title, cur.title)
+    ) {
       const joined = joinSectionLabelFollowTitle(prev.title, cur.title);
       out[out.length - 1] = {
         title: joined.title,
@@ -1621,6 +1638,37 @@ function matchedTextIsWholeLine(page, inst) {
   let end = src.indexOf('\n', inst.index);
   if (end < 0) end = src.length;
   return titleLooseKey(src.slice(start, end)) === titleLooseKey(inst.matchedText);
+}
+
+/** 본문 제목 줄에 목차보다 더 붙은 글자 — 이보다 길면 제목이 아니라 문장으로 본다 */
+const BODY_TITLE_EXTRA_MAX = 8;
+
+/**
+ * 찾은 제목이 줄 맨 앞에서 시작하는데 같은 줄에 글자가 더 이어지면(목차 「바다」 / 본문 「바다풍경」)
+ * 목차 쪽 글자와 본문 줄 전체를 돌려준다. 문장(마침표·쉼표)이나 긴 덧붙임은 본문 언급으로 보고 null.
+ * @param {import('../../lib/pdfService.js').PageData | undefined} page
+ * @param {import('./ruleEngine.js').MatchInstance} inst
+ * @returns {{ toc: string, body: string } | null}
+ */
+export function findBodyTitleExtension(page, inst) {
+  if (!page || !inst?.matchedText) return null;
+  const src = String(page.text ?? '');
+  const end = inst.index + inst.matchedText.length;
+  const lineStart = src.lastIndexOf('\n', Math.max(0, end - 1)) + 1;
+  let lineEnd = src.indexOf('\n', end);
+  if (lineEnd < 0) lineEnd = src.length;
+  // 찾은 글자의 마지막 줄 조각이 그 줄 맨 앞에서 시작해야 한다
+  if (inst.index > lineStart && src.slice(lineStart, inst.index).trim()) return null;
+  const extra = src.slice(end, lineEnd).trim();
+  if (!extra) return null;
+  const extraKey = extra.replace(/\s+/g, '');
+  if (!/^[\p{L}]/u.test(extraKey)) return null;
+  if (extraKey.length > BODY_TITLE_EXTRA_MAX) return null;
+  if (/[.,。、!?？!]/u.test(extra)) return null;
+  const tocPart = src.slice(Math.max(lineStart, inst.index), end).trim();
+  const bodyLine = src.slice(lineStart, lineEnd).trim();
+  if (!tocPart || !bodyLine) return null;
+  return { toc: tocPart, body: bodyLine };
 }
 
 /**
@@ -2685,6 +2733,14 @@ export function runTocBodyCheck(
       status === 'match' && chosen && !droppedPrefix && !missingSuffix
         ? findCaseDifference(title, chosen.matchedText)
         : null;
+    // 본문 제목 줄이 목차보다 길다(목차 「바다」 / 본문 「바다풍경」) → 수정 권고
+    const extraAdvice =
+      status === 'match' && chosen && !droppedPrefix && !missingSuffix && !caseAdvice
+        ? findBodyTitleExtension(
+            pages.find((p) => p.pageNum === chosen.pageNum),
+            chosen,
+          )
+        : null;
 
     groups.push({
       find: `toc-body:${tocLineIndex}:${title}`,
@@ -2708,12 +2764,14 @@ export function runTocBodyCheck(
           ? 'suffix'
           : caseAdvice
             ? 'case'
-            : undefined,
+            : extraAdvice
+              ? 'extra'
+              : undefined,
       tocAdviceDetail: droppedPrefix
         ? { toc: droppedPrefix, body: '' }
         : missingSuffix
           ? { toc: missingSuffix, body: '' }
-          : caseAdvice ?? undefined,
+          : caseAdvice ?? extraAdvice ?? undefined,
     });
   });
 
