@@ -53,7 +53,6 @@ const styles = {
     userSelect: 'none',
     listStyle: 'none',
   },
-  form: { margin: '10px 0 6px' },
   sectionLabel: { fontSize: 11, fontWeight: 700, color: '#666', margin: '10px 0 2px' },
   result: {
     border: '1px solid rgba(0, 0, 0, 0.08)',
@@ -358,53 +357,54 @@ export default function LoanwordConverter({
 
       <p className="hint consistency-hint-block" style={styles.noteAbove}>
         국립국어원의 표기 용례를 찾고, 없으면 「외래어 표기법」에 따라 추정합니다
-        <br />
+      </p>
+
+      <div className="loanword-converter__example-row">
         <span className="consistency-hint-example">
           예: green → <LoanwordKindBadge kind="yongrye" /> 그린 momo → <LoanwordKindBadge kind="est" /> 모모
         </span>
-      </p>
-
-      <div className="loanword-converter__field" style={styles.form}>
-        <input
-          type="text"
-          className="loanword-converter__input"
-          value={input}
-          onChange={(e) => {
-            const next = e.target.value;
-            // 한글 조합 중에는 필터하지 않음 (스페이스·자모 유지)
-            if (composingRef.current) {
-              setInput(next);
-              return;
-            }
-            setInput(next.replace(INPUT_DISALLOWED, ''));
-          }}
-          onCompositionStart={() => {
-            composingRef.current = true;
-          }}
-          onCompositionEnd={(e) => {
-            composingRef.current = false;
-            setInput(e.currentTarget.value.replace(INPUT_DISALLOWED, ''));
-          }}
-          onKeyDown={onKeyDown}
-          placeholder={LOANWORD_INPUT_PLACEHOLDER}
-          aria-label="외래어 표기로 변환·조회할 영어·한글·원어"
-          inputMode="text"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-        />
-        <button
-          type="button"
-          className="loanword-converter__submit"
-          onClick={() => {
-            onConvertClick?.();
-            void handleConvert();
-          }}
-          disabled={loading}
-          data-work-guide="loanword-convert"
-        >
-          {loading ? '조회 중…' : '찾기'}
-        </button>
+        <div className="loanword-converter__field">
+          <input
+            type="text"
+            className="loanword-converter__input"
+            value={input}
+            onChange={(e) => {
+              const next = e.target.value;
+              // 한글 조합 중에는 필터하지 않음 (스페이스·자모 유지)
+              if (composingRef.current) {
+                setInput(next);
+                return;
+              }
+              setInput(next.replace(INPUT_DISALLOWED, ''));
+            }}
+            onCompositionStart={() => {
+              composingRef.current = true;
+            }}
+            onCompositionEnd={(e) => {
+              composingRef.current = false;
+              setInput(e.currentTarget.value.replace(INPUT_DISALLOWED, ''));
+            }}
+            onKeyDown={onKeyDown}
+            placeholder={LOANWORD_INPUT_PLACEHOLDER}
+            aria-label="외래어 표기로 변환·조회할 영어·한글·원어"
+            inputMode="text"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+          <button
+            type="button"
+            className="loanword-converter__submit"
+            onClick={() => {
+              onConvertClick?.();
+              void handleConvert();
+            }}
+            disabled={loading}
+            data-work-guide="loanword-convert"
+          >
+            {loading ? '조회 중…' : '찾기'}
+          </button>
+        </div>
       </div>
 
       {error ? <p style={styles.error}>{error}</p> : null}

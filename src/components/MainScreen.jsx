@@ -3487,37 +3487,6 @@ export default function MainScreen({
           aria-hidden={workTab !== 'consistency'}
         >
             {spellingCalibrationEl}
-            {tocBodyCheckEnabled &&
-            tocCheck.checkDone &&
-            ruleCheck.consistencyCheckDone ? (
-              <nav
-                className="consistency-results-switch"
-                aria-label="검사 결과 종류"
-              >
-                <button
-                  type="button"
-                  className={`consistency-results-switch__btn ${consistencyFocus === 'toc' ? 'active' : ''}`}
-                  onClick={() => {
-                    setConsistencyFocus('toc');
-                    setLastConsistencyPane('toc');
-                    tocCheck.syncSelection();
-                  }}
-                >
-                  목차 · 본문 결과
-                </button>
-                <button
-                  type="button"
-                  className={`consistency-results-switch__btn ${consistencyFocus === 'rules' ? 'active' : ''}`}
-                  onClick={() => {
-                    setConsistencyFocus('rules');
-                    setLastConsistencyPane('rules');
-                    ruleCheck.syncSelectionForTab('consistency');
-                  }}
-                >
-                  표기 통일 결과
-                </button>
-              </nav>
-            ) : null}
             <div
               className="consistency-rules-scroll custom-scrollbar"
             >

@@ -9,6 +9,7 @@ import DismissButton from './DismissButton.jsx';
  *   onRemove: (tailWord: string) => void,
  *   guidePinTailWord?: string | null,
  *   readOnly?: boolean,
+ *   inline?: boolean,
  * }} props
  */
 export default function UnifyRegisteredList({
@@ -18,11 +19,18 @@ export default function UnifyRegisteredList({
   onRemove,
   guidePinTailWord = null,
   readOnly = false,
+  inline = false,
 }) {
   if (!entries.length) return null;
 
   return (
-    <ul className="tail-list tail-list--unify">
+    <ul
+      className={
+        inline
+          ? 'tail-list tail-list--unify unify-tag-field__chips'
+          : 'tail-list tail-list--unify'
+      }
+    >
         {entries.map((row) => {
           const label = consistencyEntryLabel(row);
           const isPinned = pinnedTailWord === row.tailWord;

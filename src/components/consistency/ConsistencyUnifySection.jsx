@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { registerConsistencyUnifyBatch } from '../../lib/consistencyLiteralRegister.js';
 import { applyUnifyPinWithLedger } from '../../lib/consistencyDecisions.js';
 import {
@@ -10,7 +10,8 @@ import {
   MAX_CONSISTENCY_UNIFY_SLOTS,
 } from '../../lib/consistencyRuleLimit.js';
 import { isGuestBrowseActive } from '../../lib/guestBrowsePolicy.js';
-import ConsistencyRegisterField from './ConsistencyRegisterField.jsx';
+import CriteriaHoverTip from '../CriteriaHoverTip.jsx';
+import SpaceVisibleInput from '../SpaceVisibleInput.jsx';
 import UnifyRegisteredList from './UnifyRegisteredList.jsx';
 import {
   CONSISTENCY_UNIFY_INPUT_PLACEHOLDER,
@@ -44,7 +45,7 @@ export default function ConsistencyUnifySection({
   onApplyRules,
   consistencyDecisions = [],
   decisionByUid = '',
-  inlineRegisterRow = false,
+  inlineRegisterRow: _inlineRegisterRow = false,
   addButtonGuideAttr,
   onAddButtonClick,
   guidePinTailWord = null,
@@ -53,6 +54,7 @@ export default function ConsistencyUnifySection({
   onFindRun,
   findRunDisabled = false,
 }) {
+  const boxRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const [unifiedDraft, setUnifiedDraft] = useState('');
   const [dismissedUnifyExamples, setDismissedUnifyExamples] = useState(
     () => /** @type {Set<string>} */ (new Set()),
@@ -142,6 +144,45 @@ export default function ConsistencyUnifySection({
   const unifyListPinned = showUnifyExample
     ? DIRECT_WORK_UNIFY_EXAMPLE_PINNED
     : pinnedTailWord;
+  const inputPlaceholder =
+    unifyListEntries.length > 0 ? '추가 입력' : unifyPlaceholder;
+  const isFindAction = actionLabel === '찾기';
+  const limitTip =
+    actionDisabled && !suppressLimitMessage && !isFindAction
+      ? '등록 한도에 도달했습니다'
+      : undefined;
+
+  const onKeyDown = (e) => {
+    if (e.key === 'Enter' || (e.key === ',' && unifiedDraft.trim())) {
+      e.preventDefault();
+      if (!actionDisabled) runAction();
+      return;
+    }
+    if (
+      e.key === 'Backspace' &&
+      !unifiedDraft &&
+      unifyListEntries.length > 0
+    ) {
+      const last = unifyListEntries[unifyListEntries.length - 1];
+      removeEntry(last.tailWord);
+    }
+  };
+
+  const addButton = (
+    <button
+      type="button"
+      className="btn-add consistency-register-add-btn consistency-register-add-btn--label unify-tag-field__submit"
+      data-work-guide={addButtonGuideAttr || undefined}
+      onClick={() => {
+        if (!isFindAction) onAddButtonClick?.();
+        if (!actionDisabled) runAction();
+      }}
+      disabled={actionDisabled}
+      aria-label={actionLabel}
+    >
+      {actionLabel}
+    </button>
+  );
 
   return (
     <div className="consistency-subsection consistency-unify-section">
@@ -153,55 +194,40 @@ export default function ConsistencyUnifySection({
       <p className="hint consistency-hint-block">
         {DIRECT_WORK_UNIFY_HINT}
       </p>
-      {inlineRegisterRow ? (
-        <div className="project-hub-consistency-register-row">
-          <ConsistencyRegisterField
-            value={unifiedDraft}
-            onChange={setUnifiedDraft}
-            onRegister={runAction}
-            placeholder={unifyPlaceholder}
-            ariaLabel="표기 통일하기"
-            registerDisabled={actionDisabled}
-            hideLimitTitle={suppressLimitMessage}
-            addButtonGuideAttr={addButtonGuideAttr}
-            onAddButtonClick={onAddButtonClick}
-            addLabel={actionLabel}
-            addAriaLabel={actionLabel}
-          />
+      <div className="unify-tag-field">
+        <div
+          ref={boxRef}
+          className="unify-tag-field__box"
+          onClick={(e) => {
+            if (e.target instanceof Element && e.target.closest('button')) return;
+            boxRef.current?.querySelector('input')?.focus();
+          }}
+        >
           <UnifyRegisteredList
+            inline
             entries={unifyListEntries}
             pinnedTailWord={unifyListPinned}
             onPin={pinEntry}
             onRemove={removeEntry}
             guidePinTailWord={guidePinTailWord}
             readOnly={showUnifyExample}
+          />
+          <SpaceVisibleInput
+            className="unify-tag-field__input"
+            value={unifiedDraft}
+            onChange={setUnifiedDraft}
+            placeholder={inputPlaceholder}
+            aria-label="표기 통일하기"
+            tip={false}
+            onKeyDown={onKeyDown}
           />
         </div>
-      ) : (
-        <>
-          <ConsistencyRegisterField
-            value={unifiedDraft}
-            onChange={setUnifiedDraft}
-            onRegister={runAction}
-            placeholder={unifyPlaceholder}
-            ariaLabel="표기 통일하기"
-            registerDisabled={actionDisabled}
-            hideLimitTitle={suppressLimitMessage}
-            addButtonGuideAttr={addButtonGuideAttr}
-            onAddButtonClick={onAddButtonClick}
-            addLabel={actionLabel}
-            addAriaLabel={actionLabel}
-          />
-          <UnifyRegisteredList
-            entries={unifyListEntries}
-            pinnedTailWord={unifyListPinned}
-            onPin={pinEntry}
-            onRemove={removeEntry}
-            guidePinTailWord={guidePinTailWord}
-            readOnly={showUnifyExample}
-          />
-        </>
-      )}
+        {limitTip ? (
+          <CriteriaHoverTip tip={limitTip}>{addButton}</CriteriaHoverTip>
+        ) : (
+          addButton
+        )}
+      </div>
     </div>
   );
 }
