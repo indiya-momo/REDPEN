@@ -7178,7 +7178,6 @@
 .builtin-spelling-caution-scroll .results-category--caution {
   margin: 0;
   padding: 0;
-  border-bottom: none;
 }
 .builtin-spelling-rules-scroll .results-category--builtin:not([open]),
 .builtin-spelling-loanword-scroll .results-category--loanword:not([open]) {
