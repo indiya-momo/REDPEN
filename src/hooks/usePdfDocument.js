@@ -10,6 +10,7 @@ import {
   extractAllPagesText,
   loadPdfFromBuffer,
 } from '../lib/pdfService.js';
+import { isGuestEntryActive } from '../lib/guestEntrySession.js';
 import { saveWorkSession } from '../lib/sessionStore.js';
 import {
   getPdfProducerHints,
@@ -93,12 +94,14 @@ export function usePdfDocument() {
     // pdf.js가 워커로 transfer해도 세션 저장용 원본은 남긴다
     const keep = buffer.slice(0);
     pdfBufferRef.current = keep;
-    // 추출 전에 바이트를 저장 — F5가 긴 추출 중에도 PDF를 살린다
-    await saveWorkSession({
-      fileName: file.name,
-      pdfBuffer: keep,
-      pageTexts: [],
-    });
+    // 입장 샘플은 회원 current를 덮지 않는다. 그 밖은 추출 전에 바이트를 저장한다.
+    if (!isGuestEntryActive()) {
+      await saveWorkSession({
+        fileName: file.name,
+        pdfBuffer: keep,
+        pageTexts: [],
+      });
+    }
     const doc = await loadPdfFromBuffer(keep.slice(0));
     setIsProcessing(true);
     setProgress({ current: 0, total: doc.numPages, phase: 'extract' });

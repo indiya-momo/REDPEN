@@ -5,6 +5,7 @@
  */
 import { firebaseApp, isFirebaseAuthConfigured } from './firebaseAuth.js';
 import { guestBrowseAllowsCheckAndResults } from './guestBrowsePolicy.js';
+import { guestEntryAllowsCheckAndResults } from './guestEntrySession.js';
 
 export const CHECK_LOGIN_REQUIRED_ALERT =
   '로그인이 필요합니다.\n\n검수 기능은 Google 로그인 후 이용할 수 있습니다. 대문에서 다시 로그인해 주세요.';
@@ -22,6 +23,7 @@ export function isCheckAuthBlocked(uid = '') {
   if (!isLoginRequiredForChecks()) return false;
   if (String(uid).trim()) return false;
   if (guestBrowseAllowsCheckAndResults()) return false;
+  if (guestEntryAllowsCheckAndResults()) return false;
   return true;
 }
 

@@ -9,10 +9,12 @@ import {
   beginGuestBrowse,
   endGuestBrowse,
 } from './guestBrowsePolicy.js';
+import { beginGuestEntry, endGuestEntry } from './guestEntrySession.js';
 
 describe('checkAuthGate', () => {
   afterEach(() => {
     endGuestBrowse();
+    endGuestEntry();
     vi.unstubAllGlobals();
   });
 
@@ -40,6 +42,15 @@ describe('checkAuthGate', () => {
     const alert = vi.fn();
     vi.stubGlobal('alert', alert);
     beginGuestBrowse();
+    expect(isCheckAuthBlocked('')).toBe(false);
+    expect(assertLoggedInForCheckOrAlert('')).toBe(true);
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it('입장 중이면 uid 없이도 검수·결과 목록을 허용한다', () => {
+    const alert = vi.fn();
+    vi.stubGlobal('alert', alert);
+    beginGuestEntry();
     expect(isCheckAuthBlocked('')).toBe(false);
     expect(assertLoggedInForCheckOrAlert('')).toBe(true);
     expect(alert).not.toHaveBeenCalled();

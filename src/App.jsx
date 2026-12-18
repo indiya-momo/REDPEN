@@ -49,11 +49,21 @@ import {
   isGuestBrowseActive,
   prepareGuestBrowseConsistencyRules,
 } from './lib/guestBrowsePolicy.js';
+import {
+  beginGuestEntry,
+  endGuestEntry,
+  guestEntryAllowsWorkspaceStay,
+  isGuestEntryActive,
+  locationRequestsGuestEntry,
+  readUtmParams,
+  stripEnterFromSearch,
+} from './lib/guestEntrySession.js';
 import { isOnboardingComplete } from './lib/userProfileStorage.js';
 import {
   identifyAnalyticsUser,
   resetAnalyticsUser,
   trackGuestBrowseStarted,
+  trackGuestEntryStarted,
   waitForAnalyticsReady,
 } from './lib/analytics.js';
 import { resolveQuotaAuthEmail } from './lib/betaDailyQuota.js';
@@ -103,6 +113,14 @@ export default function App() {
       import.meta.env.DEV &&
       new URLSearchParams(window.location.search).get('devPdf')
     ) {
+      return 'main';
+    }
+    // ?enter=1 은 입장하기와 같다. 로그인 uid가 이미 있으면 샘플 없이 일반 경로.
+    if (
+      locationRequestsGuestEntry(window.location.search) &&
+      !getCurrentUserSession()?.uid
+    ) {
+      beginGuestEntry();
       return 'main';
     }
     // DEV: 저장된 PDF가 있으면 F5 직후 welcome을 건너뛰고 바로 복원
@@ -206,9 +224,11 @@ export default function App() {
     if (!isLoginRequiredForChecks()) return;
     if (authSession?.uid) {
       endGuestBrowse();
+      endGuestEntry();
       return;
     }
     if (guestBrowseAllowsWorkspaceStay()) return;
+    if (guestEntryAllowsWorkspaceStay()) return;
     // F5 직후 Firebase uid가 아직 없으면 여기로 온다.
     // 예전엔 clearWorkSession()까지 해서 저장된 PDF가 날아갔다.
     // 대문으로만 돌리고, PDF는 로그인 후 main 재진입 때 복원한다.
@@ -286,6 +306,22 @@ export default function App() {
       cancelled = true;
     };
   }, []);
+
+  const enterLinkHandledRef = useRef(false);
+  useEffect(() => {
+    if (!authReady || auxWindow || enterLinkHandledRef.current) return;
+    if (!locationRequestsGuestEntry(window.location.search)) return;
+    enterLinkHandledRef.current = true;
+    const utm = readUtmParams(window.location.search);
+    const nextSearch = stripEnterFromSearch(window.location.search);
+    const next = `${window.location.pathname}${nextSearch}${window.location.hash}`;
+    window.history.replaceState(window.history.state, '', next);
+    if (authSession?.uid) return;
+    trackGuestEntryStarted({ source: 'link', utm });
+    beginGuestEntry();
+    setMainWorkTab('spelling');
+    setScreen('main');
+  }, [authReady, auxWindow, authSession?.uid]);
 
   useEffect(() => {
     if (screen === 'main') {
@@ -556,6 +592,13 @@ export default function App() {
         }}
         onStart={() => {
           endGuestBrowse();
+          endGuestEntry();
+          setMainWorkTab('spelling');
+          setScreen('main');
+        }}
+        onEnter={() => {
+          beginGuestEntry();
+          trackGuestEntryStarted({ source: 'welcome' });
           setMainWorkTab('spelling');
           setScreen('main');
         }}
@@ -664,7 +707,9 @@ export default function App() {
       onOpenWelcome={() => {
         welcomeManualReturnRef.current = true;
         const wasGuest = isGuestBrowseActive();
+        const wasEntry = isGuestEntryActive();
         endGuestBrowse();
+        endGuestEntry();
         if (wasGuest) {
           updateActiveSet({
             customRules: clearGuestBrowseConsistencyChips(
@@ -673,16 +718,22 @@ export default function App() {
             globalExcludePhrases: [],
           });
         }
-        flushPendingRuleSetsSave();
-        void clearWorkSession();
+        if (!wasEntry) {
+          flushPendingRuleSetsSave();
+          void clearWorkSession();
+        }
         setMainWorkTab('spelling');
         setScreen('welcome');
       }}
       onLogout={async () => {
         welcomeManualReturnRef.current = false;
+        const wasEntry = isGuestEntryActive();
         endGuestBrowse();
-        await flushPendingRuleSetsSaveAsync();
-        await clearWorkSession();
+        endGuestEntry();
+        if (!wasEntry) {
+          await flushPendingRuleSetsSaveAsync();
+          await clearWorkSession();
+        }
         await signOutUser();
         setMainWorkTab('spelling');
         setScreen('welcome');
@@ -697,6 +748,7 @@ export default function App() {
       feedbackThankYouOpen={feedbackThankYouOpen}
       onFeedbackThankYouDismiss={() => setFeedbackThankYouOpen(false)}
       rewardNoticeTick={rewardNoticeTick}
+      authReady={authReady}
     />
     <EventRewardLayer
       authUid={authSession?.uid}

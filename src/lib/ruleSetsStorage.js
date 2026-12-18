@@ -1,3 +1,4 @@
+import { guestEntrySkipsAnonymousRulePersist } from './guestEntrySession.js';
 import { MAX_WORK_HISTORY_ENTRIES } from './projectWorkHistory.js';
 import { compactRuleSetForStorage } from './ruleSetNormalize.js';
 
@@ -164,6 +165,7 @@ export function capRuleSetForStorage(set) {
  * @param {string | undefined} [uid]
  */
 export function saveRuleSets(sets, uid) {
+  if (guestEntrySkipsAnonymousRulePersist(uid)) return;
   const list = (Array.isArray(sets) ? sets : []).map(capRuleSetForStorage);
   const key = ruleSetsStorageKey(uid);
   try {
@@ -187,6 +189,7 @@ export function loadActiveSetId(uid) {
  * @param {string | undefined} [uid]
  */
 export function saveActiveSetId(id, uid) {
+  if (guestEntrySkipsAnonymousRulePersist(uid)) return;
   localStorage.setItem(ruleSetsActiveStorageKey(uid), id);
   notifyRuleSetsLocalUpdated(uid);
 }
@@ -220,6 +223,7 @@ export function loadDeletedRuleSetIds(uid) {
  * @param {string | undefined} [uid]
  */
 export function saveDeletedRuleSetIds(tombstones, uid) {
+  if (guestEntrySkipsAnonymousRulePersist(uid)) return;
   localStorage.setItem(
     ruleSetsDeletedStorageKey(uid),
     JSON.stringify(tombstones ?? []),

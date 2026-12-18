@@ -487,6 +487,24 @@ export function trackGuestBrowseStarted() {
 }
 
 /**
+ * 대문 「입장하기」 또는 `?enter=1`.
+ * utm_* 만 붙인다. 원고·uid·이메일은 보내지 않는다.
+ * @param {{ source?: string, utm?: Record<string, string> }} [input]
+ */
+export function trackGuestEntryStarted(input = {}) {
+  const source = input.source === 'link' ? 'link' : 'welcome';
+  /** @type {Record<string, string>} */
+  const props = { source };
+  const utm = input.utm && typeof input.utm === 'object' ? input.utm : {};
+  for (const [key, value] of Object.entries(utm)) {
+    if (!key.startsWith('utm_')) continue;
+    if (typeof value !== 'string' || !value) continue;
+    props[key] = value.slice(0, 120);
+  }
+  captureAnalytics('guest_entry_started', props);
+}
+
+/**
  * 둘러보기 7번(`WORK_EXIT`) 완료 — 게스트 세션일 때만 전송
  */
 export function trackGuestBrowseCompleted() {

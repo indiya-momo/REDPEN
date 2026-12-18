@@ -87,6 +87,10 @@ import {
   subscribeGuestBrowseExportGuide,
   subscribeGuestBrowseNextGuide,
 } from '../lib/guestBrowsePolicy.js';
+import {
+  GUEST_ENTRY_OWN_FILE_MESSAGE,
+  isGuestEntryActive,
+} from '../lib/guestEntrySession.js';
 import { getWorkGuideMessages } from '../lib/workGuideMessages.js';
 import GuideClickHand from './GuideClickHand.jsx';
 import { useHighlights } from '../hooks/useHighlights.js';
@@ -376,6 +380,7 @@ const WORK_GUIDE_3_ALIGN_CHAIN = [
  *   onTouchActiveProjectContext?: (
  *     patch: Partial<import('../lib/projectMeta.js').ProjectContext>,
  *   ) => void,
+ *   authReady?: boolean,
  *   onOpenWelcome: () => void,
  *   onLogout: () => void | Promise<void>,
  *   onOpenMyPageWindow: (section?: string) => void,
@@ -423,6 +428,7 @@ export default function MainScreen({
   onTouchActiveProjectContext,
   savedManualFindings = [],
   onManualFindingsChange,
+  authReady = false,
   onOpenWelcome,
   onLogout,
   onOpenMyPageWindow,
@@ -471,9 +477,8 @@ export default function MainScreen({
       });
   }, [ruleSets]);
 
-  const projectPickerRuleSets = guestBrowseHidesProjectList()
-    ? []
-    : savedRuleSets;
+  const projectPickerRuleSets =
+    guestBrowseHidesProjectList() || isGuestEntryActive() ? [] : savedRuleSets;
 
   useEffect(() => {
     const guestName = guestBrowseProjectDisplayName();
@@ -891,6 +896,8 @@ export default function MainScreen({
   const session = useWorkSession(pdf, ruleCheck, tocCheck, {
     onClearedForNewPdf: () => resetUiForNewPdfRef.current?.(),
     confirmBeforeReconnect: () => confirmManualsLeaveRef.current(),
+    uid: authUid,
+    authReady,
     getUnifySessionSlice: () => unifySessionSliceRef.current,
     onRestoreUnifySessionSlice: (slice) => {
       const includes = Boolean(slice?.lastRunIncludesUnify);
@@ -1025,26 +1032,37 @@ export default function MainScreen({
     if (!(await confirmManualsLeave())) return;
     await onLogout();
   }, [confirmManualsLeave, onLogout]);
+  const blockGuestEntryOwnFile = useCallback(() => {
+    if (!isGuestEntryActive()) return false;
+    void showAppAlert({ message: GUEST_ENTRY_OWN_FILE_MESSAGE });
+    return true;
+  }, []);
   const openPickerGuarded = useCallback(async () => {
     if (!(await confirmManualsLeave())) return;
+    if (blockGuestEntryOwnFile()) return;
     await session.openPdfWithPicker();
-  }, [confirmManualsLeave, session.openPdfWithPicker]);
+  }, [blockGuestEntryOwnFile, confirmManualsLeave, session.openPdfWithPicker]);
   const handleFileChangeGuarded = useCallback(
     async (event) => {
       if (!(await confirmManualsLeave())) {
         if (event?.target) event.target.value = '';
         return;
       }
+      if (blockGuestEntryOwnFile()) {
+        if (event?.target) event.target.value = '';
+        return;
+      }
       await session.handleFileChange(event);
     },
-    [confirmManualsLeave, session.handleFileChange],
+    [blockGuestEntryOwnFile, confirmManualsLeave, session.handleFileChange],
   );
   const loadPdfFileGuarded = useCallback(
     async (file) => {
       if (!(await confirmManualsLeave())) return;
+      if (blockGuestEntryOwnFile()) return;
       await session.loadPdfFile(file);
     },
-    [confirmManualsLeave, session.loadPdfFile],
+    [blockGuestEntryOwnFile, confirmManualsLeave, session.loadPdfFile],
   );
   const handleClearSessionGuarded = useCallback(async () => {
     await session.handleClearSession();
@@ -1745,6 +1763,8 @@ export default function MainScreen({
   useGuestBrowseDemoPdf({
     isRestoring: session.isRestoring,
     hasPdf: Boolean(pdf.pdf),
+    uid: authUid,
+    authReady,
     loadPdfFile: session.loadPdfFile,
     dismissPreUpload: dismissPreUploadGuide,
     onLoaded: openThumbStripAfterDemo,
@@ -2114,6 +2134,10 @@ export default function MainScreen({
     async (exportTab = 'spelling') => {
       if (exportTab === 'consistency' && guestWorkGuide.showRuleSetSaveGuide) {
         guestWorkGuide.dismiss(WORK_GUIDE_KEYS.RULE_SET_SAVE);
+      }
+      if (isGuestEntryActive()) {
+        void showAppAlert({ message: GUEST_ENTRY_OWN_FILE_MESSAGE });
+        return;
       }
       if (guestBrowseBlocksResultExport()) {
         void showAppAlert({
@@ -3192,7 +3216,10 @@ export default function MainScreen({
                   <button
                     type="button"
                     className="panel-left__open-projects"
-                    onClick={() => onOpenMyPageWindow('projects')}
+                    onClick={() => {
+                      if (isGuestEntryActive()) return;
+                      onOpenMyPageWindow('projects');
+                    }}
                     aria-label="프로젝트 관리"
                   >
                     <Inbox size={16} aria-hidden />
@@ -3870,6 +3897,7 @@ export default function MainScreen({
                       className="pdf-work-pane__aux-btn pdf-work-pane__aux-btn--icon"
                       aria-label="마이페이지"
                       onClick={() => {
+                        if (isGuestEntryActive()) return;
                         rewardNotice.dismiss();
                         onOpenMyPageWindow();
                       }}
@@ -3891,6 +3919,12 @@ export default function MainScreen({
                     aria-label="새 업로드"
                     onClick={() => {
                       // 둘러보기(배포): 로그인 안내 / 로컬 DEV·로그인: 작업 종료 확인 후 대기 화면
+                      if (isGuestEntryActive()) {
+                        void showAppAlert({
+                          message: GUEST_ENTRY_OWN_FILE_MESSAGE,
+                        });
+                        return;
+                      }
                       if (
                         isGuestBrowseActive() &&
                         !guestBrowseAllowsLocalDevExtras()
@@ -3942,7 +3976,9 @@ export default function MainScreen({
                   <span className="work-guide-anchor work-guide-anchor--logout">
                     <CriteriaHoverTip
                       tip={
-                        isGuestBrowseActive() || authUid
+                        isGuestBrowseActive() ||
+                        isGuestEntryActive() ||
+                        authUid
                           ? '로그아웃'
                           : '메인 화면으로'
                       }
@@ -3951,7 +3987,9 @@ export default function MainScreen({
                         type="button"
                         className="pdf-work-pane__aux-btn pdf-work-pane__aux-btn--icon"
                         aria-label={
-                          isGuestBrowseActive() || authUid
+                          isGuestBrowseActive() ||
+                          isGuestEntryActive() ||
+                          authUid
                             ? '로그아웃'
                             : '메인 화면으로'
                         }

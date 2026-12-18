@@ -17,6 +17,7 @@ import {
   PDF_SIZE_MAX_MESSAGE,
 } from '../lib/pdfSizeLimits.js';
 import { showAppConfirm } from '../lib/appDialog.js';
+import { isGuestEntryActive } from '../lib/guestEntrySession.js';
 import {
   clearWorkSession,
   getStorageHint,
@@ -41,6 +42,8 @@ import {
  *     unifyFindStats?: { searched?: boolean, itemCount?: number, findings?: number } | null,
  *     unifyResultSnapshot?: unknown,
  *   }) => void,
+ *   uid?: string,
+ *   authReady?: boolean,
  * }} [options]
  */
 export function useWorkSession(pdf, ruleCheck, tocCheck, options = {}) {
@@ -49,6 +52,8 @@ export function useWorkSession(pdf, ruleCheck, tocCheck, options = {}) {
     confirmBeforeReconnect,
     getUnifySessionSlice,
     onRestoreUnifySessionSlice,
+    uid = '',
+    authReady = false,
   } = options;
   const onClearedForNewPdfRef = useRef(onClearedForNewPdf);
   onClearedForNewPdfRef.current = onClearedForNewPdf;
@@ -143,6 +148,7 @@ export function useWorkSession(pdf, ruleCheck, tocCheck, options = {}) {
   ]);
 
   const persistSession = useCallback(async () => {
+    if (isGuestEntryActive()) return false;
     // pageTexts/fileName은 setState 직후 클로저가 비어 있을 수 있음 → ref 우선
     const pages =
       pageTextsRef.current?.length > 0 ? pageTextsRef.current : pageTexts;
@@ -234,8 +240,22 @@ export function useWorkSession(pdf, ruleCheck, tocCheck, options = {}) {
     const mounted = { current: true };
 
     (async () => {
+      // 입장이고 인증이 끝났는데 uid가 없을 때만 복원을 건너뛴다.
+      // 인증 전이거나 uid가 생기면 저장된 회원 원고를 다시 연다.
+      const guestRestoreBlocked = () =>
+        isGuestEntryActive() &&
+        !String(uid ?? '').trim() &&
+        authReady === true;
+      if (guestRestoreBlocked()) {
+        if (mounted.current) setIsRestoring(false);
+        return;
+      }
       const saved = await loadWorkSession();
       if (!mounted.current || isRestoreStale(generation)) return;
+      if (guestRestoreBlocked()) {
+        setIsRestoring(false);
+        return;
+      }
       if (!saved) {
         setIsRestoring(false);
         return;
@@ -383,9 +403,9 @@ export function useWorkSession(pdf, ruleCheck, tocCheck, options = {}) {
     return () => {
       mounted.current = false;
     };
-    // 마운트 1회만. deps에 넣으면 StrictMode·부모 렌더마다 복원이 끊긴다.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional mount-once restore
-  }, []);
+    // uid·authReady가 바뀌면 복원을 다시 시도한다. 그 외 값으로 다시 돌리지 않는다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- retry only when auth identity changes
+  }, [uid, authReady]);
 
   const persistSessionRef = useRef(persistSession);
   persistSessionRef.current = persistSession;

@@ -46,6 +46,7 @@ function WelcomePcSparkle({ className }) {
 /** @param {{
  *   onStart: () => void,
  *   onBrowse?: () => void,
+ *   onEnter?: () => void,
  *   onOpenRoom: (opts?: { focusNotice?: boolean }) => void,
  *   authSession: { uid: string, email?: string, displayName?: string } | null,
  *   authReady: boolean,
@@ -56,7 +57,7 @@ function WelcomePcSparkle({ className }) {
  */
 export default function WelcomePcScreen({
   onStart,
-  onBrowse,
+  onEnter,
   onOpenRoom,
   authSession,
   authReady,
@@ -270,19 +271,19 @@ export default function WelcomePcScreen({
           <button
             type="button"
             className="btn-welcome-primary welcome-pc__start welcome-pc__auth-submit welcome-pc__auth-submit--single"
-            onClick={handleGoogleAuth}
-            disabled={authPending}
+            onClick={() => onEnter?.()}
+            disabled={!onEnter || authPending}
           >
-            {authPending ? '시작하는 중…' : '인디야 시작하기'}
+            입장하기
           </button>
           <span className="welcome-pc__auth-browse-wrap">
             <button
               type="button"
               className="btn-welcome-primary welcome-pc__start welcome-pc__auth-submit welcome-pc__auth-submit--single welcome-pc__auth-browse--single"
-              onClick={() => onBrowse?.()}
-              disabled={!onBrowse || authPending}
+              onClick={handleGoogleAuth}
+              disabled={authPending}
             >
-              먼저 둘러보기
+              {authPending ? '시작하는 중…' : '인디야 시작하기'}
             </button>
             <span className="welcome-pc__cta-browser-note">
               Chrome, Edge 브라우저 권장
