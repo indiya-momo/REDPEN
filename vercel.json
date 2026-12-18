@@ -13,6 +13,7 @@
   "env": {
     "VITE_FEATURE_UNIFY_CANDIDATE_FIND": "true",
     "VITE_FEATURE_UNIFY_PHASE2_PATTERN": "true",
+    "VITE_FEATURE_TOC_BODY_CHECK": "true",
     "VITE_KIWI_WASM_URL": "/kiwi/v0.23.0/kiwi-wasm.wasm",
     "VITE_KIWI_MODEL_BASE_URL": "/kiwi/v0.23.1"
   },
