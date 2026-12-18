@@ -79,6 +79,27 @@ describe('addManualFinding', () => {
     expect(twice[0].instances).toHaveLength(1);
   });
 
+  it('목차 타원 칸은 수정 항목에 남긴다', () => {
+    const groups = addManualFinding(
+      [],
+      {
+        pageNum: 1,
+        start: 2,
+        end: 4,
+        matchedText: '할때',
+        replace: '할 때',
+        source: 'manual',
+        itemIndexes: [2, 3, 4, 5],
+        highlightRound: true,
+      },
+      page,
+    );
+    expect(groups[0].instances[0]).toMatchObject({
+      itemIndexes: [2, 3, 4, 5],
+      highlightRound: true,
+    });
+  });
+
   it('collectAnnotFindings에 동일 구간이 들어간다', () => {
     const groups = addManualFinding(
       [],

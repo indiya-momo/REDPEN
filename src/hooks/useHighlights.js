@@ -15,7 +15,10 @@ import {
   applyHighlightOverlayLayers,
   isDictLinkableHighlight,
 } from '../lib/highlightOverlayLayers.js';
-import { coveredByManualFinding } from '../lib/manuscriptWorkbench/findingsSink.js';
+import {
+  coveredByManualFinding,
+  manualGlyphShape,
+} from '../lib/manuscriptWorkbench/findingsSink.js';
 import {
   MANUAL_CATEGORY,
   SEARCH_CATEGORY,
@@ -171,7 +174,8 @@ export function buildRulePageHighlights({
       const primary = Boolean(
         selectedInstance != null && instancesMatch(inst, selectedInstance),
       );
-      const round = highlightUsesRoundOval(group);
+      const keepRound = inst.highlightRound === true;
+      const round = highlightUsesRoundOval(group) || keepRound;
       const overlayReplace =
         group.category === 'manuscript-search'
           ? null
@@ -202,6 +206,7 @@ export function buildRulePageHighlights({
         tip,
         matchedText: boxText,
         ...(hasItemIndexes ? { itemIndexes: inst.itemIndexes } : {}),
+        ...(keepRound ? { highlightRound: true } : {}),
         pillarTone,
         pillarClass: [
           pdfHighlightPillarClass(pillarTone),
@@ -248,6 +253,7 @@ export function buildRulePageHighlights({
           ...(inst.fromUnify === true || group.fromUnify === true
             ? { fromUnify: true }
             : {}),
+          ...manualGlyphShape(inst),
         },
       };
     })

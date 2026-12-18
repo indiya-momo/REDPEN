@@ -1,3 +1,4 @@
+import { manualGlyphShape } from './manuscriptWorkbench/findingsSink.js';
 import { checkIdFromOrigin } from './manuscriptWorkbench/manualCheckOrigin.js';
 
 /** 맞춤법 오버레이와 같은 붙임·띄움 표시 */
@@ -363,6 +364,14 @@ export function highlightToManualEditPayload(highlight, pageData, layer) {
     ...(base.fromUnify === true || highlight.fromUnify === true
       ? { fromUnify: true }
       : {}),
+    ...manualGlyphShape({
+      itemIndexes: highlight.itemIndexes ?? base.itemIndexes,
+      highlightRound:
+        highlight.highlightRound === true ||
+        base.highlightRound === true ||
+        highlight.category === 'toc-body' ||
+        base.category === 'toc-body',
+    }),
   };
 }
 

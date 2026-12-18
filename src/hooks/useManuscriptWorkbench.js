@@ -17,6 +17,7 @@ import {
 } from '../lib/manuscriptWorkbench/editManualFinding.js';
 import {
   countManualInstances,
+  manualGlyphShape,
   removeManualInstance,
   removeManualUnifyBundle,
 } from '../lib/manuscriptWorkbench/findingsSink.js';
@@ -328,6 +329,7 @@ export function useManuscriptWorkbench({
             fromHighlight: true,
             ...(inst?.fromUnify === true ? { fromUnify: true } : {}),
             ...(checkId ? { checkId } : {}),
+            ...manualGlyphShape(inst),
           },
           replace: String(inst?.suggestedText ?? inst?.replace ?? ''),
           tip: unifyEditMemo(inst, manualGroups),

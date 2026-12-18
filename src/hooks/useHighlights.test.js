@@ -44,6 +44,43 @@ describe('highlightResultSources', () => {
     ]);
   });
 
+  it('목차에서 담은 수정은 같은 글자 칸의 타원을 유지한다', () => {
+    const highlights = buildRulePageHighlights({
+      pageNum: 1,
+      pageData: { pageNum: 1, text: 'PART Ⅰ 한국 관광산업' },
+      highlightTab: 'consistency',
+      spellingResults: [
+        {
+          category: 'manual',
+          find: 'PART Ⅰ 한국 관광산업',
+          replace: 'PART Ⅰ 한국 관광',
+          instances: [
+            {
+              pageNum: 1,
+              index: 0,
+              find: 'PART Ⅰ 한국 관광산업',
+              matchedText: 'PART Ⅰ 한국 관광산업',
+              replace: 'PART Ⅰ 한국 관광',
+              suggestedText: 'PART Ⅰ 한국 관광',
+              manual: true,
+              itemIndexes: [2, 3, 4, 5],
+              highlightRound: true,
+            },
+          ],
+        },
+      ],
+      consistencyResults: [],
+      resultVisibility: {},
+      selectedInstance: null,
+      customRules: [],
+    });
+    expect(highlights[0].round).toBe(true);
+    expect(highlights[0].itemIndexes).toEqual([2, 3, 4, 5]);
+    expect(highlights[0].pillarClass).toContain('pdf-highlight--round');
+    expect(highlights[0].editPayload.itemIndexes).toEqual([2, 3, 4, 5]);
+    expect(highlights[0].editPayload.highlightRound).toBe(true);
+  });
+
   it('찾기 발견은 동그란 하이라이트를 쓴다', () => {
     expect(highlightUsesRoundOval({ category: 'manuscript-search' })).toBe(
       true,

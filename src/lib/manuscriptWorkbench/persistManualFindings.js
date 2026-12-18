@@ -1,4 +1,4 @@
-import { addManualFindingToGroups } from './findingsSink.js';
+import { addManualFindingToGroups, manualGlyphShape } from './findingsSink.js';
 import { checkIdFromOrigin } from './manualCheckOrigin.js';
 import { MANUAL_SOURCE } from './types.js';
 
@@ -16,6 +16,8 @@ import { MANUAL_SOURCE } from './types.js';
  *   checkId?: 'spelling' | 'loanword' | 'caution' | 'auxiliary' | 'unify',
  *   unifyGroupCount?: number,
  *   unifySeriesLabel?: string,
+ *   itemIndexes?: number[],
+ *   highlightRound?: true,
  * }} StoredManualFinding
  * `manuscript`는 항목을 만든 원고(PDF 파일명). 없는 옛 항목은 어느 원고에도 불러오지 않는다.
  */
@@ -79,6 +81,7 @@ export function normalizeManualFindings(raw) {
       /** @type {{ unifySeriesLabel?: unknown }} */ (row).unifySeriesLabel ?? '',
     ).trim();
     if (unifySeriesLabel) next.unifySeriesLabel = unifySeriesLabel;
+    Object.assign(next, manualGlyphShape(row));
     out.push(next);
   }
   return out;
@@ -134,6 +137,7 @@ export function serializeManualGroups(groups, manuscript = '') {
         inst.unifySeriesLabel ?? group.unifySeriesLabel ?? '',
       ).trim();
       if (unifySeriesLabel) row.unifySeriesLabel = unifySeriesLabel;
+      Object.assign(row, manualGlyphShape(inst));
       rows.push(row);
     }
   }
