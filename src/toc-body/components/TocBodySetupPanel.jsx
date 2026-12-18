@@ -78,13 +78,13 @@ export default function TocBodySetupPanel({
           />
         </label>
         <label className="consistency-toc-section__page-field">
-          목차 페이지
+          목차 페이지(처음-끝)
           <input
             type="text"
             className="consistency-toc-section__exclude-pages-input"
             value={tocBodyExcludePages}
             onChange={(e) => onTocBodyExcludePagesChange(e.target.value)}
-            aria-label="목차 페이지"
+            aria-label="목차 페이지(처음-끝)"
             autoComplete="off"
           />
         </label>
