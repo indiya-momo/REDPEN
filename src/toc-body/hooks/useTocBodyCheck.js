@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   clearVisibilityForGroup,
   clearVisibilityForSource,
@@ -72,6 +72,54 @@ export function useTocBodyCheck({
   const [checkDone, setCheckDone] = useState(false);
   const [editorialSheet, setEditorialSheet] = useState(null);
 
+  const buildEditorialSheetNow = useCallback(() => {
+    const extracted = extractTocTextFromPdfPages(
+      pageTexts,
+      tocBodyExcludePages,
+      filePageToPrintLabel,
+    );
+    const tocText = extracted || String(tocBodyText ?? '').trim();
+    const joinAcrossLines = !pagesMatchingTocRange(
+      pageTexts,
+      tocBodyExcludePages,
+      filePageToPrintLabel,
+    ).some((p) => (p.items ?? []).some((it) => 'str' in it && it.str));
+    const totalPrint = (() => {
+      const n = Number.parseInt(String(tocBodyTotalPages ?? '').trim(), 10);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    })();
+    return listEditorialSheet(
+      pageTexts,
+      tocText,
+      tocBodyStartPage,
+      tocBodyExcludePages,
+      filePageToPrintLabel,
+      totalPrint,
+      { joinAcrossLines },
+    );
+  }, [
+    pageTexts,
+    tocBodyText,
+    tocBodyStartPage,
+    tocBodyExcludePages,
+    tocBodyTotalPages,
+    filePageToPrintLabel,
+  ]);
+
+  // 세션 복원은 결과 카드만 되돌리고 표는 비운다. 검사가 끝나 있으면 같은 입력으로 다시 그린다.
+  useEffect(() => {
+    if (!checkDone || editorialSheet?.rows?.length || pageTexts.length === 0) {
+      return;
+    }
+    const sheet = buildEditorialSheetNow();
+    if (sheet?.rows?.length) setEditorialSheet(sheet);
+  }, [
+    checkDone,
+    editorialSheet,
+    pageTexts.length,
+    buildEditorialSheetNow,
+  ]);
+
   const activeGroup = useMemo(
     () => findActiveGroup(results, selected),
     [results, selected],
@@ -141,19 +189,7 @@ export function useTocBodyCheck({
     });
 
     try {
-      const totalPrint = (() => {
-        const n = Number.parseInt(String(tocBodyTotalPages ?? '').trim(), 10);
-        return Number.isFinite(n) && n > 0 ? n : null;
-      })();
-      const sheet = listEditorialSheet(
-        pageTexts,
-        tocText,
-        tocBodyStartPage,
-        tocBodyExcludePages,
-        filePageToPrintLabel,
-        totalPrint,
-        { joinAcrossLines },
-      );
+      const sheet = buildEditorialSheetNow();
       setEditorialSheet(sheet);
 
       const titleGroups = runTocBodyCheck(
@@ -208,8 +244,8 @@ export function useTocBodyCheck({
     tocBodyText,
     tocBodyStartPage,
     tocBodyExcludePages,
-    tocBodyTotalPages,
     filePageToPrintLabel,
+    buildEditorialSheetNow,
     setCurrentPage,
     setIsProcessing,
     setProgress,
