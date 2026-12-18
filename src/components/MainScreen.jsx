@@ -3508,6 +3508,35 @@ export default function MainScreen({
                 </ResultsCategoryFolder>
                 </div>
               ) : null}
+              <ResultsCategoryFolder
+                key={
+                  tocCheck.editorialSheet?.rows?.length
+                    ? 'editorial-sheet-ready'
+                    : 'editorial-sheet'
+                }
+                id="editorialSheet"
+                detailsId="all-check-editorial-sheet"
+                className="all-check-editorial-sheet"
+                label="편집배열표"
+                defaultOpen={Boolean(tocCheck.editorialSheet?.rows?.length)}
+              >
+                {tocCheck.editorialSheet?.rows?.length ? (
+                  <EditorialSheetGrid
+                    sheet={tocCheck.editorialSheet}
+                    issues={tocCheck.results}
+                    activeFilePage={pdf.currentPage}
+                    onSelectPrintPage={(printPage) => {
+                      const index = tocCheck.editorialSheet?.index;
+                      const filePage = index
+                        ? filePageForPrint(index, printPage)
+                        : null;
+                      if (filePage != null) {
+                        pdf.setCurrentPage(filePage);
+                      }
+                    }}
+                  />
+                ) : null}
+              </ResultsCategoryFolder>
             </div>
           </div>
 
@@ -3558,22 +3587,6 @@ export default function MainScreen({
                   }
                   tocResults={
                     <>
-                      {tocCheck.editorialSheet?.rows?.length ? (
-                        <EditorialSheetGrid
-                          sheet={tocCheck.editorialSheet}
-                          issues={tocCheck.results}
-                          activeFilePage={pdf.currentPage}
-                          onSelectPrintPage={(printPage) => {
-                            const index = tocCheck.editorialSheet?.index;
-                            const filePage = index
-                              ? filePageForPrint(index, printPage)
-                              : null;
-                            if (filePage != null) {
-                              pdf.setCurrentPage(filePage);
-                            }
-                          }}
-                        />
-                      ) : null}
                       {showTocResultsPanel ? (
                         <TocBodyResultsPanel
                           sections={tocBodyResultSections}
