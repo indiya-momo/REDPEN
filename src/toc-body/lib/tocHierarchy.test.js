@@ -45,8 +45,44 @@ describe('목차 위계 — 이름이 아니라 모양', () => {
       e('(2) 기록'), e('2. 산책'), e('II. 바다'), e('1. 산책'),
     ];
     const { hits, levels } = tocSeriesLevels(draft);
-    expect(levels).toBe(4);
-    expect([0, 1, 2, 3].map((i) => hits.get(i)?.level)).toEqual([1, 2, 3, 4]);
+    // 맨 안쪽 「1)」은 아래에 아무것도 없는 번호 꼭지라 층에 들지 않는다
+    expect(levels).toBe(3);
+    expect([0, 1, 2, 3].map((i) => hits.get(i)?.level)).toEqual([1, 2, 3, undefined]);
+  });
+
+  it('자간을 벌린 「제 1 장」「제 1 0 장」도 한 모양으로 읽는다', () => {
+    expect(tocLineShape('제 1 장 바다', false)).toEqual({ key: '제#장', label: '제1장' });
+    expect(tocLineShape('제 1 0 장 산책', false)).toEqual({ key: '제#장', label: '제10장' });
+    expect(tocLineShape('제2부 바다', false)?.key).toBe('제#부');
+    const { hits } = tocSeriesLevels([e('머리말', 14), e('제 1 장 바다'), e('산책', 40), e('제 2 장 바다'), e('기록', 68)]);
+    expect([1, 3].map((i) => hits.get(i)?.level)).toEqual([1, 1]);
+  });
+
+  it('번호만 있고 아래에 꼭지가 없는 안쪽 줄은 장이 아니라 꼭지다', () => {
+    const toc = [
+      e('PART Ⅰ 바다 이야기'), e('1. 바다 규모', 1), e('2. 바다 손님', 4),
+      e('PART Ⅱ 산책 이야기'), e('1. 산책 통계', 48), e('2. 산책 추이', 52),
+    ];
+    const { hits, levels } = tocSeriesLevels(toc);
+    expect(levels).toBe(1);
+    expect([0, 1, 3, 4].map((i) => hits.get(i)?.level)).toEqual([1, undefined, 1, undefined]);
+    expect(buildChapterRanges(toc).map((r) => [r.kind, r.label])).toEqual([
+      ['bu', 'PART Ⅰ'],
+      ['bu', 'PART Ⅱ'],
+    ]);
+  });
+
+  it('번호 줄이 아래에 꼭지를 거느리면 그대로 장이다', () => {
+    const toc = [
+      e('PART Ⅰ 바다 이야기'), e('1. 바다 규모'), e('산책', 1), e('2. 바다 손님'), e('기록', 4),
+      e('PART Ⅱ 산책 이야기'), e('1. 산책 통계'), e('낱말', 48),
+    ];
+    expect(tocSeriesLevels(toc).levels).toBe(2);
+  });
+
+  it('맨 바깥 번호 줄기는 꼭지가 없어도 머리로 둔다', () => {
+    const toc = [e('1. 바다', 10), e('2. 산책', 20), e('3. 기록', 30)];
+    expect(tocSeriesLevels(toc).levels).toBe(1);
   });
 
   it('줄기 머리에 붙은 쪽수 없는 장식 글은 앞 차례가 아니다', () => {
