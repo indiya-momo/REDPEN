@@ -7496,6 +7496,7 @@
   --es-num: #4a4a4a;
   --es-line: #d4d0c8;
   --es-frame: #9a958c;
+  --es-active: #fde68a;
   --es-bu: #5b4a8a;
   --es-bu-bg: #efeaf8;
   --es-bu-border: #5b4a8a;
@@ -7637,6 +7638,7 @@
 }
 
 .editorial-sheet__cell--active {
+  background: var(--es-active);
   outline: 1px solid var(--es-frame);
   outline-offset: -2px;
 }

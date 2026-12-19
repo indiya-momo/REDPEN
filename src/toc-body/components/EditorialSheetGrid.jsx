@@ -72,6 +72,12 @@ export default function EditorialSheetGrid({
       {rows.map((row) => {
         const chrome = editorialSheetChrome(ranges, row.start, row.end);
         const headItems = chrome.subs.filter((item) => item.kind !== 'jang');
+        // 이름표 띠와 맨 위 띠를 칸 순서대로 놓아야 한 줄에 나란히 선다
+        // (앞 칸 띠를 뒤에 놓으면 격자가 다음 단으로 내려 띠가 반쪽으로 깨진다)
+        const bands = [
+          ...headItems.map((item) => ({ type: 'sub', item })),
+          ...chrome.parts.map((item) => ({ type: 'part', item })),
+        ].sort((a, b) => a.item.colStart - b.item.colStart);
 
         return (
           <div key={row.start} className="editorial-sheet__band">
@@ -80,34 +86,36 @@ export default function EditorialSheetGrid({
                 className="editorial-sheet__band-row"
                 style={{ gridTemplateColumns: gridCols }}
               >
-                {headItems.map((item) => (
-                  <div
-                    key={`s-${item.kind}-${item.colStart}-${item.short}`}
-                    className={`editorial-sheet__sub-band editorial-sheet__sub-band--${item.tone}`}
-                    style={{
-                      gridColumn: `${item.colStart} / ${item.colEnd + 1}`,
-                    }}
-                    title={item.title}
-                  >
-                    <span className="editorial-sheet__band-text">
-                      {item.short}
-                    </span>
-                  </div>
-                ))}
-                {chrome.parts.map((item) => (
-                  <div
-                    key={`p-${item.colStart}-${item.short}`}
-                    className={`editorial-sheet__part-band editorial-sheet__part-band--${item.tone}`}
-                    style={{
-                      gridColumn: `${item.colStart} / ${item.colEnd + 1}`,
-                    }}
-                    title={item.title}
-                  >
-                    {item.text ? (
-                      <span className="editorial-sheet__band-text">{item.text}</span>
-                    ) : null}
-                  </div>
-                ))}
+                {bands.map((band) =>
+                  band.type === 'sub' ? (
+                    <div
+                      key={`s-${band.item.kind}-${band.item.colStart}-${band.item.short}`}
+                      className={`editorial-sheet__sub-band editorial-sheet__sub-band--${band.item.tone}`}
+                      style={{
+                        gridColumn: `${band.item.colStart} / ${band.item.colEnd + 1}`,
+                      }}
+                      title={band.item.title}
+                    >
+                      {/* 이름은 구간이 시작하는 줄에만 */}
+                      {band.item.text ? (
+                        <span className="editorial-sheet__band-text">{band.item.short}</span>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <div
+                      key={`p-${band.item.colStart}-${band.item.short}`}
+                      className={`editorial-sheet__part-band editorial-sheet__part-band--${band.item.tone}`}
+                      style={{
+                        gridColumn: `${band.item.colStart} / ${band.item.colEnd + 1}`,
+                      }}
+                      title={band.item.title}
+                    >
+                      {band.item.text ? (
+                        <span className="editorial-sheet__band-text">{band.item.text}</span>
+                      ) : null}
+                    </div>
+                  ),
+                )}
               </div>
             </div>
 
