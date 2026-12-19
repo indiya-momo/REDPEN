@@ -94,7 +94,11 @@ function TocBodyResultCard({
                   <span className="toc-result-mismatch-kind">{` (${mismatchKind || '이표기'})`}</span>
                 </>
               ) : group.tocHashira && group.hashiraIssue === 'listed' ? (
-                `해당 항목 : ${group.hashiraItemCount ?? group.instances.length}, 불일치 ${group.hashiraFixCount ?? 0}`
+                `하시라 위치: ${group.hashiraSlot}${
+                  group.hashiraSpan
+                    ? `, 범위: ${group.hashiraSpan.first}~${group.hashiraSpan.last}P`
+                    : ''
+                }`
               ) : (
                 `${group.label}${titlePage != null ? ` ${titlePage}` : ''}`
               )}
@@ -124,12 +128,6 @@ function TocBodyResultCard({
         <>
           {group.tocHashira && group.hashiraIssue === 'listed' ? (
             <div className="toc-result-missing-hint toc-result-hashira-list">
-              <p>
-                하시라 위치: {group.hashiraSlot}
-                {group.hashiraSpan
-                  ? `, 범위: ${group.hashiraSpan.first}~${group.hashiraSpan.last}P`
-                  : ''}
-              </p>
               {/* 항목마다 한 줄 */}
               {(group.hashiraNames?.length ? group.hashiraNames : [group.label]).map((name) => (
                 <p key={name}>{name}</p>
@@ -257,7 +255,17 @@ function TocBodyResultCard({
  * }} props
  */
 /**
- * 면주 칸은 찾은 면주 목록(listed)을 빼고 문제만 센다.
+ * 면주 칸의 해당 분류 수 — 찾은 면주 목록의 이름 가짓수.
+ * 불일치 수(sectionFindingCount)는 찾은 면주 목록(listed)을 빼고 문제만 센다.
+ * @param {{ id: string, groups: import('../lib/tocBodyCheck.js').TocBodyGroup[] }} section
+ */
+function hashiraCategoryCount(section) {
+  return section.groups
+    .filter((g) => g.hashiraIssue === 'listed')
+    .reduce((n, g) => n + (g.hashiraItemCount ?? g.hashiraNames?.length ?? 1), 0);
+}
+
+/**
  * @param {{ id: string, groups: import('../lib/tocBodyCheck.js').TocBodyGroup[] }} section
  */
 function sectionFindingCount(section) {
@@ -330,6 +338,21 @@ export default function TocBodyResultsPanel({
                 defaultOpen={section.id !== 'match'}
                 meta={
                   <ResultsCategoryMeta
+                    // 면주: 「해당 분류 N 불일치 N」 — 불일치 숫자는 다른 칸 숫자 자리에
+                    className={section.id === 'hashira' ? 'results-findings-meta--hashira' : ''}
+                    label={
+                      section.id === 'hashira' ? (
+                        <span className="toc-hashira-meta">
+                          해당 분류
+                          <ResultFindingsCountCircle
+                            count={hashiraCategoryCount(section)}
+                            ariaLabel={`해당 분류 ${hashiraCategoryCount(section)}`}
+                            className="results-category__findings"
+                          />
+                          불일치
+                        </span>
+                      ) : null
+                    }
                     findings={
                       <ResultFindingsCountCircle
                         count={sectionFindingCount(section)}

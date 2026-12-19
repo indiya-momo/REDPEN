@@ -9863,3 +9863,15 @@
 .toc-result-title .toc-result-title__tag {
   font-weight: var(--w-body);
 }
+
+/* 면주 칸 머리 — 「해당 분류 N 불일치 N」, 불일치 숫자는 다른 칸 숫자 자리에 */
+.panel-left .results-panel--toc-body .results-findings-meta.results-findings-meta--hashira {
+  grid-template-columns: auto minmax(var(--results-findings-circle-size, 1.35rem), auto);
+}
+
+.toc-hashira-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--results-findings-meta-gap, 0.35rem);
+  white-space: nowrap;
+}

@@ -71,9 +71,9 @@ export default function ResultsCategoryFolder({
  *   label?: import('react').ReactNode,
  * }} props
  */
-export function ResultsCategoryMeta({ findings = null, label = null }) {
+export function ResultsCategoryMeta({ findings = null, label = null, className = '' }) {
   return (
-    <span className="results-category__meta results-findings-meta">
+    <span className={`results-category__meta results-findings-meta${className ? ` ${className}` : ''}`}>
       <span
         className="results-findings-meta__label"
         aria-hidden={label ? undefined : true}
