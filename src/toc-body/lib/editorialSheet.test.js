@@ -18,6 +18,7 @@ import {
 import {
   EDITORIAL_SHEET_COLS,
   addDoviraRanges,
+  addHeadingDoviras,
   addFrontMatterRanges,
   addGapRanges,
   buildEditorialSheet,
@@ -597,5 +598,62 @@ describe('편집배열표 칸 표기', () => {
       ['1부', 1],
       ['1장', 3],
     ]);
+  });
+});
+
+describe('addHeadingDoviras', () => {
+  const body = (n) => ({
+    pageNum: n,
+    text: `본문 이야기 ${n}`,
+    items: [
+      { str: `본문 이야기 ${n}`, transform: [10, 0, 0, 10, 80, 400] },
+      { str: String(n), transform: [8, 0, 0, 8, 300, 20] },
+    ],
+  });
+  const opener = (n, a, b) => ({
+    pageNum: n,
+    text: `${a}\n${b}`,
+    items: [
+      { str: a, transform: [20, 0, 0, 20, 200, 500] },
+      { str: b, transform: [20, 0, 0, 20, 200, 460] },
+    ],
+  });
+  const blank = (n) => ({ pageNum: n, text: '', items: [] });
+
+  it('쪽 번호 없는 머리 쪽을 도비라로 잡고, 목차 쪽수보다 앞이면 구간을 거기서 시작한다', () => {
+    const pages = [];
+    for (let n = 1; n <= 60; n++) {
+      if (n === 18) pages.push(opener(n, '1단계', '바다'));
+      else if (n === 38) pages.push(opener(n, '2단계', '산책'));
+      else if (n === 19 || n === 39) pages.push(blank(n));
+      else pages.push(body(n));
+    }
+    const index = new Map(pages.map((p) => [p.pageNum, { pageNum: p.pageNum, printStart: p.pageNum, printEnd: p.pageNum }]));
+    const ranges = [
+      { title: '머리말', label: '머리말', kind: 'named', start: 1, end: 19, tocPage: 1 },
+      { title: '1단계 바다', label: '1단계', kind: 'jang', start: 20, end: 39, tocPage: 20 },
+      { title: '2단계 산책', label: '2단계', kind: 'jang', start: 40, end: 60, tocPage: 40 },
+    ];
+    const out = addHeadingDoviras(ranges, pages, index);
+    const pick = (kind, label) => out.find((r) => r.kind === kind && r.label === label);
+    expect(pick('named', '머리말')).toMatchObject({ start: 1, end: 17 });
+    expect(pick('jang', '1단계')).toMatchObject({ start: 18, end: 37 });
+    expect(pick('jang', '2단계')).toMatchObject({ start: 38, end: 60 });
+    expect(pick('dovira', '1단계')).toMatchObject({ start: 18, end: 19 });
+    expect(pick('dovira', '2단계')).toMatchObject({ start: 38, end: 39 });
+  });
+
+  it('시작점 대부분에 도비라가 없는 층은 도비라를 두지 않는다', () => {
+    const pages = [];
+    for (let n = 1; n <= 60; n++) pages.push(n === 18 ? opener(n, '1단계', '바다') : body(n));
+    const index = new Map(pages.map((p) => [p.pageNum, { pageNum: p.pageNum, printStart: p.pageNum, printEnd: p.pageNum }]));
+    const ranges = [
+      { title: '1단계 바다', label: '1단계', kind: 'jang', start: 20, end: 29, tocPage: 20 },
+      { title: '2단계 산책', label: '2단계', kind: 'jang', start: 30, end: 44, tocPage: 30 },
+      { title: '3단계 구름', label: '3단계', kind: 'jang', start: 45, end: 60, tocPage: 45 },
+    ];
+    const out = addHeadingDoviras(ranges, pages, index);
+    expect(out.some((r) => r.kind === 'dovira')).toBe(false);
+    expect(out.find((r) => r.label === '1단계')?.start).toBe(20);
   });
 });

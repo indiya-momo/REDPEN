@@ -519,3 +519,20 @@ describe('surveyHashiraPlacement', () => {
     expect(groups.filter((g) => g.hashiraIssue !== 'listed')).toEqual([]);
   });
 });
+
+describe('면주 자리 익히기', () => {
+  it('장 이름이 가장 많이 놓인 자리를 면주 자리로 익힌다', async () => {
+    const { learnHashiraHome } = await import('./hashiraCheck.js');
+    const ranges = [{ kind: 'jang', label: '제1장', title: '제1장 바다', start: 1, end: 20 }];
+    const byPrint = new Map();
+    for (let p = 2; p <= 20; p += 1) {
+      byPrint.set(p, { slots: p % 2 ? [{ text: '제1장 바다', v: 'bottom', h: 'right' }] : [] });
+    }
+    // 표제지 맨 위 큰 제목은 시작 쪽이라 익히는 데 쓰지 않는다
+    byPrint.set(1, { slots: [{ text: '제1장', v: 'top', h: 'left' }] });
+    expect(learnHashiraHome(byPrint, ranges)).toEqual({
+      odd: { v: 'bottom', h: 'right' },
+      even: { v: 'bottom', h: 'right' },
+    });
+  });
+});

@@ -110,7 +110,12 @@ function isPartHeadingTitle(title) {
 /** 도비라(부 제목면)로 볼 만큼 글이 적은 쪽(띄어쓰기 뺀 글자 수) */
 const DOVIRA_MAX_CHARS = 120;
 
-function buMatchOnBlob(bu, blob) {
+/**
+ * 쪽 글(띄어쓰기 뺀 것)에 머리의 이름표·제목이 있는지. strong = 이름표+제목(또는 로마 숫자+제목).
+ * @param {{ title: string, label: string }} bu
+ * @param {string} blob
+ */
+export function buMatchOnBlob(bu, blob) {
   const lab = compactTitleText(bu.label);
   const restStart = bu.title.indexOf(bu.label);
   const titleRest = compactTitleText(

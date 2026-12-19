@@ -1,7 +1,10 @@
 /**
  * 편집배열표 — 구간·도비라·32칸 줄. 목차·면주 검수의 기준 데이터.
  */
+import { readHashiraEdgesByPrintPage } from './hashiraEdges.js';
 import {
+  buMatchOnBlob,
+  compactTitleText,
   buildChapterRanges,
   expectedChapterRange,
   trimRangesBeforeToc,
@@ -55,6 +58,114 @@ export function addDoviraRanges(ranges) {
   return [...ranges, ...doviras].sort(
     (a, b) => a.start - b.start || a.title.localeCompare(b.title, 'ko'),
   );
+}
+
+/** 도비라를 머리 시작 쪽 앞에서 찾아볼 쪽 수 */
+const DOVIRA_LOOKBACK = 4;
+
+/**
+ * 머리(부·장 띠) 시작점의 도비라. 이름과 상관없이 책이 정한 층마다:
+ * 쪽 번호가 없고 그 머리의 이름표·제목이 있는 쪽(뒤에 붙은 백면까지)이 도비라다.
+ * 한 층의 시작점 가운데 절반 이상에 도비라가 있으면 그 층은 도비라가 있는 층으로 보고,
+ * 도비라가 목차 쪽수보다 앞에 있으면 도비라 쪽부터 구간을 시작한다(앞 구간은 그 앞에서 끊는다).
+ * 어느 층에서도 못 찾으면 예전처럼 부 시작~첫 장 앞을 부 도비라로 둔다.
+ * @param {EditorialRange[]} ranges
+ * @param {import('../../lib/pdfService.js').PageData[]} pages
+ * @param {import('./printPageIndex.js').PrintPageIndex | null} index
+ * @returns {EditorialRange[]}
+ */
+export function addHeadingDoviras(ranges, pages, index) {
+  if (!pages?.length || !index) return addDoviraRanges(ranges);
+  /** @type {Map<number, { folio: boolean, text: boolean, blank: boolean, blob: string }>} */
+  const info = new Map();
+  for (const page of pages) {
+    const stamp = getPrintStamp(index, page.pageNum);
+    const blob = compactTitleText(page.text ?? '');
+    const blankPage = isEditorialBlankPage(page);
+    for (const [p, e] of readHashiraEdgesByPrintPage(page, stamp)) {
+      if (info.has(p)) continue;
+      info.set(p, { folio: e.hasFolio, text: e.hasText, blank: blankPage || !e.hasText, blob });
+    }
+  }
+  /** @param {EditorialRange} r @param {number} p */
+  const isOpener = (r, p) => {
+    const cell = info.get(p);
+    if (!cell || cell.folio || !cell.text) return false;
+    const hit = buMatchOnBlob(r, cell.blob);
+    return hit.strong || hit.weak;
+  };
+  /** @param {number} p */
+  const isBlank = (p) => info.get(p)?.blank === true;
+
+  const heads = ranges.filter((r) => r.kind === 'bu' || r.kind === 'jang');
+  /** @type {Map<EditorialRange, { start: number, end: number }>} */
+  const found = new Map();
+  for (const r of heads) {
+    // 바로 앞 구간이 끝나는 곳보다 앞으로는 가지 않는다
+    const prevStart = Math.max(
+      -Infinity,
+      ...ranges.filter((q) => q !== r && q.start < r.start && q.end === r.start - 1).map((q) => q.start),
+    );
+    const lower = Math.max(r.start - DOVIRA_LOOKBACK, prevStart + 1);
+    let start = null;
+    // 목차 쪽수 쪽 자체가 도비라일 수도, 그 바로 앞(백면 너머)일 수도 있다
+    if (isOpener(r, r.start)) start = r.start;
+    for (let p = r.start - 1; p >= lower; p -= 1) {
+      if (isOpener(r, p)) start = p;
+      else if (!isBlank(p)) break;
+    }
+    if (start == null) continue;
+    // 뒤에 붙은 백면·같은 도비라 쪽까지 (다음 구간 시작 앞까지, 읽지 못한 쪽은 도비라 쪽으로 본다)
+    const nextStart = Math.min(
+      Infinity,
+      ...ranges.filter((q) => q.start > r.start).map((q) => q.start),
+    );
+    const stop = Math.min(nextStart, r.end + 1, start + DOVIRA_LOOKBACK * 2);
+    let end = start;
+    for (let p = end + 1; p < stop && (isOpener(r, p) || isBlank(p) || !info.has(p)); p += 1) end = p;
+    found.set(r, { start, end });
+  }
+
+  // 시작점의 절반 이상에 도비라가 있는 층만
+  /** @type {Set<string>} */
+  const kinds = new Set();
+  for (const kind of ['bu', 'jang']) {
+    // 이 PDF에 실린 시작점만 센다 (책 일부만 올린 경우)
+    const all = heads.filter((r) => r.kind === kind && info.has(r.start));
+    const hit = all.filter((r) => found.has(r));
+    if (all.length && hit.length >= Math.max(1, all.length * 0.5)) kinds.add(kind);
+  }
+  if (!kinds.size) return addDoviraRanges(ranges);
+
+  const moved = ranges.map((r) => ({ ...r }));
+  /** @type {EditorialRange[]} */
+  const doviras = [];
+  ranges.forEach((r, i) => {
+    const d = found.get(r);
+    if (!d || !kinds.has(r.kind)) return;
+    if (d.start < r.start) {
+      for (const q of moved) {
+        if (q !== moved[i] && q.end === r.start - 1 && q.start < d.start) q.end = d.start - 1;
+      }
+      moved[i].start = d.start;
+      moved[i].tocPage = d.start;
+    }
+    doviras.push({
+      title: `${r.label} 도비라`,
+      label: r.label,
+      kind: 'dovira',
+      start: d.start,
+      end: d.end,
+      tocPage: d.start,
+    });
+  });
+  // 도비라를 못 찾은 층이 부면 예전처럼 부 도비라를 둔다
+  const out = kinds.has('bu')
+    ? [...moved, ...doviras]
+    : addDoviraRanges([...moved, ...doviras]).filter(
+        (r) => r.kind !== 'dovira' || doviras.includes(r) || moved.some((q) => q.kind === 'bu' && q.label === r.label),
+      );
+  return out.sort((a, b) => a.start - b.start || a.title.localeCompare(b.title, 'ko'));
 }
 
 /** 판권 쪽 표시: ISBN, 펴낸이·펴낸곳, 발행인·발행처, ○쇄 발행 */
@@ -344,7 +455,7 @@ export function buildEditorialSheet(
     tocSourcePages,
     index,
   );
-  const withDovira = addDoviraRanges(base);
+  const withDovira = addHeadingDoviras(base, pages, index);
   const withFront = addFrontMatterRanges(
     withDovira,
     allPages,
