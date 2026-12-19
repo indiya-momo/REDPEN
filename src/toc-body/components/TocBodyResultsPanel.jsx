@@ -86,10 +86,12 @@ function TocBodyResultCard({
             <span className="toc-result-title">
               {tocStatus === 'mismatch' && first && !group.tocHashira ? (
                 <>
-                  {`목차 : ${group.label} 본문 : ${first.matchedText}`}
-                  {mismatchKind ? (
-                    <span className="toc-result-mismatch-kind">{` (${mismatchKind})`}</span>
-                  ) : null}
+                  <span className="toc-result-title__tag">목차</span>
+                  {` ${group.label} `}
+                  <span className="toc-result-title__tag">본문</span>
+                  {` ${first.matchedText}`}
+                  {/* 괄호 안은 띄어쓰기·붙여쓰기·이표기 셋 중 하나 */}
+                  <span className="toc-result-mismatch-kind">{` (${mismatchKind || '이표기'})`}</span>
                 </>
               ) : group.tocHashira && group.hashiraIssue === 'listed' ? (
                 `해당 항목 : ${group.hashiraItemCount ?? group.instances.length}, 불일치 ${group.hashiraFixCount ?? 0}`

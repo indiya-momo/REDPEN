@@ -570,7 +570,7 @@ function findVisualTitleOnPage(page, re, title, only) {
     return { inst, fs: chain.fs };
   }
   if (only === 'exact-title-line') return null;
-  // 제목 줄이 목차 제목 + 붙은 글자 몇 개(목차 「폭력」 / 본문 「폭력성」) — 찾은 뒤 수정 권고로 알린다
+  // 제목 줄이 목차 제목 + 붙은 글자 몇 개(목차 「폭력」 / 본문 「폭력성」) — 그 줄을 본문 제목으로 찾는다
   const wantKey = titleLooseKey(title);
   for (const chain of chains) {
     // 짧은 제목(「지배」 ⊂ 「지배성과」)은 다른 낱말일 수 있어 보지 않는다
@@ -589,9 +589,9 @@ function findVisualTitleOnPage(page, re, title, only) {
     const head = chain.text.slice(0, cut);
     const rest = chain.text.slice(cut);
     if (!/^[\p{L}]+$/u.test(rest) || rest.length > Math.min(BODY_TITLE_EXTRA_MAX, wantKey.length / 2)) continue;
-    const inst = make(head, chain.firstItemIndex, chain.itemIndexes);
-    if (!inst) continue;
-    if (classifyTocTitle(title, [inst]) === 'missing') continue;
+    // 본문 제목은 줄 전체(「제8장 폭력성」)로 보인다 — 목차와 글자가 달라 불일치(이표기)
+    const inst = make(chain.text, chain.firstItemIndex, chain.itemIndexes);
+    if (!inst || !head) continue;
     return { inst, fs: chain.fs };
   }
   const want = titleLooseKey(title);

@@ -9858,3 +9858,8 @@
 .toc-result-hashira-list p {
   margin: 0;
 }
+
+/* 불일치 제목 — 「목차」「본문」 이름표는 굵게 하지 않는다 */
+.toc-result-title .toc-result-title__tag {
+  font-weight: var(--w-body);
+}
