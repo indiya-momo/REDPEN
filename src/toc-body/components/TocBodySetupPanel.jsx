@@ -147,7 +147,7 @@ export default function TocBodySetupPanel({
           끝 페이지
           <input
             type="text"
-            className="consistency-toc-section__exclude-pages-input consistency-toc-section__exclude-pages-input--half"
+            className="consistency-toc-section__exclude-pages-input consistency-toc-section__exclude-pages-input--half consistency-toc-section__exclude-pages-input--end"
             value={tocBodyTotalPages}
             onChange={(e) => onTocBodyTotalPagesChange(e.target.value)}
             aria-label="끝 페이지"

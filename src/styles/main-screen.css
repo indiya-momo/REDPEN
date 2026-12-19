@@ -7750,6 +7750,14 @@
   padding: 0 4px;
 }
 
+/* 끝 페이지 — 네 자리 쪽수까지 보이게(뒤쪽 입력 칸 padding 규칙보다 앞서도록 세 단계 선택자) */
+.panel-left .consistency-toc-section__page-field .consistency-toc-section__exclude-pages-input--end {
+  width: calc(4ch + 14px);
+  min-width: calc(4ch + 14px);
+  padding: 0 6px;
+  text-align: center;
+}
+
 .consistency-toc-section__exclude-pages-input:focus {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
