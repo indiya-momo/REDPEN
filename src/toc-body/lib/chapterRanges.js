@@ -4,6 +4,7 @@
  */
 import { getPrintStamp } from './printPageIndex.js';
 import { romanToAscii } from './titleNotation.js';
+import { tocSeriesLevels } from './tocHierarchy.js';
 import {
   startsWithTocSectionLabel,
   tocSectionLabelPrefix,
@@ -106,6 +107,9 @@ function isPartHeadingTitle(title) {
   return /^PART\b/i.test(String(title ?? '').replace(/\s+/g, ' ').trim());
 }
 
+/** 도비라(부 제목면)로 볼 만큼 글이 적은 쪽(띄어쓰기 뺀 글자 수) */
+const DOVIRA_MAX_CHARS = 120;
+
 function buMatchOnBlob(bu, blob) {
   const lab = compactTitleText(bu.label);
   const restStart = bu.title.indexOf(bu.label);
@@ -141,6 +145,8 @@ export function findBuTitleStartPages(buEntries, pages, index) {
   for (const bu of buEntries) {
     let strong = null;
     let weak = null;
+    // 글이 적은 쪽(도비라)에 나온 것을 먼저 — 머리말이 「1부」를 소개한 쪽은 뒤로
+    let titlePage = null;
     for (const page of pages) {
       const blob = compactTitleText(page.text ?? '');
       if (!blob) continue;
@@ -148,13 +154,16 @@ export function findBuTitleStartPages(buEntries, pages, index) {
       if (!hit.strong && !hit.weak) continue;
       const stamp = getPrintStamp(index, page.pageNum);
       const print = stamp.printStart;
+      if (hit.strong && blob.length <= DOVIRA_MAX_CHARS) {
+        if (titlePage == null || print < titlePage) titlePage = print;
+      }
       if (hit.strong) {
         if (strong == null || print < strong) strong = print;
       } else if (weak == null || print < weak) {
         weak = print;
       }
     }
-    const start = strong ?? weak;
+    const start = titlePage ?? strong ?? weak;
     if (start == null) continue;
     found.set(bu.title, start);
     if (bu.label && !found.has(bu.label)) found.set(bu.label, start);
@@ -220,6 +229,75 @@ function findJangOpenerPage(jang, pages, index, after, upTo) {
 }
 
 /**
+ * 쪽수 없는 앞 차례 제목: 다음 목차 쪽 앞에서 제목 머리가 처음 나오는 쪽.
+ * @param {string} title
+ * @param {import('../../lib/pdfService.js').PageData[]} pages
+ * @param {import('./printPageIndex.js').PrintPageIndex} index
+ * @param {number} upTo
+ */
+function findTitleFirstPage(title, pages, index, upTo) {
+  const head = compactTitleText(title).slice(0, 8);
+  if (head.length < 2) return null;
+  let best = null;
+  for (const page of pages) {
+    const print = getPrintStamp(index, page.pageNum).printStart;
+    if (!(print < upTo)) continue;
+    if (!compactTitleText(page.text ?? '').includes(head)) continue;
+    if (best == null || print < best) best = print;
+  }
+  return best;
+}
+
+/**
+ * 이름으로 부·장을 알 수 없는 줄기(「첫마당」「1걸음」 등)에 부·장 자리를 준다.
+ * 이름으로 이미 부·장이 있으면 남은 자리만, 바깥(먼저 나오는) 줄기부터 준다.
+ * @param {{ title: string, tocPage: number | null }[]} entries
+ * @returns {{ kindAt: Map<number, { kind: 'bu' | 'jang', label: string }>, firstSeriesIndex: number }}
+ */
+function seriesKinds(entries) {
+  const { hits } = tocSeriesLevels(entries);
+  /** @type {Map<string, { first: number, members: { index: number, label: string }[], named: Set<string> }>} */
+  const byKey = new Map();
+  for (const hit of hits.values()) {
+    const g = byKey.get(hit.key) ?? { first: hit.index, members: [], named: new Set() };
+    g.first = Math.min(g.first, hit.index);
+    g.members.push({ index: hit.index, label: hit.label });
+    const title = normSpace(entries[hit.index].title);
+    if (startsWithTocSectionLabel(title) || isPartHeadingTitle(title)) {
+      g.named.add(chapterSectionKind(title));
+    }
+    byKey.set(hit.key, g);
+  }
+  const all = [...byKey.values()].sort((a, b) => a.first - b.first);
+  const firstSeriesIndex = all.length ? all[0].first : -1;
+  const firstOf = (kind) =>
+    Math.min(...all.filter((g) => g.named.has(kind)).map((g) => g.first), Infinity);
+  const firstBu = firstOf('bu');
+  const firstJang = firstOf('jang');
+  const unnamed = all.filter(
+    (g) => !g.named.has('bu') && !g.named.has('jang') && !g.named.has('named'),
+  );
+  /** @type {Map<number, { kind: 'bu' | 'jang', label: string }>} */
+  const kindAt = new Map();
+  /** @type {('bu' | 'jang')[]} */
+  let slots;
+  if (Number.isFinite(firstBu) && Number.isFinite(firstJang)) slots = [];
+  else if (Number.isFinite(firstBu)) slots = ['jang'];
+  else if (Number.isFinite(firstJang)) slots = ['bu'];
+  else slots = unnamed.length === 1 ? ['jang'] : ['bu', 'jang'];
+  for (const g of unnamed) {
+    const kind = slots[0];
+    if (!kind) break;
+    // 이름 있는 장보다 뒤에서 시작한 줄기는 장 안쪽(꼭지 묶음)이다
+    if (kind === 'bu' && Number.isFinite(firstJang) && g.first > firstJang) break;
+    if (kind === 'jang' && Number.isFinite(firstBu) && g.first < firstBu) break;
+    slots = slots.slice(1);
+    for (const m of g.members) kindAt.set(m.index, { kind, label: m.label });
+  }
+  return { kindAt, firstSeriesIndex };
+}
+
+/**
  * 목차 이름표 + 부 제목면 → 시작·끝 구간 리스트
  * @param {import('./tocBodyCheck.js').TocBodyEntry[] | { title: string, tocPage: number | null }[]} entries
  * @param {import('../../lib/pdfService.js').PageData[]} [pages]
@@ -233,12 +311,39 @@ export function buildChapterRanges(entries, pages = [], index = null) {
   const buNeedStart = [];
   /** @type {{ title: string, label: string }[]} */
   const jangNeedStart = [];
+  /** @type {{ title: string, label: string, upTo: number }[]} */
+  const frontNeedStart = [];
+  const { kindAt, firstSeriesIndex } = seriesKinds(entries ?? []);
+  // 위계를 정한 줄기가 없으면 이름표로만 판단한다
+  const firstLevelIndex = kindAt.size ? firstSeriesIndex : -1;
 
-  for (const e of entries ?? []) {
+  for (const [i, e] of (entries ?? []).entries()) {
     const title = normSpace(e.title);
     if (!title) continue;
     const hasPage = e.tocPage != null && Number.isFinite(e.tocPage);
+    const series = kindAt.get(i);
+    if (series) {
+      if (hasPage) {
+        raw.push({ title, label: series.label, kind: series.kind, start: Math.floor(e.tocPage) });
+      } else if (series.kind === 'bu') {
+        buNeedStart.push({ title, label: series.label });
+      } else {
+        jangNeedStart.push({ title, label: series.label });
+      }
+      continue;
+    }
     if (!startsWithTocSectionLabel(title) && !isPartHeadingTitle(title)) {
+      // 첫 줄기 앞에 홀로 있는 줄은 앞 차례(이름과 상관없이)
+      if (firstLevelIndex >= 0 && i < firstLevelIndex) {
+        const label = bookMatterLabel(title) || title;
+        if (hasPage) {
+          raw.push({ title, label, kind: 'named', start: Math.floor(e.tocPage) });
+        } else {
+          const upTo = nextTocPageAfterTitle(entries, title);
+          if (upTo != null) frontNeedStart.push({ title, label, upTo });
+        }
+        continue;
+      }
       const matter = bookMatterLabel(title);
       if (matter && hasPage && !(matter === '주' && title !== matter)) {
         raw.push({ title, label: matter, kind: 'named', start: Math.floor(e.tocPage) });
@@ -271,6 +376,15 @@ export function buildChapterRanges(entries, pages = [], index = null) {
     const start = opener ?? next;
     if (start == null) continue;
     raw.push({ title: jang.title, label: jang.label, kind: 'jang', start });
+  }
+
+  for (const front of frontNeedStart) {
+    const start =
+      pages?.length && index
+        ? findTitleFirstPage(front.title, pages, index, front.upTo)
+        : null;
+    if (start == null) continue;
+    raw.push({ title: front.title, label: front.label, kind: 'named', start });
   }
 
   if (buNeedStart.length) {

@@ -384,6 +384,24 @@ export function isEditorialBlankPage(page) {
 }
 
 /**
+ * 꼭지(띠가 없는 목차 항목)가 시작하는 인쇄 쪽. 띠가 시작하는 쪽은 뺀다.
+ * @param {{ tocPage: number | null }[]} entries
+ * @param {EditorialRange[]} ranges
+ * @returns {Set<number>}
+ */
+export function editorialSheetItemPages(entries, ranges) {
+  const starts = new Set((ranges ?? []).map((r) => r.start));
+  /** @type {Set<number>} */
+  const out = new Set();
+  for (const e of entries ?? []) {
+    if (e.tocPage == null || !Number.isFinite(e.tocPage)) continue;
+    const page = Math.floor(e.tocPage);
+    if (!starts.has(page)) out.add(page);
+  }
+  return out;
+}
+
+/**
  * 인쇄 쪽으로 백면 묶음.
  * @param {import('../../lib/pdfService.js').PageData[]} pages
  * @param {PrintPageIndex | null | undefined} index
@@ -480,6 +498,7 @@ export function listEditorialSheet(
     ...sheet,
     index,
     blankPages,
+    itemPages: editorialSheetItemPages(entries, sheet.ranges),
   };
 }
 

@@ -10,6 +10,7 @@ import {
 /** 시작 칸부터 8칸마다 오른쪽. 칸 번호는 1부터 */
 const PAGE_RULE_EVERY = 8;
 const EMPTY_BLANK_PAGES = new Set();
+const EMPTY_ITEM_PAGES = new Set();
 
 /**
  * @param {{
@@ -19,6 +20,7 @@ const EMPTY_BLANK_PAGES = new Set();
  *     rows: { start: number, end: number, pages: number[] }[],
  *     index?: import('../lib/printPageIndex.js').PrintPageIndex,
  *     blankPages?: Set<number>,
+ *     itemPages?: Set<number>,
  *   },
  *   issues?: import('../lib/tocBodyCheck.js').TocBodyGroup[] | null,
  *   activeFilePage?: number | null,
@@ -36,6 +38,7 @@ export default function EditorialSheetGrid({
   const ranges = sheet?.ranges ?? [];
   const index = sheet?.index;
   const blankPages = sheet?.blankPages ?? EMPTY_BLANK_PAGES;
+  const itemPages = sheet?.itemPages ?? EMPTY_ITEM_PAGES;
 
   const marks = useMemo(
     () => editorialSheetIssueMarks(issues, index),
@@ -146,6 +149,9 @@ export default function EditorialSheetGrid({
                   >
                     {cellLabel ? (
                       <span className="editorial-sheet__num">{cellLabel}</span>
+                    ) : null}
+                    {itemPages.has(page) ? (
+                      <span className="editorial-sheet__item" aria-hidden="true" />
                     ) : null}
                   </button>
                 );
