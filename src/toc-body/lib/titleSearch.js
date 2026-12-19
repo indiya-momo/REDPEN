@@ -474,7 +474,7 @@ const BODY_TITLE_EXTRA_MAX = 8;
 export function findBodyTitleExtension(page, inst) {
   if (!page || !inst?.matchedText) return null;
   const src = String(page.text ?? '');
-  const end = inst.index + inst.matchedText.length;
+  const end = sourceEndOfMatch(src, inst.index, inst.matchedText);
   const lineStart = src.lastIndexOf('\n', Math.max(0, end - 1)) + 1;
   let lineEnd = src.indexOf('\n', end);
   if (lineEnd < 0) lineEnd = src.length;
@@ -492,6 +492,25 @@ export function findBodyTitleExtension(page, inst) {
   const bodyLine = src.slice(lineStart, lineEnd).trim();
   if (!tocPart || !bodyLine) return null;
   return { toc: tocPart, body: bodyLine };
+}
+
+/**
+ * 찾은 글자가 원문에서 끝나는 자리.
+ * 두 줄 제목은 원문에 「침팬지와 ⏎장난감」처럼 줄 끝 빈칸까지 있지만 찾은 글자는 「침팬지와 장난감」이라
+ * 길이만 더하면 끝이 모자란다. 빈칸을 건너뛰며 글자를 하나씩 맞춰 끝을 잡는다(못 맞추면 길이로).
+ * @param {string} src
+ * @param {number} index
+ * @param {string} matched
+ */
+function sourceEndOfMatch(src, index, matched) {
+  let pos = index;
+  for (const ch of matched) {
+    if (/\s/u.test(ch)) continue;
+    while (pos < src.length && /\s/u.test(src[pos])) pos += 1;
+    if (src[pos] !== ch) return index + matched.length;
+    pos += 1;
+  }
+  return pos;
 }
 
 /**

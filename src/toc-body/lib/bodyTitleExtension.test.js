@@ -17,6 +17,16 @@ describe('findBodyTitleExtension', () => {
     });
   });
 
+  it('두 줄 제목을 줄 끝 빈칸 없이 찾아도 끝 글자를 덧글자로 보지 않는다', () => {
+    const text = 'RENT\n산책과 \n바다풍경 \n아침에 나가';
+    const at = { pageNum: 1, index: text.indexOf('산책과'), matchedText: '산책과 바다풍경' };
+    expect(findBodyTitleExtension(page(text), at)).toBeNull();
+    // 진짜로 글자가 더 붙은 두 줄 제목은 그대로 알린다
+    const longer = 'RENT\n산책과 \n바다풍경화 \n아침에 나가';
+    const at2 = { pageNum: 1, index: longer.indexOf('산책과'), matchedText: '산책과 바다풍경' };
+    expect(findBodyTitleExtension(page(longer), at2)).toEqual({ toc: '바다풍경', body: '바다풍경화' });
+  });
+
   it('제목 줄이 목차와 같으면 null', () => {
     const text = '제1장 \n산책 \n아침에 나가';
     expect(findBodyTitleExtension(page(text), inst(text, '제1장 \n산책'))).toBeNull();

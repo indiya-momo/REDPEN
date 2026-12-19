@@ -28,6 +28,8 @@ const visualLineCache = new WeakMap();
 
 /** @type {WeakMap<object, LineChain[]>} */
 const lineChainCache = new WeakMap();
+/** 쪽 → 책 전체 본문 글씨 크기 (rememberBookBodyFont가 넣는다) */
+const bookBodyFontByPage = new WeakMap();
 
 /**
  * @param {{ str?: string, width?: number, transform?: number[] }} item
@@ -203,6 +205,37 @@ function bodyFontOf(lines) {
 }
 
 /**
+ * 책 전체 본문 글씨 크기를 쪽마다 기억해 둔다 — 글자 수가 가장 많은 크기.
+ * 장 표제지처럼 글이 적은 쪽은 영문 장식 제목 같은 큰 글씨가 그 쪽 「본문」이 되어 버리므로,
+ * 줄 묶음의 「본문보다 큰 글씨」는 쪽 본문과 책 본문 가운데 작은 쪽으로 따진다.
+ * @param {import('../../lib/pdfService.js').PageData[]} pages
+ */
+export function rememberBookBodyFont(pages) {
+  /** @type {Map<number, number>} */
+  const chars = new Map();
+  for (const page of pages ?? []) {
+    for (const item of page.items ?? []) {
+      const str = String(item?.str ?? '').replace(/\s+/g, '');
+      if (!str) continue;
+      const fs = getTextItemFontSize(item);
+      if (!(fs > 0)) continue;
+      const k = Math.round(fs * 2) / 2;
+      chars.set(k, (chars.get(k) ?? 0) + str.length);
+    }
+  }
+  let best = 0;
+  let bestChars = -1;
+  for (const [k, n] of chars) {
+    if (n > bestChars) {
+      best = k;
+      bestChars = n;
+    }
+  }
+  if (!(best > 0)) return;
+  for (const page of pages ?? []) bookBodyFontByPage.set(page, best);
+}
+
+/**
  * 같은 단에서 바로 아래 줄
  * @param {VisualLine[]} lines
  * @param {VisualLine} line
@@ -227,14 +260,16 @@ function nextLineInColumn(lines, line) {
  * @returns {{ text: string, firstItemIndex: number, itemIndexes: number[], large: boolean, fs: number }[]}
  */
 export function buildLineChains(page) {
+  const bookFont = bookBodyFontByPage.get(page) ?? null;
   const cached = lineChainCache.get(page);
-  if (cached) return cached;
+  if (cached && cached.bookFont === bookFont) return cached.chains;
   const lines = buildVisualLines(page);
   if (!lines.length) {
-    lineChainCache.set(page, []);
+    lineChainCache.set(page, { bookFont, chains: [] });
     return [];
   }
-  const bodyFont = bodyFontOf(lines);
+  const pageFont = bodyFontOf(lines);
+  const bodyFont = bookFont != null ? Math.min(pageFont, bookFont) : pageFont;
   /** @type {LineChain[]} */
   const chains = [];
   for (const start of lines) {
@@ -270,6 +305,6 @@ export function buildLineChains(page) {
       cur = next;
     }
   }
-  lineChainCache.set(page, chains);
+  lineChainCache.set(page, { bookFont, chains });
   return chains;
 }

@@ -9,6 +9,7 @@
  */
 import { extractPdfHeadingLines } from '../../lib/pdfHeadingExtract.js';
 import { locateTocTitle } from './locateTocTitle.js';
+import { rememberBookBodyFont } from './titleLine.js';
 import { prepareTocBodyContext } from './tocBodyContext.js';
 import {
   formatPrintStamp,
@@ -172,6 +173,8 @@ export function runTocBodyCheck(
   const { index } = context;
   const searchPages = context.searchPagesFrom(entries);
 
+  // 줄 묶음의 「본문보다 큰 글씨」를 책 전체 본문으로도 따지게 한다 (장 표제지 대비)
+  rememberBookBodyFont(searchPages);
   const headingLines = extractPdfHeadingLines(searchPages);
   /** 목차에서 지운 글머리 표시 — 본문 제목 줄 앞에 붙어 있어도 제목 줄로 본다 */
   const leadMarkers = [...new Set(entries.map((e) => e.tocLeadMarker).filter((m) => m != null))];
