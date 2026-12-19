@@ -9853,3 +9853,8 @@
 .all-check-progress-reveal__step--done .results-category__summary {
   opacity: 1;
 }
+
+/* 면주 목록 칸 — 위치·범위 한 줄, 항목마다 한 줄 */
+.toc-result-hashira-list p {
+  margin: 0;
+}

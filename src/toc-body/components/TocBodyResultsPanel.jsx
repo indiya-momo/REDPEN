@@ -121,15 +121,18 @@ function TocBodyResultCard({
       ) : (
         <>
           {group.tocHashira && group.hashiraIssue === 'listed' ? (
-            <p className="toc-result-missing-hint">
-              {group.hashiraSlot}
-              {group.hashiraSpan
-                ? ` · ${group.hashiraSpan.first}~${group.hashiraSpan.last}쪽 · ${group.hashiraSpan.count}쪽`
-                : ''}
-              {group.hashiraNames?.length
-                ? ` · ${group.hashiraNames.join(' / ')}`
-                : ''}
-            </p>
+            <div className="toc-result-missing-hint toc-result-hashira-list">
+              <p>
+                하시라 위치: {group.hashiraSlot}
+                {group.hashiraSpan
+                  ? `, 범위: ${group.hashiraSpan.first}~${group.hashiraSpan.last}P`
+                  : ''}
+              </p>
+              {/* 항목마다 한 줄 */}
+              {(group.hashiraNames?.length ? group.hashiraNames : [group.label]).map((name) => (
+                <p key={name}>{name}</p>
+              ))}
+            </div>
           ) : null}
           {group.tocHashira && group.hashiraIssue === 'position' ? (
             <p className="toc-result-missing-hint">
