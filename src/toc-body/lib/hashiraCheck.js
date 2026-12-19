@@ -135,7 +135,7 @@ export function runHashiraCheck(
     ...placement.filter((g) => g.hashiraIssue !== 'listed'),
     ...groupHashiraFindings(findings),
   ];
-  // 면주 목록 칸은 해당 쪽 수·불일치 수만 세고, 쪽 단추는 고칠 쪽만 (같은 홀짝 자리의 문제)
+  // 면주 목록 칸은 해당 항목(분류) 수·불일치 수만 세고, 쪽 단추는 고칠 쪽만 (같은 홀짝 자리의 문제)
   for (const group of listed) {
     /** @type {Map<number, import('../../lib/ruleEngine.js').MatchInstance>} */
     const fix = new Map();
@@ -144,7 +144,8 @@ export function runHashiraCheck(
       if (listed.length > 1 && group.hashiraParity && (print % 2 ? 'odd' : 'even') !== group.hashiraParity) continue;
       if (!fix.has(print)) fix.set(print, inst);
     }
-    group.hashiraItemCount = group.instances.length;
+    // 해당 항목 = 면주 분류 수(장 이름이면 이름 가짓수)
+    group.hashiraItemCount = group.hashiraNames?.length || 1;
     group.hashiraFixCount = fix.size;
     group.instances = [...fix.values()].sort(
       (a, b) => (a.printPage ?? a.index) - (b.printPage ?? b.index),

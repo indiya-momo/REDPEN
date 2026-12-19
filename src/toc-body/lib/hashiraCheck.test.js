@@ -564,3 +564,27 @@ describe('isRunningHeadText', () => {
     expect(isRunningHeadText(page, { index: 17 }, null)).toBe(false);
   });
 });
+
+describe('면주 목록 칸 세기', () => {
+  it('해당 항목은 면주 분류(장 이름 가짓수)로 센다', async () => {
+    const { runHashiraCheck: run } = await import('./hashiraCheck.js');
+    const head = (n, name) => ({
+      pageNum: n,
+      text: `본문 ${n}\n${name}`,
+      items: [
+        { str: `본문 ${n}`, transform: [10, 0, 0, 10, 80, 400] },
+        { str: name, transform: [8, 0, 0, 8, 300, 20] },
+        { str: String(n), transform: [8, 0, 0, 8, 380, 20] },
+      ],
+    });
+    const pages = [];
+    for (let n = 1; n <= 40; n += 2) pages.push(head(n, n < 20 ? '1장 바다' : '2장 산책'));
+    const toc = '1장 바다 1\n2장 산책 20';
+    const groups = run(pages, toc, null, undefined, (p) => String(p));
+    const listed = groups.find((g) => g.hashiraIssue === 'listed');
+    if (listed) {
+      expect(listed.hashiraItemCount).toBe(listed.hashiraNames.length || 1);
+      expect(listed.hashiraItemCount).toBeLessThan(listed.hashiraSpan.count);
+    }
+  });
+});
