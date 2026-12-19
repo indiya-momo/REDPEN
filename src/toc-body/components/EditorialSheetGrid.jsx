@@ -5,9 +5,6 @@ import {
   editorialSheetChrome,
   editorialSheetIssueMarks,
   editorialSheetPageTip,
-  editorialSheetShowsTailLabel,
-  editorialSheetTailLabel,
-  editorialSheetTailSpan,
 } from '../lib/editorialSheetLayout.js';
 
 /** 시작 칸부터 8칸마다 오른쪽. 칸 번호는 1부터 */
@@ -64,13 +61,7 @@ export default function EditorialSheetGrid({
   return (
     <div className="editorial-sheet" role="img" aria-label="편집배열표">
       {rows.map((row) => {
-        const chrome = editorialSheetChrome(ranges, row.start, row.end, rows);
-        const tail =
-          row.end >= 1 ? editorialSheetTailSpan(row.pages.length, cols) : null;
-        const tailLabel =
-          tail && editorialSheetShowsTailLabel(sheetLastPage, blankPages)
-            ? editorialSheetTailLabel()
-            : '';
+        const chrome = editorialSheetChrome(ranges, row.start, row.end);
         const headItems = chrome.subs.filter((item) => item.kind !== 'jang');
 
         return (
@@ -104,37 +95,10 @@ export default function EditorialSheetGrid({
                     title={item.title}
                   >
                     {item.text ? (
-                      <span
-                        className={[
-                          'editorial-sheet__band-text',
-                          item.ellipsis ? '' : 'editorial-sheet__band-text--clip',
-                        ]
-                          .filter(Boolean)
-                          .join(' ')}
-                        style={
-                          item.priorCols > 0 && item.colSpan > 0
-                            ? {
-                                textIndent: `calc(-${item.priorCols} / ${item.colSpan} * 100%)`,
-                              }
-                            : undefined
-                        }
-                      >
-                        {item.text}
-                      </span>
+                      <span className="editorial-sheet__band-text">{item.text}</span>
                     ) : null}
                   </div>
                 ))}
-                {tail && tailLabel ? (
-                  <div
-                    className="editorial-sheet__part-band editorial-sheet__part-band--end"
-                    style={{
-                      gridColumn: `${tail.colStart} / ${tail.colEnd + 1}`,
-                    }}
-                    title={tailLabel}
-                  >
-                    <span className="editorial-sheet__band-text">{tailLabel}</span>
-                  </div>
-                ) : null}
               </div>
             </div>
 

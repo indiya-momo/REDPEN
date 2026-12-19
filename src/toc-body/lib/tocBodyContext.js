@@ -2,6 +2,7 @@
  * 원고 준비 — 편집배열표·제목 검사·면주 검사가 함께 쓰는 재료를 한 번만 만든다.
  * (목차 항목, 쪽 대장, 목차가 실린 쪽, 본문에서 찾을 쪽)
  */
+import { withoutCoverPages } from './coverPages.js';
 import { buildPrintPageIndex } from './printPageIndex.js';
 import { parseTocBodyEntries, selectTocListingEntries } from './tocEntries.js';
 import {
@@ -14,6 +15,7 @@ import {
 
 /**
  * @typedef {{
+ *   bookPages: import('../../lib/pdfService.js').PageData[],
  *   entries: import('./tocBodyCheck.js').TocBodyEntry[],
  *   index: import('./printPageIndex.js').PrintPageIndex,
  *   tocSourcePages: import('../../lib/pdfService.js').PageData[],
@@ -71,7 +73,8 @@ export function prepareTocBodyContext(
   filePageToPrintLabel = undefined,
   options = {},
 ) {
-  const list = pages ?? [];
+  // 표지와 한 세트인 PDF — 맨 앞뒤 표지는 책 쪽이 아니다
+  const list = withoutCoverPages(pages ?? []);
   const parsed = parseTocBodyEntries(tocBodyText, {
     joinAcrossLines: options.joinAcrossLines,
   });
@@ -109,6 +112,7 @@ export function prepareTocBodyContext(
     return byStart.get(start);
   };
   return {
+    bookPages: list,
     entries,
     index,
     tocSourcePages,

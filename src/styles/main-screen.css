@@ -7564,11 +7564,6 @@
 .editorial-sheet__part-band--1 { background: #d7ebe6; color: #2f6158; }
 .editorial-sheet__part-band--2 { background: #d9e4f2; color: #2f4f73; }
 .editorial-sheet__part-band--3 { background: #f3ead4; color: #6f5a32; }
-.editorial-sheet__part-band--end {
-  background: #efece6;
-  color: #8a847a;
-  justify-content: center;
-}
 
 .editorial-sheet__sub-band--0 { background: #f3eefe; color: #4c3d78; }
 .editorial-sheet__sub-band--1 { background: #eef6f4; color: #2f6158; }
@@ -7595,10 +7590,6 @@
   font-size: 10px;
   font-weight: 600;
   line-height: 1;
-}
-
-.editorial-sheet__band-text--clip {
-  text-overflow: clip;
 }
 
 .editorial-sheet__cells {

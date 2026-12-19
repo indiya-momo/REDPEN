@@ -56,6 +56,88 @@ export function addDoviraRanges(ranges) {
   );
 }
 
+/** 판권 쪽 표시: ISBN, 펴낸이·펴낸곳, 발행인·발행처, ○쇄 발행 */
+const COPYRIGHT_PAGE_MARK_RE =
+  /ISBN|펴낸\s*(?:이|곳)|발행\s*(?:인|처)|\d\s*쇄\s*(?:발행|펴냄)/giu;
+
+const FRONT_MATTER_LABELS = new Set(['표1', '판권', '표2']);
+
+/** 표제지로 볼 만큼 글이 적은 쪽(글자 수). 제목을 그림으로 넣어 글자가 없어도 된다. */
+const TITLE_PAGE_MAX_LETTERS = 120;
+
+/**
+ * 판권 쪽인지. ISBN이 있거나, 판권 표시가 두 가지 이상이면 판권이다.
+ * @param {import('../../lib/pdfService.js').PageData} page
+ */
+export function isCopyrightPage(page) {
+  const text = String(page?.text ?? '');
+  const marks = new Set(
+    [...text.matchAll(COPYRIGHT_PAGE_MARK_RE)].map((m) =>
+      m[0].replace(/\s+/g, '').replace(/\d/g, ''),
+    ),
+  );
+  return marks.has('ISBN') || marks.size >= 2;
+}
+
+/**
+ * @param {import('../../lib/pdfService.js').PageData} page
+ */
+function isTitlePageLike(page) {
+  const letters = String(page?.text ?? '').replace(/[^\p{L}]+/gu, '');
+  return letters.length <= TITLE_PAGE_MAX_LETTERS;
+}
+
+/**
+ * 목차·첫 구간 앞에서 판권 쪽을 찾고, 바로 앞 쪽을 표1, 바로 뒤 쪽을 표2로 둔다.
+ * 표제지는 글이 적거나 그림뿐이라, 글이 많은 쪽(서평 등)이면 이름을 달지 않는다.
+ * 판권이 책 뒤에 있으면 아무것도 두지 않는다.
+ * @param {EditorialRange[]} ranges
+ * @param {import('../../lib/pdfService.js').PageData[]} pages
+ * @param {import('./printPageIndex.js').PrintPageIndex | null} index
+ * @param {import('../../lib/pdfService.js').PageData[]} [tocSourcePages]
+ * @returns {EditorialRange[]}
+ */
+export function addFrontMatterRanges(ranges, pages, index, tocSourcePages = []) {
+  if (!pages?.length || !index) return ranges;
+  let limit = Infinity;
+  for (const r of ranges) {
+    if (r.kind !== 'gap' && r.start != null) limit = Math.min(limit, r.start);
+  }
+  for (const p of tocSourcePages ?? []) {
+    limit = Math.min(limit, getPrintStamp(index, p.pageNum).printStart);
+  }
+  if (!Number.isFinite(limit)) return ranges;
+  const front = [...pages]
+    .sort((a, b) => a.pageNum - b.pageNum)
+    .filter((p) => getPrintStamp(index, p.pageNum).printEnd < limit);
+  const at = front.findIndex(isCopyrightPage);
+  if (at < 0) return ranges;
+  /** @type {[import('../../lib/pdfService.js').PageData | undefined, string][]} */
+  const named = [
+    [front[at - 1], '표1'],
+    [front[at], '판권'],
+    [front[at + 1], '표2'],
+  ];
+  /** @type {EditorialRange[]} */
+  const out = [];
+  for (const [page, label] of named) {
+    if (!page) continue;
+    if (label !== '판권' && !isTitlePageLike(page)) continue;
+    const stamp = getPrintStamp(index, page.pageNum);
+    out.push({
+      title: label,
+      label,
+      kind: 'gap',
+      start: stamp.printStart,
+      end: stamp.printEnd,
+      tocPage: stamp.printStart,
+    });
+  }
+  return [...ranges, ...out].sort(
+    (a, b) => a.start - b.start || a.title.localeCompare(b.title, 'ko'),
+  );
+}
+
 /**
  * 목차 쪽·맨 앞 빈 칸을 gap으로 채운다.
  * @param {EditorialRange[]} ranges
@@ -241,6 +323,7 @@ function maxIndexedPrintPage(index) {
  * @param {import('../../lib/pdfService.js').PageData[]} [tocSourcePages]
  * @param {number | null} [totalPrintPages]
  * @param {unknown} [bodyStartPage] 시작 페이지 — 표는 이 인쇄 쪽부터
+ * @param {import('../../lib/pdfService.js').PageData[]} [allPages] 표1·판권·표2를 찾을 전체 쪽
  */
 export function buildEditorialSheet(
   entries,
@@ -249,6 +332,7 @@ export function buildEditorialSheet(
   tocSourcePages = [],
   totalPrintPages = null,
   bodyStartPage = null,
+  allPages = pages,
 ) {
   const sheetStart =
     parseTocBodyStartPage(bodyStartPage) ??
@@ -260,8 +344,14 @@ export function buildEditorialSheet(
     index,
   );
   const withDovira = addDoviraRanges(base);
-  const ranges = addGapRanges(
+  const withFront = addFrontMatterRanges(
     withDovira,
+    allPages,
+    index,
+    tocSourcePages,
+  );
+  const ranges = addGapRanges(
+    withFront,
     tocSourcePages,
     index,
     sheetStart < 0 ? sheetStart : 1,
@@ -361,7 +451,7 @@ export function listEditorialSheet(
       ),
     };
   }
-  const { entries, index, tocSourcePages, searchPages } =
+  const { bookPages, entries, index, tocSourcePages, searchPages } =
     options.context ??
     prepareTocBodyContext(
       pages,
@@ -378,11 +468,18 @@ export function listEditorialSheet(
     tocSourcePages,
     totalPrintPages,
     bodyStartPage,
+    bookPages,
   );
+  const blankPages = editorialSheetBlankPrintPages(bookPages, index);
+  // 표1·판권·표2는 제목이 그림이라 글자가 없어도 백면이 아니다
+  for (const r of sheet.ranges) {
+    if (r.kind !== 'gap' || !FRONT_MATTER_LABELS.has(r.label)) continue;
+    for (let p = r.start; p <= (r.end ?? r.start); p += 1) blankPages.delete(p);
+  }
   return {
     ...sheet,
     index,
-    blankPages: editorialSheetBlankPrintPages(pages, index),
+    blankPages,
   };
 }
 

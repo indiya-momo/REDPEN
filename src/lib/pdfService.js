@@ -114,6 +114,8 @@ export function buildPdfDocumentInit(buffer) {
  * @property {import('pdfjs-dist').TextItem[]} items
  * @property {TextItemRef[]} itemRefs
  * @property {TextItemRef[]} [itemRefsLayout]
+ * @property {number} [width] — 쪽 크기(scale 1). 표지처럼 본문과 크기가 다른 쪽을 가린다
+ * @property {number} [height]
  */
 
 /**
@@ -135,6 +137,7 @@ export async function extractAllPagesText(pdf, onProgress) {
 
   for (let i = 1; i <= total; i++) {
     const page = await pdf.getPage(i);
+    const viewport = page.getViewport({ scale: 1 });
     const content = await page.getTextContent({
       disableCombineTextItems: true,
     });
@@ -152,6 +155,8 @@ export async function extractAllPagesText(pdf, onProgress) {
       items,
       itemRefs,
       itemRefsLayout,
+      width: viewport.width,
+      height: viewport.height,
     });
     onProgress?.(i, total);
   }

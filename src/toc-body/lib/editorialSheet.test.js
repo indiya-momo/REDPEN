@@ -4,7 +4,6 @@ import {
   editorialSheetChrome,
   editorialSheetDoviraText,
   editorialSheetPartBandText,
-  editorialSheetPartFlow,
   editorialSheetFaceRuns,
   editorialSheetIssueMarks,
   editorialSheetLabelFits,
@@ -15,17 +14,16 @@ import {
   editorialSheetBlankLabel,
   editorialSheetCellLabel,
   editorialSheetFittedText,
-  editorialSheetShowsTailLabel,
-  editorialSheetTailLabel,
-  editorialSheetTailSpan,
 } from './editorialSheetLayout.js';
 import {
   EDITORIAL_SHEET_COLS,
   addDoviraRanges,
+  addFrontMatterRanges,
   addGapRanges,
   buildEditorialSheet,
   buildSheetRows,
   editorialSheetBlankPrintPages,
+  isCopyrightPage,
   isEditorialBlankPage,
   negativePrintSpan,
   expectedSheetRange,
@@ -140,8 +138,7 @@ describe('buildSheetRows / buildEditorialSheet', () => {
     expect(rows[2]).toMatchObject({ start: 65, end: 83 });
     expect(rows[2].pages).toHaveLength(19);
     for (const row of [...rows, ...buildSheetRows(91, 32, -6)]) {
-      const tail = editorialSheetTailSpan(row.pages.length, EDITORIAL_SHEET_COLS);
-      expect(tail ? tail.colEnd : row.pages.length).toBe(32);
+      expect(row.pages.length).toBeLessThanOrEqual(EDITORIAL_SHEET_COLS);
     }
   });
 
@@ -232,8 +229,7 @@ describe('buildSheetRows / buildEditorialSheet', () => {
       bus[0].start,
     );
     for (const row of sheet.rows) {
-      const tail = editorialSheetTailSpan(row.pages.length, EDITORIAL_SHEET_COLS);
-      expect(tail ? tail.colEnd : row.pages.length).toBe(32);
+      expect(row.pages.length).toBeLessThanOrEqual(EDITORIAL_SHEET_COLS);
     }
   });
 
@@ -320,16 +316,11 @@ describe('buildSheetRows / buildEditorialSheet', () => {
 });
 
 describe('편집배열표 칸', () => {
-  it('4단위만 숫자를 두고, 304쪽 행의 빈칸은 17칸부터 한 덩어리다', () => {
+  it('4단위만 숫자를 두고, 글자가 없는 쪽은 백면이다', () => {
     expect(editorialSheetShowsPageNumber(4)).toBe(true);
     expect(editorialSheetShowsPageNumber(304)).toBe(true);
     expect(editorialSheetShowsPageNumber(305)).toBe(false);
-    expect(editorialSheetTailSpan(16, 32)).toEqual({ colStart: 17, colEnd: 32 });
-    expect(editorialSheetTailSpan(32, 32)).toBeNull();
-    expect(editorialSheetTailLabel()).toBe('끝');
     expect(editorialSheetBlankLabel()).toBe('백');
-    expect(editorialSheetShowsTailLabel(91, new Set([89, 91]))).toBe(false);
-    expect(editorialSheetShowsTailLabel(91, new Set([89]))).toBe(true);
     expect(isEditorialBlankPage({ pageNum: 91, text: '' })).toBe(true);
     expect(isEditorialBlankPage({ pageNum: 91, text: '91\n' })).toBe(true);
     expect(isEditorialBlankPage({ pageNum: 90, text: '본문 통계' })).toBe(false);
@@ -469,61 +460,79 @@ describe('편집배열표 칸', () => {
       { start: 1, end: 32 },
       { start: 33, end: 64 },
     ];
-    const chrome = editorialSheetChrome(ranges, 1, 32, rows);
+    const chrome = editorialSheetChrome(ranges, 1, 32);
     expect(chrome.parts.map((item) => item.short)).toEqual(['1부']);
     expect(chrome.parts.map((item) => item.text)).toEqual(['1부 | 등장']);
-    expect(chrome.parts[0]).toMatchObject({ priorCols: 0, ellipsis: false });
     expect(chrome.subs.map((item) => item.short)).toEqual(['추천사', '1장']);
     expect(chrome.markers.map((item) => item.page)).toEqual([20]);
-    const continued = editorialSheetChrome(ranges, 33, 64, rows);
+    const continued = editorialSheetChrome(ranges, 33, 64);
     expect(continued.parts).toEqual([
       expect.objectContaining({
         colStart: 1,
         colEnd: 31,
         short: '1부',
-        text: '1부 | 등장',
-        priorCols: 13,
-        ellipsis: true,
+        text: '',
       }),
     ]);
   });
 
-  it('파트 글은 다음 줄 띠에 이어 쓰고, 마지막 칸만 … 한다', () => {
+  it('부가 없으면 장을 맨 위 띠로 그리고, 제목은 시작 줄에 한 번만 쓴다', () => {
     const ranges = [
-      {
-        title: 'PART Ⅱ 외래관광객 방한관광 동향',
-        label: 'PART Ⅱ',
-        kind: 'bu',
-        start: 21,
-        end: 47,
-        tocPage: 21,
-      },
+      { title: '들어가는 말', label: '들어가는 말', kind: 'named', start: 7, end: 15, tocPage: 7 },
+      { title: '목차', label: '목차', kind: 'gap', start: 16, end: 17, tocPage: 16 },
+      { title: 'Chapter 1 바다', label: 'Chapter 1', kind: 'jang', start: 19, end: 49, tocPage: 19 },
+      { title: 'Chapter 2 산책', label: 'Chapter 2', kind: 'jang', start: 50, end: 88, tocPage: 50 },
     ];
-    const rows = [
-      { start: -4, end: 28 },
-      { start: 29, end: 60 },
+    const first = editorialSheetChrome(ranges, 5, 36);
+    expect(first.parts).toEqual([
+      expect.objectContaining({ colStart: 15, colEnd: 32, text: 'Chapter 1 | 바다', tone: 0 }),
+    ]);
+    expect(first.subs.map((item) => [item.kind, item.short])).toEqual([
+      ['named', '들어가는 말'],
+      ['toc', '목차'],
+    ]);
+    const second = editorialSheetChrome(ranges, 37, 68);
+    expect(second.parts.map((item) => [item.colStart, item.text])).toEqual([
+      [1, ''],
+      [14, 'Chapter 2 | 산책'],
+    ]);
+    const third = editorialSheetChrome(ranges, 69, 100);
+    expect(third.parts.map((item) => item.text)).toEqual(['']);
+  });
+});
+
+describe('표1·판권·표2', () => {
+  const stamp = (n) => [n, { pageNum: n, printStart: n, printEnd: n }];
+  it('판권 바로 앞 쪽은 표1, 바로 뒤 쪽은 표2 (제목이 그림이라 글자가 없어도)', () => {
+    const pages = [
+      { pageNum: 3, text: '바다 이야기에 대한 서평입니다. '.repeat(10) },
+      { pageNum: 4, text: '바다 이야기에 대한 서평입니다. '.repeat(10) },
+      { pageNum: 5, text: '' },
+      { pageNum: 6, text: '바다\n펴낸이 산책\n펴낸곳 바다출판\nISBN 000-0-0000-0000-0' },
+      { pageNum: 7, text: '바다\n산책 지음 · 기록 옮김' },
+      { pageNum: 8, text: '들어가는 말\n본문' },
     ];
-    expect(editorialSheetPartBandText(ranges[0])).toBe(
-      'PART Ⅱ | 외래관광객 방한관광 동향',
-    );
-    expect(editorialSheetPartFlow(ranges[0], -4, 28, rows)).toEqual({
-      priorCols: 0,
-      ellipsis: false,
-    });
-    expect(editorialSheetPartFlow(ranges[0], 29, 60, rows)).toEqual({
-      priorCols: 8,
-      ellipsis: true,
-    });
-    expect(editorialSheetChrome(ranges, -4, 28, rows).parts[0]).toMatchObject({
-      colSpan: 8,
-      priorCols: 0,
-      ellipsis: false,
-    });
-    expect(editorialSheetChrome(ranges, 29, 60, rows).parts[0]).toMatchObject({
-      colSpan: 19,
-      priorCols: 8,
-      ellipsis: true,
-    });
+    const index = new Map(pages.map((p) => stamp(p.pageNum)));
+    const ranges = [{ title: '들어가는 말', label: '들어가는 말', kind: 'named', start: 8, end: 15, tocPage: 8 }];
+    const out = addFrontMatterRanges(ranges, pages, index);
+    expect(out.filter((r) => r.kind === 'gap').map((r) => [r.label, r.start])).toEqual([
+      ['표1', 5],
+      ['판권', 6],
+      ['표2', 7],
+    ]);
+    expect(isCopyrightPage(pages[3])).toBe(true);
+    expect(isCopyrightPage({ text: '이 책은 2015년 1쇄 발행되었다' })).toBe(false);
+  });
+
+  it('판권이 책 뒤에 있으면 앞부분에 아무것도 두지 않는다', () => {
+    const pages = [
+      { pageNum: 1, text: '바다' },
+      { pageNum: 2, text: '들어가는 말\n본문' },
+      { pageNum: 90, text: '펴낸이 산책\nISBN 000' },
+    ];
+    const index = new Map(pages.map((p) => stamp(p.pageNum)));
+    const ranges = [{ title: '들어가는 말', label: '들어가는 말', kind: 'named', start: 2, end: 89, tocPage: 2 }];
+    expect(addFrontMatterRanges(ranges, pages, index)).toEqual(ranges);
   });
 });
 

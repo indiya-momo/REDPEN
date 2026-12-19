@@ -36,33 +36,8 @@ export function editorialSheetLabelFits(text, colSpan) {
   return chars.length <= colSpan;
 }
 
-/**
- * 마지막 쪽 다음 칸을 한 덩어리로 묶는다. 32칸을 다 채우면 null.
- * @param {number} pageCount
- * @param {number} cols
- * @returns {{ colStart: number, colEnd: number } | null}
- */
-export function editorialSheetTailSpan(pageCount, cols) {
-  if (!Number.isFinite(pageCount) || pageCount < 0 || pageCount >= cols) return null;
-  return { colStart: pageCount + 1, colEnd: cols };
-}
-
-export function editorialSheetTailLabel() {
-  return '끝';
-}
-
 export function editorialSheetBlankLabel() {
   return '백';
-}
-
-/**
- * 마지막 쪽이 백면이면 「끝」을 두지 않는다.
- * @param {number | null | undefined} lastPage
- * @param {Set<number> | null | undefined} blankPages
- */
-export function editorialSheetShowsTailLabel(lastPage, blankPages) {
-  if (lastPage == null || !Number.isFinite(lastPage)) return true;
-  return !blankPages?.has(lastPage);
 }
 
 /**
@@ -174,12 +149,21 @@ export function editorialSheetDoviraText(range) {
 }
 
 /**
+ * 맨 위 띠에 올릴 구간 종류. 부가 있으면 부, 부 없이 장만 있으면 장.
+ * @param {import('./editorialSheet.js').EditorialRange[]} ranges
+ * @returns {'bu' | 'jang'}
+ */
+export function editorialSheetTopKind(ranges) {
+  return ranges.some((item) => item.kind === 'bu') ? 'bu' : 'jang';
+}
+
+/**
  * @param {import('./editorialSheet.js').EditorialRange[]} ranges
  * @param {import('./editorialSheet.js').EditorialRange} range
  */
 export function editorialSheetPartTone(ranges, range) {
   const bus = ranges
-    .filter((item) => item.kind === 'bu')
+    .filter((item) => item.kind === range.kind)
     .sort((a, b) => a.start - b.start);
   const index = bus.findIndex(
     (item) => item.start === range.start && item.label === range.label,
@@ -188,43 +172,14 @@ export function editorialSheetPartTone(ranges, range) {
 }
 
 /**
- * 같은 파트 띠가 몇 칸을 이미 썼는지, 이 줄이 마지막인지.
- * @param {import('./editorialSheet.js').EditorialRange} range
- * @param {number} rowStart
- * @param {number} rowEnd
- * @param {{ start: number, end: number }[] | null | undefined} allRows
- */
-export function editorialSheetPartFlow(range, rowStart, rowEnd, allRows) {
-  const end = range.end ?? rowEnd;
-  const rowsForSlices = allRows?.length
-    ? allRows
-    : [{ start: rowStart, end: rowEnd }];
-  let priorCols = 0;
-  let afterCols = 0;
-  let seen = false;
-  for (const row of rowsForSlices) {
-    const from = Math.max(range.start, row.start);
-    const to = Math.min(end, row.end);
-    if (from > to) continue;
-    const span = to - from + 1;
-    if (row.start === rowStart) {
-      seen = true;
-      continue;
-    }
-    if (!seen) priorCols += span;
-    else afterCols += span;
-  }
-  return { priorCols, ellipsis: afterCols === 0 };
-}
-
-/**
- * 한 줄의 부 밴드, 장·앞부분, 펼침면 마커.
+ * 한 줄의 맨 위 띠(부, 부가 없으면 장), 그 아래 이름표 띠, 펼침면 마커.
+ * 맨 위 띠 제목은 구간이 시작하는 줄에만, 시작 칸 왼쪽에 한 번 쓴다.
  * @param {import('./editorialSheet.js').EditorialRange[]} ranges
  * @param {number} rowStart
  * @param {number} rowEnd
- * @param {{ start: number, end: number }[] | null | undefined} [allRows]
  */
-export function editorialSheetChrome(ranges, rowStart, rowEnd, allRows) {
+export function editorialSheetChrome(ranges, rowStart, rowEnd) {
+  const topKind = editorialSheetTopKind(ranges);
   /** @type {{ colStart: number, colEnd: number, text: string, short: string, title: string, tone: number | 'front' }[]} */
   const parts = [];
   /** @type {{ colStart: number, colEnd: number, text: string, short: string, title: string, tone: number | 'front', kind: string }[]} */
@@ -241,29 +196,25 @@ export function editorialSheetChrome(ranges, rowStart, rowEnd, allRows) {
     const bu = ranges
       .filter(
         (item) =>
-          item.kind === 'bu' &&
+          item.kind === topKind &&
           item.start <= from &&
           (item.end == null || item.end >= from),
       )
       .sort((a, b) => b.start - a.start)[0];
     const tone = bu ? editorialSheetPartTone(ranges, bu) : 'front';
-    if (range.kind === 'bu') {
-      const flow = editorialSheetPartFlow(range, rowStart, rowEnd, allRows);
+    if (range.kind === topKind) {
       parts.push({
         colStart,
         colEnd,
-        text: editorialSheetPartBandText(range),
+        text: range.start >= rowStart ? editorialSheetPartBandText(range) : '',
         short: rangeName(range),
         title: rangeTipName(range),
         tone,
-        priorCols: flow.priorCols,
-        colSpan: colEnd - colStart + 1,
-        ellipsis: flow.ellipsis,
       });
     } else if (
       range.kind === 'jang' ||
       range.kind === 'named' ||
-      (range.kind === 'gap' && rangeName(range) === '목차')
+      (range.kind === 'gap' && rangeName(range))
     ) {
       subs.push({
         colStart,
@@ -272,7 +223,8 @@ export function editorialSheetChrome(ranges, rowStart, rowEnd, allRows) {
         short: rangeName(range),
         title: rangeTipName(range),
         tone,
-        kind: range.kind === 'gap' ? 'toc' : range.kind,
+        kind:
+          range.kind !== 'gap' ? range.kind : rangeName(range) === '목차' ? 'toc' : 'front',
       });
     } else if (range.kind === 'dovira' && range.start >= rowStart && range.start <= rowEnd) {
       markers.push({
