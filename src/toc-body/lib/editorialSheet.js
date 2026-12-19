@@ -10,6 +10,7 @@ import {
   trimRangesBeforeToc,
 } from './chapterRanges.js';
 import { continueLeadingPageNumbers } from './leadingPageNumbers.js';
+import { pageLeaves } from './spreadLeaves.js';
 import { getPrintStamp, stampCoversPrint } from './printPageIndex.js';
 import { parseTocBodyStartPage } from './tocSource.js';
 import { prepareTocBodyContext } from './tocBodyContext.js';
@@ -80,11 +81,22 @@ export function addHeadingDoviras(ranges, pages, index) {
   const info = new Map();
   for (const page of pages) {
     const stamp = getPrintStamp(index, page.pageNum);
-    const blob = compactTitleText(page.text ?? '');
     const blankPage = isEditorialBlankPage(page);
+    // 펼침면은 인쇄 쪽별 글을 따로 본다 — 반대쪽 면 제목을 이 쪽 제목으로 오인하지 않게
+    const leafBlobs = new Map(
+      pageLeaves(page, stamp).map((leaf) => [
+        leaf.printPage,
+        compactTitleText(leaf.text ?? ''),
+      ]),
+    );
     for (const [p, e] of readHashiraEdgesByPrintPage(page, stamp)) {
       if (info.has(p)) continue;
-      info.set(p, { folio: e.hasFolio, text: e.hasText, blank: blankPage || !e.hasText, blob });
+      info.set(p, {
+        folio: e.hasFolio,
+        text: e.hasText,
+        blank: blankPage || !e.hasText,
+        blob: leafBlobs.get(p) ?? '',
+      });
     }
   }
   /** @param {EditorialRange} r @param {number} p */

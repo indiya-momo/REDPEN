@@ -15,7 +15,14 @@ import {
   readHashiraEdgesByPrintPage,
 } from './hashiraEdges.js';
 import { learnHashiraHome } from './hashiraCheck.js';
-import { buildChapterRanges, trimRangesBeforeToc } from './chapterRanges.js';
+import {
+  bookBodyFontSize,
+  buildChapterRanges,
+  chapterLabelPrefix,
+  chapterSectionKind,
+  findPartLabelHeadingPages,
+  trimRangesBeforeToc,
+} from './chapterRanges.js';
 import { prepareTocBodyContext } from './tocBodyContext.js';
 import {
   formatPrintStamp,
@@ -178,9 +185,12 @@ export function runTocBodyCheck(
 
   const { index } = context;
   const searchPages = context.searchPagesFrom(entries);
+  const tocPageNums = new Set(context.tocSourcePages.map((p) => p.pageNum));
+  const allBodyPages = context.bookPages.filter((p) => !tocPageNums.has(p.pageNum));
 
   // 줄 묶음의 「본문보다 큰 글씨」를 책 전체 본문으로도 따지게 한다 (장 표제지 대비)
   rememberBookBodyFont(searchPages);
+  const bodyFontForPartHeading = bookBodyFontSize(searchPages);
   const headingLines = extractPdfHeadingLines(searchPages);
   /** 목차에서 지운 글머리 표시 — 본문 제목 줄 앞에 붙어 있어도 제목 줄로 본다 */
   const leadMarkers = [...new Set(entries.map((e) => e.tocLeadMarker).filter((m) => m != null))];
@@ -300,6 +310,74 @@ export function runTocBodyCheck(
       }
     }
     return { title, found, status, tocMismatchReason, tocFoundPrintLabel, score, onTitleLine };
+  };
+
+  /**
+   * 제목 일부(이름표 — 「1부」·「1장」·「PART 1」…)라도 본문에 글자로 있으면 불일치(이표기)로 남긴다.
+   * 부제가 그림이라 제목 전체가 없어도, 누락은 아예 아무것도 없을 때만이다.
+   * 이름표가 큰 글씨로 놓인 도비라 쪽을 먼저 찾고, 없으면 크기와 상관없이 이름표 글자가 있는 쪽을 찾는다.
+   * @param {string} title
+   * @param {import('../../lib/pdfService.js').PageData[]} pagesToSearch
+   */
+  const partHeadingAsMismatch = (title, pagesToSearch) => {
+    const label = chapterLabelPrefix(title);
+    if (!label) return null;
+    const re = buildTitleSearchRegex(label);
+    if (!re) return null;
+    /**
+     * 검색 범위: 표 구간으로 좁힌 경우에는 그 안에서만(표가 기준).
+     * 구간 제한이 없을 때만 목차 쪽을 뺀 책 전체까지 넓힌다.
+     */
+    const searchLists =
+      pagesToSearch === searchPages && allBodyPages !== searchPages
+        ? [pagesToSearch, allBodyPages]
+        : [pagesToSearch];
+    // 1) 도비라 쪽에 이름표가 큰 글씨로 제목처럼 놓여 있으면 그 쪽
+    let page = null;
+    let insts = [];
+    for (const list of searchLists) {
+      const hits = findPartLabelHeadingPages(
+        { label, title },
+        list,
+        index,
+        bodyFontForPartHeading,
+      );
+      const hitPage = hits.length
+        ? list.find((pg) => pg.pageNum === hits[0].pageNum) ?? null
+        : null;
+      if (!hitPage) continue;
+      page = hitPage;
+      insts = findFirstValidTitleOnPages([hitPage], re, label, [], undefined, 'both', leadMarkers);
+      break;
+    }
+    if (!page) {
+      // 2) 크기와 상관없이 제목 일부(이름표 글자)라도 본문에 있으면 불일치(이표기) — 누락은 아예 없을 때만
+      for (const list of searchLists) {
+        for (const pg of list) {
+          const got = findFirstValidTitleOnPages([pg], re, label, [], undefined, 'both', leadMarkers);
+          if (got.length) {
+            page = pg;
+            insts = got;
+            break;
+          }
+        }
+        if (page) break;
+      }
+    }
+    if (!page) return null;
+    const found = insts.length
+      ? insts.slice(0, 1)
+      : [
+          {
+            find: label,
+            replace: label,
+            matchedText: label,
+            suggestedText: label,
+            pageNum: page.pageNum,
+            index: 0,
+          },
+        ];
+    return { title, found, status: 'mismatch', score: 1, onTitleLine: true };
   };
 
   entries.forEach(({ title: tocTitle, tocPage, titleAlts = [] }, tocLineIndex) => {
@@ -455,6 +533,11 @@ export function runTocBodyCheck(
           onTitleLine: true,
         };
       }
+    }
+    // 부제가 그림이라 목차 제목 전체 글자가 없어도 이름표가 큰 글씨로 있으면 불일치(이표기)
+    if (best.status === 'missing') {
+      const partHit = partHeadingAsMismatch(tocTitle, windowPages);
+      if (partHit) best = partHit;
     }
     const { title, found, status, tocMismatchReason, tocFoundPrintLabel } = best;
 

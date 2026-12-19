@@ -9,6 +9,7 @@ import {
 } from '../utils/toc-body-result-entries.js';
 import { appendPageLabelSuffix } from '../../lib/printedPageDisplay.js';
 import {
+  hashiraMismatchReason,
   tocBodyMismatchKind,
   tocResultDisplayPage,
   tocResultPageNumber,
@@ -46,10 +47,16 @@ function TocBodyResultCard({
 }) {
   const first = group.instances[0];
   const tocStatus = group.tocStatus;
+  const hashiraMismatch =
+    tocStatus === 'mismatch' &&
+    group.tocHashira &&
+    (group.hashiraIssue === 'text' || group.hashiraIssue === 'chapter');
   const mismatchKind =
     tocStatus === 'mismatch' && first && !group.tocHashira
       ? tocBodyMismatchKind(group.label, first.matchedText)
-      : '';
+      : hashiraMismatch && group.tocAdviceDetail
+        ? tocBodyMismatchKind(group.tocAdviceDetail.toc, group.tocAdviceDetail.body)
+        : '';
   const placement =
     group.tocHashira &&
     ['listed', 'position', 'missing-page'].includes(group.hashiraIssue);
@@ -85,14 +92,30 @@ function TocBodyResultCard({
           <span className="result-rule">
             <span className="toc-result-title">
               {tocStatus === 'mismatch' && first && !group.tocHashira ? (
-                <>
-                  <span className="toc-result-title__tag">목차</span>
-                  {` ${group.label} `}
-                  <span className="toc-result-title__tag">본문</span>
-                  {` ${first.matchedText}`}
-                  {/* 괄호 안은 띄어쓰기·붙여쓰기·이표기 셋 중 하나 */}
-                  <span className="toc-result-mismatch-kind">{` (${mismatchKind || '이표기'})`}</span>
-                </>
+                <span className="toc-result-mismatch-lines">
+                  <span className="toc-result-mismatch-line">
+                    <span className="toc-result-title__tag">목차</span>
+                    {` ${group.label}`}
+                  </span>
+                  <span className="toc-result-mismatch-line">
+                    <span className="toc-result-title__tag">본문</span>
+                    {` ${first.matchedText}`}
+                    {/* 괄호 안은 띄어쓰기·붙여쓰기·이표기 셋 중 하나 */}
+                    <span className="toc-result-mismatch-kind">{` (${mismatchKind || '이표기'})`}</span>
+                  </span>
+                </span>
+              ) : hashiraMismatch ? (
+                <span className="toc-result-mismatch-lines">
+                  <span className="toc-result-mismatch-line">
+                    <span className="toc-result-title__tag">목차</span>
+                    {` ${group.tocAdviceDetail?.toc ?? group.label}`}
+                  </span>
+                  <span className="toc-result-mismatch-line">
+                    <span className="toc-result-title__tag">하시라</span>
+                    {` ${group.tocAdviceDetail?.body ?? first?.matchedText ?? ''}`}
+                    <span className="toc-result-mismatch-kind">{` (${mismatchKind || '이표기'})`}</span>
+                  </span>
+                </span>
               ) : group.tocHashira && group.hashiraIssue === 'listed' ? (
                 `하시라 위치: ${group.hashiraSlot}${
                   group.hashiraSpan
@@ -126,6 +149,14 @@ function TocBodyResultCard({
         </p>
       ) : (
         <>
+          {hashiraMismatch && group.tocAdviceDetail ? (
+            <p className="toc-result-missing-hint">
+              {hashiraMismatchReason(
+                group.tocAdviceDetail.toc,
+                group.tocAdviceDetail.body,
+              )}
+            </p>
+          ) : null}
           {group.tocHashira && group.hashiraIssue === 'listed' ? (
             <div className="toc-result-missing-hint toc-result-hashira-list">
               {/* 항목마다 한 줄 */}

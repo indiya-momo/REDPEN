@@ -1115,24 +1115,30 @@ Chapter 10
     ).toBe(true);
   });
 
-  it('2부만 찾고 나머지 제목은 못 찾으면 한 줄 전체가 누락이다', () => {
+  it('이름표(2부)만 찾고 나머지 제목은 못 찾으면 불일치(이표기)다', () => {
     const oneLine = runTocBodyCheck(
       [{ pageNum: 80, text: '2부\n본문' }],
       '2부 무엇이 우리를 변하게 만들었는가 80',
     );
     expect(oneLine).toHaveLength(1);
     expect(oneLine[0].label).toBe('2부 무엇이 우리를 변하게 만들었는가');
-    expect(oneLine[0].tocStatus).toBe('missing');
+    expect(oneLine[0].tocStatus).toBe('mismatch');
     expect(oneLine[0].tocAdvice).toBeUndefined();
-    expect(oneLine[0].instances).toEqual([]);
+    expect(oneLine[0].instances).toEqual([
+      expect.objectContaining({ pageNum: 80, matchedText: '2부' }),
+    ]);
+    expect(tocBodyMismatchKind(oneLine[0].label, oneLine[0].instances[0].matchedText)).toBe(
+      '이표기',
+    );
     const twoLine = runTocBodyCheck(
       [{ pageNum: 79, text: '2부\n본문' }],
       '2부\n무엇이 우리를 변하게 만들었는가 80',
     );
     expect(twoLine).toHaveLength(1);
     expect(twoLine[0].label).toBe('2부 무엇이 우리를 변하게 만들었는가');
-    expect(twoLine[0].tocStatus).toBe('missing');
+    expect(twoLine[0].tocStatus).toBe('mismatch');
     expect(twoLine[0].tocAdvice).toBeUndefined();
+    expect(twoLine[0].instances[0]?.matchedText).toBe('2부');
     const both = runTocBodyCheck(
       [{ pageNum: 80, text: '2부\n무엇이 우리를 변하게 만들었는가\n본문' }],
       '2부 무엇이 우리를 변하게 만들었는가 80',
@@ -1140,7 +1146,7 @@ Chapter 10
     expect(both[0]?.tocStatus).toBe('match');
   });
 
-  it('1부·1장·part 1·chapter1 뒤 제목도 한 세트이고, 이름표만 있으면 누락이다', () => {
+  it('1부·1장·part 1·chapter1 뒤 제목도 한 세트이고, 이름표만 있으면 불일치(이표기)다', () => {
     const cases = [
       ['1부', '1부 무엇이 우리를 변하게 만들었는가 80'],
       ['1장', '1장 무엇이 우리를 변하게 만들었는가 80'],
@@ -1148,12 +1154,14 @@ Chapter 10
       ['chapter1', 'chapter1 무엇이 우리를 변하게 만들었는가 80'],
     ];
     for (const [label, toc] of cases) {
-      const missing = runTocBodyCheck([{ pageNum: 80, text: `${label}\n본문` }], toc);
-      expect(missing, toc).toHaveLength(1);
-      expect(missing[0].label, toc).toBe(`${label} 무엇이 우리를 변하게 만들었는가`);
-      expect(missing[0].tocStatus, toc).toBe('missing');
-      expect(missing[0].tocAdvice, toc).toBeUndefined();
-      expect(missing[0].instances, toc).toEqual([]);
+      const partial = runTocBodyCheck([{ pageNum: 80, text: `${label}\n본문` }], toc);
+      expect(partial, toc).toHaveLength(1);
+      expect(partial[0].label, toc).toBe(`${label} 무엇이 우리를 변하게 만들었는가`);
+      expect(partial[0].tocStatus, toc).toBe('mismatch');
+      expect(partial[0].tocAdvice, toc).toBeUndefined();
+      expect(partial[0].instances, toc).toEqual([
+        expect.objectContaining({ pageNum: 80, matchedText: label }),
+      ]);
     }
     const twoLine = runTocBodyCheck(
       [{ pageNum: 79, text: 'CHAPTER 1\n본문' }],
@@ -1161,7 +1169,8 @@ Chapter 10
     );
     expect(twoLine).toHaveLength(1);
     expect(twoLine[0].label).toBe('CHAPTER 1 무엇이 우리를 변하게 만들었는가');
-    expect(twoLine[0].tocStatus).toBe('missing');
+    expect(twoLine[0].tocStatus).toBe('mismatch');
+    expect(twoLine[0].instances[0]?.matchedText).toBe('CHAPTER 1');
     const both = runTocBodyCheck(
       [{ pageNum: 80, text: '1장\n무엇이 우리를 변하게 만들었는가\n본문' }],
       '1장\n무엇이 우리를 변하게 만들었는가 80',
@@ -1222,7 +1231,7 @@ PART Ⅳ 국민 국내관광 동향
     expect(missing).not.toContain('2000년대생의 세대적 특징 3가지');
   });
 
-  it('3부만 찾고 뒤 제목은 못 찾으면 한 세트로 누락이다', () => {
+  it('3부 이름표만 찾고 뒤 제목은 못 찾으면 한 세트로 불일치(이표기)다', () => {
     const groups = runTocBodyCheck(
       [
         { pageNum: 10, text: '1장 시작\n본문' },
@@ -1241,8 +1250,10 @@ PART Ⅳ 국민 국내관광 동향
       g.label.includes('2000년대생의 세대적 특징 3가지'),
     );
     expect(set?.label).toBe('3부 2000년대생의 세대적 특징 3가지');
-    expect(set?.tocStatus).toBe('missing');
-    expect(set?.instances).toEqual([]);
+    expect(set?.tocStatus).toBe('mismatch');
+    expect(set?.instances).toEqual([
+      expect.objectContaining({ pageNum: 40, matchedText: '3부' }),
+    ]);
     const withBu = runTocBodyCheck(
       [
         { pageNum: 10, text: '1장 시작\n본문' },
@@ -1261,7 +1272,10 @@ PART Ⅳ 국민 국내관광 동향
       g.label.includes('무엇이 우리를 변하게 만들었는가'),
     );
     expect(bu?.label).toBe('2부 무엇이 우리를 변하게 만들었는가');
-    expect(bu?.tocStatus).toBe('missing');
+    expect(bu?.tocStatus).toBe('mismatch');
+    expect(bu?.instances).toEqual([
+      expect.objectContaining({ pageNum: 30, matchedText: '2부' }),
+    ]);
   });
 
   it('같은 쪽수 항목도 각각 따로 두고 제목 옆에 쪽수가 있다', () => {
@@ -1374,7 +1388,7 @@ PART Ⅳ 국민 국내관광 동향
     expect(groups[0].tocMismatchReason).toBeUndefined();
   });
 
-  it('프롤로그만 찾고 뒤 제목은 못 찾으면 한 세트로 누락이다', () => {
+  it('프롤로그 이름표만 찾고 뒤 제목은 못 찾으면 한 세트로 불일치(이표기)다', () => {
     const groups = runTocBodyCheck(
       [{ pageNum: 6, text: '프롤로그\n본문' }],
       `추천사  7
@@ -1385,8 +1399,10 @@ PART Ⅳ 국민 국내관광 동향
     expect(groups.some((g) => g.label === '프롤로그')).toBe(false);
     const prolog = groups.find((g) => g.label.includes('프롤로그'));
     expect(prolog?.label).toBe('프롤로그 일이 1이 되는 순간');
-    expect(prolog?.tocStatus).toBe('missing');
-    expect(prolog?.instances).toEqual([]);
+    expect(prolog?.tocStatus).toBe('mismatch');
+    expect(prolog?.instances).toEqual([
+      expect.objectContaining({ pageNum: 6, matchedText: '프롤로그' }),
+    ]);
     expect(groups.find((g) => g.label === '추천사')).toBeTruthy();
     expect(groups.find((g) => g.label === '참고한 책')).toBeTruthy();
   });
@@ -2466,5 +2482,106 @@ describe('면주 홈 자리와 목차 제목 찾기', () => {
     for (let p = 1; p <= 16; p++) pages.push(makePage(p));
     const groups = runTocBodyCheck(pages, '들어가는 말 7');
     expect(groups[0].tocStatus).toBe('missing');
+  });
+});
+
+describe('부 제목 — 부제가 그림이고 도비라에 큰 이름표만 글자일 때', () => {
+  const withRefs = (pageNum, raw) => {
+    let text = '';
+    const itemRefs = [];
+    raw.forEach((it, itemIndex) => {
+      if (text) text += '\n';
+      itemRefs.push({ start: text.length, end: text.length + it.str.length, itemIndex });
+      text += it.str;
+    });
+    return { pageNum, text, items: raw, itemRefs };
+  };
+
+  it('도비라 쪽 큰 이름표를 본문 제목으로 잡아 불일치 예상(이표기)으로 남긴다', () => {
+    const bodyText = '본문 문장이 길게 이어집니다. '.repeat(8);
+    const pages = [
+      withRefs(1, [
+        { str: bodyText, transform: [10, 0, 0, 10, 80, 400], width: 300 },
+        { str: '1', transform: [9, 0, 0, 9, 30, 30] },
+      ]),
+      withRefs(11, [
+        { str: '20', transform: [9, 0, 0, 9, 50, 44] },
+        { str: '2000년생이 온다', transform: [6, 0, 0, 6, 280, 48] },
+        { str: '21', transform: [9, 0, 0, 9, 700, 44] },
+        { str: '프롤로그 일이 1이 되는 순간', transform: [6, 0, 0, 6, 500, 48] },
+        { str: '1', transform: [17.3, 0, 0, 17.3, 600, 538] },
+        { str: '부', transform: [19, 0, 0, 19, 615, 538] },
+      ]),
+    ];
+    const label = (n) => (n === 11 ? '20-21' : String(n));
+    const groups = runTocBodyCheck(pages, '1부 2000년대생의 등장', null, undefined, label);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].tocStatus).toBe('mismatch');
+    expect(groups[0].instances[0]?.pageNum).toBe(11);
+    const body = groups[0].instances[0]?.matchedText ?? '';
+    expect(tocBodyMismatchKind(groups[0].label, body)).toBe('이표기');
+    expect(body.replace(/\s+/g, '')).toBe('1부');
+  });
+
+  it('큰 이름표가 없는 일반 누락은 그대로 누락이다', () => {
+    const bodyText = '본문 문장이 길게 이어집니다. '.repeat(8);
+    const pages = [
+      withRefs(1, [
+        { str: bodyText, transform: [10, 0, 0, 10, 80, 400], width: 300 },
+        { str: '5', transform: [9, 0, 0, 9, 30, 30] },
+      ]),
+    ];
+    const groups = runTocBodyCheck(pages, '1부 2000년대생의 등장');
+    expect(groups[0].tocStatus).toBe('missing');
+  });
+});
+
+describe('부 제목 일부만 본문에 있을 때', () => {
+  it('작은 글씨라도 이름표 글자가 일부 있으면 불일치(이표기), 아예 없으면 누락이다', () => {
+    const withText = '머리말 다음에 1부 이야기가 시작됩니다. '.repeat(4);
+    const pages = [
+      {
+        pageNum: 1,
+        text: withText,
+        items: [
+          { str: withText, transform: [10, 0, 0, 10, 80, 400], width: 300 },
+          { str: '1', transform: [9, 0, 0, 9, 30, 30] },
+        ],
+      },
+    ];
+    const found = runTocBodyCheck(pages, '1부 2000년대생의 등장');
+    expect(found[0].tocStatus).toBe('mismatch');
+    expect(found[0].instances[0]?.matchedText).toBe('1부');
+    expect(tocBodyMismatchKind(found[0].label, found[0].instances[0].matchedText)).toBe('이표기');
+
+    const absent = runTocBodyCheck(
+      [{ ...pages[0], text: '본문만 있습니다. '.repeat(6), items: [{ str: '본문만 있습니다. '.repeat(6), transform: [10, 0, 0, 10, 80, 400], width: 300 }] }],
+      '1부 2000년대생의 등장',
+    );
+    expect(absent[0].tocStatus).toBe('missing');
+  });
+});
+
+describe('hashiraMismatchReason — 목차와 하시라가 뭐가 다른지', () => {
+  it('빠진 글자·다른 제목·다른 장·띄어쓰기를 각각 설명한다', async () => {
+    const { hashiraMismatchReason } = await import('./tocBodyCheck.js');
+    const quote = hashiraMismatchReason(
+      '4장 ‘융통성의 세상’에서 ‘원칙의 세상’으로',
+      '4장 ‘융통성의 세상’에서 원칙의 세상’으로',
+    );
+    expect(quote).toContain('「‘」가 빠져 있습니다');
+    expect(quote).toContain('‘원칙의');
+    const epilogue = hashiraMismatchReason(
+      '에필로그 새천년 즈믄둥이가 성인이 된 날',
+      '에필로그 지금의 세대를 보면 지금의 시대가 보인다',
+    );
+    expect(epilogue).toContain('새천년 즈믄둥이가 성인이 된 날');
+    expect(epilogue).toContain('지금의 세대를 보면 지금의 시대가 보인다');
+    expect(
+      hashiraMismatchReason('에필로그 새천년 즈믄둥이가 성인이 된 날', '주'),
+    ).toContain('장 구분이 다릅니다');
+    expect(hashiraMismatchReason('5 장 사람이 생각할 때', '5장 사람이 생각할 때')).toBe(
+      '띄어쓰기만 다릅니다.',
+    );
   });
 });

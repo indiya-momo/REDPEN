@@ -17,6 +17,7 @@ import {
   partNumeralCanonical,
   partTitleCore,
 } from './tocEntries.js';
+import { chapterLabelPrefix, sameLabel } from './chapterRanges.js';
 
 /** @typedef {import('./tocBodyCheck.js').TocBodyStatus} TocBodyStatus */
 
@@ -231,4 +232,59 @@ export function classifyTocTitle(title, instances) {
   // 후보는 잡혔으나 유사도만 낮을 때 — 누락 대신 불일치로 표시(위치 확인 가능)
   if (instances.length) return 'mismatch';
   return 'missing';
+}
+
+/**
+ * 하시라 불일치 이유 — 목차 제목과 실제 면주가 어디서 다른지 한 문장으로.
+ * 「(이표기)」 같은 괄호 표시만으로는 무엇이 다른지 알기 어려워 카드에 함께 쓴다.
+ * @param {string} toc 목차 제목
+ * @param {string} hashira 실제 면주 글(띄어쓰기 살아 있는 shown)
+ * @returns {string}
+ */
+export function hashiraMismatchReason(toc, hashira) {
+  const a = normalizeCompareText(toc);
+  const b = normalizeCompareText(hashira);
+  if (!a || !b || a === b) return '';
+  if (a.replace(/\s+/g, '') === b.replace(/\s+/g, '')) {
+    return '띄어쓰기만 다릅니다.';
+  }
+  const la = chapterLabelPrefix(a);
+  const lb = chapterLabelPrefix(b);
+  if (la && lb && !sameLabel(la, lb)) {
+    return `장 구분이 다릅니다 — 목차는 「${la}」, 하시라에는 「${lb}」입니다.`;
+  }
+  // 앞에서부터·뒤에서부터 같은 글자는 빼고 다른 부분만 남긴다
+  let i = 0;
+  const min = Math.min(a.length, b.length);
+  while (i < min && a[i] === b[i]) i += 1;
+  let j = 0;
+  while (j < min - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j += 1;
+  const removed = a.slice(i, a.length - j).trim();
+  const added = b.slice(i, b.length - j).trim();
+  const before = a.slice(Math.max(0, i - 4), i).replace(/^\s+/, '');
+  const after = a.slice(a.length - j, a.length - j + 4);
+  const around = (x) => `${before}${x}${after}`.trim();
+  if (removed && added) {
+    if (removed.length <= 2 || added.length <= 2) {
+      return `목차 「${around(removed)}」와 하시라 「${around(added)}」가 다릅니다.`;
+    }
+    return `목차는 「${removed}」, 하시라는 「${added}」로 다릅니다.`;
+  }
+  if (removed) {
+    const nextWord = a.slice(i + removed.length).trimStart().split(/\s+/)[0] ?? '';
+    const where =
+      removed.length <= 2 && nextWord
+        ? ` (목차 「${removed}${nextWord}」)`
+        : ` (목차 「${removed}」)`;
+    return `하시라에 「${removed}」가 빠져 있습니다${where}.`;
+  }
+  if (added) {
+    const nextWord = b.slice(i + added.length).trimStart().split(/\s+/)[0] ?? '';
+    const where =
+      added.length <= 2 && nextWord
+        ? ` (하시라 「${added}${nextWord}」)`
+        : ` (하시라 「${added}」)`;
+    return `하시라에 「${added}」가 더 있습니다${where}.`;
+  }
+  return `목차 「${a}」와 하시라 「${b}」가 다릅니다.`;
 }

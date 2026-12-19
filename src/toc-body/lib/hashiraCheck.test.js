@@ -637,3 +637,73 @@ describe('면주 목록 칸 세기', () => {
     }
   });
 });
+
+describe('도비라 쪽 면주 예외', () => {
+  it('부 도비라 쪽에 직전 장 면주가 그대로 인쇄돼 있어도 문제로 잡지 않는다', () => {
+    const toc = `프롤로그 일이 1이 되는 순간 11
+1부 부제 20
+1장 1장 제목 23`;
+    const ranges = [
+      { title: '프롤로그 일이 1이 되는 순간', label: '프롤로그', kind: 'named', start: 11, end: 15, tocPage: 11 },
+      { title: '1부 부제', label: '1부', kind: 'bu', start: 20, end: 40, tocPage: 20 },
+      { title: '1부 도비라', label: '1부', kind: 'dovira', start: 20, end: 22, tocPage: 20 },
+      { title: '1장 1장 제목', label: '1장', kind: 'jang', start: 23, end: null, tocPage: 23 },
+    ];
+    const page = {
+      pageNum: 11,
+      text: '본문\n프롤로그 일이 1이 되는 순간',
+      items: [
+        { str: '본문', transform: [10, 0, 0, 10, 100, 400] },
+        { str: '프롤로그 일이 1이 되는 순간', transform: [8, 0, 0, 8, 60, 20] },
+        { str: '21', transform: [8, 0, 0, 8, 400, 20] },
+      ],
+    };
+    const label = (p) => (p === 11 ? '21' : String(p));
+    const groups = runHashiraCheck([page], toc, null, undefined, label, { ranges });
+    expect(problemsOf(groups)).toEqual([]);
+    // 도비라 쪽 면주는 일치 목록의 이름 종류에도 넣지 않는다
+    expect(groups.flatMap((g) => g.hashiraNames ?? [])).not.toContain(
+      '프롤로그 일이 1이 되는 순간',
+    );
+  });
+});
+
+describe('면주 목록 칸의 고칠 쪽 단추', () => {
+  it('찾은 면주 요약에는 쪽 단추가 없다 — 쪽이 표시되는 카드는 문제 묶음뿐', async () => {
+    const { runHashiraCheck: run } = await import('./hashiraCheck.js');
+    const toc = `1장 첫째 20
+2장 둘째 40
+3장 셋째 60`;
+    const page = (pageNum, printStart, printEnd, items) => ({
+      pageNum,
+      text: items.map((it) => it.str).join('\n'),
+      items,
+    });
+    const runningHead = (text, x, y = 20) => ({ str: text, transform: [8, 0, 0, 8, x, y] });
+    const folio = (n, x) => ({ str: String(n), transform: [8, 0, 0, 8, x, 20] });
+    const ranges = [
+      { title: '1장 첫째', label: '1장', kind: 'jang', start: 20, end: 39, tocPage: 20 },
+      { title: '2장 둘째', label: '2장', kind: 'jang', start: 40, end: 59, tocPage: 40 },
+      { title: '3장 셋째', label: '3장', kind: 'jang', start: 60, end: null, tocPage: 60 },
+    ];
+    // 21·23쪽: 1장 면주 자리 다름, 41·43쪽: 2장 면주 글자 다름, 61쪽: 3장 면주 빠짐
+    const pages = [
+      page(1, 21, 21, [runningHead('1장 첫째', 80), folio(21, 400)]),
+      page(2, 23, 23, [runningHead('1장 첫째', 80), folio(23, 400)]),
+      page(3, 41, 41, [runningHead('2장 다른 제목', 80), folio(41, 400)]),
+      page(4, 43, 43, [runningHead('2장 다른 제목', 80), folio(43, 400)]),
+      page(5, 61, 61, [runningHead('3장 셋째', 700), folio(61, 400)]),
+    ];
+    const label = (n) => String([21, 23, 41, 43, 61][n - 1]);
+    const groups = run(pages, toc, null, undefined, label, { ranges });
+    const listed = groups.filter((g) => g.hashiraIssue === 'listed');
+    const problems = groups.filter((g) => g.hashiraIssue !== 'listed');
+    for (const g of listed) {
+      expect(g.instances).toEqual([]);
+      expect(g.hashiraFixCount).toBe(0);
+    }
+    // 쪽이 표시되는 카드는 문제 묶음 카드뿐이다
+    const cardsWithPages = groups.filter((g) => (g.instances ?? []).length > 0);
+    expect(cardsWithPages).toHaveLength(problems.length);
+  });
+});

@@ -244,18 +244,20 @@ export function surveyHashiraPlacement(byPrint, ranges) {
     const cell = byPrint.get(p);
     const used = new Set();
     for (const slot of cell.slots) {
+      // 이름표 인식은 띄어쓰기가 살아 있는 shown 글 우선 (붙여 뽑힌 「에필로그지금의…」도 이름표로 보이게)
+      const word = slot.shown || slot.text;
       // 「3부」처럼 이름표만 있는 줄은 장 시작 쪽 큰 제목이다
-      const onlyLabel = chapterLabelPrefix(slot.text);
+      const onlyLabel = chapterLabelPrefix(word);
       if (
         onlyLabel &&
         /[\dⅠ-Ⅻ]|^[IVX]+$|[^A-Z][IVX]+$/u.test(compactTitleText(onlyLabel)) &&
-        compactTitleText(onlyLabel) === compactTitleText(slot.text)
+        compactTitleText(onlyLabel) === compactTitleText(word)
       ) {
         continue;
       }
       const chapter =
-        !!chapterLabelPrefix(slot.text) || matchesAnyRangeTitle(slot.text, ranges);
-      const c = compactTitleText(slot.text);
+        !!chapterLabelPrefix(word) || matchesAnyRangeTitle(word, ranges);
+      const c = compactTitleText(word);
       if (!chapter && (textPages.get(c) ?? 0) < 3) continue;
       const key = chapter ? 'chapter' : `fixed:${c}`;
       if (used.has(key)) continue;
@@ -329,7 +331,8 @@ export function surveyHashiraPlacement(byPrint, ranges) {
       (r) => r.kind !== 'gap' && r.start <= p && (r.end == null || p <= r.end),
     );
     if (!covering.length) return true;
-    return covering.every((r) => r.kind === 'dovira');
+    // 도비라 쪽은 부 구간 안에 겹쳐 있어도 면주가 없거나 직전 장 이름이 남아도 괜찮다
+    return covering.some((r) => r.kind === 'dovira');
   };
 
   /** @type {TocBodyGroup[]} */
@@ -510,6 +513,7 @@ export function judgeHashira(hashira, expected) {
  *   issue: HashiraIssue,
  *   expected: { title: string, tocPage: number, label: string },
  *   found: string | null,
+ *   foundShown?: string | null,
  * }[]} findings
  * @returns {TocBodyGroup[]}
  */
@@ -518,25 +522,26 @@ export function groupHashiraFindings(findings) {
   const map = new Map();
   for (const f of findings) {
     const key = `${f.issue}|${f.expected.title}`;
+    const shown = f.foundShown ?? f.found;
     let group = map.get(key);
     if (!group) {
       group = {
         find: `toc-hashira:${f.issue}:${f.expected.title}`,
-        label: f.found || f.expected.title,
+        label: shown || f.expected.title,
         patternKind: 'toc-body',
         tocStatus: 'mismatch',
         tocLineIndex: -1,
         tocHashira: true,
         hashiraIssue: f.issue,
         tocListedPage: f.printPage,
-        tocAdviceDetail: { toc: f.expected.title, body: f.found ?? '' },
+        tocAdviceDetail: { toc: f.expected.title, body: shown ?? '' },
         instances: [],
       };
       map.set(key, group);
     }
     group.instances.push({
       pageNum: f.pageNum,
-      matchedText: f.found ?? '',
+      matchedText: shown ?? '',
       startIndex: 0,
       endIndex: 0,
       index: f.printPage,

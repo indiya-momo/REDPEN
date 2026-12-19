@@ -31,7 +31,7 @@ import {
   expectedSheetRange,
   rowRangeSegments,
 } from './editorialSheet.js';
-import { trimRangesBeforeToc } from './chapterRanges.js';
+import { buildChapterRanges, trimRangesBeforeToc } from './chapterRanges.js';
 
 describe('addDoviraRanges / expectedSheetRange', () => {
   it('부 시작~첫 장 직전이 도비라이고, 기대 소속은 장 > 도비라 > 부', () => {
@@ -680,7 +680,7 @@ describe('editorialSheetFlowText', () => {
     ).toEqual(['Chapter 3 |…']);
     expect(
       editorialSheetFlowText('가나다라마바사아자차', [24, 24], measure),
-    ).toEqual(['가나다라', '마바사…']);
+    ).toEqual(['', '가나다…']);
   });
 
   it('한 칸짜리 좁은 띠에서도 글자가 안 들어가면 …은 보이게 둔다', () => {
@@ -689,9 +689,95 @@ describe('editorialSheetFlowText', () => {
     expect(editorialSheetFlowText('가나다라마바사', [22], measure)).toEqual(['가나…']);
   });
 
-  it('띄어쓰기 없는 긴 낱말은 글자 사이에서 끊는다', () => {
+  it('낱말은 중간에서 자르지 않는다 — 자리가 모자라면 다음 줄 띠로 통째로 넘긴다', () => {
     expect(
       editorialSheetFlowText('가나다라마바사', [18, 100], measure),
-    ).toEqual(['가나다', '라마바사']);
+    ).toEqual(['', '가나다라마바사']);
+    expect(editorialSheetFlowText('3부 | 2000년대생', [10, 200], measure)).toEqual([
+      '',
+      '3부 | 2000년대생',
+    ]);
+    expect(editorialSheetFlowText('2장', [8, 200], measure)).toEqual(['', '2장']);
+  });
+});
+
+describe('펼침면 부·장 시작 찾기', () => {
+  const bodyText = (n) => `본문 ${n} ` + '본문 문장이 길게 이어집니다. '.repeat(8);
+  const bodyPage = (n) => ({
+    pageNum: n,
+    text: bodyText(n),
+    items: [
+      { str: bodyText(n), transform: [10, 0, 0, 10, 80, 400] },
+      { str: String(n), transform: [9, 0, 0, 9, 30, 30] },
+    ],
+  });
+  // 왼쪽 인쇄 쪽(백면·책제목 면주) | 오른쪽 인쇄 쪽(큰 「1부」 — 부제는 그림이라 글자 없음)
+  const spreadPart = (pageNum, leftPrint, rightPrint, label) => ({
+    pageNum,
+    text: '',
+    items: [
+      { str: String(leftPrint), transform: [9, 0, 0, 9, 50, 44] },
+      { str: '2000년생이 온다', transform: [6, 0, 0, 6, 280, 48] },
+      { str: String(rightPrint), transform: [9, 0, 0, 9, 700, 44] },
+      { str: '프롤로그 일이 1이 되는 순간', transform: [6, 0, 0, 6, 500, 48] },
+      { str: label.slice(0, 1), transform: [17, 0, 0, 17, 600, 540] },
+      { str: label.slice(1), transform: [19, 0, 0, 19, 615, 536] },
+    ],
+  });
+  const spreadChapter = (pageNum, leftPrint, rightPrint, heading) => ({
+    pageNum,
+    text: '',
+    items: [
+      { str: String(leftPrint), transform: [9, 0, 0, 9, 50, 44] },
+      { str: '2000년생이 온다', transform: [6, 0, 0, 6, 280, 48] },
+      { str: String(rightPrint), transform: [9, 0, 0, 9, 700, 44] },
+      { str: heading, transform: [16, 0, 0, 16, 560, 496], width: 160 },
+      { str: '본문 첫 문장입니다.', transform: [10.8, 0, 0, 10.8, 500, 312], width: 280 },
+    ],
+  });
+
+  const fixture = () => {
+    const pages = [
+      bodyPage(1),
+      bodyPage(2),
+      bodyPage(3),
+      spreadPart(11, 20, 21, '1부'),
+      spreadChapter(12, 22, 23, '1장 2000년대생이 사회와 조직으로 들어올 때'),
+      spreadPart(43, 84, 85, '2부'),
+      spreadChapter(44, 86, 87, '3장 관계에서도 효율을 추구하는 사람들'),
+    ];
+    const index = new Map([
+      [1, { pageNum: 1, printStart: 1, printEnd: 1 }],
+      [2, { pageNum: 2, printStart: 2, printEnd: 2 }],
+      [3, { pageNum: 3, printStart: 3, printEnd: 3 }],
+      [11, { pageNum: 11, printStart: 20, printEnd: 21 }],
+      [12, { pageNum: 12, printStart: 22, printEnd: 23 }],
+      [43, { pageNum: 43, printStart: 84, printEnd: 85 }],
+      [44, { pageNum: 44, printStart: 86, printEnd: 87 }],
+    ]);
+    const entries = [
+      { title: '1부 2000년대생의 등장', tocPage: null },
+      { title: '1장 2000년대생이 사회와 조직으로 들어올 때', tocPage: 23 },
+      { title: '2부 무엇이 우리를 변하게 만들었는가', tocPage: null },
+      { title: '3장 관계에서도 효율을 추구하는 사람들', tocPage: 87 },
+    ];
+    return { pages, index, entries };
+  };
+
+  it('부제가 글자로 없어도 큰 이름표(1부·2부)가 있는 펼침면 오른쪽 쪽을 부 시작으로 잡는다', () => {
+    const { pages, index, entries } = fixture();
+    const base = buildChapterRanges(entries, pages, index);
+    const out = addHeadingDoviras(base, pages, index);
+    const pick = (kind, label) => out.find((r) => r.kind === kind && r.label === label);
+    // 1부는 20(펼침면 왼쪽 쪽부터), 2부는 84 — 2장 면주 「2000년대…」에 끌리지 않는다
+    expect(pick('bu', '1부')).toMatchObject({ start: 20, end: 83 });
+    expect(pick('bu', '2부')).toMatchObject({ start: 84 });
+    expect(pick('dovira', '1부')).toMatchObject({ start: 20, end: 22 });
+    expect(pick('dovira', '2부')).toMatchObject({ start: 84, end: 86 });
+    // 장 시작 쪽(23·87)은 쪽 번호가 있으니 반대쪽 면 제목에 밀리지 않는다
+    expect(pick('jang', '1장')).toMatchObject({ start: 23 });
+    expect(pick('jang', '3장')).toMatchObject({ start: 87 });
+    expect(out.some((r) => r.kind === 'dovira' && r.label === '1장')).toBe(false);
+    expect(out.some((r) => r.kind === 'dovira' && r.label === '3장')).toBe(false);
   });
 });

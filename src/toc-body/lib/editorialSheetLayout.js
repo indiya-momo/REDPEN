@@ -184,7 +184,7 @@ export function editorialSheetChrome(ranges, rowStart, rowEnd) {
   const parts = [];
   /** @type {{ colStart: number, colEnd: number, text: string, short: string, title: string, tone: number | 'front', kind: string }[]} */
   const subs = [];
-  /** @type {{ colStart: number, colEnd: number, page: number, text: string, title: string }[]} */
+  /** @type {{ colStart: number, colEnd: number, page: number, text: string, title: string, tone: number | 'front' }[]} */
   const markers = [];
   for (const range of ranges) {
     const end = range.end ?? rowEnd;
@@ -226,13 +226,15 @@ export function editorialSheetChrome(ranges, rowStart, rowEnd) {
         kind:
           range.kind !== 'gap' ? range.kind : rangeName(range) === '목차' ? 'toc' : 'front',
       });
-    } else if (range.kind === 'dovira' && range.start >= rowStart && range.start <= rowEnd) {
+    } else if (range.kind === 'dovira') {
+      // 도비라 구간이 줄을 넘으면 그 줄마다 이어서 표시한다 (예: 160~162쪽)
       markers.push({
-        colStart: editorialSheetPageCol(range.start, rowStart),
+        colStart,
         colEnd,
         page: range.start,
         text: editorialSheetDoviraText(range),
         title: rangeTipName(range),
+        tone,
       });
     }
   }
@@ -254,20 +256,17 @@ export function editorialSheetFittedText(full, short) {
 
 const SHEET_ELLIPSIS = '…';
 
-/** 칸에 들어가는 가장 긴 앞부분의 끝 위치 — 낱말 사이(공백)에서 끊는다 */
+/**
+ * 칸에 들어가는 가장 긴 앞부분의 끝 위치 — 낱말 사이(공백)에서만 끊는다.
+ * 첫 낱말조차 안 들어가면 0 — 낱말을 중간에서 자르지 않고 이 칸은 비워 다음 칸으로 넘긴다.
+ */
 function fitCut(text, width, measureText) {
-  let cut = 0;
-  for (let k = 1; k <= text.length; k += 1) {
-    if (measureText(text.slice(0, k).trimEnd()) <= width) cut = k;
-    else break;
+  for (let i = text.length - 1; i > 0; i -= 1) {
+    if (text[i] !== ' ') continue;
+    const head = text.slice(0, i).trimEnd();
+    if (head && measureText(head) <= width) return i;
   }
-  if (cut <= 0) return 0;
-  const spaceAt = text.lastIndexOf(' ', cut);
-  if (spaceAt > 0) {
-    const head = text.slice(0, spaceAt).trimEnd();
-    if (head && measureText(head) <= width) cut = spaceAt;
-  }
-  return cut;
+  return 0;
 }
 
 /** 마지막 칸에서 넘치는 글 — 들어가는 만큼만 두고 뒤를 …으로 줄인다 */

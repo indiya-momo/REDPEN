@@ -2,7 +2,9 @@
  * 편집배열표 뼈대 — 목차 항목에서 부·장·이름표 구간을 만들고, 쪽마다 기대 구간을 고른다.
  * 편집배열표가 이것으로 구간을 만들고, 면주 검사는 그 구간을 기준으로 삼는다.
  */
+import { getTextItemFontSize } from '../../lib/pdfHeadingExtract.js';
 import { getPrintStamp } from './printPageIndex.js';
+import { pageLeaves } from './spreadLeaves.js';
 import { romanToAscii } from './titleNotation.js';
 import { tocSeriesLevels } from './tocHierarchy.js';
 import {
@@ -131,8 +133,85 @@ export function buMatchOnBlob(bu, blob) {
     blob.includes(`${roman}${restHead}`);
   const shortPage = blob.length < 80;
   const strong = hitRomanTitle || (hitLabel && hitTitle);
-  const weak = !strong && shortPage && hitTitle;
+  // 이름표 없이 제목만 있는 표제면 — 제목 앞 몇 글자가 아니라 제목 전체가 있어야 본다
+  // (다른 장 면주의 「2000년대…」 같은 머리말 조각에 끌리지 않게)
+  const hitRestFull = titleRest.length >= 2 && blob.includes(titleRest);
+  const weak = !strong && shortPage && hitRestFull;
   return { strong, weak };
+}
+
+/** 이 책 본문 글씨 크기 — 글자 수가 가장 많은 크기 */
+export function bookBodyFontSize(pages) {
+  /** @type {Map<number, number>} */
+  const chars = new Map();
+  for (const page of pages ?? []) {
+    for (const it of page.items ?? []) {
+      const s = String(it?.str ?? '').replace(/\s+/g, '');
+      if (!s) continue;
+      const fs = getTextItemFontSize(it);
+      if (!(fs > 0)) continue;
+      const k = Math.round(fs * 2) / 2;
+      chars.set(k, (chars.get(k) ?? 0) + s.length);
+    }
+  }
+  let best = 0;
+  let bestChars = -1;
+  for (const [k, n] of chars) {
+    if (n > bestChars) {
+      best = k;
+      bestChars = n;
+    }
+  }
+  return best;
+}
+
+/**
+ * 인쇄 쪽 하나에 부 이름표(「1부」)가 본문보다 큰 글씨로 제목처럼 놓여 있나.
+ * 부제가 그림·윤곽선이라 텍스트층에 없어도 이름표만으로 부 표제면을 찾는다.
+ * @param {{ label: string }} bu
+ * @param {{ items?: any[] }} leaf
+ * @param {number} bodyFont
+ */
+export function leafShowsPartHeading(bu, leaf, bodyFont) {
+  if (!(bodyFont > 0) || !leaf?.items?.length) return false;
+  const label = compactTitleText(bu.label);
+  if (label.length < 2) return false;
+  const big = leaf.items
+    .filter((it) => {
+      const fs = getTextItemFontSize(it);
+      return fs >= bodyFont * 1.28 && fs >= bodyFont + 2;
+    })
+    .sort(
+      (a, b) =>
+        (b.transform?.[5] ?? 0) - (a.transform?.[5] ?? 0) ||
+        (a.transform?.[4] ?? 0) - (b.transform?.[4] ?? 0),
+    );
+  if (!big.length) return false;
+  const text = compactTitleText(big.map((it) => it.str).join(''));
+  return text === label || text.startsWith(label);
+}
+
+/**
+ * 부 이름표(「1부」)가 본문보다 큰 글씨로 제목처럼 놓인 인쇄 쪽들 — 부 도비라 쪽 찾기.
+ * @param {{ label: string, title?: string }} bu
+ * @param {import('../../lib/pdfService.js').PageData[]} pages
+ * @param {import('./printPageIndex.js').PrintPageIndex} index
+ * @param {number} [bodyFont]
+ * @returns {{ pageNum: number, printPage: number }[]}
+ */
+export function findPartLabelHeadingPages(bu, pages, index, bodyFont = bookBodyFontSize(pages)) {
+  /** @type {{ pageNum: number, printPage: number }[]} */
+  const hits = [];
+  for (const page of pages ?? []) {
+    const stamp = getPrintStamp(index, page.pageNum);
+    if (!stamp) continue;
+    for (const leaf of pageLeaves(page, stamp)) {
+      if (!leafShowsPartHeading(bu, leaf, bodyFont)) continue;
+      hits.push({ pageNum: page.pageNum, printPage: leaf.printPage });
+      break;
+    }
+  }
+  return hits;
 }
 
 /**
@@ -146,6 +225,7 @@ export function findBuTitleStartPages(buEntries, pages, index) {
   /** @type {Map<string, number>} */
   const found = new Map();
   if (!buEntries.length || !pages?.length) return found;
+  const bodyFont = bookBodyFontSize(pages);
 
   for (const bu of buEntries) {
     let strong = null;
@@ -153,19 +233,23 @@ export function findBuTitleStartPages(buEntries, pages, index) {
     // 글이 적은 쪽(도비라)에 나온 것을 먼저 — 머리말이 「1부」를 소개한 쪽은 뒤로
     let titlePage = null;
     for (const page of pages) {
-      const blob = compactTitleText(page.text ?? '');
-      if (!blob) continue;
-      const hit = buMatchOnBlob(bu, blob);
-      if (!hit.strong && !hit.weak) continue;
       const stamp = getPrintStamp(index, page.pageNum);
       const print = stamp.printStart;
-      if (hit.strong && blob.length <= DOVIRA_MAX_CHARS) {
-        if (titlePage == null || print < titlePage) titlePage = print;
-      }
-      if (hit.strong) {
-        if (strong == null || print < strong) strong = print;
-      } else if (weak == null || print < weak) {
-        weak = print;
+      // 펼침면은 인쇄 쪽별로 따로 본다 — 반대쪽 면 글에 속지 않게
+      for (const leaf of pageLeaves(page, stamp)) {
+        const blob = compactTitleText(leaf.text ?? '');
+        const heading = leafShowsPartHeading(bu, leaf, bodyFont);
+        const hit = blob ? buMatchOnBlob(bu, blob) : { strong: false, weak: false };
+        const isStrong = hit.strong || heading;
+        if (!isStrong && !hit.weak) continue;
+        if (isStrong && blob.length <= DOVIRA_MAX_CHARS) {
+          if (titlePage == null || print < titlePage) titlePage = print;
+        }
+        if (isStrong) {
+          if (strong == null || print < strong) strong = print;
+        } else if (weak == null || print < weak) {
+          weak = print;
+        }
       }
     }
     const start = titlePage ?? strong ?? weak;
@@ -219,15 +303,18 @@ function findJangOpenerPage(jang, pages, index, after, upTo) {
   let strong = null;
   let weak = null;
   for (const page of pages) {
-    const print = getPrintStamp(index, page.pageNum).printStart;
+    const stamp = getPrintStamp(index, page.pageNum);
+    const print = stamp.printStart;
     if (!(print > after && print <= upTo)) continue;
-    const blob = compactTitleText(page.text ?? '');
-    if (!blob) continue;
-    const hit = buMatchOnBlob(jang, blob);
-    if (hit.strong) {
-      if (strong == null || print > strong) strong = print;
-    } else if (hit.weak && (weak == null || print > weak)) {
-      weak = print;
+    for (const leaf of pageLeaves(page, stamp)) {
+      const blob = compactTitleText(leaf.text ?? '');
+      if (!blob) continue;
+      const hit = buMatchOnBlob(jang, blob);
+      if (hit.strong) {
+        if (strong == null || print > strong) strong = print;
+      } else if (hit.weak && (weak == null || print > weak)) {
+        weak = print;
+      }
     }
   }
   return strong ?? weak;
@@ -245,9 +332,12 @@ function findTitleFirstPage(title, pages, index, upTo) {
   if (head.length < 2) return null;
   let best = null;
   for (const page of pages) {
-    const print = getPrintStamp(index, page.pageNum).printStart;
+    const stamp = getPrintStamp(index, page.pageNum);
+    const print = stamp.printStart;
     if (!(print < upTo)) continue;
-    if (!compactTitleText(page.text ?? '').includes(head)) continue;
+    if (!pageLeaves(page, stamp).some((leaf) => compactTitleText(leaf.text ?? '').includes(head))) {
+      continue;
+    }
     if (best == null || print < best) best = print;
   }
   return best;

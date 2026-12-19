@@ -7562,16 +7562,29 @@
   box-sizing: border-box;
 }
 
-.editorial-sheet__part-band--0 { background: #e4dcf6; color: #4c3d78; }
-.editorial-sheet__part-band--1 { background: #d7ebe6; color: #2f6158; }
-.editorial-sheet__part-band--2 { background: #d9e4f2; color: #2f4f73; }
-.editorial-sheet__part-band--3 { background: #f3ead4; color: #6f5a32; }
+/* 제목 띠는 항목마다 테두리를 둬 이웃 항목과 구별되게 한다 (안쪽 선이라 글자 자리는 그대로) */
+.editorial-sheet__part-band--0 { background: #e4dcf6; color: #4c3d78; box-shadow: inset 0 0 0 1px #b3a1db; }
+.editorial-sheet__part-band--1 { background: #d7ebe6; color: #2f6158; box-shadow: inset 0 0 0 1px #8fc0b4; }
+.editorial-sheet__part-band--2 { background: #d9e4f2; color: #2f4f73; box-shadow: inset 0 0 0 1px #9db9d6; }
+.editorial-sheet__part-band--3 { background: #f3ead4; color: #6f5a32; box-shadow: inset 0 0 0 1px #d6c08e; }
+.editorial-sheet__part-band--front { background: #f3f0ea; color: #5c564c; box-shadow: inset 0 0 0 1px #d3cabb; }
 
-.editorial-sheet__sub-band--0 { background: #f3eefe; color: #4c3d78; }
-.editorial-sheet__sub-band--1 { background: #eef6f4; color: #2f6158; }
-.editorial-sheet__sub-band--2 { background: #eef3f8; color: #2f4f73; }
-.editorial-sheet__sub-band--3 { background: #faf6ec; color: #6f5a32; }
-.editorial-sheet__sub-band--front { background: #f3f0ea; color: #5c564c; }
+.editorial-sheet__sub-band--0 { background: #f3eefe; color: #4c3d78; box-shadow: inset 0 0 0 1px #c9b8e8; }
+.editorial-sheet__sub-band--1 { background: #eef6f4; color: #2f6158; box-shadow: inset 0 0 0 1px #a9d0c7; }
+.editorial-sheet__sub-band--2 { background: #eef3f8; color: #2f4f73; box-shadow: inset 0 0 0 1px #b3c9de; }
+.editorial-sheet__sub-band--3 { background: #faf6ec; color: #6f5a32; box-shadow: inset 0 0 0 1px #e0d0a8; }
+.editorial-sheet__sub-band--front { background: #f3f0ea; color: #5c564c; box-shadow: inset 0 0 0 1px #d3cabb; }
+
+/* 도비라(부·장 제목면) 띠 — 제목 줄에 「도비라」로 적고, 색은 속한 부/장 띠(--part-band--N)와 같게 쓴다 */
+.editorial-sheet__dovira-band {
+  padding: 0 1px;
+}
+
+.editorial-sheet__dovira-band .editorial-sheet__band-text {
+  font-size: 8px;
+  line-height: 1;
+  text-align: center;
+}
 
 .editorial-sheet__spread {
   z-index: 1;
@@ -8189,6 +8202,18 @@
 
 .toc-result-title {
   font-weight: 600;
+}
+
+/* 목차·본문(하시라) 불일치 — 줄바꿈 해서 나란히 비교하기 편하게 */
+.toc-result-mismatch-lines {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  vertical-align: top;
+}
+
+.toc-result-mismatch-line {
+  display: block;
 }
 
 .toc-result-title .toc-result-mismatch-kind {

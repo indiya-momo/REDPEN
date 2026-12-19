@@ -87,13 +87,21 @@ export default function EditorialSheetGrid({
       rows.map((row) => {
         const chrome = editorialSheetChrome(ranges, row.start, row.end);
         const headItems = chrome.subs.filter((item) => item.kind !== 'jang');
+        // 장(1장·2장…) 띠는 부 띠 아래 별도 줄에 둔다 — 같은 줄에 두면 부 띠와 겹친다
+        // 도비라(부·장 제목면) 띠도 같은 줄에 「도비라」로 적는다 — 장 띠와 칸이 겹치지 않는다
+        const jangBands = [
+          ...chrome.subs
+            .filter((item) => item.kind === 'jang')
+            .map((item) => ({ type: 'sub', item })),
+          ...chrome.markers.map((item) => ({ type: 'marker', item })),
+        ].sort((a, b) => a.item.colStart - b.item.colStart);
         // 이름표 띠와 맨 위 띠를 칸 순서대로 놓아야 한 줄에 나란히 선다
         // (앞 칸 띠를 뒤에 놓으면 격자가 다음 단으로 내려 띠가 반쪽으로 깨진다)
         const bands = [
           ...headItems.map((item) => ({ type: 'sub', item })),
           ...chrome.parts.map((item) => ({ type: 'part', item })),
         ].sort((a, b) => a.item.colStart - b.item.colStart);
-        return { row, chrome, bands };
+        return { row, chrome, bands, jangBands };
       }),
     [rows, ranges],
   );
@@ -134,18 +142,24 @@ export default function EditorialSheetGrid({
         : band.item.text
           ? band.item.short
           : '';
-    /** @type {Map<string, { rowIdx: number, bandIdx: number, band: any }[]>} */
+    /** @type {Map<string, { id: string, band: any }[]>} */
     const chains = new Map();
     rowModels.forEach((model, rowIdx) => {
-      model.bands.forEach((band, bandIdx) => {
-        const item = band.item;
-        const key =
-          band.type === 'part'
-            ? `part|${item.title}|${item.short}|${item.tone}`
-            : `sub|${item.kind}|${item.title}|${item.short}`;
-        if (!chains.has(key)) chains.set(key, []);
-        chains.get(key).push({ rowIdx, bandIdx, band });
-      });
+      const pushBands = (scope, list) => {
+        list.forEach((band, bandIdx) => {
+          // 「도비라」 띠는 글자가 늘 같으니 이어 쓰기 계산에서 뺀다
+          if (band.type === 'marker') return;
+          const item = band.item;
+          const key =
+            band.type === 'part'
+              ? `part|${item.title}|${item.short}|${item.tone}`
+              : `sub|${item.kind}|${item.title}|${item.short}`;
+          if (!chains.has(key)) chains.set(key, []);
+          chains.get(key).push({ id: `${scope}:${rowIdx}:${bandIdx}`, band });
+        });
+      };
+      pushBands('b', model.bands);
+      pushBands('j', model.jangBands);
     });
     for (const chain of chains.values()) {
       const startAt = chain.findIndex((seg) => fullTextOf(seg.band) !== '');
@@ -158,7 +172,7 @@ export default function EditorialSheetGrid({
         measureText,
       );
       segs.forEach((seg, i) => {
-        out.set(`${seg.rowIdx}:${seg.bandIdx}`, pieces[i] ?? '');
+        out.set(seg.id, pieces[i] ?? '');
       });
     }
     return out;
@@ -169,9 +183,49 @@ export default function EditorialSheetGrid({
   const gridCols = `repeat(${cols}, minmax(0, 1fr))`;
   const sheetLastPage = rows[rows.length - 1]?.pages.at(-1);
 
+  /**
+   * 띠 하나 — 시작 줄에서는 이어 쓰기 계산(bandTexts) 결과를, 계산 전에는 원래 글을 쓴다.
+   * @param {{ type: string, item: any }} band
+   * @param {string} id
+   */
+  const renderBand = (band, id) => {
+    const flowed = bandTexts.get(id);
+    const span = band.item.colEnd - band.item.colStart + 1;
+    const text =
+      flowed !== undefined
+        ? flowed
+        : band.type === 'part'
+          ? band.item.text
+          : band.type === 'marker'
+            ? span >= 2
+              ? '도비라'
+              : ''
+            : band.item.text
+              ? band.item.short
+              : '';
+    const bandClass =
+      band.type === 'sub'
+        ? `editorial-sheet__sub-band editorial-sheet__sub-band--${band.item.tone}`
+        : band.type === 'marker'
+          ? `editorial-sheet__part-band editorial-sheet__dovira-band editorial-sheet__part-band--${band.item.tone}`
+          : `editorial-sheet__part-band editorial-sheet__part-band--${band.item.tone}`;
+    return (
+      <div
+        key={`${id}-${band.item.short ?? band.item.title ?? ''}`}
+        className={bandClass}
+        style={{
+          gridColumn: `${band.item.colStart} / ${band.item.colEnd + 1}`,
+        }}
+        title={band.item.title}
+      >
+        {text ? <span className="editorial-sheet__band-text">{text}</span> : null}
+      </div>
+    );
+  };
+
   return (
     <div ref={sheetRef} className="editorial-sheet" role="img" aria-label="편집배열표">
-      {rowModels.map(({ row, bands }, rowIdx) => {
+      {rowModels.map(({ row, bands, jangBands }, rowIdx) => {
         return (
           <div key={row.start} className="editorial-sheet__band">
             <div className="editorial-sheet__head">
@@ -179,40 +233,18 @@ export default function EditorialSheetGrid({
                 className="editorial-sheet__band-row"
                 style={{ gridTemplateColumns: gridCols }}
               >
-                {bands.map((band, bandIdx) => {
-                  const flowed = bandTexts.get(`${rowIdx}:${bandIdx}`);
-                  const text =
-                    flowed !== undefined
-                      ? flowed
-                      : band.type === 'part'
-                        ? band.item.text
-                        : band.item.text
-                          ? band.item.short
-                          : '';
-                  return (
-                    <div
-                      key={
-                        band.type === 'sub'
-                          ? `s-${band.item.kind}-${band.item.colStart}-${band.item.short}`
-                          : `p-${band.item.colStart}-${band.item.short}`
-                      }
-                      className={
-                        band.type === 'sub'
-                          ? `editorial-sheet__sub-band editorial-sheet__sub-band--${band.item.tone}`
-                          : `editorial-sheet__part-band editorial-sheet__part-band--${band.item.tone}`
-                      }
-                      style={{
-                        gridColumn: `${band.item.colStart} / ${band.item.colEnd + 1}`,
-                      }}
-                      title={band.item.title}
-                    >
-                      {text ? (
-                        <span className="editorial-sheet__band-text">{text}</span>
-                      ) : null}
-                    </div>
-                  );
-                })}
+                {bands.map((band, bandIdx) => renderBand(band, `b:${rowIdx}:${bandIdx}`))}
               </div>
+              {jangBands.length > 0 ? (
+                <div
+                  className="editorial-sheet__sub-row"
+                  style={{ gridTemplateColumns: gridCols }}
+                >
+                  {jangBands.map((band, bandIdx) =>
+                    renderBand(band, `j:${rowIdx}:${bandIdx}`),
+                  )}
+                </div>
+              ) : null}
             </div>
 
             <div

@@ -92,29 +92,45 @@ export function runHashiraCheck(
 
   // 3) 면주 자리에 있는 글만 면주로 본다 (표제지 큰 제목·미주 소제목은 자리가 달라 빠진다)
   const slotsByPrint = filterHashiraSlots(rawByPrint, home);
+  // 도비라(부·장 제목면) 쪽은 면주가 직전 장 이름 그대로 남는 책이 있어 면주 판정에서 뺀다
+  for (const printPage of [...slotsByPrint.keys()]) {
+    const onDovira = ranges.some(
+      (r) =>
+        r.kind === 'dovira' &&
+        r.start <= printPage &&
+        (r.end == null || printPage <= r.end),
+    );
+    if (onDovira) slotsByPrint.delete(printPage);
+  }
   for (const [printPage, cell] of slotsByPrint) {
-    const edgeTexts = home
-      ? cell.slots.filter((slot) => isAtHome(slot, printPage, home)).map((slot) => slot.text)
-      : cell.edgeTexts;
+    const homeSlots = home
+      ? cell.slots.filter((slot) => isAtHome(slot, printPage, home))
+      : cell.slots;
+    const edgeTexts = home ? homeSlots.map((slot) => slot.text) : cell.edgeTexts;
     const found = pickPageHashira(
       edgeTexts,
       expectedChapterRange(ranges, printPage)?.title ?? null,
     );
-    const expected = expectedChapterRange(ranges, printPage, found);
+    // 띄어쓰기가 살아 있는 shown 글(없으면 text) — 붙여 뽑힌 면주도 이름표를 알아보고 보여 주기 좋게
+    const foundSlot =
+      homeSlots.find((slot) => slot.text === found) ??
+      (cell.slots ?? []).find((slot) => slot.text === found);
+    const shown = foundSlot?.shown || found;
+    const expected = expectedChapterRange(ranges, printPage, shown);
     if (!expected) continue;
-    let issue = judgeHashira(found, expected);
+    let issue = judgeHashira(shown, expected);
     // 이름표 없는 면주(「Ⅱ. …」)가 다른 장 제목과 같으면 장이 어긋난 것
     if (
       issue == null &&
-      found &&
-      !chapterLabelPrefix(found) &&
+      shown &&
+      !chapterLabelPrefix(shown) &&
       !matchesAnyRangeTitle(
-        found,
+        shown,
         ranges.filter(
           (r) => r.start <= printPage && (r.end == null || printPage <= r.end),
         ),
       ) &&
-      matchesAnyRangeTitle(found, ranges)
+      matchesAnyRangeTitle(shown, ranges)
     ) {
       issue = 'chapter';
     }
@@ -125,6 +141,7 @@ export function runHashiraCheck(
       issue,
       expected,
       found,
+      foundShown: shown,
     });
   }
   findings.sort((a, b) => a.printPage - b.printPage);
@@ -135,21 +152,13 @@ export function runHashiraCheck(
     ...placement.filter((g) => g.hashiraIssue !== 'listed'),
     ...groupHashiraFindings(findings),
   ];
-  // 면주 목록 칸은 해당 항목(분류) 수·불일치 수만 세고, 쪽 단추는 고칠 쪽만 (같은 홀짝 자리의 문제)
+  // 면주 목록 칸(찾은 면주 요약)은 해당 항목(분류) 수만 세고 쪽 단추는 두지 않는다 —
+  // 쪽이 표시되는 카드는 문제(불일치) 묶음 카드뿐이라 불일치 수와 카드 수가 같다
   for (const group of listed) {
-    /** @type {Map<number, import('../../lib/ruleEngine.js').MatchInstance>} */
-    const fix = new Map();
-    for (const inst of problems.flatMap((g) => g.instances)) {
-      const print = inst.printPage ?? inst.index;
-      if (listed.length > 1 && group.hashiraParity && (print % 2 ? 'odd' : 'even') !== group.hashiraParity) continue;
-      if (!fix.has(print)) fix.set(print, inst);
-    }
     // 해당 항목 = 면주 분류 수(장 이름이면 이름 가짓수)
     group.hashiraItemCount = group.hashiraNames?.length || 1;
-    group.hashiraFixCount = fix.size;
-    group.instances = [...fix.values()].sort(
-      (a, b) => (a.printPage ?? a.index) - (b.printPage ?? b.index),
-    );
+    group.hashiraFixCount = 0;
+    group.instances = [];
   }
   // 찾은 면주 목록을 먼저, 문제는 그 뒤에
   return [...listed, ...problems];
@@ -176,7 +185,8 @@ export function learnHashiraHome(byPrint, ranges) {
   for (const [p, cell] of byPrint) {
     if (starts.has(p)) continue;
     for (const slot of cell.slots) {
-      if (!chapterLabelPrefix(slot.text) && !matchesAnyRangeTitle(slot.text, ranges)) continue;
+      const word = slot.shown || slot.text;
+      if (!chapterLabelPrefix(word) && !matchesAnyRangeTitle(word, ranges)) continue;
       hits.push({ parity: parityOfPrint(p), v: slot.v, h: slot.h });
     }
   }
