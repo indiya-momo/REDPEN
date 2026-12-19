@@ -127,6 +127,72 @@ export function pagesMatchingTocRange(
 export function physicalTocLinesFromPage(page) {
   const items = (page?.items ?? []).filter((it) => 'str' in it && it.str);
   if (!items.length) return [];
+  // 펼침면(왼쪽 쪽·오른쪽 쪽)이 한 장에 실린 목차는 쪽마다 따로 읽는다 — 높이가 같은 두 쪽 줄이 한 줄로 섞이지 않게
+  const gutter = findTocSpreadGutter(items);
+  if (gutter != null) {
+    const left = items.filter((it) => (it.transform?.[4] ?? 0) < gutter);
+    const right = items.filter((it) => (it.transform?.[4] ?? 0) >= gutter);
+    return [...tocLinesOfItems(left), ...tocLinesOfItems(right)];
+  }
+  return tocLinesOfItems(items);
+}
+
+/**
+ * 한 장에 두 쪽이 나란히 실렸는가 — 가운데쯤에 글이 하나도 걸치지 않는 세로 틈이 있고,
+ * 양쪽 모두 글자 줄이 여러 개면 그 틈의 x. (오른쪽 쪽수 단만 있는 한 쪽 목차는 아니다)
+ * @param {{ str?: string, width?: number, transform?: number[] }[]} items
+ * @returns {number | null}
+ */
+function findTocSpreadGutter(items) {
+  const spans = items
+    .filter((it) => String(it.str ?? '').trim())
+    .map((it) => {
+      const x0 = it.transform?.[4] ?? 0;
+      const w = Number(it.width) || 0;
+      return { x0, x1: x0 + Math.max(w, 0), it };
+    });
+  if (spans.length < 6) return null;
+  const lo = Math.min(...spans.map((s) => s.x0));
+  const hi = Math.max(...spans.map((s) => s.x1));
+  const width = hi - lo;
+  if (!(width > 0)) return null;
+  // 가운데 40~60% 안에서 글이 걸치지 않는 가장 넓은 틈
+  const from = lo + width * 0.4;
+  const to = lo + width * 0.6;
+  const cuts = spans
+    .filter((s) => s.x1 > from && s.x0 < to)
+    .map((s) => [Math.max(s.x0, from), Math.min(s.x1, to)])
+    .sort((a, b) => a[0] - b[0]);
+  let best = null;
+  let bestW = 0;
+  let cursor = from;
+  for (const [a, b] of [...cuts, [to, to]]) {
+    if (a - cursor > bestW) {
+      bestW = a - cursor;
+      best = (a + cursor) / 2;
+    }
+    cursor = Math.max(cursor, b);
+  }
+  if (best == null || bestW < width * 0.02) return null;
+  /** @param {typeof spans} side */
+  const letterLines = (side) =>
+    new Set(
+      side
+        .filter((s) => /\p{L}/u.test(String(s.it.str)))
+        .map((s) => Math.round((s.it.transform?.[5] ?? 0) / 4)),
+    ).size;
+  const left = spans.filter((s) => s.x0 < best);
+  const right = spans.filter((s) => s.x0 >= best);
+  if (letterLines(left) < 3 || letterLines(right) < 3) return null;
+  return best;
+}
+
+/**
+ * @param {{ str?: string, width?: number, transform?: number[] }[]} items
+ * @returns {string[]}
+ */
+function tocLinesOfItems(items) {
+  if (!items.length) return [];
   /** @type {{ y: number, items: typeof items }[]} */
   const lines = [];
   for (const item of items) {

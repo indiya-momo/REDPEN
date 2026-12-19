@@ -2413,3 +2413,22 @@ describe('세이노 — 글머리 표시·부록 이름표·같은 괄호', () =
     expect(sub?.instances[0]?.pageNum).toBe(90);
   });
 });
+
+describe('펼침면 목차 읽기', () => {
+  it('한 장에 두 쪽이 나란히 실린 목차는 왼쪽 쪽을 다 읽고 오른쪽 쪽을 읽는다', async () => {
+    const { physicalTocLinesFromPage } = await import('./tocSource.js');
+    const it = (str, x, y) => ({ str, width: str.length * 8, transform: [8, 0, 0, 8, x, y] });
+    const page = {
+      pageNum: 1,
+      items: [
+        it('1부 바다', 40, 500), it('2부 산책', 460, 500),
+        it('1장 파도 소리', 40, 470), it('23', 300, 470), it('3장 저녁노을', 460, 470), it('87', 720, 470),
+        it('2장 모래성', 40, 440), it('45', 300, 440), it('4장 바람길', 460, 440), it('96', 720, 440),
+      ],
+    };
+    expect(physicalTocLinesFromPage(page)).toEqual([
+      '1부 바다', '1장 파도 소리 23', '2장 모래성 45',
+      '2부 산책', '3장 저녁노을 87', '4장 바람길 96',
+    ]);
+  });
+});

@@ -912,6 +912,8 @@ export function parseTocBodyEntries(text, options = {}) {
   let pending = null;
   /** ┃·한 줄 여러 항목이면 다음 줄과 무조건 잇는다. 아니면 어절 한가운데만. */
   let pendingAlwaysJoin = false;
+  /** ┃ 목록 줄 끝에서 끊긴 항목 — 글자 위치가 있는 목차에서도 다음 줄과 잇는다 */
+  let pendingBarWrap = false;
   /** 두 줄 제목 뒤에 온 쪽수 — 다음 제목 줄(들어가며) 것 */
   let heldLonePage = /** @type {number | null} */ (null);
   const lonePageRe = new RegExp(`^\\s*(${TOC_PAGE_NUM})\\s*$`);
@@ -976,10 +978,13 @@ export function parseTocBodyEntries(text, options = {}) {
     if (pending && lineEntries.length) {
       const first = lineEntries[0];
       const attach = shouldAttachTocSectionFollowTitle(pending.title, first.title);
+      // 다음 줄이 ┃로 시작하면 앞 줄 끝 항목은 끝난 항목
+      const startsWithBar = TOC_BAR_SPLIT.test(line.trim().charAt(0));
       const wrap =
         !heading &&
         !startsWithTocSectionLabel(first.title) &&
-        (joinAcrossLines
+        !(pendingBarWrap && startsWithBar) &&
+        (joinAcrossLines || pendingBarWrap
           ? pendingAlwaysJoin ||
             shouldJoinWrappedTocTitle(
               pending.title,
@@ -999,18 +1004,28 @@ export function parseTocBodyEntries(text, options = {}) {
       }
       pending = null;
       pendingAlwaysJoin = false;
+      pendingBarWrap = false;
     }
     if (pending) {
       push(pending);
       pending = null;
       pendingAlwaysJoin = false;
+      pendingBarWrap = false;
     }
     const last = lineEntries[lineEntries.length - 1];
     const lastIsLabelOnly = Boolean(last && isTocSectionLabelTitle(last.title));
+    // ┃ 목록 줄이 ┃ 없이 끝나면 끝 항목이 다음 줄로 이어질 수 있다(「…신입을 맞」 / 「이하다 | …」)
+    const barWrap =
+      !joinAcrossLines &&
+      !heading &&
+      TOC_BAR_SPLIT.test(line) &&
+      !TOC_BAR_SPLIT.test(line.trim().slice(-1)) &&
+      lineEntries.length > 1;
     if (last && last.tocPage == null && (!heading || lastIsLabelOnly)) {
-      if (joinAcrossLines || lastIsLabelOnly) {
+      if (joinAcrossLines || lastIsLabelOnly || barWrap) {
         pendingAlwaysJoin =
           TOC_BAR_SPLIT.test(line) || lineEntries.length > 1 || lastIsLabelOnly;
+        pendingBarWrap = barWrap;
         pending = lineEntries.pop() ?? null;
       }
     }

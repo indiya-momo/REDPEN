@@ -15,8 +15,6 @@ import {
 
 const EDGE_LINE_SLACK = 3;
 
-/** 보일 글에서 띄어쓰기로 볼 글자 사이 (pt) */
-const SHOWN_SPACE_GAP = 2;
 
 /** 같은 높이라도 가로로 이만큼 떨어지면 다른 줄 */
 const EDGE_X_GAP = 40;
@@ -74,7 +72,7 @@ export function readEdgeLines(page) {
     if (y > yMin + EDGE_LINE_SLACK && y < yMax - EDGE_LINE_SLACK) continue;
     const x0 = it.transform?.[4] ?? 0;
     const cx = itemCenterX(it);
-    edgeItems.push({ x: cx, x0, x1: x0 + 2 * (cx - x0), y, str: it.str });
+    edgeItems.push({ x: cx, x0, x1: x0 + 2 * (cx - x0), y, str: it.str, fs: getTextItemFontSize(it) });
   }
   // 띄어쓰기 조각 — 화면에 보일 글(shown)을 쪽에 쓰인 그대로 만들 때만 쓴다
   const spaceItems = (page.items ?? [])
@@ -93,11 +91,13 @@ export function readEdgeLines(page) {
     const x0 = Math.min(...line.members.map((m) => m.x0));
     const x1 = Math.max(...line.members.map((m) => m.x1));
     const spaces = spaceItems
-      .map(({ it }) => ({ x0: it.transform?.[4] ?? 0, x1: it.transform?.[4] ?? 0, y: it.transform?.[5] ?? 0, str: ' ' }))
+      .map(({ it }) => ({ x0: it.transform?.[4] ?? 0, x1: it.transform?.[4] ?? 0, y: it.transform?.[5] ?? 0, str: ' ', fs: 0 }))
       .filter((sp) => Math.abs(sp.y - line.y) <= EDGE_LINE_SLACK && sp.x0 >= x0 && sp.x0 <= x1);
     const parts = [...line.members, ...spaces];
     parts.sort((a, b) => a.x0 - b.x0 || (a.str.trim() ? 1 : 0) - (b.str.trim() ? 1 : 0));
     const isSymbol = (t) => /^[^\p{L}\p{N}]+$/u.test(t);
+    /** @type {string[][]} 멀리 떨어진 덩이(다른 쪽의 쪽 번호 등)는 따로 */
+    const runs = [];
     let out = '';
     let prev = null;
     let pendingSpace = false;
@@ -106,13 +106,29 @@ export function readEdgeLines(page) {
         pendingSpace = true;
         continue;
       }
-      // 글자 사이가 벌어졌거나, 기호(◆) 옆 띄어쓰기 조각이면 한 칸 — 자간용 빈 조각(「제 8 장」)은 붙여 쓴다
-      if (prev && (p.x0 - prev.x1 > SHOWN_SPACE_GAP || (pendingSpace && (isSymbol(prev.str.trim()) || isSymbol(p.str.trim()))))) out += ' ';
+      if (prev && p.x0 - prev.x1 >= EDGE_X_GAP) {
+        runs.push(out);
+        out = '';
+        prev = null;
+        pendingSpace = false;
+      }
+      if (prev) {
+        const gap = p.x0 - prev.x1;
+        const em = Math.max(prev.fs || 0, p.fs || 0) || 8;
+        // 띄어쓰기: 글자 사이가 벌어졌거나, 띄어쓰기 조각 + 조금이라도 틈, 또는 기호(◆) 옆 띄어쓰기 조각
+        const spaced =
+          gap > em * 0.25 ||
+          (pendingSpace && (gap > em * 0.09 || isSymbol(prev.str.trim()) || isSymbol(p.str.trim())));
+        if (spaced) out += ' ';
+      }
       out += p.str;
       prev = p;
       pendingSpace = false;
     }
-    return normSpace(out);
+    runs.push(out);
+    // 쪽 번호만인 덩이는 뺀다
+    const kept = runs.map((r) => normSpace(r)).filter((r) => r && !/^\d{1,4}$/.test(r));
+    return kept.join(' ');
   };
   const flush = () => {
     if (!cur) return;

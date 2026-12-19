@@ -32,3 +32,20 @@ describe('parseTocBodyEntries', () => {
     ]);
   });
 });
+
+describe('┃ 목록 줄바꿈', () => {
+  it('글자 위치가 있는 목차에서도 ┃ 목록 끝 항목이 다음 줄로 이어지면 잇는다', async () => {
+    const { parseTocBodyEntries: parse } = await import('./tocEntries.js');
+    const text = [
+      '1장 바다와 산책 23',
+      '파도 소리 | 바닷가에서 신발을 맞',
+      '이하다 | 모래성',
+      '| 저녁노을',
+    ].join('\n');
+    const titles = parse(text, { joinAcrossLines: false }).map((e) => e.title);
+    expect(titles).toContain('바닷가에서 신발을 맞이하다');
+    expect(titles).toContain('모래성');
+    expect(titles).toContain('저녁노을');
+    expect(titles).not.toContain('이하다');
+  });
+});
