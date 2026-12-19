@@ -9,7 +9,8 @@
  */
 import { extractPdfHeadingLines } from '../../lib/pdfHeadingExtract.js';
 import { locateTocTitle } from './locateTocTitle.js';
-import { rememberBookBodyFont } from './titleLine.js';
+import { bookBodyFontOf, rememberBookBodyFont } from './titleLine.js';
+import { isRunningHeadText } from './hashiraEdges.js';
 import { prepareTocBodyContext } from './tocBodyContext.js';
 import {
   formatPrintStamp,
@@ -219,17 +220,21 @@ export function runTocBodyCheck(
   const evaluate = (title, tocPage, windowPages) => {
     const re = buildTitleSearchRegex(title);
     if (!re) return null;
+    // 면주 자리 글(쪽 맨 위·아래 줄의 작은 글씨)은 제목 후보에서 뺀다
+    /** @param {import('../../lib/pdfService.js').PageData} page @param {import('../../lib/ruleEngine.js').MatchInstance[]} hits */
+    const notRunningHead = (page, hits) =>
+      hits.filter((inst) => !isRunningHeadText(page, inst, bookBodyFontOf(page)));
     const { found, onTitleLine } = locateTocTitle(
       windowPages,
       index,
       tocPage,
       // 글자까지 같은 제목 줄(글 순서 → 눈에 보이는 줄) → 제목 줄(같은 순서) → 본문 언급
       [
-        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'exact-title-line', 'text', leadMarkers),
-        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'exact-title-line', 'visual', leadMarkers),
-        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'title-line', 'text', leadMarkers),
-        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, 'title-line', 'visual', leadMarkers),
-        (page) => findFirstValidTitleOnPages([page], re, title, headingLines, undefined, 'both', leadMarkers),
+        (page) => notRunningHead(page, findFirstValidTitleOnPages([page], re, title, headingLines, 'exact-title-line', 'text', leadMarkers)),
+        (page) => notRunningHead(page, findFirstValidTitleOnPages([page], re, title, headingLines, 'exact-title-line', 'visual', leadMarkers)),
+        (page) => notRunningHead(page, findFirstValidTitleOnPages([page], re, title, headingLines, 'title-line', 'text', leadMarkers)),
+        (page) => notRunningHead(page, findFirstValidTitleOnPages([page], re, title, headingLines, 'title-line', 'visual', leadMarkers)),
+        (page) => notRunningHead(page, findFirstValidTitleOnPages([page], re, title, headingLines, undefined, 'both', leadMarkers)),
       ],
     );
     const rawStatus = classifyTocTitle(title, found);
@@ -354,7 +359,7 @@ export function runTocBodyCheck(
       for (const candidate of candidates) {
         for (const page of windowPages) {
           const inst = findSimilarTitleInstance(page, candidate, headingLines);
-          if (!inst) continue;
+          if (!inst || isRunningHeadText(page, inst, bookBodyFontOf(page))) continue;
           if (
             isTocSectionLabelTitle(inst.matchedText) &&
             !isTocSectionLabelTitle(candidate)
@@ -415,8 +420,10 @@ export function runTocBodyCheck(
         ? findCaseDifference(title, chosen.matchedText)
         : null;
     // 본문 제목 줄이 목차보다 길다(목차 「바다」 / 본문 「바다풍경」) → 수정 권고
+    // 띄어쓰기만 다른 제목(「제8장」/「제 8 장」)도 글자가 더 있으면 함께 알린다
     let extraAdvice =
-      status === 'match' && chosen && !droppedPrefix && !missingSuffix && !caseAdvice
+      (status === 'match' || (status === 'mismatch' && !tocMismatchReason)) &&
+      chosen && !droppedPrefix && !missingSuffix && !caseAdvice
         ? findBodyTitleExtension(
             pages.find((p) => p.pageNum === chosen.pageNum),
             chosen,

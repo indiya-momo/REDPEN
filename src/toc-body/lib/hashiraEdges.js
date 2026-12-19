@@ -15,6 +15,9 @@ import {
 
 const EDGE_LINE_SLACK = 3;
 
+/** 보일 글에서 띄어쓰기로 볼 글자 사이 (pt) */
+const SHOWN_SPACE_GAP = 2;
+
 /** 같은 높이라도 가로로 이만큼 떨어지면 다른 줄 */
 const EDGE_X_GAP = 40;
 
@@ -43,7 +46,7 @@ function itemCenterX(item) {
 
 /**
  * @param {import('../../lib/pdfService.js').PageData} page
- * @returns {{ text: string, x: number, y: number, x0: number, x1: number, side: 'top' | 'bottom' }[]}
+ * @returns {{ text: string, shown?: string, x: number, y: number, x0: number, x1: number, side: 'top' | 'bottom' }[]}
  */
 export function readEdgeLines(page) {
   const items = (page.items ?? []).filter((it) => it.str?.trim());
@@ -73,15 +76,49 @@ export function readEdgeLines(page) {
     const cx = itemCenterX(it);
     edgeItems.push({ x: cx, x0, x1: x0 + 2 * (cx - x0), y, str: it.str });
   }
+  // 띄어쓰기 조각 — 화면에 보일 글(shown)을 쪽에 쓰인 그대로 만들 때만 쓴다
+  const spaceItems = (page.items ?? [])
+    .map((it, i) => ({ it, i }))
+    .filter(({ it }) => typeof it?.str === 'string' && it.str && !it.str.trim());
   edgeItems.sort((a, b) => b.y - a.y || a.x0 - b.x0);
-  /** @type {{ text: string, x: number, y: number, x0: number, x1: number, side: 'top' | 'bottom' }[]} */
+  /** @type {{ text: string, shown: string, x: number, y: number, x0: number, x1: number, side: 'top' | 'bottom' }[]} */
   const lines = [];
-  /** @type {{ parts: string[], xs: number[], x0: number, x1: number, y: number } | null} */
+  /** @type {{ parts: string[], members: { x0: number, x1: number, y: number, str: string }[], xs: number[], x0: number, x1: number, y: number } | null} */
   let cur = null;
+  /**
+   * 쪽에 쓰인 그대로 — 높이가 조금 다른 기호(◆)도 왼쪽부터 제자리에, 띄어쓰기 조각까지
+   * @param {{ members: { x0: number, x1: number, y: number, str: string }[], x0: number, x1: number, y: number }} line
+   */
+  const shownLineText = (line) => {
+    const x0 = Math.min(...line.members.map((m) => m.x0));
+    const x1 = Math.max(...line.members.map((m) => m.x1));
+    const spaces = spaceItems
+      .map(({ it }) => ({ x0: it.transform?.[4] ?? 0, x1: it.transform?.[4] ?? 0, y: it.transform?.[5] ?? 0, str: ' ' }))
+      .filter((sp) => Math.abs(sp.y - line.y) <= EDGE_LINE_SLACK && sp.x0 >= x0 && sp.x0 <= x1);
+    const parts = [...line.members, ...spaces];
+    parts.sort((a, b) => a.x0 - b.x0 || (a.str.trim() ? 1 : 0) - (b.str.trim() ? 1 : 0));
+    const isSymbol = (t) => /^[^\p{L}\p{N}]+$/u.test(t);
+    let out = '';
+    let prev = null;
+    let pendingSpace = false;
+    for (const p of parts) {
+      if (!p.str.trim()) {
+        pendingSpace = true;
+        continue;
+      }
+      // 글자 사이가 벌어졌거나, 기호(◆) 옆 띄어쓰기 조각이면 한 칸 — 자간용 빈 조각(「제 8 장」)은 붙여 쓴다
+      if (prev && (p.x0 - prev.x1 > SHOWN_SPACE_GAP || (pendingSpace && (isSymbol(prev.str.trim()) || isSymbol(p.str.trim()))))) out += ' ';
+      out += p.str;
+      prev = p;
+      pendingSpace = false;
+    }
+    return normSpace(out);
+  };
   const flush = () => {
     if (!cur) return;
     lines.push({
       text: normSpace(cur.parts.join('')),
+      shown: shownLineText(cur),
       x: (cur.x0 + cur.x1) / 2,
       y: cur.y,
       x0: cur.x0,
@@ -97,12 +134,13 @@ export function readEdgeLines(page) {
       it.x0 - cur.x1 < EDGE_X_GAP
     ) {
       cur.parts.push(it.str);
+      cur.members.push(it);
       cur.xs.push(it.x);
       cur.x1 = Math.max(cur.x1, it.x1);
       continue;
     }
     flush();
-    cur = { parts: [it.str], xs: [it.x], x0: it.x0, x1: it.x1, y: it.y };
+    cur = { parts: [it.str], members: [it], xs: [it.x], x0: it.x0, x1: it.x1, y: it.y };
   }
   flush();
   return lines;
@@ -166,7 +204,7 @@ export function readHashiraEdgesByPrintPage(page, stamp) {
       const rel = (edge.x - cell.lo) / (cell.hi - cell.lo);
       h = rel < 0.35 ? 'left' : rel > 0.65 ? 'right' : 'center';
     }
-    cell.slots.push({ text, v: edge.side, h });
+    cell.slots.push({ text, shown: stripTrailingHashiraPage(edge.shown ?? edge.text), v: edge.side, h });
   }
   /** @type {Map<number, HashiraPageEdges>} */
   const res = new Map();
@@ -179,4 +217,36 @@ export function readHashiraEdgesByPrintPage(page, stamp) {
     });
   }
   return res;
+}
+
+/**
+ * 찾은 글이 면주 자리 글인가 — 본문 글씨 줄들보다 위나 아래 바깥에 있고, 책 본문보다 작은 글씨.
+ * 장 제목은 본문보다 크게 앉히므로, 이런 글은 제목 후보로 보지 않는다.
+ * @param {import('../../lib/pdfService.js').PageData} page
+ * @param {{ index: number, matchedText?: string, visualItemIndexes?: number[] }} inst
+ * @param {number | null} bodyFont 책 본문 글씨 크기 (모르면 판단하지 않는다)
+ */
+export function isRunningHeadText(page, inst, bodyFont) {
+  if (!(bodyFont > 0) || !page?.items?.length || !page.itemRefs?.length) return false;
+  const from = inst.index;
+  const to = from + Math.max(1, String(inst.matchedText ?? '').length);
+  /** @type {Set<number>} */
+  const idx = new Set(inst.visualItemIndexes ?? []);
+  for (const r of page.itemRefs) if (r.start < to && r.end > from) idx.add(r.itemIndex);
+  const hit = [...idx].map((i) => page.items[i]).filter((it) => it?.str?.trim());
+  if (!hit.length) return false;
+  // 글 조각이 모두 본문보다 작아야 면주 (큰 숫자·제목이 섞이면 제목 묶음)
+  if (hit.some((it) => !(getTextItemFontSize(it) > 0) || getTextItemFontSize(it) >= bodyFont)) return false;
+  // 본문 글씨 줄들의 위아래 바깥 (각주 번호처럼 본문 사이 작은 글씨는 아니다)
+  const bodyYs = page.items
+    .filter((it) => it.str?.trim() && Math.abs(getTextItemFontSize(it) - bodyFont) <= 0.5)
+    .map((it) => it.transform?.[5] ?? 0);
+  // 본문 줄이 몇 줄은 있어야 「바깥」을 말할 수 있다
+  if (new Set(bodyYs.map((y) => Math.round(y))).size < 3) return false;
+  const lo = Math.min(...bodyYs) - EDGE_LINE_SLACK;
+  const hi = Math.max(...bodyYs) + EDGE_LINE_SLACK;
+  return hit.every((it) => {
+    const y = it.transform?.[5] ?? 0;
+    return y < lo || y > hi;
+  });
 }

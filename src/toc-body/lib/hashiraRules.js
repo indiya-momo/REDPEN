@@ -341,7 +341,7 @@ export function surveyHashiraPlacement(byPrint, ranges) {
       const slotDesc = describeHashiraSlot(domParity, domV, domH);
       const label = role.chapter ? '장 이름' : role.text;
       const names = role.chapter
-        ? [...new Set(hits.map((h) => normSpace(h.slot.text)))]
+        ? [...new Set(hits.map((h) => normSpace(h.slot.shown ?? h.slot.text)))]
         : [];
       const instOf = (h, text) => ({
         pageNum: h.pageNum,
@@ -361,6 +361,7 @@ export function surveyHashiraPlacement(byPrint, ranges) {
         tocHashira: true,
         hashiraIssue: 'listed',
         hashiraSlot: slotDesc,
+        hashiraParity: domParity,
         hashiraSpan: { first, last, count: hits.length },
         hashiraNames: names,
         tocListedPage: first,

@@ -23,7 +23,7 @@ import {
 } from './hashiraRules.js';
 
 /** @typedef {'chapter' | 'text' | 'listed' | 'position' | 'missing-page'} HashiraIssue */
-/** @typedef {{ text: string, v: 'top' | 'bottom', h: 'left' | 'center' | 'right' | 'unknown' }} HashiraSlot */
+/** @typedef {{ text: string, shown?: string, v: 'top' | 'bottom', h: 'left' | 'center' | 'right' | 'unknown' }} HashiraSlot */
 /** @typedef {import('./tocBodyCheck.js').TocBodyGroup} TocBodyGroup */
 /** @typedef {import('./chapterRanges.js').ChapterRange} ChapterRange */
 /** @typedef {{ slots: HashiraSlot[], edgeTexts: string[], hasText: boolean, hasFolio: boolean }} HashiraPageEdges */
@@ -130,12 +130,28 @@ export function runHashiraCheck(
   findings.sort((a, b) => a.printPage - b.printPage);
 
   const placement = surveyHashiraPlacement(slotsByPrint, ranges);
-  // 찾은 면주 목록을 먼저, 문제는 그 뒤에
-  return [
-    ...placement.filter((g) => g.hashiraIssue === 'listed'),
+  const listed = placement.filter((g) => g.hashiraIssue === 'listed');
+  const problems = [
     ...placement.filter((g) => g.hashiraIssue !== 'listed'),
     ...groupHashiraFindings(findings),
   ];
+  // 면주 목록 칸은 해당 쪽 수·불일치 수만 세고, 쪽 단추는 고칠 쪽만 (같은 홀짝 자리의 문제)
+  for (const group of listed) {
+    /** @type {Map<number, import('../../lib/ruleEngine.js').MatchInstance>} */
+    const fix = new Map();
+    for (const inst of problems.flatMap((g) => g.instances)) {
+      const print = inst.printPage ?? inst.index;
+      if (listed.length > 1 && group.hashiraParity && (print % 2 ? 'odd' : 'even') !== group.hashiraParity) continue;
+      if (!fix.has(print)) fix.set(print, inst);
+    }
+    group.hashiraItemCount = group.instances.length;
+    group.hashiraFixCount = fix.size;
+    group.instances = [...fix.values()].sort(
+      (a, b) => (a.printPage ?? a.index) - (b.printPage ?? b.index),
+    );
+  }
+  // 찾은 면주 목록을 먼저, 문제는 그 뒤에
+  return [...listed, ...problems];
 }
 
 /**

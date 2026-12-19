@@ -91,6 +91,8 @@ function TocBodyResultCard({
                     <span className="toc-result-mismatch-kind">{` (${mismatchKind})`}</span>
                   ) : null}
                 </>
+              ) : group.tocHashira && group.hashiraIssue === 'listed' ? (
+                `해당 항목 : ${group.hashiraItemCount ?? group.instances.length}, 불일치 ${group.hashiraFixCount ?? 0}`
               ) : (
                 `${group.label}${titlePage != null ? ` ${titlePage}` : ''}`
               )}

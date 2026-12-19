@@ -570,6 +570,30 @@ function findVisualTitleOnPage(page, re, title, only) {
     return { inst, fs: chain.fs };
   }
   if (only === 'exact-title-line') return null;
+  // 제목 줄이 목차 제목 + 붙은 글자 몇 개(목차 「폭력」 / 본문 「폭력성」) — 찾은 뒤 수정 권고로 알린다
+  const wantKey = titleLooseKey(title);
+  for (const chain of chains) {
+    // 짧은 제목(「지배」 ⊂ 「지배성과」)은 다른 낱말일 수 있어 보지 않는다
+    if (!chain.large || wantKey.length < 4) continue;
+    // 띄어쓰기·기호는 빼고 견준다(「제8장 폭력성」 ⊃ 「제 8 장 폭력」)
+    let cut = -1;
+    for (let i = 1; i <= chain.text.length; i += 1) {
+      const key = titleLooseKey(chain.text.slice(0, i));
+      if (key === wantKey) {
+        cut = i;
+        break;
+      }
+      if (key.length > wantKey.length || !wantKey.startsWith(key)) break;
+    }
+    if (cut < 0) continue;
+    const head = chain.text.slice(0, cut);
+    const rest = chain.text.slice(cut);
+    if (!/^[\p{L}]+$/u.test(rest) || rest.length > Math.min(BODY_TITLE_EXTRA_MAX, wantKey.length / 2)) continue;
+    const inst = make(head, chain.firstItemIndex, chain.itemIndexes);
+    if (!inst) continue;
+    if (classifyTocTitle(title, [inst]) === 'missing') continue;
+    return { inst, fs: chain.fs };
+  }
   const want = titleLooseKey(title);
   let best = null;
   let bestSim = TOC_MISMATCH_SIMILARITY_THRESHOLD;

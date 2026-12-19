@@ -236,6 +236,14 @@ export function rememberBookBodyFont(pages) {
 }
 
 /**
+ * rememberBookBodyFont로 기억해 둔 책 본문 글씨 크기 (없으면 null)
+ * @param {import('../../lib/pdfService.js').PageData} page
+ */
+export function bookBodyFontOf(page) {
+  return bookBodyFontByPage.get(page) ?? null;
+}
+
+/**
  * 같은 단에서 바로 아래 줄
  * @param {VisualLine[]} lines
  * @param {VisualLine} line

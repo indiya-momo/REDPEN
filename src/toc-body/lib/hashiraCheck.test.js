@@ -536,3 +536,31 @@ describe('면주 자리 익히기', () => {
     });
   });
 });
+
+describe('isRunningHeadText', () => {
+  it('본문 줄 바깥의 작은 글씨는 면주, 큰 제목·본문 사이 글씨는 아니다', async () => {
+    const { isRunningHeadText } = await import('./hashiraEdges.js');
+    const page = {
+      pageNum: 1,
+      text: '바다\n본문 첫 줄\n본문 끝 줄\n제1장 바다\n본문 가운데',
+      items: [
+        { str: '바다', transform: [24, 0, 0, 24, 100, 600] },
+        { str: '본문 첫 줄', transform: [10, 0, 0, 10, 80, 500] },
+        { str: '본문 끝 줄', transform: [10, 0, 0, 10, 80, 120] },
+        { str: '제1장 바다', transform: [8, 0, 0, 8, 300, 80] },
+        { str: '본문 가운데', transform: [10, 0, 0, 10, 80, 300] },
+      ],
+      itemRefs: [
+        { start: 0, end: 2, itemIndex: 0 },
+        { start: 3, end: 9, itemIndex: 1 },
+        { start: 10, end: 16, itemIndex: 2 },
+        { start: 17, end: 23, itemIndex: 3 },
+        { start: 24, end: 30, itemIndex: 4 },
+      ],
+    };
+    expect(isRunningHeadText(page, { index: 17 }, 10)).toBe(true);
+    expect(isRunningHeadText(page, { index: 0 }, 10)).toBe(false);
+    expect(isRunningHeadText(page, { index: 3 }, 10)).toBe(false);
+    expect(isRunningHeadText(page, { index: 17 }, null)).toBe(false);
+  });
+});
