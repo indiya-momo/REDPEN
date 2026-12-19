@@ -25,6 +25,7 @@ import {
   charOffsetsInItem,
   createCharEmMeasurer,
 } from './pdfTextItemMetrics.js';
+import { pageHasCenterInk } from './pageInk.js';
 import {
   ensurePageGlyphOffsets,
   getItemGlyphOffsets,
@@ -116,6 +117,7 @@ export function buildPdfDocumentInit(buffer) {
  * @property {TextItemRef[]} [itemRefsLayout]
  * @property {number} [width] — 쪽 크기(scale 1). 표지처럼 본문과 크기가 다른 쪽을 가린다
  * @property {number} [height]
+ * @property {boolean} [centerInk] — 글자층이 없는 쪽만: 가운데에 그림·윤곽선 글자가 있나 (브라우저에서만)
  */
 
 /**
@@ -147,6 +149,15 @@ export async function extractAllPagesText(pdf, onProgress) {
     const glyphs = await ensurePageGlyphOffsets(page, items, pdfjsLib.OPS);
     const { text, visualText, itemRefs, textLayout, itemRefsLayout } =
       buildPageText(items, glyphs ? { glyphs } : undefined);
+    // 글자가 없는 쪽만 작게 그려 본다 — 윤곽선 글자·그림 면과 진짜 빈 면 구별
+    let centerInk;
+    if (String(text ?? '').replace(/[^\p{L}]+/gu, '').length < 2) {
+      try {
+        centerInk = (await pageHasCenterInk(page)) ?? undefined;
+      } catch {
+        centerInk = undefined;
+      }
+    }
     pages.push({
       pageNum: i,
       text,
@@ -157,6 +168,7 @@ export async function extractAllPagesText(pdf, onProgress) {
       itemRefsLayout,
       width: viewport.width,
       height: viewport.height,
+      ...(centerInk !== undefined ? { centerInk } : {}),
     });
     onProgress?.(i, total);
   }

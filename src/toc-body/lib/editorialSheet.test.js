@@ -476,6 +476,19 @@ describe('편집배열표 칸', () => {
     ]);
   });
 
+  it('이름표 띠도 다음 줄로 넘어가면 제목을 다시 쓰지 않는다', () => {
+    const ranges = [
+      { title: '들어가는 말', label: '들어가는 말', kind: 'named', start: 14, end: 37, tocPage: 14 },
+      { title: '1장 바다', label: '1장', kind: 'jang', start: 38, end: 66, tocPage: 38 },
+    ];
+    const first = editorialSheetChrome(ranges, 1, 32);
+    expect(first.subs.map((item) => item.text)).toEqual(['들어가는 말 (14~37P)']);
+    const second = editorialSheetChrome(ranges, 33, 64);
+    expect(second.subs).toEqual([
+      expect.objectContaining({ colStart: 1, colEnd: 5, text: '', short: '들어가는 말' }),
+    ]);
+  });
+
   it('부가 없으면 장을 맨 위 띠로 그리고, 제목은 시작 줄에 한 번만 쓴다', () => {
     const ranges = [
       { title: '들어가는 말', label: '들어가는 말', kind: 'named', start: 7, end: 15, tocPage: 7 },

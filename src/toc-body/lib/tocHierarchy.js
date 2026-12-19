@@ -10,7 +10,10 @@
 
 const NUM_RE = /^(?:[0-9０-９]{1,3}|[Ⅰ-Ⅻ]{1,4}|[IVXLC]{1,6})\.?$/u;
 const NUMBERED_WORD_RE =
-  /^(제\s?)?([0-9０-９]{1,3}|[Ⅰ-Ⅻ]{1,4})([가-힣]{1,3})?\.?$/u;
+  /^(제\s?)?([0-9０-９]{1,3}|[Ⅰ-Ⅻ]{1,4}|[IVXLC]{1,6}(?=\.|$))([가-힣]{1,3})?\.?$/u;
+/** 괄호 번호 「(1)」「1)」, 동그라미 번호 「①」 */
+const BRACKET_NUM_RE = /^(\()?([0-9０-９]{1,2})\)$/u;
+const CIRCLED_NUM_RE = /^[①-⑳]$/u;
 /** 조사·어미로 끝나는 낱말은 이름표가 아니다(「바다를」「산책의」「들어가며」) */
 const PARTICLE_END_RE = /[은는이가을를의에로와과도만한며고서요다]$/u;
 
@@ -26,14 +29,23 @@ function normSpace(s) {
  * @returns {{ key: string, label: string } | null}
  */
 export function tocLineShape(title, hasPage) {
-  const t = normSpace(title);
+  // 「3.제목」처럼 번호 뒤에 띄어 쓰지 않은 줄도 번호와 제목을 나눈다
+  const t = normSpace(title).replace(
+    /^((?:[0-9０-９]{1,3}|[Ⅰ-Ⅻ]{1,4}|[IVXLC]{1,6})\.)(?=\S)/u,
+    '$1 ',
+  );
   if (!t) return null;
   const [w0 = '', w1 = ''] = t.split(' ');
   const numbered = w0.match(NUMBERED_WORD_RE);
   if (numbered) {
     const pre = numbered[1] ? '제' : '';
-    return { key: `${pre}#${numbered[3] ?? ''}`, label: w0.replace(/\.$/, '') };
+    // 로마 숫자(Ⅰ·I)와 아라비아 숫자는 다른 줄기다
+    const digits = /^[0-9０-９]/u.test(numbered[2]) ? '#' : '#R';
+    return { key: `${pre}${digits}${numbered[3] ?? ''}`, label: w0.replace(/\.$/, '') };
   }
+  const bracket = w0.match(BRACKET_NUM_RE);
+  if (bracket) return { key: bracket[1] ? '(#)' : '#)', label: w0 };
+  if (CIRCLED_NUM_RE.test(w0)) return { key: '○#', label: w0 };
   if (/^[A-Za-z가-힣]{2,10}$/u.test(w0) && NUM_RE.test(w1)) {
     return {
       key: `${w0.toLowerCase()} #`,
@@ -44,6 +56,15 @@ export function tocLineShape(title, hasPage) {
     return { key: `…${w0.slice(-1)}`, label: w0 };
   }
   return null;
+}
+
+/**
+ * 번호로 시작하는 줄(「I.」「1.」「(1)」「1)」「①」「Chapter 3」)인지.
+ * @param {string} title
+ */
+export function isNumberedTocShape(title) {
+  const shape = tocLineShape(title, true);
+  return Boolean(shape && shape.key.includes('#'));
 }
 
 /**

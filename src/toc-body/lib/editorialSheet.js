@@ -6,6 +6,7 @@ import {
   expectedChapterRange,
   trimRangesBeforeToc,
 } from './chapterRanges.js';
+import { continueLeadingPageNumbers } from './leadingPageNumbers.js';
 import { getPrintStamp, stampCoversPrint } from './printPageIndex.js';
 import { parseTocBodyStartPage } from './tocSource.js';
 import { prepareTocBodyContext } from './tocBodyContext.js';
@@ -376,11 +377,13 @@ export function buildEditorialSheet(
 
 /**
  * 본문 글자가 거의 없는 쪽(백면). 쪽수·공백·기호만 있으면 백면이다.
+ * 글자층이 없어도 가운데에 그림·윤곽선 글자가 그려져 있으면 백면이 아니다.
  * @param {import('../../lib/pdfService.js').PageData | null | undefined} page
  */
 export function isEditorialBlankPage(page) {
   const letters = String(page?.text ?? '').replace(/[^\p{L}]+/gu, '');
-  return letters.length < 2;
+  if (letters.length >= 2) return false;
+  return page?.centerInk !== true;
 }
 
 /**
@@ -469,7 +472,13 @@ export function listEditorialSheet(
       ),
     };
   }
-  const { bookPages, entries, index, tocSourcePages, searchPages } =
+  const {
+    bookPages,
+    entries,
+    index: contextIndex,
+    tocSourcePages,
+    searchPages,
+  } =
     options.context ??
     prepareTocBodyContext(
       pages,
@@ -479,6 +488,8 @@ export function listEditorialSheet(
       filePageToPrintLabel,
       options,
     );
+  // 맞춘 곳 앞 번호가 뒤와 겹치면 배열표에서만 같은 간격으로 잇는다
+  const index = continueLeadingPageNumbers(contextIndex) ?? contextIndex;
   const sheet = buildEditorialSheet(
     entries,
     searchPages,

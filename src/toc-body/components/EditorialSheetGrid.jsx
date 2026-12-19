@@ -24,6 +24,7 @@ const EMPTY_ITEM_PAGES = new Set();
  *   },
  *   issues?: import('../lib/tocBodyCheck.js').TocBodyGroup[] | null,
  *   activeFilePage?: number | null,
+ *   facingFilePage?: number | null,
  *   onSelectPrintPage?: (printPage: number) => void,
  * }} props
  */
@@ -31,6 +32,7 @@ export default function EditorialSheetGrid({
   sheet,
   issues = null,
   activeFilePage = null,
+  facingFilePage = null,
   onSelectPrintPage,
 }) {
   const cols = sheet?.cols ?? EDITORIAL_SHEET_COLS;
@@ -47,14 +49,18 @@ export default function EditorialSheetGrid({
   const activePrint = useMemo(() => {
     /** @type {Set<number>} */
     const set = new Set();
-    if (activeFilePage == null || !index) return set;
-    const stamp = index.get(activeFilePage);
-    if (!stamp) return set;
-    for (let page = stamp.printStart; page <= stamp.printEnd; page += 1) {
-      set.add(page);
+    if (!index) return set;
+    // 두 쪽 보기면 마주 보는 쪽도 함께 칠한다
+    for (const filePage of [activeFilePage, facingFilePage]) {
+      if (filePage == null) continue;
+      const stamp = index.get(filePage);
+      if (!stamp) continue;
+      for (let page = stamp.printStart; page <= stamp.printEnd; page += 1) {
+        set.add(page);
+      }
     }
     return set;
-  }, [activeFilePage, index]);
+  }, [activeFilePage, facingFilePage, index]);
 
   if (!rows.length) return null;
 

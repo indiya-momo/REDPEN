@@ -33,6 +33,38 @@ describe('목차 위계 — 이름이 아니라 모양', () => {
     expect(tocLineShape('첫마당 바다', true)).toBeNull();
   });
 
+  it('번호 모양마다 다른 줄기: Ⅰ·I, 1., (1), 1), ①', () => {
+    expect(tocLineShape('Ⅱ 바다 이야기', false)?.key).toBe('#R');
+    expect(tocLineShape('II. 바다 이야기', false)?.key).toBe('#R');
+    expect(tocLineShape('3.바다 이야기', false)?.key).toBe('#');
+    expect(tocLineShape('(2) 산책 기록', false)?.key).toBe('(#)');
+    expect(tocLineShape('4) 산책 기록', false)?.key).toBe('#)');
+    expect(tocLineShape('② 산책 기록', false)?.key).toBe('○#');
+    const draft = [
+      e('I. 바다'), e('1. 산책'), e('(1) 기록'), e('1) 낱말'), e('2) 낱말'),
+      e('(2) 기록'), e('2. 산책'), e('II. 바다'), e('1. 산책'),
+    ];
+    const { hits, levels } = tocSeriesLevels(draft);
+    expect(levels).toBe(4);
+    expect([0, 1, 2, 3].map((i) => hits.get(i)?.level)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('줄기 머리에 붙은 쪽수 없는 장식 글은 앞 차례가 아니다', () => {
+    const toc = [
+      e('여는 글 바다 이야기', 4),
+      e('Appetizer'),
+      e('Ⅰ 바다의 시대'),
+      e('1장 첫 산책'),
+      e('산책의 시작', 14),
+      e('Soup'),
+      e('Ⅱ 산책의 시대'),
+      e('1장 둘째 산책'),
+      e('기록의 시작', 65),
+    ];
+    const ranges = buildChapterRanges(toc, [], null);
+    expect(ranges.filter((r) => r.kind === 'named').map((r) => r.label)).toEqual(['여는 글 바다 이야기']);
+  });
+
   it('먼저 나오는 줄기가 위층이다', () => {
     const { hits, levels } = tocSeriesLevels(TOC);
     expect(levels).toBe(2);

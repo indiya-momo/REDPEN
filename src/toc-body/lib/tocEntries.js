@@ -2,6 +2,7 @@
  * 목차 글 → 목차 항목. 줄 나누기·쪽 번호 떼기·줄바꿈으로 잘린 제목 잇기·부 번호 잇기,
  * 그리고 본문에서 찾을 항목 고르기(목차판 이름·구조 줄 빼기).
  */
+import { isNumberedTocShape } from './tocHierarchy.js';
 import { levenshteinDistance, normalizeCompareText } from './titleCompare.js';
 
 /** @typedef {import('./tocBodyCheck.js').TocBodyEntry} TocBodyEntry */
@@ -262,6 +263,11 @@ function stripTrailingRunningHeader(line) {
 export function preprocessTocTextLines(text, options = {}) {
   const joinAcrossLines = options.joinAcrossLines !== false;
   const rawLines = String(text ?? '')
+    // 자간을 벌린 「제 1 0 장」 → 「제 10 장」
+    .replace(
+      /(제\s*)([0-9０-９](?:\s+[0-9０-９]){1,2})(?=\s*[장부편절권])/gu,
+      (_, head, digits) => `${head}${digits.replace(/\s+/g, '')}`,
+    )
     .replace(/(\d)\s*(?=(?:Chapter|CHAPTER|CHAPER|PART)\b)/gi, '$1\n')
     .split(/\r?\n/);
   /** @type {string[]} */
@@ -490,8 +496,10 @@ function shouldJoinWrappedTocTitle(left, right, rightPage) {
   }
   // 미슐랭 레스 / 토랑 — 두 글자+두 글자이면서 다음 줄에 쪽수가 있을 때만.
   // 6) 목록 제목 다음에 오는 다른 장 제목은 여기 넣지 않는다.
+  // 「제 3 장 바다 산책」처럼 장 이름이 붙은 제목 줄은 다음 꼭지와 잇지 않는다.
   if (
     !TOC_LISTING_LEAD_RE.test(leftTrim) &&
+    !tocSectionLabelPrefix(leftTrim) &&
     rightPage != null &&
     lastCount === 2 &&
     firstCount === 2
@@ -1143,6 +1151,8 @@ export function isTocListingEntry(entry) {
   if (isTocBoardLabelTitle(t)) return false;
   if (entry.tocPage != null) return true;
   if (isTocStructureTitle(entry.title)) return true;
+  // 「I. …」「1. …」「(1) …」처럼 번호로 시작하는 줄은 쪽수가 없어도 목차 줄이다
+  if (isNumberedTocShape(t)) return true;
   if (/^[0-9０-９]{1,4}$/.test(t)) return false;
   if (/[.。]\s/.test(t) || /[,，;]/.test(t)) return false;
   if (/['"''"]\s*$/u.test(t)) return false;

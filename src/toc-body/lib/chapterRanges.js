@@ -333,8 +333,10 @@ export function buildChapterRanges(entries, pages = [], index = null) {
       continue;
     }
     if (!startsWithTocSectionLabel(title) && !isPartHeadingTitle(title)) {
-      // 첫 줄기 앞에 홀로 있는 줄은 앞 차례(이름과 상관없이)
-      if (firstLevelIndex >= 0 && i < firstLevelIndex) {
+      // 첫 줄기 앞에 홀로 있는 줄은 앞 차례(이름과 상관없이).
+      // 쪽수 없이 바로 다음 줄 머리에 붙은 장식 글(「Appetizer」 같은)은 뺀다
+      const decoration = !hasPage && kindAt.has(i + 1);
+      if (firstLevelIndex >= 0 && i < firstLevelIndex && !decoration) {
         const label = bookMatterLabel(title) || title;
         if (hasPage) {
           raw.push({ title, label, kind: 'named', start: Math.floor(e.tocPage) });

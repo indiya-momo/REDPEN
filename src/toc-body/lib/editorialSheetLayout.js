@@ -173,7 +173,7 @@ export function editorialSheetPartTone(ranges, range) {
 
 /**
  * 한 줄의 맨 위 띠(부, 부가 없으면 장), 그 아래 이름표 띠, 펼침면 마커.
- * 맨 위 띠 제목은 구간이 시작하는 줄에만, 시작 칸 왼쪽에 한 번 쓴다.
+ * 띠 제목(맨 위 띠·이름표 띠)은 구간이 시작하는 줄에만, 시작 칸 왼쪽에 한 번 쓴다.
  * @param {import('./editorialSheet.js').EditorialRange[]} ranges
  * @param {number} rowStart
  * @param {number} rowEnd
@@ -219,7 +219,7 @@ export function editorialSheetChrome(ranges, rowStart, rowEnd) {
       subs.push({
         colStart,
         colEnd,
-        text: editorialSheetSubBandText(range),
+        text: range.start >= rowStart ? editorialSheetSubBandText(range) : '',
         short: rangeName(range),
         title: rangeTipName(range),
         tone,
