@@ -2432,3 +2432,39 @@ describe('펼침면 목차 읽기', () => {
     ]);
   });
 });
+
+describe('면주 홈 자리와 목차 제목 찾기', () => {
+  const makePage = (pageNum, { topTitle = false } = {}) => {
+    const raw = [];
+    if (topTitle) raw.push({ str: '들어가는 말', transform: [9, 0, 0, 9, 331, 560] });
+    raw.push({ str: '이 책의 첫 문장은 여기에서 시작됩니다', transform: [10.5, 0, 0, 10.5, 105, 337], width: 300 });
+    raw.push({ str: '그리고 두 번째 문장이 이어집니다', transform: [10.5, 0, 0, 10.5, 105, 315], width: 300 });
+    raw.push({ str: '마지막 문장은 이렇게 끝납니다', transform: [10.5, 0, 0, 10.5, 105, 293], width: 300 });
+    raw.push({ str: '들어가는 말', transform: [6.2, 0, 0, 6.2, 333, 97] });
+    raw.push({ str: String(pageNum), transform: [12, 0, 0, 12, 368, 96] });
+    let text = '';
+    const itemRefs = [];
+    raw.forEach((it, itemIndex) => {
+      if (text) text += '\n';
+      itemRefs.push({ start: text.length, end: text.length + it.str.length, itemIndex });
+      text += it.str;
+    });
+    return { pageNum, text, items: raw, itemRefs };
+  };
+
+  it('쪽 위쪽의 작은 제목은 면주 홈 자리(아래 오른쪽)가 아니므로 면주로 빼지 않는다', () => {
+    const pages = [];
+    for (let p = 1; p <= 16; p++) pages.push(makePage(p, { topTitle: p === 7 }));
+    const groups = runTocBodyCheck(pages, '들어가는 말 7');
+    expect(groups).toHaveLength(1);
+    expect(groups[0].tocStatus).toBe('match');
+    expect(groups[0].instances[0]?.pageNum).toBe(7);
+  });
+
+  it('홈 자리의 작은 면주 글만 있으면 예전처럼 찾지 못한 것으로 본다', () => {
+    const pages = [];
+    for (let p = 1; p <= 16; p++) pages.push(makePage(p));
+    const groups = runTocBodyCheck(pages, '들어가는 말 7');
+    expect(groups[0].tocStatus).toBe('missing');
+  });
+});

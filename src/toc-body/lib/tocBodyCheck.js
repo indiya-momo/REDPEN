@@ -10,7 +10,12 @@
 import { extractPdfHeadingLines } from '../../lib/pdfHeadingExtract.js';
 import { locateTocTitle } from './locateTocTitle.js';
 import { bookBodyFontOf, rememberBookBodyFont } from './titleLine.js';
-import { isRunningHeadText } from './hashiraEdges.js';
+import {
+  isRunningHeadTextAtHome,
+  readHashiraEdgesByPrintPage,
+} from './hashiraEdges.js';
+import { learnHashiraHome } from './hashiraCheck.js';
+import { buildChapterRanges, trimRangesBeforeToc } from './chapterRanges.js';
 import { prepareTocBodyContext } from './tocBodyContext.js';
 import {
   formatPrintStamp,
@@ -188,6 +193,29 @@ export function runTocBodyCheck(
   const sheetRanges = Array.isArray(options?.sheetRanges)
     ? options.sheetRanges
     : [];
+  /**
+   * 이 책의 면주 홈 자리 — 면주 검사(runHashiraCheck)와 같은 기준·같은 구간으로 배운다.
+   * 자리를 못 배우면(null) 예전 기준(작은 글씨 + 본문 바깥)만으로 면주를 가른다.
+   */
+  const hashiraHome = (() => {
+    const ranges = sheetRanges.length
+      ? sheetRanges
+      : trimRangesBeforeToc(
+          buildChapterRanges(context.entries, searchPages, index),
+          context.tocSourcePages,
+          index,
+        );
+    if (!ranges.length) return null;
+    /** @type {Map<number, import('./hashiraCheck.js').HashiraPageEdges>} */
+    const byPrint = new Map();
+    for (const page of searchPages) {
+      const stamp = getPrintStamp(index, page.pageNum);
+      for (const [p, cell] of readHashiraEdgesByPrintPage(page, stamp)) {
+        if (!byPrint.has(p)) byPrint.set(p, cell);
+      }
+    }
+    return learnHashiraHome(byPrint, ranges);
+  })();
   const normRangeTitle = (t) =>
     String(t ?? '')
       .replace(/\s+/g, ' ')
@@ -220,10 +248,19 @@ export function runTocBodyCheck(
   const evaluate = (title, tocPage, windowPages) => {
     const re = buildTitleSearchRegex(title);
     if (!re) return null;
-    // 면주 자리 글(쪽 맨 위·아래 줄의 작은 글씨)은 제목 후보에서 뺀다
+    // 면주 홈 자리(홀/짝 × 위·아래 × 좌·우)에 놓인 작은 글씨는 제목 후보에서 뺀다
     /** @param {import('../../lib/pdfService.js').PageData} page @param {import('../../lib/ruleEngine.js').MatchInstance[]} hits */
     const notRunningHead = (page, hits) =>
-      hits.filter((inst) => !isRunningHeadText(page, inst, bookBodyFontOf(page)));
+      hits.filter(
+        (inst) =>
+          !isRunningHeadTextAtHome(
+            page,
+            inst,
+            bookBodyFontOf(page),
+            hashiraHome,
+            getPrintStamp(index, page.pageNum),
+          ),
+      );
     const { found, onTitleLine } = locateTocTitle(
       windowPages,
       index,
@@ -359,7 +396,18 @@ export function runTocBodyCheck(
       for (const candidate of candidates) {
         for (const page of windowPages) {
           const inst = findSimilarTitleInstance(page, candidate, headingLines);
-          if (!inst || isRunningHeadText(page, inst, bookBodyFontOf(page))) continue;
+          if (
+            !inst ||
+            isRunningHeadTextAtHome(
+              page,
+              inst,
+              bookBodyFontOf(page),
+              hashiraHome,
+              getPrintStamp(index, page.pageNum),
+            )
+          ) {
+            continue;
+          }
           if (
             isTocSectionLabelTitle(inst.matchedText) &&
             !isTocSectionLabelTitle(candidate)

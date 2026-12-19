@@ -179,6 +179,13 @@ describe('isHashiraCandidate / judgeHashira', () => {
     ).toBe(true);
   });
 
+  it('제목 끝의 느낌표·물음표는 면주 후보로 보고, 문장 부호가 든 본문 줄은 아니다', () => {
+    expect(isHashiraCandidate('핵심 문제는 해결되었습니다!')).toBe(true);
+    expect(isHashiraCandidate('그래서 어쩌라고?')).toBe(true);
+    expect(isHashiraCandidate('주 손을 아래로 내려 자극한다.')).toBe(false);
+    expect(isHashiraCandidate('정말 그럴까? 또 다른 말!')).toBe(false);
+  });
+
   it('같으면 통과, 없으면 판단 안 함, 장이 다르면 chapter, 글자가 다르면 text', () => {
     const expected = {
       title: '1장 2000년대생이 사회와 조직으로 들어올 때',
@@ -465,6 +472,17 @@ describe('surveyHashiraPlacement', () => {
     ]);
     const missing = groups.find((g) => g.hashiraIssue === 'missing-page');
     expect(missing.instances.map((i) => i.printPage)).toEqual([15]);
+    // 묶음 제목은 목차에 있으나 면주에서 빠진 장의 이름(이름표를 뗀 것)
+    expect(missing.label).toBe('산책');
+  });
+
+  it('빠진 쪽이 여러 장에 걸치면 장마다 묶어 그 장 이름을 제목으로 단다', () => {
+    const groups = surveyHashiraPlacement(book({ 9: [], 15: [] }), ranges);
+    const missing = groups.filter((g) => g.hashiraIssue === 'missing-page');
+    expect(missing.map((g) => [g.label, g.tocListedPage])).toEqual([
+      ['바다', 9],
+      ['산책', 15],
+    ]);
   });
 
   it('짝수쪽 부 이름·홀수쪽 장 이름이면 자리를 쪽마다 따로 본다', () => {
@@ -562,6 +580,37 @@ describe('isRunningHeadText', () => {
     expect(isRunningHeadText(page, { index: 0 }, 10)).toBe(false);
     expect(isRunningHeadText(page, { index: 3 }, 10)).toBe(false);
     expect(isRunningHeadText(page, { index: 17 }, null)).toBe(false);
+  });
+
+  it('면주 홈 자리를 알면 그 자리의 작은 글씨만 면주로 본다 — 위쪽 작은 제목은 남긴다', async () => {
+    const { isRunningHeadTextAtHome } = await import('./hashiraEdges.js');
+    const raw = [
+      { str: '들어가는 말', transform: [9, 0, 0, 9, 331, 560] },
+      { str: '본문 첫 줄입니다', transform: [10.5, 0, 0, 10.5, 105, 337], width: 300 },
+      { str: '본문 둘째 줄입니다', transform: [10.5, 0, 0, 10.5, 105, 315], width: 300 },
+      { str: '본문 셋째 줄입니다', transform: [10.5, 0, 0, 10.5, 105, 293], width: 300 },
+      { str: '들어가는 말', transform: [6.2, 0, 0, 6.2, 333, 97] },
+      { str: '7', transform: [12, 0, 0, 12, 368, 96] },
+    ];
+    let text = '';
+    const itemRefs = [];
+    raw.forEach((it, itemIndex) => {
+      if (text) text += '\n';
+      itemRefs.push({ start: text.length, end: text.length + it.str.length, itemIndex });
+      text += it.str;
+    });
+    const page = { pageNum: 9, text, items: raw, itemRefs };
+    const top = { index: 0, matchedText: '들어가는 말' };
+    const bottom = { index: text.lastIndexOf('들어가는 말'), matchedText: '들어가는 말' };
+    const stamp = { pageNum: 9, printStart: 7, printEnd: 7 };
+    const home = {
+      odd: { v: 'bottom', h: 'right' },
+      even: { v: 'bottom', h: 'right' },
+    };
+    expect(isRunningHeadTextAtHome(page, top, 10.5, home, stamp)).toBe(false);
+    expect(isRunningHeadTextAtHome(page, bottom, 10.5, home, stamp)).toBe(true);
+    // 홈 자리를 못 배운 책은 예전 기준 그대로
+    expect(isRunningHeadTextAtHome(page, top, 10.5, null, stamp)).toBe(true);
   });
 });
 

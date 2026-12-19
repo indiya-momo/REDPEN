@@ -14,6 +14,7 @@ import {
   editorialSheetBlankLabel,
   editorialSheetCellLabel,
   editorialSheetFittedText,
+  editorialSheetFlowText,
 } from './editorialSheetLayout.js';
 import {
   EDITORIAL_SHEET_COLS,
@@ -655,5 +656,42 @@ describe('addHeadingDoviras', () => {
     const out = addHeadingDoviras(ranges, pages, index);
     expect(out.some((r) => r.kind === 'dovira')).toBe(false);
     expect(out.find((r) => r.label === '1단계')?.start).toBe(20);
+  });
+});
+
+describe('editorialSheetFlowText', () => {
+  const measure = (text) => [...text].length * 6;
+
+  it('한 띠에 다 들어가면 거기에만 쓴다', () => {
+    expect(
+      editorialSheetFlowText('Chapter 3 | 일본의 함정', [200, 300], measure),
+    ).toEqual(['Chapter 3 | 일본의 함정', '']);
+  });
+
+  it('앞 띠에 넘치면 낱말 사이에서 끊어 다음 줄 띠로 잇는다', () => {
+    expect(
+      editorialSheetFlowText('Chapter 3 | 일본의 함정', [90, 300], measure),
+    ).toEqual(['Chapter 3 | 일본의', '함정']);
+  });
+
+  it('마지막 줄 띠까지 가도 남으면 들어가는 만큼만 두고 …을 붙인다', () => {
+    expect(
+      editorialSheetFlowText('Chapter 3 | 일본의 함정', [90], measure),
+    ).toEqual(['Chapter 3 |…']);
+    expect(
+      editorialSheetFlowText('가나다라마바사아자차', [24, 24], measure),
+    ).toEqual(['가나다라', '마바사…']);
+  });
+
+  it('한 칸짜리 좁은 띠에서도 글자가 안 들어가면 …은 보이게 둔다', () => {
+    expect(editorialSheetFlowText('표1', [10], measure)).toEqual(['…']);
+    expect(editorialSheetFlowText('판권', [10], measure)).toEqual(['…']);
+    expect(editorialSheetFlowText('가나다라마바사', [22], measure)).toEqual(['가나…']);
+  });
+
+  it('띄어쓰기 없는 긴 낱말은 글자 사이에서 끊는다', () => {
+    expect(
+      editorialSheetFlowText('가나다라마바사', [18, 100], measure),
+    ).toEqual(['가나다', '라마바사']);
   });
 });

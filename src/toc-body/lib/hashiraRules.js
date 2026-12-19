@@ -7,6 +7,7 @@ import { tocSectionLabelPrefix } from './tocEntries.js';
 import {
   chapterLabelPrefix,
   compactTitleText,
+  expectedChapterRange,
   normSpace,
   sameLabel,
 } from './chapterRanges.js';
@@ -101,12 +102,30 @@ export function isHashiraCandidate(text, expectedTitle = null) {
   // 짧은·문장 아닌 이름표 없는 가장자리 → 책 제목 후보 (판정에서 통과)
   // 앞 번호의 마침표(「Ⅰ. 바다」)는 문장 부호로 보지 않는다
   const body = splitLeadingEnum(t)?.rest ?? t;
+  // 제목 끝의 느낌표·물음표(「핵심 문제는 해결되었습니다!」)는 제목 부호로 본다.
+  // 안쪽에 문장 부호가 있거나 마침표로 끝나는 줄(「… 자극한다.」)은 본문으로 본다
+  const bodyCore = body.replace(/[!?？！]+$/u, '');
   const compact = t.replace(/\s+/g, '');
   return (
     compact.length >= 2 &&
     compact.length <= 48 &&
-    !/[.。?!？]/.test(body)
+    !/[.。?!？]/.test(bodyCore)
   );
+}
+
+/**
+ * 장 구간에 기대하는 면주 이름 — 목차 제목에서 이름표(「Chapter 1」·「1장」)를 뗀 나머지.
+ * 이름표가 없거나 떼고 나면 비면 제목 그대로.
+ * @param {{ title: string, label?: string }} range
+ */
+export function expectedHashiraName(range) {
+  const title = normSpace(range?.title);
+  const label = normSpace(range?.label);
+  if (!label) return title;
+  const pos = title.toLowerCase().indexOf(label.toLowerCase());
+  if (pos < 0) return title;
+  const rest = normSpace(title.slice(pos + label.length)).replace(/^[\s.:：·-]+/, '');
+  return rest || title;
 }
 
 /**
@@ -376,27 +395,38 @@ export function surveyHashiraPlacement(byPrint, ranges) {
         return h.slot.h !== 'unknown' && domH !== 'unknown' && h.slot.h !== domH;
       });
       if (off.length) {
-        groups.push({
-          find: `toc-hashira:position:${role.key}${keySuffix}`,
-          label,
-          patternKind: 'toc-body',
-          tocStatus: 'mismatch',
-          tocLineIndex: -1,
-          tocHashira: true,
-          hashiraIssue: 'position',
-          hashiraSlot: slotDesc,
-          tocListedPage: off[0].print,
-          instances: off.map((h) =>
-            instOf(
-              h,
-              `${normSpace(h.slot.text)} · ${describeHashiraSlot(
-                parityOf(h),
-                h.slot.v,
-                h.slot.h,
-              )}`,
+        // 장 이름 묶음은 기대 장 구간으로 나눠, 어느 장의 면주가 잘못 놓였는지 그 장 이름으로 보여 준다
+        /** @type {Map<string, { range: ChapterRange | null, hits: typeof off }>} */
+        const byChapter = new Map();
+        for (const h of off) {
+          const range = role.chapter ? expectedChapterRange(ranges, h.print) : null;
+          const key = range ? `${range.start}:${range.title}` : '';
+          if (!byChapter.has(key)) byChapter.set(key, { range, hits: [] });
+          byChapter.get(key).hits.push(h);
+        }
+        for (const chunk of byChapter.values()) {
+          groups.push({
+            find: `toc-hashira:position:${role.key}${keySuffix}${chunk.range ? `:${chunk.range.start}` : ''}`,
+            label: chunk.range ? expectedHashiraName(chunk.range) : label,
+            patternKind: 'toc-body',
+            tocStatus: 'mismatch',
+            tocLineIndex: -1,
+            tocHashira: true,
+            hashiraIssue: 'position',
+            hashiraSlot: slotDesc,
+            tocListedPage: chunk.hits[0].print,
+            instances: chunk.hits.map((h) =>
+              instOf(
+                h,
+                `${normSpace(h.slot.text)} · ${describeHashiraSlot(
+                  parityOf(h),
+                  h.slot.v,
+                  h.slot.h,
+                )}`,
+              ),
             ),
-          ),
-        });
+          });
+        }
       }
 
       const have = new Set(hits.map((h) => h.print));
@@ -410,25 +440,36 @@ export function surveyHashiraPlacement(byPrint, ranges) {
           !exempt(p),
       );
       if (lacking.length) {
-        groups.push({
-          find: `toc-hashira:missing-page:${role.key}${keySuffix}`,
-          label,
-          patternKind: 'toc-body',
-          tocStatus: 'missing',
-          tocLineIndex: -1,
-          tocHashira: true,
-          hashiraIssue: 'missing-page',
-          hashiraSlot: slotDesc,
-          tocListedPage: lacking[0],
-          instances: lacking.map((p) => ({
-            pageNum: byPrint.get(p).pageNum,
-            matchedText: '',
-            startIndex: 0,
-            endIndex: 0,
-            index: p,
-            printPage: p,
-          })),
-        });
+        // 목차에는 있는데 면주에서 빠진 장의 이름을 묶음 제목으로 쓴다
+        /** @type {Map<string, { range: ChapterRange | null, pages: number[] }>} */
+        const byChapter = new Map();
+        for (const p of lacking) {
+          const range = role.chapter ? expectedChapterRange(ranges, p) : null;
+          const key = range ? `${range.start}:${range.title}` : '';
+          if (!byChapter.has(key)) byChapter.set(key, { range, pages: [] });
+          byChapter.get(key).pages.push(p);
+        }
+        for (const chunk of byChapter.values()) {
+          groups.push({
+            find: `toc-hashira:missing-page:${role.key}${keySuffix}${chunk.range ? `:${chunk.range.start}` : ''}`,
+            label: chunk.range ? expectedHashiraName(chunk.range) : label,
+            patternKind: 'toc-body',
+            tocStatus: 'missing',
+            tocLineIndex: -1,
+            tocHashira: true,
+            hashiraIssue: 'missing-page',
+            hashiraSlot: slotDesc,
+            tocListedPage: chunk.pages[0],
+            instances: chunk.pages.map((p) => ({
+              pageNum: byPrint.get(p).pageNum,
+              matchedText: '',
+              startIndex: 0,
+              endIndex: 0,
+              index: p,
+              printPage: p,
+            })),
+          });
+        }
       }
     }
   }

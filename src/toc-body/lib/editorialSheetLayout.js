@@ -252,6 +252,84 @@ export function editorialSheetFittedText(full, short) {
   return String(full || short || '').trim();
 }
 
+const SHEET_ELLIPSIS = '…';
+
+/** 칸에 들어가는 가장 긴 앞부분의 끝 위치 — 낱말 사이(공백)에서 끊는다 */
+function fitCut(text, width, measureText) {
+  let cut = 0;
+  for (let k = 1; k <= text.length; k += 1) {
+    if (measureText(text.slice(0, k).trimEnd()) <= width) cut = k;
+    else break;
+  }
+  if (cut <= 0) return 0;
+  const spaceAt = text.lastIndexOf(' ', cut);
+  if (spaceAt > 0) {
+    const head = text.slice(0, spaceAt).trimEnd();
+    if (head && measureText(head) <= width) cut = spaceAt;
+  }
+  return cut;
+}
+
+/** 마지막 칸에서 넘치는 글 — 들어가는 만큼만 두고 뒤를 …으로 줄인다 */
+function fitWithEllipsis(text, width, measureText) {
+  if (measureText(text) <= width) return text;
+  const ellipsisWidth = measureText(SHEET_ELLIPSIS);
+  if (ellipsisWidth > width) return SHEET_ELLIPSIS;
+  let cut = 0;
+  for (let k = 1; k <= text.length; k += 1) {
+    if (measureText(text.slice(0, k).trimEnd()) + ellipsisWidth <= width) cut = k;
+    else break;
+  }
+  if (cut > 0) {
+    const spaceAt = text.lastIndexOf(' ', cut);
+    if (spaceAt > 0) {
+      const head = text.slice(0, spaceAt).trimEnd();
+      if (head && measureText(head) + ellipsisWidth <= width) cut = spaceAt;
+    }
+  }
+  return `${text.slice(0, cut).trimEnd()}${SHEET_ELLIPSIS}`;
+}
+
+/**
+ * 띠 글을 이어진 띠 칸들(같은 구간의 시작 줄 → 다음 줄 띠…)에 차례로 담는다.
+ * 앞 칸에 다 들어가지 않으면 다음 줄 같은 구간 띠로 이어 쓰고,
+ * 마지막 칸에서도 넘치면 들어가는 만큼만 두고 …을 붙인다 (1칸 띠처럼 좁아도 …은 보이게).
+ * @param {string} text
+ * @param {number[]} widths 글 칸의 안쪽 너비(px) — 이어진 줄 차례
+ * @param {(text: string) => number} measureText
+ * @returns {string[]} widths와 같은 길이 — 칸마다 쓸 글
+ */
+export function editorialSheetFlowText(text, widths, measureText) {
+  const full = String(text ?? '').trim();
+  const out = widths.map(() => '');
+  if (!full || !widths.length) return out;
+  let rest = full;
+  for (let i = 0; i < widths.length; i += 1) {
+    if (!rest) break;
+    const width = Math.max(0, widths[i]);
+    const last = i === widths.length - 1;
+    if (measureText(rest) <= width) {
+      out[i] = rest;
+      rest = '';
+      break;
+    }
+    if (last) {
+      out[i] = fitWithEllipsis(rest, width, measureText);
+      rest = '';
+      break;
+    }
+    const cut = fitCut(rest, width, measureText);
+    if (cut <= 0) continue;
+    out[i] = rest.slice(0, cut).trimEnd();
+    rest = rest.slice(cut).replace(/^\s+/u, '');
+  }
+  if (rest) {
+    const last = widths.length - 1;
+    out[last] = fitWithEllipsis(out[last] ? `${out[last]} ${rest}` : rest, Math.max(0, widths[last]), measureText);
+  }
+  return out;
+}
+
 /**
  * 칸 안에 둘 글. 백면은 「백」, 아니면 4단위·마지막 쪽 숫자.
  * @param {number} page

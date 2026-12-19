@@ -7555,7 +7555,8 @@
   align-items: center;
   min-width: 0;
   height: 100%;
-  padding: 0 4px;
+  /* 1칸 띠(14px)에서도 말줄임표(… 9px)는 보이도록 좌우 여백을 2px로 둔다 */
+  padding: 0 2px;
   overflow: hidden;
   border-radius: 3px 3px 0 0;
   box-sizing: border-box;

@@ -242,14 +242,32 @@ export function readHashiraEdgesByPrintPage(page, stamp) {
  * @param {{ index: number, matchedText?: string, visualItemIndexes?: number[] }} inst
  * @param {number | null} bodyFont 책 본문 글씨 크기 (모르면 판단하지 않는다)
  */
-export function isRunningHeadText(page, inst, bodyFont) {
-  if (!(bodyFont > 0) || !page?.items?.length || !page.itemRefs?.length) return false;
+/**
+ * 찾은 글에 걸린 글 조각들 — 글 순서 색인 범위와 눈에 보이는 줄 색인을 합친다.
+ * @param {import('../../lib/pdfService.js').PageData} page
+ * @param {{ index: number, matchedText?: string, visualItemIndexes?: number[] }} inst
+ */
+function hitItemsOfInstance(page, inst) {
   const from = inst.index;
   const to = from + Math.max(1, String(inst.matchedText ?? '').length);
   /** @type {Set<number>} */
   const idx = new Set(inst.visualItemIndexes ?? []);
-  for (const r of page.itemRefs) if (r.start < to && r.end > from) idx.add(r.itemIndex);
-  const hit = [...idx].map((i) => page.items[i]).filter((it) => it?.str?.trim());
+  for (const r of page.itemRefs ?? []) if (r.start < to && r.end > from) idx.add(r.itemIndex);
+  return [...idx].map((i) => page.items?.[i]).filter((it) => it?.str?.trim());
+}
+
+/**
+ * 글 조각의 가로 너비 — pdf.js width가 없으면 글씨 크기로 어림한다.
+ * @param {{ width?: number, str?: string }} item
+ * @param {number} fs
+ */
+function itemWidthOf(item, fs) {
+  return (item.width ?? 0) > 0 ? item.width : fs * (item?.str?.length ?? 1) * 0.5;
+}
+
+export function isRunningHeadText(page, inst, bodyFont) {
+  if (!(bodyFont > 0) || !page?.items?.length || !page.itemRefs?.length) return false;
+  const hit = hitItemsOfInstance(page, inst);
   if (!hit.length) return false;
   // 글 조각이 모두 본문보다 작아야 면주 (큰 숫자·제목이 섞이면 제목 묶음)
   if (hit.some((it) => !(getTextItemFontSize(it) > 0) || getTextItemFontSize(it) >= bodyFont)) return false;
@@ -265,4 +283,73 @@ export function isRunningHeadText(page, inst, bodyFont) {
     const y = it.transform?.[5] ?? 0;
     return y < lo || y > hi;
   });
+}
+
+/**
+ * 찾은 글이 놓인 면주 자리 — 면주 검사(readHashiraEdgesByPrintPage)와 같은 방법으로 잰다.
+ * 쪽(펼침면이면 글 가로 위치로 인쇄 쪽을 고름) · 위/아래 · 왼/가운데/오른쪽.
+ * @param {import('../../lib/pdfService.js').PageData} page
+ * @param {{ index: number, matchedText?: string, visualItemIndexes?: number[] }} inst
+ * @param {import('./printPageIndex.js').PrintPageStamp} stamp
+ * @returns {{ printPage: number, v: 'top' | 'bottom', h: 'left' | 'center' | 'right' | 'unknown' } | null}
+ */
+export function edgeSlotOfInstance(page, inst, stamp) {
+  const hit = hitItemsOfInstance(page, inst);
+  const items = (page?.items ?? []).filter((it) => it.str?.trim());
+  if (!hit.length || !items.length || !stamp) return null;
+  const single = stamp.printStart === stamp.printEnd;
+  const mid = single ? null : stamp.splitX ?? pageContentMidX(page);
+  /** @param {number} x */
+  const printAt = (x) =>
+    single
+      ? stamp.printStart
+      : printPageAtX(stamp, x) ??
+        (mid == null || x < mid ? stamp.printStart : stamp.printEnd);
+  const ys = items.map((it) => it.transform?.[5] ?? 0);
+  const yMin = Math.min(...ys);
+  const yMax = Math.max(...ys);
+  const lineY = Math.max(...hit.map((it) => it.transform?.[5] ?? 0));
+  const v = lineY >= (yMin + yMax) / 2 ? 'top' : 'bottom';
+  const x0 = Math.min(...hit.map((it) => it.transform?.[4] ?? 0));
+  const x1 = Math.max(
+    ...hit.map((it) => (it.transform?.[4] ?? 0) + itemWidthOf(it, getTextItemFontSize(it))),
+  );
+  const cx = (x0 + x1) / 2;
+  const printPage = printAt(cx);
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const it of items) {
+    if (printAt(itemCenterX(it)) !== printPage) continue;
+    const ix0 = it.transform?.[4] ?? 0;
+    lo = Math.min(lo, ix0);
+    hi = Math.max(hi, ix0 + itemWidthOf(it, getTextItemFontSize(it)));
+  }
+  /** @type {'left' | 'center' | 'right' | 'unknown'} */
+  let h = 'unknown';
+  if (Number.isFinite(lo) && hi > lo) {
+    const rel = (cx - lo) / (hi - lo);
+    h = rel < 0.35 ? 'left' : rel > 0.65 ? 'right' : 'center';
+  }
+  return { printPage, v, h };
+}
+
+/**
+ * 찾은 글이 이 책의 면주 홈 자리에 놓인 글인가 — 제목 후보에서 뺄 면주인지.
+ * 홈 자리(learnHashiraHome)를 알면 작은 글씨라도 홈 자리(홀/짝 × 위·아래 × 좌·우)에 있을 때만 면주로 본다.
+ * 홈 자리를 못 배운 책(home 없음)은 예전 기준(isRunningHeadText)만으로 판단한다.
+ * @param {import('../../lib/pdfService.js').PageData} page
+ * @param {{ index: number, matchedText?: string, visualItemIndexes?: number[] }} inst
+ * @param {number | null} bodyFont
+ * @param {Record<'odd' | 'even', { v: 'top' | 'bottom', h: 'left' | 'center' | 'right' | 'unknown' }> | null} home
+ * @param {import('./printPageIndex.js').PrintPageStamp | null} [stamp]
+ */
+export function isRunningHeadTextAtHome(page, inst, bodyFont, home, stamp = null) {
+  if (!isRunningHeadText(page, inst, bodyFont)) return false;
+  if (!home || !stamp) return true;
+  const slot = edgeSlotOfInstance(page, inst, stamp);
+  if (!slot) return true;
+  const want = home[slot.printPage % 2 ? 'odd' : 'even'];
+  if (!want) return true;
+  if (slot.v !== want.v) return false;
+  return slot.h === 'unknown' || want.h === 'unknown' || slot.h === want.h;
 }
