@@ -11,7 +11,7 @@ const MARK_RANK = { hashira: 1, missing: 2, mismatch: 3 };
 const MARK_TIP = {
   mismatch: TOC_STATUS_LABELS.mismatch,
   missing: TOC_STATUS_LABELS.missing,
-  hashira: '면주(하시라)',
+  hashira: '하시라',
 };
 
 /**

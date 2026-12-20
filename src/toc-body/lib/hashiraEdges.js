@@ -96,19 +96,31 @@ export function readEdgeLines(page) {
     const parts = [...line.members, ...spaces];
     parts.sort((a, b) => a.x0 - b.x0 || (a.str.trim() ? 1 : 0) - (b.str.trim() ? 1 : 0));
     const isSymbol = (t) => /^[^\p{L}\p{N}]+$/u.test(t);
-    /** @type {string[][]} 멀리 떨어진 덩이(다른 쪽의 쪽 번호 등)는 따로 */
+    /** @type {{ text: string, x0: number, x1: number }[]} 멀리 떨어진 덩이(다른 쪽의 쪽 번호 등)는 따로 */
     const runs = [];
     let out = '';
+    let runX0 = null;
+    let runX1 = null;
     let prev = null;
     let pendingSpace = false;
+    const pushRun = () => {
+      if (!out) return;
+      runs.push({
+        text: out,
+        x0: runX0 ?? 0,
+        x1: runX1 ?? 0,
+      });
+      out = '';
+      runX0 = null;
+      runX1 = null;
+    };
     for (const p of parts) {
       if (!p.str.trim()) {
         pendingSpace = true;
         continue;
       }
       if (prev && p.x0 - prev.x1 >= EDGE_X_GAP) {
-        runs.push(out);
-        out = '';
+        pushRun();
         prev = null;
         pendingSpace = false;
       }
@@ -122,19 +134,32 @@ export function readEdgeLines(page) {
         if (spaced) out += ' ';
       }
       out += p.str;
+      runX0 = runX0 == null ? p.x0 : Math.min(runX0, p.x0);
+      runX1 = runX1 == null ? p.x1 : Math.max(runX1, p.x1);
       prev = p;
       pendingSpace = false;
     }
-    runs.push(out);
+    pushRun();
     // 쪽 번호만인 덩이는 뺀다
-    const kept = runs.map((r) => normSpace(r)).filter((r) => r && !/^\d{1,4}$/.test(r));
-    return kept.join(' ');
+    const kept = runs
+      .map((r) => ({ ...r, text: normSpace(r.text) }))
+      .filter((r) => r.text && !/^\d{1,4}$/.test(r.text));
+    const shown = kept.map((r) => r.text).join(' ');
+    if (!kept.length) return { shown, x0: NaN, x1: NaN };
+    return {
+      shown,
+      x0: Math.min(...kept.map((r) => r.x0)),
+      x1: Math.max(...kept.map((r) => r.x1)),
+    };
   };
   const flush = () => {
     if (!cur) return;
+    const info = shownLineText(cur);
     lines.push({
       text: normSpace(cur.parts.join('')),
-      shown: shownLineText(cur),
+      shown: info.shown,
+      shownX0: info.x0,
+      shownX1: info.x1,
       x: (cur.x0 + cur.x1) / 2,
       y: cur.y,
       x0: cur.x0,
@@ -147,6 +172,9 @@ export function readEdgeLines(page) {
     if (
       cur &&
       Math.abs(cur.y - it.y) <= EDGE_LINE_SLACK &&
+      // 줄의 조각은 왼쪽→오른쪽 차례로 이어야 한다 (y가 조금 달라 소팅에서 뒤로 밀린
+      // 반대쪽 면 쪽 번호가 음수 간격으로 같은 줄에 섞이지 않게)
+      it.x0 >= cur.x0 - 2 &&
       it.x0 - cur.x1 < EDGE_X_GAP
     ) {
       cur.parts.push(it.str);
@@ -184,7 +212,11 @@ export function readHashiraEdgesByPrintPage(page, stamp) {
     });
   }
   const single = stamp.printStart === stamp.printEnd;
-  const mid = single ? null : stamp.splitX ?? pageContentMidX(page);
+  // 펼침면 가운데 금 — 쪽 너비를 알면 정확히 반으로 나눈다(한쪽이 거의 빈 쪽에서도 자리 판정이 흔들리지 않게)
+  const mid = single
+    ? null
+    : stamp.splitX ??
+      (Number.isFinite(page.width) ? page.width / 2 : pageContentMidX(page));
   /** @param {number} x */
   const printAt = (x) =>
     single
@@ -193,6 +225,40 @@ export function readHashiraEdgesByPrintPage(page, stamp) {
         (mid == null || x < mid ? stamp.printStart : stamp.printEnd);
 
   const items = (page.items ?? []).filter((it) => it.str?.trim());
+  let pageLo = Infinity;
+  let pageHi = -Infinity;
+  for (const it of items) {
+    const x0 = it.transform?.[4] ?? 0;
+    const x1 = x0 + 2 * (itemCenterX(it) - x0);
+    pageLo = Math.min(pageLo, x0);
+    pageHi = Math.max(pageHi, x1);
+  }
+  /** 인쇄 쪽마다 지면 가로 범위 — 글자가 적은 쪽(빈 쪽 면주)에서도 자리를 안정되게 재려고 */
+  const pageWidth = Number.isFinite(page.width) ? page.width : null;
+  /** @type {Map<number, { lo: number, hi: number }>} */
+  const pageBounds = new Map();
+  for (let p = stamp.printStart; p <= stamp.printEnd; p += 1) {
+    if (single) {
+      pageBounds.set(
+        p,
+        pageWidth != null ? { lo: 0, hi: pageWidth } : { lo: pageLo, hi: pageHi },
+      );
+    } else if (p === stamp.printStart) {
+      pageBounds.set(
+        p,
+        pageWidth != null && mid != null
+          ? { lo: 0, hi: mid }
+          : { lo: pageLo, hi: mid ?? pageHi },
+      );
+    } else {
+      pageBounds.set(
+        p,
+        pageWidth != null && mid != null
+          ? { lo: mid, hi: pageWidth }
+          : { lo: mid ?? pageLo, hi: pageHi },
+      );
+    }
+  }
   for (const it of items) {
     const cell = out.get(printAt(itemCenterX(it)));
     if (!cell) continue;
@@ -207,20 +273,42 @@ export function readHashiraEdgesByPrintPage(page, stamp) {
   }
 
   for (const edge of readEdgeLines(page)) {
-    const cell = out.get(printAt(edge.x));
+    const printPage = printAt(edge.x);
+    const cell = out.get(printPage);
     if (!cell) continue;
-    const text = stripTrailingHashiraPage(edge.text);
+    const shownText = stripTrailingHashiraPage(edge.shown ?? edge.text);
+    let text = stripTrailingHashiraPage(edge.text);
+    // 펼침면 쪽 번호가 붙어 뽑힌 줄(「…!468469」)은 shown 기준으로 정리한 글을 쓴다
+    if (/\d$/.test(text) && !/\d$/.test(shownText)) text = normSpace(shownText);
     cell.edgeTexts.push(text);
     // 쪽 번호가 있는 쪽만 본문 쪽으로 본다 (판권·도비라는 보통 쪽 번호가 없다)
-    if (isPageNumberOnly(edge.text) || text !== normSpace(edge.text)) cell.hasFolio = true;
+    const rawShown = edge.shown ?? edge.text;
+    if (
+      isPageNumberOnly(edge.text) ||
+      text !== normSpace(edge.text) ||
+      shownText !== normSpace(rawShown)
+    ) {
+      cell.hasFolio = true;
+    }
     if (!isHashiraCandidate(text, null)) continue;
     /** @type {HashiraSlot['h']} */
     let h = 'unknown';
-    if (items.length && cell.hi > cell.lo) {
-      const rel = (edge.x - cell.lo) / (cell.hi - cell.lo);
-      h = rel < 0.35 ? 'left' : rel > 0.65 ? 'right' : 'center';
+    const box = pageBounds.get(printPage);
+    const hx = Number.isFinite(edge.shownX0) ? (edge.shownX0 + edge.shownX1) / 2 : edge.x;
+    // 쪽 너비를 알면 지면 전체(왼쪽 면 0~가운데, 오른쪽 면 가운데~너비) 기준으로 잰다.
+    // 글자가 많은 쪽에 휘둘리지 않고, 긴 하시라가 오른쪽 정렬이어도 가운데가 되는 일이 없다.
+    const lo = pageWidth != null ? box?.lo : cell.lo;
+    const hi = pageWidth != null ? box?.hi : cell.hi;
+    if (Number.isFinite(lo) && Number.isFinite(hi) && hi > lo) {
+      const rel = (hx - lo) / (hi - lo);
+      h =
+        rel < (pageWidth != null ? 0.42 : 0.35)
+          ? 'left'
+          : rel > (pageWidth != null ? 0.58 : 0.65)
+            ? 'right'
+            : 'center';
     }
-    cell.slots.push({ text, shown: stripTrailingHashiraPage(edge.shown ?? edge.text), v: edge.side, h });
+    cell.slots.push({ text, shown: shownText, v: edge.side, h });
   }
   /** @type {Map<number, HashiraPageEdges>} */
   const res = new Map();

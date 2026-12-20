@@ -16,7 +16,7 @@ function group(tocStatus, extra = {}) {
 }
 
 describe('buildTocBodyResultSections', () => {
-  it('순서는 일치 · 누락 · 수정 권고 · 불일치 예상 · 면주(하시라)이다', () => {
+  it('순서는 일치 · 누락 · 수정 권고 · 불일치 예상 · 하시라(면주)이다', () => {
     const sections = buildTocBodyResultSections([
       group('mismatch', { label: '불일치' }),
       group('match', { label: '권고', tocAdvice: 'suffix' }),
@@ -41,7 +41,7 @@ describe('buildTocBodyResultSections', () => {
       '누락',
       '수정 권고',
       '불일치 예상',
-      '면주(하시라)',
+      '하시라(면주)',
     ]);
     expect(sections.find((s) => s.id === 'match')?.groups.map((g) => g.label)).toEqual([
       '맞음',

@@ -500,6 +500,22 @@ export function judgeHashira(hashira, expected) {
     ),
   );
   if (rest && sameText(found, rest)) return null;
+  // 하시라에서 이름표를 떼고 남은 제목(「1장. E.A.S.Y…」 → 「E.A.S.Y…」)
+  const labelEsc = foundLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const foundRest = normSpace(
+    found
+      .replace(new RegExp(`^${labelEsc}\\.?\\s*`, 'u'), '')
+      .replace(/^[\s.:：·\-—]+/u, ''),
+  );
+  // 주제목만 찍고 목차 제목의 부제를 뺀 하시라면 통과 (예: 목차 「1장 E.A.S.Y.가 … 규칙적인 일과에 적응하기」 ↔ 하시라 「1장. E.A.S.Y.가 …」)
+  if (foundRest && rest) {
+    const rWords = normSpace(rest).split(' ');
+    const fWords = normSpace(foundRest).split(' ');
+    if (fWords.length <= rWords.length && fWords.every((w, i) => w === rWords[i])) {
+      return null;
+    }
+  }
+  if (foundRest && sameText(foundRest, rest)) return null;
   // 이름표 없음 → 책 제목 등으로 보고 통과
   if (!foundLabel) return null;
   // 이름표는 맞는데 뒤가 다름

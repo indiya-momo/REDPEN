@@ -103,17 +103,18 @@ export function runHashiraCheck(
     if (onDovira) slotsByPrint.delete(printPage);
   }
   for (const [printPage, cell] of slotsByPrint) {
-    const homeSlots = home
-      ? cell.slots.filter((slot) => isAtHome(slot, printPage, home))
-      : cell.slots;
-    const edgeTexts = home ? homeSlots.map((slot) => slot.text) : cell.edgeTexts;
+    // filterHashiraSlots가 이미 홈 자리 글이거나 여러 쪽 되풀이되는 글(짝수쪽 책 제목 등)만 남겼다.
+    // 여기서 홈 자리로 다시 거르면, 장 이름이 한쪽 면에만 있는 책(홀수쪽 장 이름·짝수쪽 책 제목)에서
+    // 반대쪽 고정 면주가 통째로 빠진다.
+    const pageSlots = cell.slots;
+    const edgeTexts = pageSlots.map((slot) => slot.text);
     const found = pickPageHashira(
       edgeTexts,
       expectedChapterRange(ranges, printPage)?.title ?? null,
     );
     // 띄어쓰기가 살아 있는 shown 글(없으면 text) — 붙여 뽑힌 면주도 이름표를 알아보고 보여 주기 좋게
     const foundSlot =
-      homeSlots.find((slot) => slot.text === found) ??
+      pageSlots.find((slot) => slot.text === found) ??
       (cell.slots ?? []).find((slot) => slot.text === found);
     const shown = foundSlot?.shown || found;
     const expected = expectedChapterRange(ranges, printPage, shown);

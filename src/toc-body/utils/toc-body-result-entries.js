@@ -47,7 +47,7 @@ export function buildTocBodyResultSections(tocBodyResults) {
       '불일치 예상',
       (g) => !isHashiraGroup(g) && g.tocStatus === 'mismatch',
     ],
-    ['hashira', '면주(하시라)', isHashiraGroup],
+    ['hashira', '하시라(면주)', isHashiraGroup],
   ];
   return specs
     .map(([id, label, pred]) => ({

@@ -167,7 +167,7 @@ function TocBodyResultCard({
           ) : null}
           {group.tocHashira && group.hashiraIssue === 'position' ? (
             <p className="toc-result-missing-hint">
-              면주 자리가 다릅니다 (기준: {group.hashiraSlot}) ·{' '}
+              하시라 자리가 다릅니다 (기준: {group.hashiraSlot}) ·{' '}
               {group.instances
                 .map((i) => `${i.printPage}쪽 ${i.matchedText}`)
                 .join(', ')}
@@ -175,7 +175,7 @@ function TocBodyResultCard({
           ) : null}
           {group.tocHashira && group.hashiraIssue === 'missing-page' ? (
             <p className="toc-result-missing-hint">
-              면주가 없는 쪽입니다 (기준: {group.hashiraSlot})
+              하시라가 없는 쪽입니다 (기준: {group.hashiraSlot})
             </p>
           ) : null}
           {group.tocMismatchReason === 'body-mention-only' ? (
