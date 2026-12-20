@@ -211,7 +211,12 @@ export function readHashiraEdgesByPrintPage(page, stamp) {
       hi: -Infinity,
     });
   }
-  const single = stamp.printStart === stamp.printEnd;
+  // 쪽 크기가 한 쪽 모양(세로형)이면 펼침면으로 잡힌 번호(예: 마지막 496-497)라도 한 쪽으로 본다
+  const pageShapeSingle =
+    Number.isFinite(page.width) &&
+    Number.isFinite(page.height) &&
+    page.width <= page.height * 1.15;
+  const single = stamp.printStart === stamp.printEnd || pageShapeSingle;
   // 펼침면 가운데 금 — 쪽 너비를 알면 정확히 반으로 나눈다(한쪽이 거의 빈 쪽에서도 자리 판정이 흔들리지 않게)
   const mid = single
     ? null
