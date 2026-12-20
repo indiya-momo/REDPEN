@@ -9,6 +9,7 @@
  */
 import { extractPdfHeadingLines } from '../../lib/pdfHeadingExtract.js';
 import { locateTocTitle } from './locateTocTitle.js';
+import { pageLeaves } from './spreadLeaves.js';
 import { bookBodyFontOf, rememberBookBodyFont } from './titleLine.js';
 import {
   isRunningHeadTextAtHome,
@@ -35,7 +36,11 @@ import {
   stripBodyFootnoteMarks,
   titleLooseKey,
 } from './titleNotation.js';
-import { normalizeCompareText, tocTitleSimilarity } from './titleCompare.js';
+import {
+  normalizeCompareText,
+  TOC_MISMATCH_SIMILARITY_THRESHOLD,
+  tocTitleSimilarity,
+} from './titleCompare.js';
 import { classifyTocTitle, findCaseDifference } from './titleJudge.js';
 import {
   TOC_NEAR_TITLE_SIMILARITY,
@@ -494,6 +499,55 @@ export function runTocBodyCheck(
           tailRe && page
             ? findFirstValidTitleOnPages([page], tailRe, tail, headingLines, undefined, 'both', leadMarkers)
             : [];
+        // 덧붙은 말이 그 쪽에 없으면, 앞 낱말만 같은 제목을 잡기 전에
+        // 다른 쪽의 거의 같은 제목(90% 이상)을 찾아 불일치로 둔다
+        // (예: 목차 「6가지 원인 중에 무엇이 먼저인가?」 ↔ 본문 「6가지 원인 중 무엇이 먼저인가?」)
+        if (!tailFound.length) {
+          let nearFull = null;
+          let nearFullSim = TOC_MISMATCH_SIMILARITY_THRESHOLD;
+          let nearFullTitle = tocTitle;
+          for (const cand of candidates) {
+            for (const pg of windowPages) {
+              if (pg.pageNum === r.found[0].pageNum) continue;
+              const inst = findSimilarTitleInstance(pg, cand, headingLines);
+              if (!inst) continue;
+              if (
+                isRunningHeadTextAtHome(
+                  pg,
+                  inst,
+                  bookBodyFontOf(pg),
+                  hashiraHome,
+                  getPrintStamp(index, pg.pageNum),
+                )
+              ) {
+                continue;
+              }
+              if (
+                isTocSectionLabelTitle(inst.matchedText) &&
+                !isTocSectionLabelTitle(cand)
+              ) {
+                continue;
+              }
+              if (isTocSectionLabelHeadFragment(inst.matchedText, cand)) continue;
+              const sim = tocTitleSimilarity(cand, inst.matchedText);
+              if (sim >= nearFullSim && (!nearFull || sim > nearFullSim)) {
+                nearFull = inst;
+                nearFullSim = sim;
+                nearFullTitle = cand;
+              }
+            }
+          }
+          if (nearFull) {
+            best = {
+              title: nearFullTitle,
+              found: [nearFull],
+              status: 'mismatch',
+              score: 1,
+              onTitleLine: true,
+            };
+            break;
+          }
+        }
         best = { ...r, title: tocTitle };
         if (!tailFound.length) missingSuffix = tail;
         break;
@@ -631,6 +685,87 @@ export function runTocBodyCheck(
           : caseAdvice ?? extraAdvice ?? undefined,
     });
   });
+
+  // 목차에 쪽수 없는 꼭지를 못 찾았으면, 앞뒤 꼭지 사이에서 낱말이 겹치는 제목 줄을 찾아
+  // 누락 대신 「목차/본문 제목 다름」 불일치 후보로 둔다 (예: 「애덤, 악몽 같은 아기」 ↔ 「제 아기가 악몽이에요」)
+  {
+    const byIndex = new Map(groups.map((g) => [g.tocLineIndex, g]));
+    /** @param {TocBodyGroup | undefined} g */
+    const leafPrintPageOfGroup = (g) => {
+      const inst = g?.instances?.[0];
+      if (!inst) return null;
+      const st = getPrintStamp(index, inst.pageNum);
+      const pg = pages.find((p) => p.pageNum === inst.pageNum);
+      return printedLeafOfTitle(st, pg, inst);
+    };
+    for (const g of groups) {
+      if (g.tocStatus !== 'missing' || g.tocListedPage != null || g.instances.length) {
+        continue;
+      }
+      let prevPage = null;
+      let nextPage = null;
+      for (let j = g.tocLineIndex - 1; j >= 0; j -= 1) {
+        const p = leafPrintPageOfGroup(byIndex.get(j));
+        if (p != null) {
+          prevPage = p;
+          break;
+        }
+      }
+      for (let j = g.tocLineIndex + 1; j < entries.length; j += 1) {
+        const p = leafPrintPageOfGroup(byIndex.get(j));
+        if (p != null) {
+          nextPage = p;
+          break;
+        }
+      }
+      if (prevPage == null && nextPage == null) continue;
+      const TOKEN_STOPWORDS = new Set([
+        '같은', '위한', '대한', '어떤', '이런', '그런', '저런', '모든', '가장',
+        '다음', '여러', '통해', '관한', '관해', '대해', '따라', '때문',
+      ]);
+      const tokens = String(g.label ?? '')
+        .split(/[\s,，·ㆍ:：;；?!?!"'“”‘’()[\]{}]+/u)
+        .map((s) => s.replace(/\s+/g, ''))
+        .filter((s) => [...s].length >= 2 && !TOKEN_STOPWORDS.has(s));
+      if (tokens.length < 2) continue;
+      /** @type {{ hits: number, page: import('../../lib/pdfService.js').PageData, text: string } | null} */
+      let picked = null;
+      for (const pg of searchPages) {
+        const st = getPrintStamp(index, pg.pageNum);
+        for (const leaf of pageLeaves(pg, st)) {
+          if (prevPage != null && leaf.printPage <= prevPage) continue;
+          if (nextPage != null && leaf.printPage >= nextPage) continue;
+          for (const line of String(leaf.text ?? '').split('\n')) {
+            const text = line.trim();
+            if (text.length < 3 || text.length > 40) continue;
+            const flat = text.replace(/\s+/g, '');
+            let hits = 0;
+            for (const tok of tokens) {
+              if (flat.includes(tok)) hits += 1;
+            }
+            if (hits >= 2 && (!picked || hits > picked.hits)) {
+              picked = { hits, page: pg, text };
+            }
+          }
+        }
+      }
+      if (!picked) continue;
+      const idxInPage = String(picked.page.text ?? '').indexOf(picked.text);
+      g.tocStatus = 'mismatch';
+      g.groupDisplayLabel = TOC_STATUS_LABELS.mismatch;
+      g.instances = [
+        {
+          find: `toc-body:${picked.text}`,
+          replace: picked.text,
+          matchedText: picked.text,
+          suggestedText: picked.text,
+          pageNum: picked.page.pageNum,
+          index: idxInPage >= 0 ? idxInPage : 0,
+        },
+      ];
+      g.outlineHint = null;
+    }
+  }
 
   // 기호·로마 숫자 표기 — 책 한 권 안에서 섞여 있으면 소수 쪽만 불일치 예상
   for (const [group, kind] of findNotationOutliers(groups)) {

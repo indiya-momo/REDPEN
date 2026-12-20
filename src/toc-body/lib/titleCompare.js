@@ -18,6 +18,8 @@ export const TOC_MISMATCH_SIMILARITY_THRESHOLD = 0.9;
  */
 export function similarityKeyForToc(s) {
   return normalizeCompareText(s)
+    // 가운뎃점은 글꼴·조판에 따라 ·ㆍ・• 로 다르게 추출된다 — 모두 같은 표시로 본다
+    .replace(/[ㆍ・•]/g, '·')
     .replace(/[.…··\u2024-\u2027]/g, '')
     .replace(/\s+/g, '');
 }

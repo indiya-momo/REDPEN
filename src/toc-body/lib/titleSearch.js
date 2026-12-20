@@ -120,7 +120,11 @@ function buildLatinTokenPattern(token) {
 
   // 「5단계로」처럼 한글이 섞인 낱말 — 자간 넓힌 PDF(5 단 계 로)도 찾기
   if (/[가-힣]/u.test(token)) {
-    return `${buildHangulSyllablePattern(token)}\\.?`;
+    // 낱말 안의 가운뎃점은 종류(·ㆍ・•)가 달라도 같은 표시로 찾는다
+    const pattern = [...token]
+      .map((c) => (/[·ㆍ・•]/u.test(c) ? '[·ㆍ・•]' : escapeRegex(c)))
+      .join(TOC_SYLLABLE_GAP);
+    return `${pattern}\\.?`;
   }
 
   return `${escapeRegex(token)}\\.?`;
@@ -157,7 +161,7 @@ function buildWordPattern(word) {
 
 /** 목차·본문 제목 — 한글 어절 사이 조사·구둣점(분위기와 경제, 분위기·경제 등) */
 const TOC_HANGUL_PART_BRIDGE =
-  String.raw`(?:[와과]\s*|[·•・/]\s*|[,，]\s*)`;
+  String.raw`(?:[와과]\s*|[·ㆍ•・/]\s*|[,，]\s*)`;
 
 /** 어절 사이 — 띄어쓰기·줄바꿈 또는 제목 기호(콜론 등) 1개 이상 */
 const TOC_SPACE_OR_SYMBOL = String.raw`(?:[ \t   -   　​﻿\r\n]|${TITLE_SYMBOL_CLASS})`;
@@ -475,6 +479,8 @@ export function findBodyTitleExtension(page, inst) {
   if (!page || !inst?.matchedText) return null;
   const src = String(page.text ?? '');
   const end = sourceEndOfMatch(src, inst.index, inst.matchedText);
+  // 찾은 제목이 그 위치 글과 실제로 맞지 않으면(펼침면 글 섞임 등) 덧말을 따지지 않는다
+  if (end < 0) return null;
   const lineStart = src.lastIndexOf('\n', Math.max(0, end - 1)) + 1;
   let lineEnd = src.indexOf('\n', end);
   if (lineEnd < 0) lineEnd = src.length;
@@ -507,7 +513,7 @@ function sourceEndOfMatch(src, index, matched) {
   for (const ch of matched) {
     if (/\s/u.test(ch)) continue;
     while (pos < src.length && /\s/u.test(src[pos])) pos += 1;
-    if (src[pos] !== ch) return index + matched.length;
+    if (src[pos] !== ch) return -1;
     pos += 1;
   }
   return pos;

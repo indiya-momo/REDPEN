@@ -75,7 +75,8 @@ export function romanToAscii(s) {
  * @param {string} s
  */
 export function titleNotationKey(s) {
-  const text = String(s ?? '');
+  // ㆍ(U+318D)는 유니코드에서 한글 낱자(글자)로 분류돼 기호 정리에서 빠지므로 가운뎃점으로 바꿔 둔다
+  const text = String(s ?? '').replace(/[ㆍ・•]/g, '·');
   // 내용 기호 덩어리(○○○)는 남기고 나머지 기호는 빈칸으로
   let out = '';
   let last = 0;
@@ -115,6 +116,10 @@ export function notationSignature(s, kind) {
       .filter((c) => /[^\p{L}\p{N}\s]/u.test(c) && !ALL_SYMBOL_CHARS.includes(c))
       .join('');
   }
+  if (kind.id === 'middot') {
+    // 가운뎃점 글자는 종류가 달라도(·ㆍ・•) 같은 표기로 센다
+    return [...text].filter((c) => kind.chars.includes(c)).map(() => '·').join('');
+  }
   return [...text].filter((c) => kind.chars.includes(c)).join('');
 }
 
@@ -146,6 +151,31 @@ export function stripBodyFootnoteMarks(text) {
  * @param {G[]} groups
  * @returns {Map<G, NotationKind>} 불일치로 바꿔야 할 항목과 그 표기 종류
  */
+/**
+ * 본문 제목 양끝에 딸려 온 장식·잘못 붙은 기호를 떼어 낸다.
+ * 목차 제목 양끝에 있는 기호 종류만 남긴다(예: 「…필요해요!♥」의 ♥, 「…무엇인가?‘」의 ‘).
+ * @param {string} body
+ * @param {string} tocLabel
+ */
+function trimBodyEdgeNoise(body, tocLabel) {
+  const sym = /[^\p{L}\p{N}\s]/u;
+  const toc = String(tocLabel ?? '').trim();
+  const tocLead = (toc.match(/^[^\p{L}\p{N}\s]+/u) ?? [''])[0];
+  const tocTrail = (toc.match(/[^\p{L}\p{N}\s]+$/u) ?? [''])[0];
+  const chars = [...String(body ?? '').trim()];
+  while (chars.length && sym.test(chars[0]) && !tocLead.includes(chars[0])) {
+    chars.shift();
+  }
+  while (
+    chars.length &&
+    sym.test(chars[chars.length - 1]) &&
+    !tocTrail.includes(chars[chars.length - 1])
+  ) {
+    chars.pop();
+  }
+  return chars.join('').trim();
+}
+
 export function findNotationOutliers(groups) {
   /** @type {Map<G, NotationKind>} */
   const outliers = new Map();
@@ -159,7 +189,10 @@ export function findNotationOutliers(groups) {
       const rawBody = group.instances[0]?.matchedText;
       if (rawBody == null) continue;
       // 본문 제목의 각주 번호(「…1) 총량」)는 표기 방식이 아니다
-      const body = stripBodyFootnoteMarks(rawBody);
+      const body = trimBodyEdgeNoise(
+        stripBodyFootnoteMarks(rawBody),
+        group.label,
+      );
       const toc = notationSignature(group.label, kind);
       const found = notationSignature(body, kind);
       if (!toc && !found) continue;
