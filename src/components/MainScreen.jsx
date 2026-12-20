@@ -1775,7 +1775,10 @@ export default function MainScreen({
   const showSpellingResultsSlot = tabCheckDone;
   const unifyAllCheckResultOpen = isUnifyAllCheckResultOpen({
     tabCheckDone,
-    lastRunIncludesUnify,
+    // 찾기까지 끝나 건수가 올라왔으면 onCompleted 상태가 늦어도 ⑤ 칸을 연다
+    lastRunIncludesUnify:
+      lastRunIncludesUnify ||
+      Boolean(ruleCheck.lastAllCheckRan?.unify && unifyFindStats.searched),
   });
   const unifyHeaderToggleRef = useRef(
     /** @type {((nextVisible: boolean) => void) | null} */ (null),
@@ -1784,7 +1787,9 @@ export default function MainScreen({
   const runAllCheckWithSelection = useCallback(() => {
     setConsistencyFocus('rules');
     setLastConsistencyPane('rules');
-    const includeUnify = unifyHeaderAllVisible;
+    // ⑤ 헤더 체크박스는 결과 PDF 표시 전용 — 자동 검수의 ⑤ 포함 여부와 묶지 않는다
+    // (결과에서 표시를 끄면 다음 자동 검수에서 ⑤가 통째로 빠지던 문제).
+    const includeUnify = true;
     allCheckRunningRef.current = true;
     allCheckUnifyFindingsRef.current = 0;
     // 취소·중단되면 바꾸지 않는다 — 검수가 실제로 끝났을 때만 ⑤ 포함 여부를 바꾼다.
