@@ -1,5 +1,7 @@
 # Cursor project rules (작업 폴더: 바탕화면 `main_renew`)
 
+Claude Code는 루트 `CLAUDE.md`(이 문서들과 같은 내용 요약)와, `src/lib/`·`src/lib/kiwiMorph/`·`src/lib/bareunMorph/`·`src/toc-body/`의 폴더별 `CLAUDE.md`를 읽는다. `always-core.mdc`를 고치면 루트 `CLAUDE.md`도 같이 고친다.
+
 ## 항상 적용 (`alwaysApply: true`)
 
 | 파일 | 내용 |
