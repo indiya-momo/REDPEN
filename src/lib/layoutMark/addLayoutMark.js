@@ -49,7 +49,9 @@ export function appendLayoutMark(marks, input, page) {
     });
   }
   if (!hit) return null;
-  const before = text.slice(Math.max(0, hit.start - 8), hit.start);
+  // 앞 문맥은 같은 줄 안에서만 — 줄 머리 들여쓰기가 앞 줄 제목·본문과 엉키지 않게
+  const lineStart = Math.max(0, text.lastIndexOf('\n', hit.start - 1) + 1);
+  const before = text.slice(Math.max(lineStart, hit.start - 8), hit.start);
   const after = hit.w;
   /** @type {import('./layoutMarkTypes.js').LayoutMark} */
   const row = {
