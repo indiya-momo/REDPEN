@@ -79,7 +79,7 @@ export default function SpellingCheckConfirmContent({
         </p>
       )}
       <p className="app-dialog__confirm-line app-dialog__confirm-line--question">
-        검수를 진행할까요?
+        검수를 시작할까요?
       </p>
     </>
   );

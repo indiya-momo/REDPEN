@@ -75,11 +75,11 @@ export function formatSpellingCheckConfirmMessage({
     ? ''
     : `편집자 검토 필요(${cautionActive}/${cautionTotal}), 맞춤법 규칙(${builtinTotal}/${builtinActive})${loanwordPart}\n`;
   return (
-    `[맞춤법 검수 진행]\n` +
+    `[자동 검수 진행]\n` +
     `${formatSpellingCheckQuotaAvailabilityLine(remaining, dailyRemaining, bonusRemaining)}\n` +
     criteriaLine +
     `\n` +
-    '검수를 진행할까요?'
+    '검수를 시작할까요?'
   );
 }
 
@@ -99,10 +99,10 @@ export function formatSpellingCheckConfirmMessageWithoutQuota(counts) {
     ? ''
     : `편집자 검토 필요(${counts.cautionActive}/${counts.cautionTotal}), 맞춤법 규칙(${counts.builtinTotal}/${counts.builtinActive})${loanwordPart}\n`;
   return (
-    `[맞춤법 검수 진행]\n` +
+    `[자동 검수 진행]\n` +
     criteriaLine +
     `\n` +
-    '검수를 진행할까요?'
+    '검수를 시작할까요?'
   );
 }
 
