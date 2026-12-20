@@ -186,63 +186,154 @@ export function editorialSheetChrome(ranges, rowStart, rowEnd) {
   const subs = [];
   /** @type {{ colStart: number, colEnd: number, page: number, text: string, title: string, tone: number | 'front' }[]} */
   const markers = [];
+  /** 부·장 띠는 제목면(도비라) 쪽을 포함해 구간 시작부터 이어진다 (예: 1장 41~76) */
+  const withoutDovira = (range) => [[range.start, range.end ?? Infinity]];
   for (const range of ranges) {
-    const end = range.end ?? rowEnd;
-    const from = Math.max(range.start, rowStart);
-    const to = Math.min(end, rowEnd);
-    if (from > to) continue;
-    const colStart = editorialSheetPageCol(from, rowStart);
-    const colEnd = editorialSheetPageCol(to, rowStart);
-    const bu = ranges
-      .filter(
-        (item) =>
-          item.kind === topKind &&
-          item.start <= from &&
-          (item.end == null || item.end >= from),
-      )
-      .sort((a, b) => b.start - a.start)[0];
-    const tone = bu ? editorialSheetPartTone(ranges, bu) : 'front';
-    if (range.kind === topKind) {
-      parts.push({
-        colStart,
-        colEnd,
-        text: range.start >= rowStart ? editorialSheetPartBandText(range) : '',
-        short: rangeName(range),
-        title: rangeTipName(range),
-        tone,
-      });
-    } else if (
-      range.kind === 'jang' ||
-      range.kind === 'named' ||
-      (range.kind === 'gap' && rangeName(range))
-    ) {
-      subs.push({
-        colStart,
-        colEnd,
-        text: range.start >= rowStart ? editorialSheetSubBandText(range) : '',
-        short: rangeName(range),
-        title: rangeTipName(range),
-        tone,
-        kind:
-          range.kind !== 'gap' ? range.kind : rangeName(range) === '목차' ? 'toc' : 'front',
-      });
-    } else if (range.kind === 'dovira') {
-      // 도비라 구간이 줄을 넘으면 그 줄마다 이어서 표시한다 (예: 160~162쪽)
+    if (range.kind === 'dovira') {
+      const end = range.end ?? rowEnd;
+      const from = Math.max(range.start, rowStart);
+      const to = Math.min(end, rowEnd);
+      if (from > to) continue;
+      const bu = ranges
+        .filter(
+          (item) =>
+            item.kind === topKind &&
+            item.start <= from &&
+            (item.end == null || item.end >= from),
+        )
+        .sort((a, b) => b.start - a.start)[0];
       markers.push({
-        colStart,
-        colEnd,
+        colStart: editorialSheetPageCol(from, rowStart),
+        colEnd: editorialSheetPageCol(to, rowStart),
         page: range.start,
         text: editorialSheetDoviraText(range),
         title: rangeTipName(range),
-        tone,
+        tone: bu ? editorialSheetPartTone(ranges, bu) : 'front',
       });
+      continue;
     }
+    const segments = withoutDovira(range);
+    segments.forEach(([segStart, segEnd], segIdx) => {
+      const end = Number.isFinite(segEnd) ? segEnd : rowEnd;
+      const from = Math.max(segStart, rowStart);
+      const to = Math.min(end, rowEnd);
+      if (from > to) return;
+      const colStart = editorialSheetPageCol(from, rowStart);
+      const colEnd = editorialSheetPageCol(to, rowStart);
+      const bu = ranges
+        .filter(
+          (item) =>
+            item.kind === topKind &&
+            item.start <= from &&
+            (item.end == null || item.end >= from),
+        )
+        .sort((a, b) => b.start - a.start)[0];
+      const tone = bu ? editorialSheetPartTone(ranges, bu) : 'front';
+      const showText = segIdx === 0 && segStart >= rowStart && segStart <= rowEnd;
+      const shownRange = { ...range, start: segStart, end: Number.isFinite(segEnd) ? segEnd : range.end };
+      if (range.kind === topKind) {
+        parts.push({
+          colStart,
+          colEnd,
+          text: showText ? editorialSheetPartBandText(range) : '',
+          short: rangeName(range),
+          title: rangeTipName(range),
+          tone,
+        });
+      } else if (
+        range.kind === 'jang' ||
+        range.kind === 'named' ||
+        (range.kind === 'gap' && rangeName(range))
+      ) {
+        subs.push({
+          colStart,
+          colEnd,
+          text: showText ? editorialSheetSubBandText(shownRange) : '',
+          short: rangeName(range),
+          title: rangeTipName(range),
+          tone,
+          kind:
+            range.kind !== 'gap' ? range.kind : rangeName(range) === '목차' ? 'toc' : 'front',
+        });
+      }
+    });
   }
   const byCol = (a, b) => a.colStart - b.colStart;
   parts.sort(byCol);
   subs.sort(byCol);
   markers.sort(byCol);
   return { parts, subs, markers };
+}
+
+/**
+ * 꼭지 띠 — 시작 쪽 칸에서 다음 꼭지 시작 쪽 직전(그 장·이름표 구간 끝 안)까지.
+ * 한 쪽에 꼭지가 둘 이상이면 한 띠로 묶고 글은 「…」, 툴팁에 제목을 모두 적는다.
+ * 줄에 걸친 꼭지는 줄마다 잘라 돌려준다.
+ * @param {import('./editorialSheet.js').EditorialRange[]} ranges
+ * @param {{ page: number, title: string, order?: number }[]} items
+ * @param {number} rowStart
+ * @param {number} rowEnd
+ */
+export function editorialSheetItemBands(ranges, items, rowStart, rowEnd) {
+  const sorted = (items ?? [])
+    .filter((it) => it && Number.isFinite(it.page) && String(it.title ?? '').trim())
+    .slice()
+    .sort(
+      (a, b) =>
+        a.page - b.page ||
+        (Number.isFinite(a.order) ? a.order : Number.MAX_SAFE_INTEGER) -
+          (Number.isFinite(b.order) ? b.order : Number.MAX_SAFE_INTEGER) ||
+        String(a.title).localeCompare(String(b.title), 'ko'),
+    );
+  /** @type {{ page: number, titles: string[] }[]} */
+  const pageGroups = [];
+  for (const it of sorted) {
+    const title = String(it.title).trim();
+    const lastGroup = pageGroups[pageGroups.length - 1];
+    if (lastGroup && lastGroup.page === it.page) lastGroup.titles.push(title);
+    else pageGroups.push({ page: it.page, titles: [title] });
+  }
+  const topKind = editorialSheetTopKind(ranges ?? []);
+  /** @type {{ colStart: number, colEnd: number, page: number, title: string, text: string, showText: boolean, tone: number | 'front' }[]} */
+  const out = [];
+  for (let i = 0; i < pageGroups.length; i += 1) {
+    const group = pageGroups[i];
+    if (group.page > rowEnd) break;
+    const next = pageGroups[i + 1]?.page ?? Infinity;
+    let end = Number.isFinite(next) ? next - 1 : rowEnd;
+    const covering = (ranges ?? []).filter(
+      (r) =>
+        (r.kind === 'jang' || r.kind === 'named') &&
+        r.start <= group.page &&
+        (r.end == null || group.page <= r.end),
+    );
+    const host =
+      covering.filter((r) => r.kind === 'jang').at(-1) ??
+      covering.filter((r) => r.kind === 'named').at(-1);
+    if (host && host.end != null) end = Math.min(end, host.end);
+    const a = Math.max(group.page, rowStart);
+    const b = Math.min(end, rowEnd);
+    if (a > b) continue;
+    // 도비라 띠와 같은 색 — 이 꼭지가 속한 부(부가 없으면 장)의 색
+    const hostPart = (ranges ?? [])
+      .filter(
+        (r) =>
+          r.kind === topKind &&
+          r.start <= a &&
+          (r.end == null || r.end >= a),
+      )
+      .sort((x, y) => y.start - x.start)[0];
+    out.push({
+      colStart: editorialSheetPageCol(a, rowStart),
+      colEnd: editorialSheetPageCol(b, rowStart),
+      page: group.page,
+      title: group.titles.join(' · '),
+      text: group.titles.length > 1 ? '…' : group.titles[0],
+      showText: group.page >= rowStart && group.page <= rowEnd,
+      tone: hostPart ? editorialSheetPartTone(ranges, hostPart) : 'front',
+    });
+  }
+  return out;
 }
 
 /**

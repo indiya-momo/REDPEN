@@ -7535,7 +7535,8 @@
 }
 
 .editorial-sheet__band-row,
-.editorial-sheet__sub-row {
+.editorial-sheet__sub-row,
+.editorial-sheet__item-row {
   display: grid;
   gap: 1px;
   height: 16px;
@@ -7550,6 +7551,7 @@
 
 .editorial-sheet__part-band,
 .editorial-sheet__sub-band,
+.editorial-sheet__item-band,
 .editorial-sheet__spread {
   display: flex;
   align-items: center;
@@ -7575,15 +7577,56 @@
 .editorial-sheet__sub-band--3 { background: #faf6ec; color: #6f5a32; box-shadow: inset 0 0 0 1px #e0d0a8; }
 .editorial-sheet__sub-band--front { background: #f3f0ea; color: #5c564c; box-shadow: inset 0 0 0 1px #d3cabb; }
 
-/* 도비라(부·장 제목면) 띠 — 제목 줄에 「도비라」로 적고, 색은 속한 부/장 띠(--part-band--N)와 같게 쓴다 */
+/* 꼭지 띠 — 도비라 띠와 같은 색 계열(속한 부·장 색) */
+.editorial-sheet__item-band--0 { background: #e4dcf6; color: #4c3d78; box-shadow: inset 0 0 0 1px #b3a1db; }
+.editorial-sheet__item-band--1 { background: #d7ebe6; color: #2f6158; box-shadow: inset 0 0 0 1px #8fc0b4; }
+.editorial-sheet__item-band--2 { background: #d9e4f2; color: #2f4f73; box-shadow: inset 0 0 0 1px #9db9d6; }
+.editorial-sheet__item-band--3 { background: #f3ead4; color: #6f5a32; box-shadow: inset 0 0 0 1px #d6c08e; }
+.editorial-sheet__item-band--front { background: #f3f0ea; color: #5c564c; box-shadow: inset 0 0 0 1px #d3cabb; }
+
+.editorial-sheet__item-band .editorial-sheet__band-text {
+  font-size: 9px;
+  font-weight: 500;
+}
+
+/* 도비라(부·장 제목면) 띠 — 꼭지와 같은 줄에 「도비라」로 적고, 색은 속한 부/장 띠(--part-band--N)와 같게 쓴다 */
 .editorial-sheet__dovira-band {
-  padding: 0 1px;
+  position: relative;
+  z-index: 2;
+  justify-content: center;
+  padding: 0;
+  overflow: visible;
 }
 
 .editorial-sheet__dovira-band .editorial-sheet__band-text {
+  flex: 0 0 auto;
+  overflow: visible;
   font-size: 8px;
   line-height: 1;
   text-align: center;
+  text-overflow: clip;
+}
+
+/* 한 칸짜리 도비라도 「도비라」가 다 보이게 — 칸보다 조금 넘쳐도 자르지 않는다 */
+.editorial-sheet__dovira-band--tight .editorial-sheet__band-text {
+  font-size: 7px;
+  letter-spacing: -0.2px;
+}
+
+/* 「©」·「표1」처럼 짧은 이름표는 한 칸이어도 …로 줄이지 않는다 */
+.editorial-sheet__sub-band--glyph {
+  position: relative;
+  z-index: 2;
+  justify-content: center;
+  padding: 0;
+  overflow: visible;
+}
+
+.editorial-sheet__sub-band--glyph .editorial-sheet__band-text {
+  flex: 0 0 auto;
+  overflow: visible;
+  text-align: center;
+  text-overflow: clip;
 }
 
 .editorial-sheet__spread {
@@ -7677,18 +7720,6 @@
   letter-spacing: 0;
   color: var(--es-num);
   white-space: nowrap;
-  pointer-events: none;
-}
-
-.editorial-sheet__item {
-  position: absolute;
-  bottom: 2px;
-  left: 50%;
-  width: 4px;
-  height: 4px;
-  margin-left: -2px;
-  border-radius: 50%;
-  background: #8a847a;
   pointer-events: none;
 }
 

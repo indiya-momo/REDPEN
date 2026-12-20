@@ -15,7 +15,11 @@ import {
   toggleInstanceVisibilityState,
 } from '../../lib/checkResultUtils.js';
 import { trackCheckRun, trackResultViewed } from '../../lib/analytics.js';
-import { listEditorialSheet } from '../lib/editorialSheet.js';
+import {
+  editorialSheetFoundItems,
+  listEditorialSheet,
+  mergeEditorialSheetItems,
+} from '../lib/editorialSheet.js';
 import { runHashiraCheck } from '../lib/hashiraCheck.js';
 import { runTocBodyCheck } from '../lib/tocBodyCheck.js';
 import {
@@ -142,11 +146,25 @@ export function useTocBodyCheck({
     ) {
       return;
     }
-    setEditorialSheet(sheet);
+    const foundItems = editorialSheetFoundItems(
+      results,
+      sheet.ranges,
+      sheet.index,
+      pageTexts,
+    );
+    setEditorialSheet(
+      foundItems.length
+        ? {
+            ...sheet,
+            items: mergeEditorialSheetItems(sheet.items, foundItems),
+          }
+        : sheet,
+    );
   }, [
     checkDone,
     editorialSheet,
-    pageTexts.length,
+    results,
+    pageTexts,
     buildEditorialSheetNow,
   ]);
 
@@ -220,6 +238,18 @@ export function useTocBodyCheck({
         filePageToPrintLabel,
         { sheetRanges: sheet.ranges, joinAcrossLines, context },
       );
+      const foundItems = editorialSheetFoundItems(
+        titleGroups,
+        sheet.ranges,
+        sheet.index,
+        pageTexts,
+      );
+      if (foundItems.length) {
+        setEditorialSheet({
+          ...sheet,
+          items: mergeEditorialSheetItems(sheet.items, foundItems),
+        });
+      }
       const hashiraGroups = runHashiraCheck(
         pageTexts,
         tocText,

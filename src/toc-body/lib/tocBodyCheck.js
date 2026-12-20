@@ -71,7 +71,7 @@ import {
  *   tocListedPage?: number | null,
  *   tocFoundPrintLabel?: string,
  * }} TocBodyGroup */
-/** @typedef {{ title: string, tocPage: number | null, titleAlts?: string[], tocLeadMarker?: string }} TocBodyEntry
+/** @typedef {{ title: string, tocPage: number | null, titleAlts?: string[], tocLeadMarker?: string, tocListItem?: boolean }} TocBodyEntry
  *  titleAlts — 줄바꿈을 이을 때 띄어 쓴 후보 (본문과 맞는 쪽을 고른다) */
 
 export { stripBodyFootnoteMarks };
@@ -141,7 +141,7 @@ function pageMidX(page) {
  * @param {import('../../lib/ruleEngine.js').MatchInstance} inst
  * @returns {number | null}
  */
-function printedLeafOfTitle(stamp, page, inst) {
+export function printedLeafOfTitle(stamp, page, inst) {
   if (stamp.printStart === stamp.printEnd) return stamp.printStart;
   const x = instanceItemX(page, inst);
   if (x == null) return null;
@@ -244,6 +244,36 @@ export function runTocBodyCheck(
           (r.end == null || stamp.printStart <= r.end),
       );
     });
+  };
+
+  /**
+   * 쪽수 없는 꼭지의 검색 범위 — 앞 이름표(장 등) 쪽 ~ 다음 이름표 쪽 직전.
+   * 책 전체에서 찾아 앞쪽 본문의 같은 말을 잘못 집지 않게 한다.
+   * @param {number} idx
+   */
+  const pagelessWindowPages = (idx) => {
+    let lo = null;
+    let hi = null;
+    for (let j = idx - 1; j >= 0; j -= 1) {
+      const p = entries[j].tocPage;
+      if (p != null && Number.isFinite(p)) {
+        lo = Math.floor(p);
+        break;
+      }
+    }
+    for (let j = idx + 1; j < entries.length; j += 1) {
+      const p = entries[j].tocPage;
+      if (p != null && Number.isFinite(p)) {
+        hi = Math.floor(p);
+        break;
+      }
+    }
+    if (lo == null && hi == null) return null;
+    const pages = searchPages.filter((pg) => {
+      const st = getPrintStamp(index, pg.pageNum);
+      return (lo == null || st.printEnd >= lo) && (hi == null || st.printStart <= hi);
+    });
+    return pages.length ? pages : null;
   };
 
   /** @type {TocBodyGroup[]} */
@@ -382,7 +412,10 @@ export function runTocBodyCheck(
 
   entries.forEach(({ title: tocTitle, tocPage, titleAlts = [] }, tocLineIndex) => {
     // 편집배열표가 있으면 이 항목의 구간 안에서만 찾는다 (표가 기준)
-    const windowPages = windowPagesFor(tocTitle);
+    let windowPages = windowPagesFor(tocTitle);
+    if (tocPage == null && windowPages === searchPages) {
+      windowPages = pagelessWindowPages(tocLineIndex) ?? windowPages;
+    }
     // 줄바꿈을 이은 항목은 붙여서 본문과 맞으면 붙임, 아니면 띄움
     const candidates = wrapTitleCandidates(tocTitle, titleAlts);
     let best = null;

@@ -5,13 +5,14 @@ import {
   editorialSheetChrome,
   editorialSheetFlowText,
   editorialSheetIssueMarks,
+  editorialSheetItemBands,
   editorialSheetPageTip,
 } from '../lib/editorialSheetLayout.js';
 
 /** 시작 칸부터 8칸마다 오른쪽. 칸 번호는 1부터 */
 const PAGE_RULE_EVERY = 8;
 const EMPTY_BLANK_PAGES = new Set();
-const EMPTY_ITEM_PAGES = new Set();
+const EMPTY_ITEMS = [];
 /** 띠 칸 좌우 안쪽 여백(px) — CSS `.editorial-sheet__part-band` padding: 0 2px */
 const BAND_PADDING_X = 4;
 /** 글자 너비 재기와 실제 그리기의 아주 작은 차이를 흡수하는 여유(px) */
@@ -25,7 +26,7 @@ const FIT_SLACK = 1;
  *     rows: { start: number, end: number, pages: number[] }[],
  *     index?: import('../lib/printPageIndex.js').PrintPageIndex,
  *     blankPages?: Set<number>,
- *     itemPages?: Set<number>,
+ *     items?: { page: number, title: string }[],
  *   },
  *   issues?: import('../lib/tocBodyCheck.js').TocBodyGroup[] | null,
  *   activeFilePage?: number | null,
@@ -45,7 +46,7 @@ export default function EditorialSheetGrid({
   const ranges = sheet?.ranges ?? [];
   const index = sheet?.index;
   const blankPages = sheet?.blankPages ?? EMPTY_BLANK_PAGES;
-  const itemPages = sheet?.itemPages ?? EMPTY_ITEM_PAGES;
+  const items = sheet?.items ?? EMPTY_ITEMS;
 
   const marks = useMemo(
     () => editorialSheetIssueMarks(issues, index),
@@ -87,23 +88,31 @@ export default function EditorialSheetGrid({
       rows.map((row) => {
         const chrome = editorialSheetChrome(ranges, row.start, row.end);
         const headItems = chrome.subs.filter((item) => item.kind !== 'jang');
-        // 장(1장·2장…) 띠는 부 띠 아래 별도 줄에 둔다 — 같은 줄에 두면 부 띠와 겹친다
-        // 도비라(부·장 제목면) 띠도 같은 줄에 「도비라」로 적는다 — 장 띠와 칸이 겹치지 않는다
-        const jangBands = [
-          ...chrome.subs
-            .filter((item) => item.kind === 'jang')
-            .map((item) => ({ type: 'sub', item })),
-          ...chrome.markers.map((item) => ({ type: 'marker', item })),
-        ].sort((a, b) => a.item.colStart - b.item.colStart);
-        // 이름표 띠와 맨 위 띠를 칸 순서대로 놓아야 한 줄에 나란히 선다
-        // (앞 칸 띠를 뒤에 놓으면 격자가 다음 단으로 내려 띠가 반쪽으로 깨진다)
+        const jangSubs = chrome.subs.filter((item) => item.kind === 'jang');
+        const markerBands = chrome.markers.map((item) => ({ type: 'marker', item }));
+        const itemBands = editorialSheetItemBands(
+          ranges,
+          items,
+          row.start,
+          row.end,
+        ).map((item) => ({ type: 'item', item }));
+        const byCol = (a, b) => a.item.colStart - b.item.colStart;
+        // chrome.parts 는 부가 있으면 부, 없으면 장 띠다 — 아래층 구성을 가르는 건 부 유무
+        const hasBu = ranges.some((r) => r.kind === 'bu');
+        // 제목 줄은 최대 2단으로 통일:
+        // 2층(윗줄) = 도비라 쪽을 포함한 큰 분류(부, 부가 없으면 장·이름표)
+        // 1층(아랫줄) = 도비라 + 작은 부류(부가 있으면 장, 없으면 꼭지)
         const bands = [
           ...headItems.map((item) => ({ type: 'sub', item })),
           ...chrome.parts.map((item) => ({ type: 'part', item })),
-        ].sort((a, b) => a.item.colStart - b.item.colStart);
+        ].sort(byCol);
+        const jangBands = [
+          ...(hasBu ? jangSubs.map((item) => ({ type: 'sub', item })) : itemBands),
+          ...markerBands,
+        ].sort(byCol);
         return { row, chrome, bands, jangBands };
       }),
-    [rows, ranges],
+    [rows, ranges, items],
   );
 
   /** 띠 글 너비 재기 — 화면에 그려진 띠 글과 같은 글씨로 잰다 */
@@ -139,9 +148,11 @@ export default function EditorialSheetGrid({
     const fullTextOf = (band) =>
       band.type === 'part'
         ? band.item.text
-        : band.item.text
-          ? band.item.short
-          : '';
+        : band.type === 'item'
+          ? band.item.text ?? band.item.title
+          : band.item.text
+            ? band.item.short
+            : '';
     /** @type {Map<string, { id: string, band: any }[]>} */
     const chains = new Map();
     rowModels.forEach((model, rowIdx) => {
@@ -153,7 +164,9 @@ export default function EditorialSheetGrid({
           const key =
             band.type === 'part'
               ? `part|${item.title}|${item.short}|${item.tone}`
-              : `sub|${item.kind}|${item.title}|${item.short}`;
+              : band.type === 'item'
+                ? `item|${item.page}|${item.title}`
+                : `sub|${item.kind}|${item.title}|${item.short}`;
           if (!chains.has(key)) chains.set(key, []);
           chains.get(key).push({ id: `${scope}:${rowIdx}:${bandIdx}`, band });
         });
@@ -166,11 +179,17 @@ export default function EditorialSheetGrid({
       if (startAt < 0) continue;
       const segs = chain.slice(startAt);
       const widths = segs.map((seg) => Math.max(0, innerWidth(seg.band.item)));
-      const pieces = editorialSheetFlowText(
-        fullTextOf(segs[0].band),
-        widths,
-        measureText,
-      );
+      const first = segs[0].band;
+      const full = fullTextOf(first);
+      // 한 칸짜리 꼭지 띠는 … 대신 첫 글자만 보인다
+      const oneCellItem =
+        first.type === 'item' &&
+        segs.length === 1 &&
+        first.item.colStart === first.item.colEnd &&
+        full !== '…';
+      const pieces = oneCellItem
+        ? [[...full][0] ?? '']
+        : editorialSheetFlowText(full, widths, measureText);
       segs.forEach((seg, i) => {
         out.set(seg.id, pieces[i] ?? '');
       });
@@ -189,26 +208,39 @@ export default function EditorialSheetGrid({
    * @param {string} id
    */
   const renderBand = (band, id) => {
-    const flowed = bandTexts.get(id);
     const span = band.item.colEnd - band.item.colStart + 1;
+    // 「©」·「표1」처럼 짧은 이름표는 칸이 좁아도 …로 줄이지 않고 그대로 보인다
+    const shortLabel = String(band.item.short ?? '').trim();
+    const isGlyph =
+      band.type === 'sub' &&
+      Boolean(band.item.text) &&
+      shortLabel.length > 0 &&
+      [...shortLabel].length <= 2;
+    const flowed = isGlyph ? undefined : bandTexts.get(id);
     const text =
       flowed !== undefined
         ? flowed
         : band.type === 'part'
           ? band.item.text
-          : band.type === 'marker'
-            ? span >= 2
-              ? '도비라'
+          : band.type === 'item'
+            ? band.item.showText
+              ? band.item.text ?? band.item.title
               : ''
-            : band.item.text
-              ? band.item.short
-              : '';
+            : band.type === 'marker'
+              ? '도비라'
+              : band.item.text
+                ? isGlyph
+                  ? shortLabel
+                  : band.item.short
+                : '';
     const bandClass =
       band.type === 'sub'
-        ? `editorial-sheet__sub-band editorial-sheet__sub-band--${band.item.tone}`
-        : band.type === 'marker'
-          ? `editorial-sheet__part-band editorial-sheet__dovira-band editorial-sheet__part-band--${band.item.tone}`
-          : `editorial-sheet__part-band editorial-sheet__part-band--${band.item.tone}`;
+        ? `editorial-sheet__sub-band editorial-sheet__sub-band--${band.item.tone}${isGlyph ? ' editorial-sheet__sub-band--glyph' : ''}`
+        : band.type === 'item'
+          ? `editorial-sheet__item-band editorial-sheet__item-band--${band.item.tone}`
+          : band.type === 'marker'
+            ? `editorial-sheet__part-band editorial-sheet__dovira-band editorial-sheet__part-band--${band.item.tone}${span < 2 ? ' editorial-sheet__dovira-band--tight' : ''}`
+            : `editorial-sheet__part-band editorial-sheet__part-band--${band.item.tone}`;
     return (
       <div
         key={`${id}-${band.item.short ?? band.item.title ?? ''}`}
@@ -235,16 +267,14 @@ export default function EditorialSheetGrid({
               >
                 {bands.map((band, bandIdx) => renderBand(band, `b:${rowIdx}:${bandIdx}`))}
               </div>
-              {jangBands.length > 0 ? (
-                <div
-                  className="editorial-sheet__sub-row"
-                  style={{ gridTemplateColumns: gridCols }}
-                >
-                  {jangBands.map((band, bandIdx) =>
-                    renderBand(band, `j:${rowIdx}:${bandIdx}`),
-                  )}
-                </div>
-              ) : null}
+              <div
+                className="editorial-sheet__sub-row"
+                style={{ gridTemplateColumns: gridCols }}
+              >
+                {jangBands.map((band, bandIdx) =>
+                  renderBand(band, `j:${rowIdx}:${bandIdx}`),
+                )}
+              </div>
             </div>
 
             <div
@@ -291,9 +321,6 @@ export default function EditorialSheetGrid({
                   >
                     {cellLabel ? (
                       <span className="editorial-sheet__num">{cellLabel}</span>
-                    ) : null}
-                    {itemPages.has(page) ? (
-                      <span className="editorial-sheet__item" aria-hidden="true" />
                     ) : null}
                   </button>
                 );

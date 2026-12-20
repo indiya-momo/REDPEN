@@ -25,6 +25,7 @@ import {
   buildEditorialSheet,
   buildSheetRows,
   editorialSheetBlankPrintPages,
+  hasCopyrightNotice,
   isCopyrightPage,
   isEditorialBlankPage,
   negativePrintSpan,
@@ -537,6 +538,27 @@ describe('표1·판권·표2', () => {
     ]);
     expect(isCopyrightPage(pages[3])).toBe(true);
     expect(isCopyrightPage({ text: '이 책은 2015년 1쇄 발행되었다' })).toBe(false);
+  });
+
+  it('판권과 별개로 저작권 표시만 있는 펼침면 왼쪽 쪽은 ©로 둔다', () => {
+    const page = {
+      pageNum: 5,
+      text: 'Copyright ⓒ 2005 by Tracy Hogg\n감수자 추천의 글',
+      items: [
+        { str: 'Copyright ⓒ 2005 by Tracy Hogg', width: 120, transform: [10, 0, 0, 10, 50, 700] },
+        { str: '감수자 추천의 글', width: 80, transform: [10, 0, 0, 10, 300, 700] },
+      ],
+    };
+    const index = new Map([[5, { pageNum: 5, printStart: 8, printEnd: 9 }]]);
+    const ranges = [
+      { title: '감수자 추천의 글', label: '감수자 추천의 글', kind: 'named', start: 9, end: 13, tocPage: 9 },
+    ];
+    const out = addFrontMatterRanges(ranges, [page], index);
+    expect(out.filter((r) => r.kind === 'gap').map((r) => [r.label, r.start, r.end])).toEqual([
+      ['©', 8, 8],
+    ]);
+    expect(hasCopyrightNotice({ text: 'Copyright ⓒ 2005' })).toBe(true);
+    expect(hasCopyrightNotice({ text: 'ISBN 000-0-0000-0000-0' })).toBe(false);
   });
 
   it('판권이 책 뒤에 있으면 앞부분에 아무것도 두지 않는다', () => {

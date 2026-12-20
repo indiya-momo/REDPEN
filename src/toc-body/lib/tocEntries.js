@@ -870,6 +870,66 @@ function joinPartNumeralLines(lines) {
   return out;
 }
 
+/** 꼭지 목록 구분 기호 — 줄마다 `제목 ♥ 제목 ♥ …` (쪽수 없음) */
+const TOC_HEART = '♥';
+
+/**
+ * ♥로 이어 적은 꼭지 목록 한 덩어리.
+ * 줄 끝이 ♥가 아니면 다음 줄 첫 조각은 앞 꼭지의 이어진 글이다.
+ * @param {string[]} lines
+ * @param {number} start
+ * @returns {{ items: TocBodyEntry[], nextIndex: number }}
+ */
+function readHeartListBlock(lines, start) {
+  /** @type {TocBodyEntry[]} */
+  const items = [];
+  let li = start;
+  let prevEndedHeart = false;
+  for (; li < lines.length; li += 1) {
+    const line = String(lines[li] ?? '').trim();
+    if (!line) continue;
+    const hasHeart = line.includes(TOC_HEART);
+    if (li > start && !hasHeart) {
+      if (
+        TOC_HEADING_LINE_RE.test(line) ||
+        looksLikeNewTocHeading(line) ||
+        parseTrailingTocPage(line) != null ||
+        isTocBoardLabelTitle(line) ||
+        /^\s*[0-9０-９]{1,4}\s*$/.test(line)
+      ) {
+        break;
+      }
+    }
+    const parts = line.split(TOC_HEART);
+    const endsHeart = /♥\s*$/.test(line);
+    parts.forEach((part, idx) => {
+      const text = part.trim().replace(/\s+/g, ' ');
+      if (!text) return;
+      if (idx === 0 && items.length && !prevEndedHeart) {
+        const last = items[items.length - 1];
+        /** @type {string[]} */
+        const variants = [];
+        for (const base of [last.title, ...(last.titleAlts ?? [])]) {
+          const joined = joinWrappedTocTitle(base, text);
+          variants.push(joined.title, ...joined.titleAlts);
+        }
+        const unique = [...new Set(variants.filter(Boolean))];
+        last.title = unique[0] ?? last.title;
+        last.titleAlts = unique.slice(1);
+      } else {
+        items.push({
+          title: text,
+          tocPage: null,
+          titleAlts: [],
+          tocListItem: true,
+        });
+      }
+    });
+    prevEndedHeart = endsHeart;
+  }
+  return { items, nextIndex: li };
+}
+
 export function parseTocBodyEntries(text, options = {}) {
   const joinAcrossLines = options.joinAcrossLines !== false;
   const lines = joinPartNumeralLines(
@@ -927,6 +987,18 @@ export function parseTocBodyEntries(text, options = {}) {
     );
   };
   for (let li = 0; li < lines.length; li++) {
+    if (lines[li].includes(TOC_HEART)) {
+      if (pending) {
+        push(pending);
+        pending = null;
+        pendingAlwaysJoin = false;
+        pendingBarWrap = false;
+      }
+      const block = readHeartListBlock(lines, li);
+      block.items.forEach(push);
+      li = block.nextIndex - 1;
+      continue;
+    }
     const heading = TOC_HEADING_LINE_RE.test(lines[li]);
     let line = lines[li];
     const lonePage = line.match(lonePageRe);
@@ -1164,6 +1236,8 @@ export function isTocListingEntry(entry) {
   const t = String(entry.title ?? '').replace(/\s+/g, ' ').trim();
   if (!t) return false;
   if (isTocBoardLabelTitle(t)) return false;
+  // ♥ 목차줄에서 뽑은 꼭지는 길이·쉼표와 상관없이 목차 항목이다
+  if (entry.tocListItem) return true;
   if (entry.tocPage != null) return true;
   if (isTocStructureTitle(entry.title)) return true;
   // 「I. …」「1. …」「(1) …」처럼 번호로 시작하는 줄은 쪽수가 없어도 목차 줄이다

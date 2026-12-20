@@ -188,6 +188,56 @@ function findTocSpreadGutter(items) {
 }
 
 /**
+ * 글자 조각 높이(pt).
+ * @param {{ transform?: number[] }} item
+ */
+function tocItemHeight(item) {
+  return Math.hypot(item.transform?.[2] ?? 0, item.transform?.[3] ?? 0);
+}
+
+/**
+ * @param {string} s
+ */
+function hasTocLetter(s) {
+  return /\p{L}/u.test(String(s ?? ''));
+}
+
+/**
+ * 한 줄 조각을 글자로 잇는다. 글자 크기가 바뀌는 자리(제목→부제)에도 띄어 쓴다.
+ * @param {{ str?: string, width?: number, transform?: number[] }[]} row
+ */
+function joinTocRowItems(row) {
+  let text = '';
+  for (let i = 0; i < row.length; i += 1) {
+    const item = row[i];
+    if (i > 0) {
+      const prev = row[i - 1];
+      const gap =
+        (item.transform?.[4] ?? 0) -
+        ((prev.transform?.[4] ?? 0) + (Number(prev.width) || 0));
+      const gapH = Math.max(tocItemHeight(prev), 8) * 0.35;
+      const styleChange =
+        hasTocLetter(prev.str) &&
+        hasTocLetter(item.str) &&
+        Math.abs(tocItemHeight(prev) - tocItemHeight(item)) >= 0.5;
+      if (
+        shouldInsertSpaceBetweenPdfItems(
+          gap,
+          gapH,
+          prev.str ?? '',
+          item.str ?? '',
+        ) ||
+        styleChange
+      ) {
+        text += ' ';
+      }
+    }
+    text += item.str;
+  }
+  return text.trim();
+}
+
+/**
  * @param {{ str?: string, width?: number, transform?: number[] }[]} items
  * @returns {string[]}
  */
@@ -210,42 +260,30 @@ function tocLinesOfItems(items) {
     line.items.push(item);
   }
   lines.sort((a, b) => b.y - a.y);
-  return lines
-    .map((line) => {
-      const row = line.items
-        .slice()
-        .sort(
-          (a, b) => (a.transform?.[4] ?? 0) - (b.transform?.[4] ?? 0),
-        );
-      let text = '';
-      for (let i = 0; i < row.length; i += 1) {
-        const item = row[i];
-        if (i > 0) {
-          const prev = row[i - 1];
-          const gap =
-            (item.transform?.[4] ?? 0) -
-            ((prev.transform?.[4] ?? 0) + (Number(prev.width) || 0));
-          const gapH =
-            Math.max(
-              Math.hypot(prev.transform?.[2] ?? 0, prev.transform?.[3] ?? 0),
-              8,
-            ) * 0.35;
-          if (
-            shouldInsertSpaceBetweenPdfItems(
-              gap,
-              gapH,
-              prev.str ?? '',
-              item.str ?? '',
-            )
-          ) {
-            text += ' ';
-          }
-        }
-        text += item.str;
+  /** @type {string[]} */
+  const out = [];
+  for (const line of lines) {
+    const row = line.items
+      .slice()
+      .sort((a, b) => (a.transform?.[4] ?? 0) - (b.transform?.[4] ?? 0));
+    const text = joinTocRowItems(row);
+    if (!text) continue;
+    // 「• 쪽수」만 남은 줄에 글자가 모두 작은 글씨면(제목 다음 줄에 놓인 부제) 앞 줄 제목에 이어 붙인다
+    const bullet = row.find((it) => String(it.str ?? '').includes('•'));
+    const letterItems = row.filter(
+      (it) => hasTocLetter(it.str) && String(it.str ?? '').trim(),
+    );
+    if (bullet && letterItems.length) {
+      const bulletH = tocItemHeight(bullet);
+      const maxLetterH = Math.max(...letterItems.map((it) => tocItemHeight(it)));
+      if (maxLetterH <= bulletH * 0.85 && out.length) {
+        out[out.length - 1] = `${out[out.length - 1]} ${text}`;
+        continue;
       }
-      return text.trim();
-    })
-    .filter(Boolean);
+    }
+    out.push(text);
+  }
+  return out;
 }
 
 function compactTocExtractLine(s) {

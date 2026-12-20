@@ -49,3 +49,47 @@ describe('┃ 목록 줄바꿈', () => {
     expect(titles).not.toContain('이하다');
   });
 });
+
+describe('♥ 꼭지 목록', () => {
+  it('♥로 나눈 꼭지는 쪽수 없이 항목이 되고, 줄 끝 ♥ 밖의 줄머리는 앞 꼭지에 이어진다', async () => {
+    const { parseTocBodyEntries: parse } = await import('./tocEntries.js');
+    const text = [
+      '1장 바다 산책 41',
+      '파도 소리♥ 출발하',
+      '기: 연령별 지침♥ 모래성과',
+      '성♥',
+      '그런데',
+      '왜 하나요?',
+      '2장 둘째 77',
+    ].join('\n');
+    const entries = parse(text, { joinAcrossLines: false });
+    expect(entries.map((e) => [e.title, e.tocPage])).toEqual([
+      ['1장 바다 산책', 41],
+      ['파도 소리', null],
+      ['출발하기: 연령별 지침', null],
+      ['모래성과성', null],
+      ['그런데왜 하나요?', null],
+      ['2장 둘째', 77],
+    ]);
+    expect(entries[4].titleAlts).toContain('그런데 왜 하나요?');
+  });
+
+  it('♥ 목차줄 꼭지는 길이나 쉼표가 있어도 목차 항목으로 남는다', async () => {
+    const { parseTocBodyEntries: parse, selectTocListingEntries } = await import(
+      './tocEntries.js'
+    );
+    const text = [
+      '차례',
+      '1장 바다 41',
+      '애덤, 악몽 같은 아기♥ 낮의 일과를 변화시켜서 밤의 수면 문제를 해결한다',
+    ].join('\n');
+    const picked = selectTocListingEntries(
+      parse(text, { joinAcrossLines: false }),
+    ).map((e) => e.title);
+    expect(picked).toEqual([
+      '1장 바다',
+      '애덤, 악몽 같은 아기',
+      '낮의 일과를 변화시켜서 밤의 수면 문제를 해결한다',
+    ]);
+  });
+});

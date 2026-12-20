@@ -1,6 +1,7 @@
 /**
  * 편집배열표 — 구간·도비라·32칸 줄. 목차·면주 검수의 기준 데이터.
  */
+import { getTextItemFontSize } from '../../lib/pdfHeadingExtract.js';
 import { readHashiraEdgesByPrintPage } from './hashiraEdges.js';
 import {
   buMatchOnBlob,
@@ -14,6 +15,7 @@ import { pageLeaves } from './spreadLeaves.js';
 import { getPrintStamp, stampCoversPrint } from './printPageIndex.js';
 import { parseTocBodyStartPage } from './tocSource.js';
 import { prepareTocBodyContext } from './tocBodyContext.js';
+import { printedLeafOfTitle } from './tocBodyCheck.js';
 
 export const EDITORIAL_SHEET_COLS = 32;
 
@@ -77,7 +79,7 @@ const DOVIRA_LOOKBACK = 4;
  */
 export function addHeadingDoviras(ranges, pages, index) {
   if (!pages?.length || !index) return addDoviraRanges(ranges);
-  /** @type {Map<number, { folio: boolean, text: boolean, blank: boolean, blob: string }>} */
+  /** @type {Map<number, { folio: boolean, text: boolean, blank: boolean, blob: string, spreadBlob: string }>} */
   const info = new Map();
   for (const page of pages) {
     const stamp = getPrintStamp(index, page.pageNum);
@@ -89,6 +91,8 @@ export function addHeadingDoviras(ranges, pages, index) {
         compactTitleText(leaf.text ?? ''),
       ]),
     );
+    // 제목이 펼침면 양쪽에 걸쳐 놓인 도비라(예: 왼쪽 「E.E.A.S.Y」 + 오른쪽 「9장 .로 하는 …」)
+    const spreadBlob = [...leafBlobs.values()].join('');
     for (const [p, e] of readHashiraEdgesByPrintPage(page, stamp)) {
       if (info.has(p)) continue;
       info.set(p, {
@@ -96,6 +100,7 @@ export function addHeadingDoviras(ranges, pages, index) {
         text: e.hasText,
         blank: blankPage || !e.hasText,
         blob: leafBlobs.get(p) ?? '',
+        spreadBlob,
       });
     }
   }
@@ -103,13 +108,35 @@ export function addHeadingDoviras(ranges, pages, index) {
   const isOpener = (r, p) => {
     const cell = info.get(p);
     if (!cell || cell.folio || !cell.text) return false;
-    const hit = buMatchOnBlob(r, cell.blob);
-    return hit.strong || hit.weak;
+    const own = buMatchOnBlob(r, cell.blob);
+    if (own.strong || own.weak) return true;
+    if (cell.spreadBlob && cell.spreadBlob !== cell.blob) {
+      // 본문이 빽빽한 쪽은 펼침면 도비라로 보지 않는다 (첫 꼭지 제목이 장 제목 머리와 겹쳐도)
+      if (!isTitlePageLike({ text: cell.blob }) || !isTitlePageLike({ text: cell.spreadBlob })) {
+        return false;
+      }
+      // 이 쪽 글 자체가 제목의 한 조각(이름표 또는 제목 머리)을 가져야 펼침면 도비라로 본다
+      // (면주·쪽수만 있는 쪽이 반대쪽 제목에 끌리지 않게)
+      const lab = compactTitleText(r.label);
+      const restStart = r.title.indexOf(r.label);
+      const restHead = compactTitleText(
+        restStart >= 0 ? r.title.slice(restStart + r.label.length) : r.title,
+      ).slice(0, 6);
+      const sharesOwn =
+        (lab.length >= 2 && cell.blob.includes(lab)) ||
+        (restHead.length >= 2 && cell.blob.includes(restHead));
+      if (!sharesOwn) return false;
+      const spread = buMatchOnBlob(r, cell.spreadBlob);
+      return spread.strong || spread.weak;
+    }
+    return false;
   };
   /** @param {number} p */
   const isBlank = (p) => info.get(p)?.blank === true;
 
-  const heads = ranges.filter((r) => r.kind === 'bu' || r.kind === 'jang');
+  const heads = ranges.filter(
+    (r) => r.kind === 'bu' || r.kind === 'jang' || r.kind === 'named',
+  );
   /** @type {Map<EditorialRange, { start: number, end: number }>} */
   const found = new Map();
   for (const r of heads) {
@@ -147,7 +174,27 @@ export function addHeadingDoviras(ranges, pages, index) {
     const hit = all.filter((r) => found.has(r));
     if (all.length && hit.length >= Math.max(1, all.length * 0.5)) kinds.add(kind);
   }
-  if (!kinds.size) return addDoviraRanges(ranges);
+  // 이름표(들어가는 말 등)도 제목만 있는 쪽이 있으면 그 쪽을 도비라로 둔다
+  /** @type {EditorialRange[]} */
+  const namedDoviras = [];
+  for (const r of ranges) {
+    if (r.kind !== 'named') continue;
+    const d = found.get(r);
+    if (!d) continue;
+    namedDoviras.push({
+      title: `${r.label} 도비라`,
+      label: r.label,
+      kind: 'dovira',
+      start: d.start,
+      end: d.end,
+      tocPage: d.start,
+    });
+  }
+  if (!kinds.size) {
+    return [...addDoviraRanges(ranges), ...namedDoviras].sort(
+      (a, b) => a.start - b.start || a.title.localeCompare(b.title, 'ko'),
+    );
+  }
 
   const moved = ranges.map((r) => ({ ...r }));
   /** @type {EditorialRange[]} */
@@ -173,10 +220,13 @@ export function addHeadingDoviras(ranges, pages, index) {
   });
   // 도비라를 못 찾은 층이 부면 예전처럼 부 도비라를 둔다
   const out = kinds.has('bu')
-    ? [...moved, ...doviras]
-    : addDoviraRanges([...moved, ...doviras]).filter(
-        (r) => r.kind !== 'dovira' || doviras.includes(r) || moved.some((q) => q.kind === 'bu' && q.label === r.label),
-      );
+    ? [...moved, ...doviras, ...namedDoviras]
+    : [
+        ...addDoviraRanges([...moved, ...doviras]).filter(
+          (r) => r.kind !== 'dovira' || doviras.includes(r) || moved.some((q) => q.kind === 'bu' && q.label === r.label),
+        ),
+        ...namedDoviras,
+      ];
   return out.sort((a, b) => a.start - b.start || a.title.localeCompare(b.title, 'ko'));
 }
 
@@ -184,7 +234,10 @@ export function addHeadingDoviras(ranges, pages, index) {
 const COPYRIGHT_PAGE_MARK_RE =
   /ISBN|펴낸\s*(?:이|곳)|발행\s*(?:인|처)|\d\s*쇄\s*(?:발행|펴냄)/giu;
 
-const FRONT_MATTER_LABELS = new Set(['표1', '판권', '표2']);
+/** 저작권 표시 쪽 — 판권과 다른 표시 */
+const COPYRIGHT_NOTICE_RE = /Copyright|©|ⓒ/iu;
+
+const FRONT_MATTER_LABELS = new Set(['표1', '판권', '표2', '©']);
 
 /** 표제지로 볼 만큼 글이 적은 쪽(글자 수). 제목을 그림으로 넣어 글자가 없어도 된다. */
 const TITLE_PAGE_MAX_LETTERS = 120;
@@ -201,6 +254,14 @@ export function isCopyrightPage(page) {
     ),
   );
   return marks.has('ISBN') || marks.size >= 2;
+}
+
+/**
+ * 저작권 표시(Copyright·©·ⓒ)가 있는 쪽인지. 판권 쪽과는 다른 표시다.
+ * @param {import('../../lib/pdfService.js').PageData} page
+ */
+export function hasCopyrightNotice(page) {
+  return COPYRIGHT_NOTICE_RE.test(String(page?.text ?? ''));
 }
 
 /**
@@ -231,32 +292,52 @@ export function addFrontMatterRanges(ranges, pages, index, tocSourcePages = []) 
     limit = Math.min(limit, getPrintStamp(index, p.pageNum).printStart);
   }
   if (!Number.isFinite(limit)) return ranges;
-  const front = [...pages]
-    .sort((a, b) => a.pageNum - b.pageNum)
-    .filter((p) => getPrintStamp(index, p.pageNum).printEnd < limit);
-  const at = front.findIndex(isCopyrightPage);
-  if (at < 0) return ranges;
-  /** @type {[import('../../lib/pdfService.js').PageData | undefined, string][]} */
-  const named = [
-    [front[at - 1], '표1'],
-    [front[at], '판권'],
-    [front[at + 1], '표2'],
-  ];
+  // 펼침면은 인쇄 쪽별로 본다 — 왼쪽에만 있는 판권·저작권 표시가 오른쪽 면까지 덮지 않게
+  /** @type {(import('./spreadLeaves.js').PageLeaf)[]} */
+  const leaves = [];
+  for (const page of [...pages].sort((a, b) => a.pageNum - b.pageNum)) {
+    const stamp = getPrintStamp(index, page.pageNum);
+    for (const leaf of pageLeaves(page, stamp)) {
+      if (leaf.printPage < limit) leaves.push(leaf);
+    }
+  }
   /** @type {EditorialRange[]} */
   const out = [];
-  for (const [page, label] of named) {
-    if (!page) continue;
-    if (label !== '판권' && !isTitlePageLike(page)) continue;
-    const stamp = getPrintStamp(index, page.pageNum);
+  /** @param {import('./spreadLeaves.js').PageLeaf} leaf @param {string} label */
+  const pushLeaf = (leaf, label) => {
     out.push({
       title: label,
       label,
       kind: 'gap',
-      start: stamp.printStart,
-      end: stamp.printEnd,
-      tocPage: stamp.printStart,
+      start: leaf.printPage,
+      end: leaf.printPage,
+      tocPage: leaf.printPage,
     });
+  };
+  const at = leaves.findIndex(isCopyrightPage);
+  /** @type {Set<number>} */
+  const taken = new Set();
+  if (at >= 0) {
+    /** @type {[import('./spreadLeaves.js').PageLeaf | undefined, string][]} */
+    const named = [
+      [leaves[at - 1], '표1'],
+      [leaves[at], '판권'],
+      [leaves[at + 1], '표2'],
+    ];
+    for (const [leaf, label] of named) {
+      if (!leaf) continue;
+      if (label !== '판권' && !isTitlePageLike(leaf)) continue;
+      pushLeaf(leaf, label);
+      taken.add(leaf.printPage);
+    }
   }
+  // 판권과 별개로 저작권 표시(Copyright·©·ⓒ)만 있는 쪽은 ©로 둔다
+  for (const leaf of leaves) {
+    if (taken.has(leaf.printPage)) continue;
+    if (!hasCopyrightNotice(leaf)) continue;
+    pushLeaf(leaf, '©');
+  }
+  if (!out.length) return ranges;
   return [...ranges, ...out].sort(
     (a, b) => a.start - b.start || a.title.localeCompare(b.title, 'ko'),
   );
@@ -505,7 +586,16 @@ export function buildEditorialSheet(
  */
 export function isEditorialBlankPage(page) {
   const letters = String(page?.text ?? '').replace(/[^\p{L}]+/gu, '');
-  if (letters.length >= 2) return false;
+  if (letters.length >= 2) {
+    // 글자 조각이 모두 작은 면주·쪽번호 글씨뿐이면 빈 쪽이다 (본문·제목 글씨가 있는 쪽은 빼고)
+    const letterItems = (Array.isArray(page?.items) ? page.items : []).filter(
+      (it) => typeof it?.str === 'string' && /\p{L}/u.test(it.str),
+    );
+    if (letterItems.length && letterItems.every((it) => getTextItemFontSize(it) < 9)) {
+      return page?.centerInk !== true;
+    }
+    return false;
+  }
   return page?.centerInk !== true;
 }
 
@@ -525,6 +615,100 @@ export function editorialSheetItemPages(entries, ranges) {
     if (!starts.has(page)) out.add(page);
   }
   return out;
+}
+
+/**
+ * 목차 항목 가운데 띠 구간이 아닌 항목(꼭지) — 목차에 적힌 쪽수 그대로.
+ * @param {{ title: string, tocPage: number | null }[]} entries
+ * @param {EditorialRange[]} ranges
+ * @returns {{ page: number, title: string, order: number }[]}
+ */
+export function editorialSheetEntryItems(entries, ranges) {
+  const starts = new Set((ranges ?? []).map((r) => r.start));
+  /** @type {{ page: number, title: string, order: number }[]} */
+  const out = [];
+  (entries ?? []).forEach((e, order) => {
+    if (e.tocPage == null || !Number.isFinite(e.tocPage)) return;
+    const page = Math.floor(e.tocPage);
+    if (starts.has(page)) return;
+    const title = String(e.title ?? '').trim();
+    if (!title) return;
+    out.push({ page, title, order });
+  });
+  return out.sort((a, b) => a.page - b.page || a.order - b.order);
+}
+
+/**
+ * 목차에 쪽수 없이 적힌 꼭지(♥ 목록 등)의 시작 인쇄 쪽과 제목 — 본문 검수 결과에서 가져온다.
+ * 띠 구간(부·장·이름표)에 해당하는 항목과 찾지 못한 항목은 뺀다.
+ * @param {import('./tocBodyCheck.js').TocBodyGroup[]} groups
+ * @param {EditorialRange[]} ranges
+ * @param {import('./printPageIndex.js').PrintPageIndex | null} index
+ * @param {import('../../lib/pdfService.js').PageData[]} pages
+ * @returns {{ page: number, title: string }[]}
+ */
+export function editorialSheetFoundItems(groups, ranges, index, pages) {
+  const starts = new Set((ranges ?? []).map((r) => r.start));
+  /** @param {string} s */
+  const norm = (s) => String(s ?? '').replace(/\s+/g, '').toLowerCase();
+  const bandNames = new Set();
+  for (const r of ranges ?? []) {
+    if (r?.title) bandNames.add(norm(r.title));
+    if (r?.label) bandNames.add(norm(r.label));
+  }
+  const pageByNum = new Map((pages ?? []).map((p) => [p.pageNum, p]));
+  /** @type {{ page: number, title: string }[]} */
+  const out = [];
+  if (!index) return out;
+  for (const g of groups ?? []) {
+    if (!g || g.tocHashira || g.tocLineIndex == null) continue;
+    if (g.tocListedPage != null) continue;
+    if (g.tocStatus === 'missing' || g.tocStatus === 'outline-extra') continue;
+    if (bandNames.has(norm(g.label))) continue;
+    const title = String(g.label ?? '').trim();
+    if (!title) continue;
+    let bestPage = null;
+    for (const inst of g.instances ?? []) {
+      const stamp = getPrintStamp(index, inst.pageNum);
+      const leaf = printedLeafOfTitle(
+        stamp,
+        pageByNum.get(inst.pageNum),
+        inst,
+      );
+      if (leaf != null && !starts.has(leaf)) {
+        bestPage = leaf;
+        break;
+      }
+    }
+    if (bestPage != null) {
+      out.push({ page: bestPage, title, order: g.tocLineIndex });
+    }
+  }
+  return out.sort((a, b) => a.page - b.page || a.order - b.order);
+}
+
+/**
+ * 꼭지 목록 합치기 — 같은 쪽·같은 제목은 한 번만, 쪽 순서로.
+ * @param {{ page: number, title: string }[]} base
+ * @param {{ page: number, title: string }[]} extra
+ */
+export function mergeEditorialSheetItems(base, extra) {
+  /** @type {Map<string, { page: number, title: string, order: number }>} */
+  const byKey = new Map();
+  for (const it of [...(base ?? []), ...(extra ?? [])]) {
+    if (!it || !Number.isFinite(it.page)) continue;
+    const title = String(it.title ?? '').trim();
+    if (!title) continue;
+    const order = Number.isFinite(it.order) ? it.order : Number.MAX_SAFE_INTEGER;
+    const key = `${it.page}|${title.replace(/\s+/g, '')}`;
+    if (!byKey.has(key)) byKey.set(key, { page: it.page, title, order });
+  }
+  return [...byKey.values()].sort(
+    (a, b) =>
+      a.page - b.page ||
+      a.order - b.order ||
+      a.title.localeCompare(b.title, 'ko'),
+  );
 }
 
 /**
@@ -590,6 +774,8 @@ export function listEditorialSheet(
       ranges: [],
       rows: [],
       blankPages: new Set(),
+      itemPages: new Set(),
+      items: [],
       index: /** @type {import('./printPageIndex.js').PrintPageIndex} */ (
         new Map()
       ),
@@ -633,6 +819,7 @@ export function listEditorialSheet(
     index,
     blankPages,
     itemPages: editorialSheetItemPages(entries, sheet.ranges),
+    items: editorialSheetEntryItems(entries, sheet.ranges),
   };
 }
 
