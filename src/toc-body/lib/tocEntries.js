@@ -384,6 +384,34 @@ function joinTocTitles(left, right) {
 }
 
 /**
+ * 줄바꿈으로 이은 두 제목의 붙임·띄움 후보를 모두 합쳐 둔다.
+ * 이어 붙일 때마다 앞 후보(붙임/띄움)와 뒤 후보를 모두 조합해 본문에서 맞는 쪽을 고르게 한다.
+ * @param {string} leftTitle
+ * @param {string[] | undefined} leftAlts
+ * @param {string} rightTitle
+ * @param {string[] | undefined} rightAlts
+ * @returns {{ title: string, titleAlts: string[] }}
+ */
+function accumulateWrappedTitleJoin(leftTitle, leftAlts, rightTitle, rightAlts) {
+  const lefts = [leftTitle, ...(leftAlts ?? [])].filter(Boolean);
+  const rights = [rightTitle, ...(rightAlts ?? [])].filter(Boolean);
+  /** @type {string[]} */
+  const variants = [];
+  for (const left of lefts.slice(0, 4)) {
+    for (const right of rights.slice(0, 4)) {
+      const joined = joinTocTitles(left, right);
+      variants.push(joined.title, ...joined.titleAlts);
+    }
+  }
+  const unique = [...new Set(variants.filter(Boolean))].slice(0, 16);
+  if (!unique.length) {
+    const joined = joinTocTitles(leftTitle, rightTitle);
+    return { title: joined.title, titleAlts: joined.titleAlts };
+  }
+  return { title: unique[0], titleAlts: unique.slice(1) };
+}
+
+/**
  * 덧붙임 분할에서 이름표·이름표 조각만 제목으로 쓰지 않는다.
  * @param {string} head
  * @param {string} fullTitle
@@ -660,7 +688,12 @@ function joinPagelessContinuation(entries, joinAcrossLines = true) {
           out.push(cur);
           continue;
         }
-        const joined = joinTocTitles(prev.title, cur.title);
+        const joined = accumulateWrappedTitleJoin(
+          prev.title,
+          prev.titleAlts,
+          cur.title,
+          cur.titleAlts,
+        );
         out[out.length - 1] = {
           title: joined.title,
           tocPage: prev.tocPage,
@@ -955,7 +988,12 @@ export function parseTocBodyEntries(text, options = {}) {
         ? shouldJoinWrappedTocTitle(prev.title, entry.title, entry.tocPage)
         : shouldAttachTocSectionFollowTitle(prev.title, entry.title))
     ) {
-      const joined = joinTocTitles(prev.title, entry.title);
+      const joined = accumulateWrappedTitleJoin(
+        prev.title,
+        prev.titleAlts,
+        entry.title,
+        entry.titleAlts,
+      );
       entries.pop();
       seen.delete(prev.title);
       push({
@@ -1065,7 +1103,12 @@ export function parseTocBodyEntries(text, options = {}) {
             )
           : isTocSectionLabelTitle(pending.title));
       if (attach || wrap) {
-        const joined = joinTocTitles(pending.title, first.title);
+        const joined = accumulateWrappedTitleJoin(
+          pending.title,
+          pending.titleAlts,
+          first.title,
+          first.titleAlts,
+        );
         lineEntries[0] = {
           title: joined.title,
           tocPage: first.tocPage,
